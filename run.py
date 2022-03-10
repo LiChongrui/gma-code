@@ -1,0 +1,54 @@
+# -*- coding: utf-8 -*-
+"""
+为 Python 3.8 ~ 3.10 批量生成对应的 whl。
+"""
+
+import os
+import subprocess
+import glob
+import tqdm
+import sysconfig
+
+
+PowerShell = r'%windir%\System32\WindowsPowerShell\v1.0\powershell.exe'
+
+AnacondaPath = sysconfig.get_config_vars('base')[0]
+CondaHook = r'%s\shell\condabin\conda-hook.ps1;' % AnacondaPath
+
+APP = [PowerShell, "-ExecutionPolicy", "ByPass", "-NoExit", "-Command", CondaHook]
+
+# 获取所有环境
+ENVInfo = subprocess.Popen(APP + ['conda activate %s;' % AnacondaPath, 'conda env list'],
+                           shell = True,
+                           cwd = os.getcwd(),
+                           stdout = subprocess.PIPE,
+                           universal_newlines=True).communicate()[0]
+
+ENVs = [env.split()[0] for env in str(ENVInfo).split('\n')[2:-2]]
+
+Tenv = tqdm.tqdm(ENVs)
+for env in Tenv:
+    Tenv.set_description(f"当前环境 {env}")
+    # 编译
+    BuildPYD = ['conda activate %s;' % env,
+                "python build_ext.py build_ext --inplace"]
+
+    EXT = subprocess.call(APP + BuildPYD,
+                          shell = True,
+                          cwd = os.getcwd(),
+                          stderr = subprocess.PIPE)
+
+    # 生成 whl
+    WHLSetups = glob.glob('**/setup.py', recursive = True)
+
+    for WHLS in WHLSetups:
+
+        BuildWHL = ['conda activate %s;' % env,
+                    'python setup.py bdist_wheel']
+
+        WHL = subprocess.call(APP + BuildWHL,
+                              shell = True,
+                              cwd = os.path.dirname(WHLS),
+                              stdout = subprocess.PIPE)
+
+
