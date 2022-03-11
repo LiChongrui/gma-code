@@ -4,7 +4,7 @@ Preface
 
 For most scholars of geosciences or meteorology, data processing is a big project, which can take several hours or days of data processing. Without good tools or methods, it will be extremely difficult to analyze and research data with multiple time series (such as time series remote sensing data) and large-scale (such as nationwide), because data processing itself is very time-consuming and labor-intensive.
 
-In order to solve these problems, gma (Geographic and Meteorological data Analysis) encapsulates the data processing process (Depends on GDAL, pandas and numpy). Including index, osf, math, smc, rasp, vesp and other modules.
+In order to solve these problems, gma (Geographic and Meteorological Analysis) encapsulates the data processing process (Depends on GDAL, pandas and numpy). Including index, osf, math, smc, rasp, vesp and other modules.
 
 Index Calculation (index)
 ----------------------------

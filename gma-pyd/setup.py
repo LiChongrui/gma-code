@@ -18,7 +18,7 @@ author_email = '506827624@qq.com'
 python_requires = ">=3.8"
 url = 'http://gma.luosgeo.com/'
 install_requires = ["pandas >= 1.3.3", "numpy >= 1.19.5", "scipy >= 1.7.1", "psutil >= 5.8.0", "tqdm"]
-description = 'Common algorithm set package.'
+description = 'Geographic and Meteorological Analysis.'
 with open('README.rst', 'r', encoding = 'utf-8') as long_des:
     long_description = long_des.read()
 

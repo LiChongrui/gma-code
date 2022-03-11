@@ -281,6 +281,11 @@ class Layer:
         Boundary = self.Layer.GetExtent()
         return Boundary
     
+    @property
+    def FieldName(self):
+        '''【字段名】。类属性，图层属性表字段名列表。'''
+        return self.Layer.GetFeature(0).keys()
+    
     def GetAttributeTable(self):
         '''【获取属性表】。获取图层属性表。'''
                      
