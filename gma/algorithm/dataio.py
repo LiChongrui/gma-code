@@ -235,7 +235,7 @@ class VectorOpen:
         return LayerCount
     
     @property
-    def LayersName(self):
+    def LayerNames(self):
         '''【图层名】。类属性，获取矢量数据每个图层的名称。''' 
         LayerCount = self.VectorTran.GetLayerCount()
         LayersName = [self.VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
@@ -282,9 +282,17 @@ class Layer:
         return Boundary
     
     @property
-    def FieldName(self):
-        '''【字段名】。类属性，图层属性表字段名列表。'''
-        return self.Layer.GetFeature(0).keys()
+    def FieldNames(self):
+        '''【字段名】。类属性，属性表字段名列表。'''
+        FU = self.Layer.GetFeature(0)
+        return FU.keys()
+    
+    @property
+    def FieldDataTypes(self):
+        '''【字段数据类型】。类属性，属性表字段名数据类型列表。'''
+        FU = self.Layer.GetFeature(0)
+        DataType = [FU.GetFieldType(f) for f in FU.keys()]
+        return dict(zip(FU.keys(), DataType))
     
     def GetAttributeTable(self):
         '''【获取属性表】。获取图层属性表。'''
@@ -294,11 +302,11 @@ class Layer:
         FU = self.Layer.GetFeature(0)
         FieldNames = FU.keys()
         FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames]
-        
+        AT.at[0, FieldNames] = FU.items().values()
         for F in range(1, FutureCount):
             FU = self.Layer.GetFeature(F)
             AT.at[F, FieldNames] = FU.items().values()
-        
+            
         AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
         
         return AT
@@ -313,7 +321,7 @@ def _ToDFType(DataType):
         DT = 'datetime64[ns]'
     elif DataType in ['Real', 2]: 
         DT = 'float64'
-    elif 'List' in DataType or DataType in [3, 7, 13]:
+    elif DataType in [3, 7, 13]:
         DT = 'category'
     else:
         DT = 'object'

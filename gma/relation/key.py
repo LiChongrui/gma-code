@@ -54,6 +54,22 @@ FeatureType = {'Unknown':0,
                'LinearRing':101
                }
 
+FieldDataType = {'Int32':0,
+                 'Int32List':1,
+                 'Float64':2,
+                 'Float64List':3,
+                 'Str':4,
+                 'StrList':5,
+                 'WideStr':6,
+                 'WideStrList':7,
+                 'Binary':8,
+                 'Date':9,
+                 'Time':10, 
+                 'DateTime':11,
+                 'Int64':12,
+                 'Int64List':13,
+                 }
+
 def GetGTiffOptions(TFW = False, RPB = False, NBITS = None, COMPRESS = 'LZW', BIGTIFF = 'IF_SAFER'):
     '''
     简介

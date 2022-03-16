@@ -159,18 +159,29 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
     OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 gma.rasp.ToOtherFormat 函数。
 
     '''
-
-    if Attribute == None:
+    
+    InDataSet = Open(InFile)
+    LY = InDataSet.GetLayer(0)
+    
+    if Attribute is None:
         outputType = 1
         burnValues = 1
         OutNoData = 0
-        RCOptions = key.GetGTiffOptions(NBITS = 1)
+    elif Attribute not in LY.FieldNames:
+        raise ValueError(f'输入矢量的字段中不含有设置的字段 {Attribute} ！')
     else:
-        outputType = 0
-        burnValues = None
+        FieldDType = LY.FieldDataTypes[Attribute]
+        TypeCOM = {0:4,2:6,12:5}
+        if FieldDType in TypeCOM.keys():
+            outputType = TypeCOM[FieldDType]
+        else:
+            outputType = 0
+        
         if OutNoData == None:
             OutNoData = np.inf
-
+            
+        burnValues = None
+        
     RCOptions = key.GenRCOptions(OutFormat)
 
     Options = gdal.RasterizeOptions(format = OutFormat,
@@ -181,9 +192,8 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
                                     attribute = Attribute,
                                     noData = OutNoData,
                                     burnValues = burnValues)
-    InDataSet = Open(InFile).GetOGRDataSource()
     
-    gdal.Rasterize(OutFile, InDataSet, options = Options)
+    gdal.Rasterize(OutFile, InFile, options = Options)
 
 def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     '''
