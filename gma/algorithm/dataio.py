@@ -283,13 +283,13 @@ class Layer:
     
     @property
     def FieldNames(self):
-        '''【字段名】。类属性，属性表字段名列表。'''
+        '''【字段名】。类属性，获取属性表字段名列表。'''
         FU = self.Layer.GetFeature(0)
         return FU.keys()
     
     @property
     def FieldDataTypes(self):
-        '''【字段数据类型】。类属性，属性表字段名数据类型列表。'''
+        '''【字段数据类型】。类属性，获取属性表字段名数据类型。'''
         FU = self.Layer.GetFeature(0)
         DataType = [FU.GetFieldType(f) for f in FU.keys()]
         return dict(zip(FU.keys(), DataType))
