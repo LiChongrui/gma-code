@@ -4,7 +4,7 @@ import os, shutil
 import platform
 
 name = 'gma'
-version = '1.0.6'
+version = '1.0.7a1'
 
 if platform.system() == 'Windows':
     platforms = 'win_' + platform.machine().lower()

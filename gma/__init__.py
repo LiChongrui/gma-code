@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 try:
-    from . import index, math, osf, rasp, vesp, smc
+    from . import index, math, osf, rasp, vesp, smc, raa
     from .algorithm.dataio import Open
     from importlib_metadata import version
     

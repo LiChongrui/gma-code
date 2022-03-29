@@ -4,6 +4,7 @@ from osgeo import gdal
 from gma.algorithm import dataio 
 from gma.relation import key
 from gma.rasp import GenerateOVR
+from gma.relation.initialize import CheckGEOPAR 
 
 def Roughness(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
     '''
@@ -28,7 +29,7 @@ def Roughness(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 
     Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
 
     '''
-     
+    CheckGEOPAR(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat)
     if ComputeEdges != True:
         ComputeEdges = False
     
@@ -88,7 +89,7 @@ def HillShade(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 
     ZevenbergenThorne = False。是否改用 ZevenbergenThorne 法计算。默认（False）不使用（即采用 Horn 法计算）。不为 True 的设置均视为 Fasle。
    
     '''
-     
+    CheckGEOPAR(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat) 
     if ComputeEdges != True:
         ComputeEdges = False
     
@@ -184,7 +185,7 @@ def Slope(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, S
     ZevenbergenThorne = bool。是否改用 ZevenbergenThorne 法计算。默认（False）不使用（即采用 Horn 法计算）。不为 True 的设置均视为 Fasle。
    
     '''
-     
+    CheckGEOPAR(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat) 
     if ComputeEdges != True:
         ComputeEdges = False
     
@@ -262,7 +263,7 @@ def Aspect(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1,
     ZeroForFlat = bool。是否将坡向为 0°的的区域赋值为 0。默认不赋值为 0 （即赋值为 NoData(-9999)）。不为 True 的设置均视为 Fasle。
    
     '''
-     
+    CheckGEOPAR(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat) 
     if ComputeEdges != True:
         ComputeEdges = False
     
@@ -325,7 +326,7 @@ def TRI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
     Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
    
     '''
-     
+    CheckGEOPAR(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat) 
     if ComputeEdges != True:
         ComputeEdges = False
     
@@ -374,7 +375,7 @@ def TPI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
     Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
    
     '''
-     
+    CheckGEOPAR(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat) 
     if ComputeEdges != True:
         ComputeEdges = False
     
