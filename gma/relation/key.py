@@ -1,8 +1,132 @@
 # -*- coding: utf-8 -*-
 
 import psutil
+import pandas as pd
+import os
 
-RasterFormat = {'AAIGrid', 'BT', 'CALS', 'COG', 'DTED', 'EHdr', 'ENVI', 'ERS',
+ScriptPath = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+class RasterConfig:
+    
+    def __init__(self):
+
+        PARLFile = os.path.join(ScriptPath, 'config\\raster.luo')
+        try:
+            self.RAConfig = pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
+        except:
+            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+            
+        NeedColumns = ['Short name', 'Long name', 'Creation', 'Copy', 'Geo referencing', 'Extension', 
+                       'Supported Data Type', 'Color Table', 'Update', 'Multiband', 'Compress']
+        if set(NeedColumns) != set(self.RAConfig.columns):
+            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+         
+        self.RAConfig = self.RAConfig.set_index('Short name')
+    
+    def GetAllFormat(self):
+        '''获取所有可读取的栅格驱动'''
+        return self.RAConfig.index.to_list()
+    
+    def GetSupportedCreationFormat(self):
+        '''获取支持创建的栅格驱动'''
+        Creation = self.RAConfig.loc[(self.RAConfig['Creation'] == 'Yes') & (self.RAConfig['Supported Data Type'].isnull() == False)].index
+        return set(Creation)
+
+    def GetSupportedCopyFormat(self):
+        '''获取支持复制的栅格驱动'''
+        Copy = self.RAConfig.loc[(self.RAConfig['Copy'] == 'Yes') & (self.RAConfig['Supported Data Type'].isnull() == False)].index
+        return set(Copy)
+    
+    def GetSupportedTranslationFormat(self):
+        '''获取支持转换的栅格驱动'''
+        SRF = self.RAConfig.loc[(self.RAConfig['Creation'] == 'Yes') | (self.RAConfig['Copy'] == 'Yes') & (self.RAConfig['Supported Data Type'].isnull() == False)].index
+        return set(SRF)
+    
+    def GetFormat(self, Format):
+        '''驱动处理'''
+        return RasterFormat(Format)
+
+class RasterFormat(RasterConfig):
+    
+    def __init__(self, Format):
+        RasterConfig.__init__(self)
+        self.Format = str(Format)
+        if self.Format not in self.RAConfig.index:
+            raise TypeError(f'不支持的驱动格式：{Format} ！') from None
+ 
+    def GetSupportInfo(self):
+        '''获取驱动支持详情'''
+        Info = self.RAConfig.loc[self.Format, :].to_dict()
+        Info['Short name'] = self.Format
+        return Info
+    
+    def GetSupportedCompress(self):
+        '''获取驱动支持的压缩方式'''
+        CompressMethod = self.RAConfig.at[self.Format, 'Compress'].split(',')
+        return CompressMethod     
+    
+    def HaveGeoReferencingOrNot(self):
+        '''查看驱动是否支持地理参考'''
+        GeoReferencingOrNot = self.RAConfig.at[self.Format, 'Geo referencing']        
+        return GeoReferencingOrNot
+
+    def GetLongName(self):
+        '''获取驱动长名称'''
+        GeoReferencingOrNot = self.RAConfig.at[self.Format, 'Long name']        
+        return GeoReferencingOrNot
+    
+    def GetExtension(self):
+        '''获取驱动扩展名'''
+        Extension = self.RAConfig.at[self.Format, 'Extension']        
+        return Extension
+    
+    def GetSupportedDataType(self):
+        '''获取驱动支持的数据存储类型'''
+        SupportedDataType = self.RAConfig.at[self.Format, 'Supported Data Type'].split(',')    
+        return SupportedDataType
+
+    def GetSupportedColorTableDataType(self):
+        '''获取驱动支持色彩映射表的数据类型'''
+        ColorTableDataType = self.RAConfig.at[self.Format, 'Color Table'].split(',')    
+        return ColorTableDataType
+    
+    def CanModifyOrNot(self):
+        '''检测目标驱动是否可进行修改/更新'''
+        Modify = self.RAConfig.at[self.Format, 'Update']  
+        return Modify
+    
+    def SupportedMultibandOrNot(self):
+        '''检测目标驱动是否支持多波段，或其支持的波段数！'''
+        Multiband = self.RAConfig.at[self.Format, 'Multiband']
+        if Multiband not in ['Yes', 'No']:
+            try:
+                Multiband = [int(i) for i in Multiband.split(',')]
+            except:
+                raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+        return Multiband
+    
+        
+def FormatInfo(Type = 'R'):
+    '''
+    简介
+    ----------
+    驱动信息。获取支持的驱动信息！
+
+    **可选参数
+    ----------
+    Type = 'R' 或 'V' 。栅格或矢量驱动类型，默认为栅格驱动（R）。也可为 V （矢量驱动），参数设置错误则返回栅格驱动类型。
+    
+    返回
+    ----------    
+    多维数据：返回子数据集列表；其他栅格：返回 RasterOpen。矢量数据：返回 VectorOpen。
+    
+    '''
+    if Type == 'R':
+        return RasterConfig()
+    else:
+        pass
+    
+RasterFormat1 = {'AAIGrid', 'BT', 'CALS', 'COG', 'DTED', 'EHdr', 'ENVI', 'ERS',
                 'EXR', 'FIT', 'GIF', 'GPKG', 'GRIB', 'GS7BG', 'GSAG', 'GSBG',
                 'GTiff', 'HDF4Image','HF2', 'HFA', 'ISCE', 'ISIS2', 'ISIS3',
                 'JP2OpenJPEG', 'JPEG', 'LAN', 'MBTiles', 'XPM', 'XYZ', 'netCDF',

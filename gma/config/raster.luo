@@ -1,4 +1,4 @@
-Short name,Long name,Creation,Copy,Geo-referencing,Extension,Supported Data Type,Color Table ,Modify,Multiband,Compress
+Short name,Long name,Creation,Copy,Geo referencing,Extension,Supported Data Type,Color Table,Update,Multiband,Compress
 AAIGrid,Arc/Info ASCII Grid,No,Yes,Yes,.asc,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
 ACE2,ACE2,No,No,Yes,.ace2,,,No,No,
 ADRG,ADRG/ARC Digitized Raster Graphics (.gen/.thf),Yes,Yes,Yes,.adrg,,,No,No,
