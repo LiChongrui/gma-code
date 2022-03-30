@@ -20,38 +20,48 @@ FillingMethod = {'time', 'index', 'values', 'pad', 'nearest', 'zero', 'slinear',
                  'from_derivatives', 'linear', 'krogh', 'piecewise_polynomial',
                  'pchip', 'akima', 'cubicspline'}
 
-DataType = {'Unknown':0,
-            'Byte':1,
-            'UInt16':2,
-            'Int16':3,
-            'UInt32':4,
-            'Int32':5,
-            'Float32':6,
-            'Float64':7,
-            'CInt16':8,
-            'CInt32':9,
-            'CFloat32':10,
-            'CFloat64':11
+Compress = {'LZW': 0,
+            'JPEG': 1,
+            'DEFLATE': 2,
+            'ZSTD': 3,
+            'WEBP': 4,
+            'LERC': 5,
+            'LERC_DEFLATE': 6,
+            'LERC_ZSTD': 7,
+            'LZMA': 8}
+
+DataType = {'Unknown': 0,
+            'Byte': 1,
+            'UInt16': 2,
+            'Int16': 3,
+            'UInt32': 4,
+            'Int32': 5,
+            'Float32': 6,
+            'Float64': 7,
+            'CInt16': 8,
+            'CInt32': 9,
+            'CFloat32': 10,
+            'CFloat64': 11
             }
 
-ResampleMethod = {'Nearest Neighbour':0,
-                  'Bilinear':1,
-                  'Cubic':2,
-                  'CubicSpline':3,
-                  'Lanczos':4,
-                  'Average':5,
-                  'RMS':6,
-                  'Mode':7
+ResampleMethod = {'Nearest Neighbour': 0,
+                  'Bilinear': 1,
+                  'Cubic': 2,
+                  'CubicSpline': 3,
+                  'Lanczos': 4,
+                  'Average': 5,
+                  'RMS': 6,
+                  'Mode': 7
                   }
 
-FeatureType = {'Unknown':0,
-               'Point':1,
-               'Line':2,
-               'Polygon':3,
-               'Multipoint':4,
-               'Multiline':5,
-               'Multipolygon':6,
-               'LinearRing':101
+FeatureType = {'Unknown': 0,
+               'Point': 1,
+               'Line': 2,
+               'Polygon': 3,
+               'Multipoint': 4,
+               'Multiline': 5,
+               'Multipolygon': 6,
+               'LinearRing': 101
                }
 
 FieldDataType = {'Int32':0,

@@ -1,0 +1,158 @@
+Short name,Long name,Creation,Copy,Geo-referencing,Extension,Supported Data Type,Color Table ,Modify,Multiband,Compress
+AAIGrid,Arc/Info ASCII Grid,No,Yes,Yes,.asc,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ACE2,ACE2,No,No,Yes,.ace2,,,No,No,
+ADRG,ADRG/ARC Digitized Raster Graphics (.gen/.thf),Yes,Yes,Yes,.adrg,,,No,No,
+AIG,Arc/Info Binary Grid,No,No,Yes,.aig,,,No,No,
+AIRSAR,AIRSAR Polarimetric Format,No,No,No,.airsar,,,No,No,
+ARG,Azavea Raster Grid,Yes,Yes,Yes,.arg,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",,No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+BAG,Bathymetry Attributed Grid,Yes,Yes,Yes,.bag,,,No,No,
+BLX,Magellan BLX Topo File Format,No,Yes,Yes,.blx,,,No,No,
+BMP,Microsoft Windows Device Independent Bitmap,Yes,Yes,Yes,.bmp,Byte,Byte,No,"1,3","LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+BSB,Maptech/NOAA BSB Nautical Chart Format,No,No,Yes,.bsb,,,No,No,
+BT,VTP .bt Binary Terrain Format,Yes,Yes,Yes,.bt,"Unknown,Int16,Int32,Float32","Unknown,Int16,Int32,Float32",No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+BYN,Natural Resources Canada’s Geoid file format (.byn),Yes,Yes,Yes,.byn,"Int16,Int32","Int16,Int32",No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+CAD,AutoCAD DWG raster layer,No,No,Yes,.cad,,,No,No,
+CALS,CALS Type 1,No,Yes,No,.cal,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+CEOS,CEOS Image,No,Yes,No,.ceos,,,No,No,
+COASP,DRDC COASP SAR Processor Raster,No,No,No,.coasp,,,No,No,
+COG,Cloud Optimized GeoTIFF generator,No,Yes,Yes,.tif,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Byte,UInt16",Yes,Yes,"LZW,DEFLATE,ZSTD,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+COSAR,TerraSAR-X Complex SAR Data Product,No,No,No,.cosar,,,No,No,
+CPG,Convair PolGASP data,No,No,Yes,.cpg,,,No,No,
+CTable2,CTable2 Datum Grid Shift,Yes,Yes,Yes,.ctable2,,,No,No,
+CTG,USGS LULC Composite Theme Grid,No,No,Yes,.ctg,,,No,No,
+DAAS,DAAS (Airbus DS Intelligence Data As A Service driver),No,No,Yes,.daas,,,No,No,
+DDS,DirectDraw Surface,No,Yes,No,.dds,,,No,No,
+DERIVED,Derived subdatasets driver,No,No,No,.derived,,,No,No,
+DIMAP,Spot DIMAP,No,No,Yes,.dimap,,,No,No,
+DIPEx,ELAS DIPEx,No,No,Yes,.dipex,,,No,No,
+DODS,OPeNDAP Grid Client,No,No,Yes,.dods,,,No,No,
+DOQ1,First Generation USGS DOQ,No,No,Yes,.doq1,,,No,No,
+DOQ2,New Labelled USGS DOQ,No,No,Yes,.doq2,,,No,No,
+DTED,Military Elevation Data,No,Yes,Yes,.dted,,,No,No,
+ECRGTOC,ECRG Table Of Contents (TOC.xml),No,No,Yes,.ecrgtoc,,,No,No,
+ECW,Enhanced Compressed Wavelets (.ecw),Yes,Yes,Yes,.ecw,,,No,No,
+EEDAI,Google Earth Engine Data API Image,No,No,Yes,.eedai,,,No,No,
+EHdr,ESRI .hdr Labelled,Yes,Yes,Yes,.bil,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+EIR,Erdas Imagine Raw,No,No,Yes,.eir,,,No,No,
+ELAS,Earth Resources Laboratory Applications Software,Yes,Yes,Yes,.elas,"Unknown,Byte,Float32,Float64","Unknown,Byte,Float32,Float64",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ENVI,ENVI .hdr Labelled Raster,Yes,Yes,Yes,.dat,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ERS,ERMapper .ERS,Yes,Yes,Yes,.ers,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ESAT,Envisat Image Product,No,No,No,.esat,,,No,No,
+ESRIC,Esri Compact Cache,No,No,Yes,.esric,,,No,No,
+EXR,Extended Dynamic Range Image File Format,Yes,Yes,Yes,.exr,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,No,Yes,
+FAST,EOSAT FAST Format,No,No,Yes,.fast,,,No,No,
+FIT,FIT,No,Yes,Yes,.fit,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+FITS,Flexible Image Transport System,Yes,Yes,Yes,.fits,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GenBin,Generic Binary (.hdr labelled),No,No,No,.genbin,,,No,No,
+GeoRaster,Oracle Spatial GeoRaster,Yes,Yes,Yes,.georaster,,,No,No,
+GFF,Sandia National Laboratories GSAT File Format,No,No,No,.gff,,,No,No,
+GIF,Graphics Interchange Format,No,Yes,No,.gif,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GPKG,GeoPackage raster,Yes,Yes,Yes,.gpkg,"Unknown,Byte,UInt16,Int16,Float32","Unknown,UInt16,Int16,Float32",No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GRASS,GRASS Raster Format,No,No,Yes,.grass,,,No,No,
+GRASSASCIIGrid,GRASS ASCII Grid,No,No,Yes,.grassasciigrid,,,No,No,
+GRIB,WMO General Regularly-distributed Information in Binary form,No,No,Yes,.grib,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GS7BG,Golden Software Surfer 7 Binary Grid File Format,Yes,Yes,Yes,.gs7bg,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GSAG,Golden Software ASCII Grid File Format,No,No,Yes,.gsag,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GSBG,Golden Software Binary Grid File Format,Yes,Yes,Yes,.gsbg,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GSC,GSC Geogrid,No,No,No,.gsc,,,No,No,
+GTA,Generic Tagged Arrays,No,Yes,Yes,.gta,,,No,No,
+GTiff,GeoTIFF File Format,Yes,Yes,Yes,.tif,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Byte,UInt16",Yes,Yes,"LZW,DEFLATE,ZSTD,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+GXF,Grid eXchange File,No,No,Yes,.gxf,,,No,No,
+HDF4,Hierarchical Data Format Release 4 (HDF4),Yes,Yes,Yes,.hdf4,,,No,No,
+HDF5,Hierarchical Data Format Release 5 (HDF5),No,No,Yes,.hdf5,,,No,No,
+HEIF,ISO/IEC 23008-12:2017 High Efficiency Image File Format,No,No,No,.heif,,,No,No,
+HF2,HF2/HFZ heightfield raster,No,Yes,Yes,.hf2,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+HFA,Erdas Imagine .img,Yes,Yes,Yes,.img,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+RST,Idrisi Raster Format,Yes,Yes,Yes,.rst,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ILWIS,Raster Map,Yes,Yes,Yes,.ilwis,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+IRIS,Vaisala’s weather radar software format,No,No,Yes,.iris,,,No,No,
+ISCE,ISCE,Yes,Yes,Yes,.isce,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,Int16,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ISG,International Service for the Geoid,No,No,Yes,.isg,,,No,No,
+ISIS2,USGS Astrogeology ISIS Cube (Version 2),Yes,Yes,Yes,.isis2,"Unknown,Byte,UInt16,Int16,Float32,Float64","Unknown,Byte,UInt16,Int16,Float32,Float64",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ISIS3,USGS Astrogeology ISIS Cube (Version 3),Yes,Yes,Yes,.cub,"Unknown,Byte,UInt16,Int16,Float32","Unknown,Byte,UInt16,Int16,Float32",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+JDEM,Japanese DEM (.mem),No,No,Yes,.jdem,,,No,No,
+JP2ECW,ERDAS JPEG2000 (.jp2),Yes,Yes,Yes,.jp2ecw,,,No,No,
+JP2KAK,JPEG-2000 (based on Kakadu),No,Yes,Yes,.jp2kak,,,No,No,
+JP2LURA,JPEG2000 driver based on Lurawave library,No,Yes,Yes,.jp2lura,,,No,No,
+JP2MrSID,JPEG2000 via MrSID SDK,No,Yes,Yes,.jp2mrsid,,,No,No,
+JP2OpenJPEG,JPEG2000 driver based on OpenJPEG library,No,Yes,Yes,.jp2,"Byte,UInt16,Int16","Byte,UInt16,Int16",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+JPEG,JPEG JFIF File Format,No,Yes,Yes,.jpg,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,No,"1,3,4","LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+JPIPKAK,JPIP Streaming,No,No,Yes,.jpipkak,,,No,No,
+KEA,KEA,Yes,Yes,Yes,.kea,,,No,No,
+KMLSuperoverlay,KMLSuperoverlay,No,Yes,Yes,.kmlsuperoverlay,,,No,No,
+KRO,KOLOR Raw format,Yes,Yes,No,.kro,"Unknown,Byte,UInt16,Float32","Unknown,Byte,UInt16,Float32",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+L1B,NOAA Polar Orbiter Level 1b Data Set (AVHRR),No,No,Yes,.l1b,,,No,No,
+LAN,Erdas 7.x .LAN and .GIS,No,No,Yes,.lan,"Byte,Int16","Byte,Int16",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+LCP,FARSITE v.4 LCP Format,No,Yes,Yes,.lcp,,,No,No,
+Leveller,Daylon Leveller Heightfield,Yes,Yes,Yes,.leveller,,,No,No,
+LOSLAS,NADCON .los/.las Datum Grid Shift,No,No,Yes,.loslas,,,No,No,
+MAP,OziExplorer .MAP,No,No,Yes,.map,,,No,No,
+MRF,Meta Raster Format,Yes,Yes,Yes,.mrf,"Byte,UInt16,Int16","Byte,UInt16,Int16",No,Yes,"JPEG,DEFLATE,ZSTD"
+MBTiles,MBTiles,Yes,Yes,Yes,.mbtiles,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+MEM,In Memory Raster,Yes,Yes,Yes,.mem,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+MFF,Vexcel MFF Raster,Yes,Yes,Yes,.mff,"Unknown,Byte,UInt16,Float32,CInt16,CFloat32",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+MFF2,Vexcel MFF2 Image,Yes,Yes,Yes,.mff2,"Unknown,Byte","Unknown,Byte",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+MrSID,Multi-resolution Seamless Image Database,No,No,Yes,.mrsid,,,No,No,
+MSG,Meteosat Second Generation,No,No,Yes,.msg,,,No,No,
+MSGN,Meteosat Second Generation (MSG) Native Archive Format (.nat),No,No,Yes,.msgn,,,No,No,
+NDF,NLAPS Data Format,No,No,Yes,.ndf,,,No,No,
+netCDF,NetCDF: Network Common Data Form,Yes,Yes,Yes,.nc,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+NGSGEOID,NOAA NGS Geoid Height Grids,No,No,Yes,.ngsgeoid,,,No,No,
+NGW,NextGIS Web,No,No,Yes,.ngw,,,No,No,
+NITF,National Imagery Transmission Format,Yes,Yes,Yes,.nitf,"Byte,UInt16,Int16,UInt32,Int32",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+NTv2,NTv2 Datum Grid Shift,Yes,Yes,Yes,.ntv2,,,No,No,
+NWT_GRD,Northwood/Vertical Mapper File Format,Yes,Yes,Yes,.nwt_grd,"Unknown,Float32","Unknown,Float32",No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+NWT_GRC,Northwood/Vertical Mapper File Format,Yes,Yes,Yes,.nwt_grc,,,No,No,
+OGCAPI,OGC API Tiles / Maps / Coverage,No,No,Yes,.ogcapi,,,No,No,
+OZI,OZF2/OZFX3 raster,No,No,Yes,.ozi,,,No,No,
+JAXAPALSAR,JAXA PALSAR Processed Products,No,No,Yes,.jaxapalsar,,,No,No,
+PAux,PCI .aux Labelled Raw Format,Yes,Yes,No,.paux,"Unknown,Byte,UInt16,Int16,Float32","Unknown,Byte,UInt16,Int16,Float32",No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PCIDSK,PCI Geomatics Database File,Yes,Yes,Yes,.pcidsk,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PCRaster,PCRaster raster file format,Yes,Yes,Yes,.pcraster,"Unknown,Byte,Int32,Float32,Float64","Unknown,Byte,Int32,Float32,Float64",No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PDF,Geospatial PDF,No,Yes,Yes,.pdf,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Unknown,No,"1,3,4","LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PDS,Planetary Data System v3,No,No,Yes,.pds,,,No,No,
+PDS4,NASA Planetary Data System (Version 4),Yes,Yes,Yes,.pds4,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CFloat32,CFloat64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PLMosaic,PLMosaic (Planet Labs Mosaics API),No,No,Yes,.plmosaic,,,No,No,
+PNG,Portable Network Graphics,No,Yes,Yes,.png,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PNM,"Netpbm (.pgm, .ppm)",No,Yes,No,.pnm,"Byte,UInt16","Byte,UInt16",No,"1,3","LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+PostGISRaster,PostGIS Raster driver,No,Yes,Yes,.postgisraster,,,No,No,
+PRF,PHOTOMOD Raster File,No,No,No,.prf,,,No,No,
+R,R Object Data Store,No,Yes,No,.r,Unknown,Unknown,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+Rasdaman,Rasdaman GDAL driver,No,No,No,.rasdaman,,,No,No,
+Rasterlite,Rasters in SQLite DB,No,Yes,Yes,.db,"Unknown,Byte","Unknown,Byte",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+SQLite,Rasters in SQLite DB,No,Yes,Yes,.sqlite,,,No,No,
+RDB,RIEGL Database,No,No,Yes,.rdb,,,No,No,
+RIK,Swedish Grid Maps,No,No,Yes,.rik,,,No,No,
+RMF,Raster Matrix Format,Yes,Yes,Yes,.rmf,Byte,Byte,No,"1,3","LZW,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+ROI_PAC,ROI_PAC,Yes,Yes,Yes,.roi_pac,,,No,No,
+RPFTOC,Raster Product Format/RPF (a.toc),No,No,Yes,.rpftoc,,,No,No,
+RRASTER,R Raster,Yes,Yes,Yes,.rraster,,,No,No,
+RS2,RadarSat 2 XML Product,No,No,Yes,.rs2,,,No,No,
+SAFE,Sentinel-1 SAFE XML Product,No,No,Yes,.safe,,,No,No,
+SAR_CEOS,CEOS SAR Image,No,No,Yes,.sar_ceos,,,No,No,
+SAGA,SAGA GIS Binary Grid File Format,Yes,Yes,Yes,.saga,,,No,No,
+SDTS,USGS SDTS DEM,No,No,Yes,.sdts,,,No,No,
+SENTINEL2,Sentinel-2 Products,No,No,Yes,.sentinel2,,,No,No,
+SGI,SGI Image Format,Yes,Yes,No,.sgi,Byte,Byte,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+SIGDEM,Scaled Integer Gridded DEM,No,Yes,Yes,.sigdem,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+SNODAS,Snow Data Assimilation System,No,No,Yes,.snodas,,,No,No,
+SRP,Standard Product Format (ASRP/USRP) (.gen),No,No,Yes,.srp,,,No,No,
+SRTMHGT,SRTM HGT Format,No,No,Yes,.srtmhgt,,,No,No,
+STACIT,Spatio-Temporal Asset Catalog Items,No,No,No,.stacit,,,No,No,
+STACTA,Spatio-Temporal Asset Catalog Tiled Assets,No,No,No,.stacta,,,No,No,
+Terragen,Terragen™ Terrain File,Yes,Yes,Yes,.terragen,,,No,No,
+TGA,TARGA Image File Format,No,No,No,.tga,,,No,No,
+TIL,EarthWatch/DigitalGlobe .TIL,No,No,Yes,.til,,,No,No,
+TileDB,TileDB,Yes,Yes,Yes,.tiledb,,,No,No,
+TSX,TerraSAR-X Product,No,No,Yes,.tsx,,,No,No,
+USGSDEM,USGS ASCII DEM (and CDED),Yes,No,Yes,.dem,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Unknown,No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+VICAR,VICAR,Yes,Yes,Yes,.vicar,"Unknown,Byte,Int16,Int32,Float32,Float64,CFloat32","Unknown,Byte,Int16,Int32,Float32,Float64,CFloat32",No,Yes,
+VRT,GDAL Virtual Format,Yes,Yes,Yes,.vrt,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64","Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Yes,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+WCS,OGC Web Coverage Service,No,No,Yes,.wcs,,,No,No,
+WEBP,WEBP,No,Yes,No,.webp,,,No,No,
+WMS,Web Map Services,No,Yes,Yes,.wms,,,No,No,
+WMTS,OGC Web Map Tile Service,No,No,Yes,.wmts,,,No,No,
+XPM,X11 Pixmap,No,Yes,No,.xpm,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",,No,No,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+XYZ,ASCII Gridded XYZ,No,Yes,Yes,.xyz,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Unknown,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
+Zarr,Zarr,Yes,No,Yes,.zarr,"Unknown,Byte",,No,Yes,"ZSTD,LZMA"
+ZMAP,ZMap Plus Grid,No,Yes,Yes,.zmap,"Unknown,Byte,UInt16,Int16,UInt32,Int32,Float32,Float64,CInt16,CInt32,CFloat32,CFloat64",Unknown,No,Yes,"LZW,JPEG,DEFLATE,ZSTD,WEBP,LERC,LERC_DEFLATE,LERC_ZSTD,LZMA"
