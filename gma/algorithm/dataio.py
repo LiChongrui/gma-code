@@ -3,6 +3,7 @@
 from osgeo import gdal, ogr
 import pandas as pd
 import numpy as np
+from gma.relation import key 
 
 gdal.UseExceptions()
 
@@ -28,7 +29,7 @@ def Open(InFile, Mode = 0):
     if Mode not in [0, 1]:
         Mode = 0
 
-    try:
+    try:     
         INITDataSet = RasterOpen(InFile, Mode)
         SubDS = INITDataSet.RasterTran.GetSubDatasets()
 
@@ -49,8 +50,19 @@ def Open(InFile, Mode = 0):
 class RasterOpen:
     '''栅格操作。'''
     def __init__(self, RasterPath, Mode = 0):          
-        self.RasterPath = RasterPath
-        try:
+        self._RasterPath = RasterPath
+
+        if Mode == 1:
+            UpdateFormat = key.RasterConfig().GetUpdatableFormats()
+            try:
+                Driver = gdal.Info(self._RasterPath, format='json')['driverShortName']
+            except:
+                raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
+                
+            if Driver not in UpdateFormat:
+                raise RuntimeError(f'栅格格式 {Driver} 不支持更新！') from None
+
+        try:          
             self.RasterTran = gdal.Open(RasterPath, Mode)
         except:
             raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
@@ -58,14 +70,14 @@ class RasterOpen:
     def GetGDALDataset(self):
         '''【获取 GDALDataset】。转到 gdal.GDALDataset。'''
         if self.RasterTran.GetSubDatasets() != []:
-            raise RuntimeError(f'暂不支持具有子数据集的多维数据 ({self.RasterPath})！请先将子数据集分离！') from None
+            raise RuntimeError(f'暂不支持具有子数据集的多维数据 ({self._RasterPath})！请先将子数据集分离！') from None
 
         return self.RasterTran
     
     @property
     def Info(self):
         '''【栅格信息】。类属性，获取栅格信息。'''
-        return gdal.Info(self.RasterPath, format = 'json')
+        return gdal.Info(self._RasterPath, format = 'json')
     
     @property
     def Metadata(self):
