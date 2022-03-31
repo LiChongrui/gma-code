@@ -22,28 +22,28 @@ class RasterConfig:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
          
         self.RAConfig = self.RAConfig.set_index('Short name')
-    
-    def GetAllFormat(self):
+
+    def GetReadableFormats(self):
         '''获取所有可读取的栅格驱动'''
         return self.RAConfig.index.to_list()
-    
-    def GetSupportedCreationFormat(self):
+
+    def GetCreatableFormats(self):
         '''获取支持创建的栅格驱动'''
         Creation = self.RAConfig.loc[(self.RAConfig['Creation'] == 'Yes') & (self.RAConfig['Supported Data Type'].isnull() == False)].index
         return set(Creation)
 
-    def GetSupportedCopyFormat(self):
+    def GetCopyableFormats(self):
         '''获取支持复制的栅格驱动'''
         Copy = self.RAConfig.loc[(self.RAConfig['Copy'] == 'Yes') & (self.RAConfig['Supported Data Type'].isnull() == False)].index
         return set(Copy)
     
-    def GetSupportedTranslationFormat(self):
+    def GetTransformableFormats(self):
         '''获取支持转换的栅格驱动'''
         SRF = self.RAConfig.loc[(self.RAConfig['Creation'] == 'Yes') | (self.RAConfig['Copy'] == 'Yes') & (self.RAConfig['Supported Data Type'].isnull() == False)].index
         return set(SRF)
     
-    def GetFormat(self, Format):
-        '''驱动处理'''
+    def GetFormatInfo(self, Format):
+        '''获取某一格式信息'''
         return RasterFormat(Format)
 
 class RasterFormat(RasterConfig):
@@ -53,14 +53,14 @@ class RasterFormat(RasterConfig):
         self.Format = str(Format)
         if self.Format not in self.RAConfig.index:
             raise TypeError(f'不支持的驱动格式：{Format} ！') from None
- 
-    def GetSupportInfo(self):
+
+    def GetDetails(self):
         '''获取驱动支持详情'''
         Info = self.RAConfig.loc[self.Format, :].to_dict()
         Info['Short name'] = self.Format
         return Info
     
-    def GetSupportedCompress(self):
+    def GetCompressibleMode(self):
         '''获取驱动支持的压缩方式'''
         CompressMethod = self.RAConfig.at[self.Format, 'Compress'].split(',')
         return CompressMethod     
@@ -69,7 +69,7 @@ class RasterFormat(RasterConfig):
         '''查看驱动是否支持地理参考'''
         GeoReferencingOrNot = self.RAConfig.at[self.Format, 'Geo referencing']        
         return GeoReferencingOrNot
-
+    
     def GetLongName(self):
         '''获取驱动长名称'''
         GeoReferencingOrNot = self.RAConfig.at[self.Format, 'Long name']        
@@ -90,7 +90,7 @@ class RasterFormat(RasterConfig):
         ColorTableDataType = self.RAConfig.at[self.Format, 'Color Table'].split(',')    
         return ColorTableDataType
     
-    def CanModifyOrNot(self):
+    def CanUpdateOrNot(self):
         '''检测目标驱动是否可进行修改/更新'''
         Modify = self.RAConfig.at[self.Format, 'Update']  
         return Modify
@@ -106,7 +106,7 @@ class RasterFormat(RasterConfig):
         return Multiband
     
         
-def FormatInfo(Type = 'R'):
+def GetFormatInfo(Type = 'R'):
     '''
     简介
     ----------
@@ -124,6 +124,7 @@ def FormatInfo(Type = 'R'):
     if Type == 'R':
         return RasterConfig()
     else:
+        # return VectorConfig()
         pass
     
 RasterFormat1 = {'AAIGrid', 'BT', 'CALS', 'COG', 'DTED', 'EHdr', 'ENVI', 'ERS',
