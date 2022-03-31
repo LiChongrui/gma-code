@@ -12,16 +12,16 @@ class RasterConfig:
 
         PARLFile = os.path.join(ScriptPath, 'config\\raster.luo')
         try:
-            self.RAConfig = pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
+            RAConfig = pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False).astype('object')
         except:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
             
         NeedColumns = ['Short name', 'Long name', 'Creation', 'Copy', 'Geo referencing', 'Extension', 
                        'Supported Data Type', 'Color Table', 'Update', 'Multiband', 'Compress']
-        if set(NeedColumns) != set(self.RAConfig.columns):
+        if set(NeedColumns) != set(RAConfig.columns):
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
-         
-        self.RAConfig = self.RAConfig.set_index('Short name')
+     
+        self.RAConfig = RAConfig.set_index('Short name')
 
     def GetReadableFormats(self):
         '''获取所有可读取的栅格驱动'''
@@ -79,15 +79,17 @@ class RasterFormat(RasterConfig):
         '''获取驱动扩展名'''
         Extension = self.RAConfig.at[self.Format, 'Extension']        
         return Extension
-    
+     
     def GetSupportedDataType(self):
         '''获取驱动支持的数据存储类型'''
-        SupportedDataType = self.RAConfig.at[self.Format, 'Supported Data Type'].split(',')    
+        SDTNL = self.RAConfig.at[self.Format, 'Supported Data Type'].split(',')
+        SupportedDataType = RasterFormat._GetDTNameAndCode(SDTNL)
         return SupportedDataType
 
     def GetSupportedColorTableDataType(self):
         '''获取驱动支持色彩映射表的数据类型'''
-        ColorTableDataType = self.RAConfig.at[self.Format, 'Color Table'].split(',')    
+        CTDT = self.RAConfig.at[self.Format, 'Color Table'].split(',')
+        ColorTableDataType = RasterFormat._GetDTNameAndCode(CTDT)
         return ColorTableDataType
     
     def CanUpdateOrNot(self):
@@ -104,6 +106,17 @@ class RasterFormat(RasterConfig):
             except:
                 raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
         return Multiband
+    
+    def _GetDTNameAndCode(DataTypeNameList): 
+        DataType = SupportedDataType.DataType
+        AllDTN = DataType.keys()
+        if DataTypeNameList == ['']:
+            DataType = {}
+        elif set(DataTypeNameList).issubset(set(AllDTN)):
+            DataType = {k:v for k,v in DataType.items() if k in DataTypeNameList}
+        else:
+            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+        return  DataType
     
         
 def GetFormatInfo(Type = 'R'):
@@ -155,19 +168,21 @@ Compress = {'LZW': 0,
             'LERC_ZSTD': 7,
             'LZMA': 8}
 
-DataType = {'Unknown': 0,
-            'Byte': 1,
-            'UInt16': 2,
-            'Int16': 3,
-            'UInt32': 4,
-            'Int32': 5,
-            'Float32': 6,
-            'Float64': 7,
-            'CInt16': 8,
-            'CInt32': 9,
-            'CFloat32': 10,
-            'CFloat64': 11
-            }
+class SupportedDataType:
+    '''支持的数据类型'''
+    DataType = {'Unknown': 0,
+                'Byte': 1,
+                'UInt16': 2,
+                'Int16': 3,
+                'UInt32': 4,
+                'Int32': 5,
+                'Float32': 6,
+                'Float64': 7,
+                'CInt16': 8,
+                'CInt32': 9,
+                'CFloat32': 10,
+                'CFloat64': 11
+                }
 
 ResampleMethod = {'Nearest Neighbour': 0,
                   'Bilinear': 1,
