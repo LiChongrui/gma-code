@@ -6,123 +6,128 @@ import os
 
 ScriptPath = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-class RasterConfig:
+class RasterFormatInfo:
     
     def __init__(self):
 
-        PARLFile = os.path.join(ScriptPath, 'config\\raster.luo')
+        PARLFile = os.path.join(ScriptPath, 'config\\rainfo.luo')
         try:
             RAConfig = pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
             
-        NeedColumns = ['Short name', 'Long name', 'Creation', 'Copy', 'Geo referencing', 'Extension', 
-                       'Supported Data Type', 'Color Table', 'Update', 'Multiband', 'Compress']
+        NeedColumns = ['DCAP_CREATECOPY', 'DCAP_OPEN', 'DCAP_RASTER', 'DCAP_VIRTUALIO',
+                       'DMD_CREATIONDATATYPES', 'DMD_EXTENSION', 'DMD_EXTENSIONS',
+                       'DMD_LONGNAME', 'DCAP_CREATE', 'DMD_SUBDATASETS','DCAP_UPDATE',
+                       'DCAP_MULTIDIM_RASTER', 'DCAP_VECTOR', 'DCAP_FEATURE_STYLES',
+                       'DCAP_MULTIPLE_VECTOR_LAYERS', 'DCAP_COORDINATE_EPOCH',
+                       'DMD_CONNECTION_PREFIX', 'DMD_MIMETYPE','DMD_GEOREFERENCING',
+                       'DMD_CREATIONFIELDDATASUBTYPES', 'DMD_CREATIONFIELDDATATYPES',
+                       'DCAP_DEFAULT_FIELDS', 'DCAP_NOTNULL_FIELDS', 'DCAP_NOTNULL_GEOMFIELDS',
+                       'DCAP_UNIQUE_FIELDS', 'SQLITE_HAS_COLUMN_METADATA', 'LIBHEIF_VERSION',
+                       'DCAP_CREATE_MULTIDIMENSIONAL', 'GDAL_HAS_HDF4', 'GDAL_HAS_HDF5',
+                       'NETCDF_CONVENTIONS', 'NETCDF_HAS_NC2', 'NETCDF_HAS_NC4',
+                       'NETCDF_HAS_NETCDF_MEM', 'NETCDF_VERSION', 'BLOSC_COMPRESSORS',
+                       'COMPRESSORS', 'FILTERS', 'DMD_SHORTNAME','DCAP_COLORABLE_DATATYPE',
+                       'DCAP_MULTIBAND','DCAP_COMPRESS','DCAP_UPDATE']
+        
         if set(NeedColumns) != set(RAConfig.columns):
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
          
-        self._RAConfig = RAConfig.set_index('Short name')
+        self._RAConfig = RAConfig.set_index('DMD_SHORTNAME')
 
     def GetReadableFormats(self):
         '''获取所有可读取的栅格驱动'''
-        return self._RAConfig.index.to_list()
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_OPEN'] == 'Yes'].index)
 
     def GetCreatableFormats(self):
         '''获取支持创建的栅格驱动'''
-        Creation = self._RAConfig.loc[(self._RAConfig['Creation'] == 'Yes') & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(Creation)
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_CREATE'] == 'Yes'].index)
 
     def GetCopyableFormats(self):
         '''获取支持复制的栅格驱动'''
-        Copy = self._RAConfig.loc[(self._RAConfig['Copy'] == 'Yes') & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(Copy)
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_CREATECOPY'] == 'Yes'].index)
     
     def GetTransformableFormats(self):
         '''获取支持转换的栅格驱动'''
-        SRF = self._RAConfig.loc[(self._RAConfig['Creation'] == 'Yes') | (self._RAConfig['Copy'] == 'Yes') & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(SRF)
+        return set(self._RAConfig.loc[(self._RAConfig['DCAP_CREATECOPY'] == 'Yes') | (self._RAConfig['DCAP_CREATE'] == 'Yes')].index)
     
     def GetUpdatableFormats(self):
         '''获取可更新的栅格驱动'''
-        SRF = self._RAConfig.loc[(self._RAConfig['Update'] == 'Yes') & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(SRF)
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_UPDATE'] == 'Yes'].index)
     
     def GetAddableColorTableFormats(self):
         '''获取可添加色彩映射表的栅格驱动'''
-        SRF = self._RAConfig.loc[(self._RAConfig['Color Table'].isnull() == False) & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(SRF)
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_COLORABLE_DATATYPE'].isnull() == False].index)
    
     def GetSUPMultibandFormats(self):
         '''获取支持多波段的栅格驱动'''
-        SRF = self._RAConfig.loc[(self._RAConfig['Multiband'] .isnull() == False) & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(SRF)
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_MULTIBAND'] == 'Yes'].index)
     
     def GetCompressibleFormats(self):
         '''获取可压缩的的栅格驱动'''
-        SRF = self._RAConfig.loc[(self._RAConfig['Compress'] .isnull() == False) & (self._RAConfig['Supported Data Type'].isnull() == False)].index
-        return set(SRF)    
-   
+        return set(self._RAConfig.loc[self._RAConfig['DCAP_COMPRESS'].isnull() == False].index)
     
     def GetFormatInfo(self, Format):
         '''获取某一栅格驱动支持的信息'''
-        return RasterFormat(Format)
+        return GetRasterFormat(Format)
 
-class RasterFormat:
+class GetRasterFormat:
     
     def __init__(self, Format):
-        RAConfig = RasterConfig()._RAConfig
+        RAConfig = RasterFormatInfo()._RAConfig
         self.Format = str(Format)
         if self.Format not in RAConfig.index:
             raise TypeError(f'不支持的驱动格式：{Format} ！') from None
-        self.Details = RAConfig.loc[self.Format, :].to_dict()
-        self.Details['Short name'] = self.Format
+        self._Details = RAConfig.loc[self.Format, :].to_dict()
+        self._Details['DMD_SHORTNAME'] = self.Format
         
     @property
     def CompressMode(self):
         '''获取驱动支持的压缩方式'''
-        return self.Details['Compress'].split(',')
+        return self._Details['DCAP_COMPRESS'].split()
     
     @property
     def GeoReferencing(self):
         '''查看驱动是否支持地理参考'''
-        return self.Details['Geo referencing']
+        return self._Details['DMD_GEOREFERENCING']
     
     @property
     def LongName(self):
         '''获取驱动长名称'''  
-        return self.Details['Long name']
+        return self._Details['DMD_LONGNAME']
     
     @property
     def Extension(self):
         '''获取驱动扩展名'''     
-        return self.Details['Extension']
+        return self._Details['DMD_EXTENSION']
     
     @property
     def SUPDataType(self):
         '''获取驱动支持的数据存储类型'''
-        SDTNL = self.Details['Supported Data Type'].split(',')
-        SDT = RasterFormat._GetDTNameAndCode(SDTNL)
+        SDTNL = self._Details['DMD_CREATIONDATATYPES'].split()
+        SDT = GetRasterFormat._GetDTNameAndCode(SDTNL)
         return SDT
     
     @property
     def SUPDTOfColorTable(self):
         '''获取驱动支持色彩映射表的数据类型'''
-        CTDTNL = self.Details['Color Table'].split(',')
-        CTDT = RasterFormat._GetDTNameAndCode(CTDTNL)
+        CTDTNL = self._Details['DCAP_COLORABLE_DATATYPE'].split()
+        CTDT = GetRasterFormat._GetDTNameAndCode(CTDTNL)
         return CTDT
     
     @property
     def Update(self):
         '''检测目标驱动是否可进行修改/更新'''
-        return self.Details['Update'] 
+        return self._Details['DCAP_UPDATE'] 
     
     @property
     def Multiband(self):
         '''检测目标驱动是否支持多波段，或其支持的波段数！'''
-        Multiband = self.Details['Multiband']
+        Multiband = self._Details['DCAP_MULTIBAND']
         if Multiband not in ['Yes', 'No']:
             try:
-                Multiband = [int(i) for i in Multiband.split(',')]
+                Multiband = [int(i) for i in Multiband.split()]
             except:
                 raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
         return Multiband
@@ -165,6 +170,9 @@ Compress = {'LZW': 0,
             'LERC_DEFLATE': 6,
             'LERC_ZSTD': 7,
             'LZMA': 8}
+
+RasterFormat = RasterFormatInfo().GetTransformableFormats()
+
 
 class SupportedDataType:
     '''支持的数据类型'''
@@ -270,6 +278,10 @@ def GenRCOptions(Format):
         return ['COMPRESS=DEFLATE', 'FORMAT=NC4C']
     elif Format == 'NITF':
         return ['IC=C8']
+    elif Format == 'MBTiles':
+        return ['TILE_FORMAT=JPEG']
+    elif Format == 'R':
+        return ['COMPRESS=YES']    
     else:
         return []
 
