@@ -1,7 +1,7 @@
 DMD_SHORTNAME,DCAP_CREATECOPY,DCAP_OPEN,DCAP_RASTER,DCAP_VIRTUALIO,DMD_CREATIONDATATYPES,DMD_EXTENSION,DMD_LONGNAME,DCAP_CREATE,DMD_SUBDATASETS,DCAP_MULTIDIM_RASTER,DCAP_VECTOR,DCAP_FEATURE_STYLES,DCAP_MULTIPLE_VECTOR_LAYERS,DCAP_COORDINATE_EPOCH,DMD_CONNECTION_PREFIX,DMD_MIMETYPE,DMD_CREATIONFIELDDATASUBTYPES,DMD_CREATIONFIELDDATATYPES,DCAP_DEFAULT_FIELDS,DCAP_NOTNULL_FIELDS,DCAP_NOTNULL_GEOMFIELDS,DCAP_UNIQUE_FIELDS,SQLITE_HAS_COLUMN_METADATA,LIBHEIF_VERSION,DCAP_CREATE_MULTIDIMENSIONAL,GDAL_HAS_HDF4,GDAL_HAS_HDF5,NETCDF_CONVENTIONS,NETCDF_HAS_NC2,NETCDF_HAS_NC4,NETCDF_HAS_NETCDF_MEM,NETCDF_VERSION,BLOSC_COMPRESSORS,COMPRESSORS,FILTERS,DCAP_COLORABLE_DATATYPE,DMD_GEOREFERENCING,DCAP_UPDATE,DCAP_MULTIBAND,DCAP_COMPRESS
 AAIGrid,Yes,Yes,Yes,Yes,Byte UInt16 Int16 Int32 Float32,.asc,Arc/Info ASCII Grid,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Byte UInt16 Int16 Int32 Float32,Yes,Yes,No,
 ACE2,,Yes,Yes,Yes,,.ACE2,ACE2,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
-ADRG,,Yes,Yes,Yes,Byte,.gen,ARC Digitized Raster Graphics,Yes,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
+ADRG,,Yes,Yes,Yes,Byte,.gen,ARC Digitized Raster Graphics,Yes,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,3,
 AIG,,Yes,Yes,Yes,,,Arc/Info Binary Grid,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
 AIRSAR,,Yes,Yes,Yes,,,AirSAR Polarimetric Image,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,No,No,No,
 ARG,Yes,Yes,Yes,Yes,,,Azavea Raster Grid format,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
@@ -73,7 +73,7 @@ KRO,,Yes,Yes,Yes,Byte UInt16 Float32,.kro,KOLOR Raw,Yes,,,,,,,,,,,,,,,,,,,,,,,,,
 L1B,,Yes,Yes,Yes,,,NOAA Polar Orbiter Level 1b Data Set,,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
 LAN,,Yes,Yes,Yes,Byte Int16,,Erdas .LAN/.GIS,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,Byte Int16,Yes,No,Yes,
 LCP,Yes,Yes,Yes,Yes,Int16,.lcp,FARSITE v.4 Landscape File (.lcp),,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
-Leveller,,Yes,Yes,Yes,,.ter,Leveller heightfield,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
+Leveller,,Yes,Yes,Yes,Float32,.ter,Leveller heightfield,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
 LOSLAS,,Yes,Yes,Yes,,,NADCON .los/.las Datum Grid Shift,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
 MAP,,Yes,Yes,Yes,,,OziExplorer .MAP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Yes,No,No,
 MRF,Yes,Yes,Yes,Yes,Byte UInt16 Int16 Int32 UInt32 Float32 Float64,.mrf,Meta Raster Format,Yes,,,,,,,,,,,,,,,,,,,,,,,,,,,,Byte UInt16 Int16,Yes,No,Yes,JPEG PNG PPNG JPNG TIF DEFLATE NONE ZSTD

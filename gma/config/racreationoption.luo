@@ -11,14 +11,14 @@ BAG,BLOCK_SIZE,int,Chunk size,,,,,,,
 BMP,WORLDFILE,boolean,Write out world file,,,,,,,
 COG,COMPRESS,string-select,,LZW,NONE LZW JPEG DEFLATE LZMA ZSTD WEBP LERC LERC_DEFLATE LERC_ZSTD,,,,,
 COG,OVERVIEW_COMPRESS,string-select,,LZW,NONE LZW JPEG DEFLATE LZMA ZSTD WEBP LERC LERC_DEFLATE LERC_ZSTD,,,,,
-COG,LEVEL,int,DEFLATE/ZSTD/LZMA compression level: 1 (fastest),,,,,,,
+COG,LEVEL,int,DEFLATE/ZSTD/LZMA compression level: 1 (fastest),6,,,,,,
 COG,PREDICTOR,string-select,,FALSE,FLOATING_POINT,,,,,
 COG,OVERVIEW_PREDICTOR,string-select,,FALSE,FLOATING_POINT,,,,,
 COG,QUALITY,int,JPEG/WEBP quality 1-100,75,,,,,,
 COG,OVERVIEW_QUALITY,int,Overview JPEG/WEBP quality 1-100,75,,,,,,
 COG,MAX_Z_ERROR,float,Maximum error for LERC compression,0,,,,,,
-COG,NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS,1,,,,,,
-COG,BLOCKSIZE,int,Tile size in pixels,512,,128.0,,,,
+COG,NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS,ALL_CPUS,,,,,,
+COG,BLOCKSIZE,int,Tile size in pixels,512,,128,,,,
 COG,BIGTIFF,string-select,Force creation of BigTIFF file,,YES NO IF_NEEDED IF_SAFER,,,,,
 COG,RESAMPLING,string,Resampling method for overviews or warping,,,,,,,
 COG,OVERVIEW_RESAMPLING,string,Resampling method for overviews,,,,,,,
@@ -59,12 +59,12 @@ GPKG,RASTER_TABLE,string,Name of tile user table,,,,raster,,,
 GPKG,APPEND_SUBDATASET,boolean,Set to YES to add a new tile user table to an existing GeoPackage instead of replacing it,NO,,,raster,,,
 GPKG,RASTER_IDENTIFIER,string,Human-readable identifier (e.g. short name),,,,raster,,,
 GPKG,RASTER_DESCRIPTION,string,Human-readable description,,,,raster,,,
-GPKG,BLOCKSIZE,int,Block size in pixels,256,,,raster,4096.0,,
-GPKG,BLOCKXSIZE,int,Block width in pixels,256,,,raster,4096.0,,
-GPKG,BLOCKYSIZE,int,Block height in pixels,256,,,raster,4096.0,,
+GPKG,BLOCKSIZE,int,Block size in pixels,256,,,raster,4096,,
+GPKG,BLOCKXSIZE,int,Block width in pixels,256,,,raster,4096,,
+GPKG,BLOCKYSIZE,int,Block height in pixels,256,,,raster,4096,,
 GPKG,TILE_FORMAT,string-select,Format to use to create tiles,AUTO,AUTO PNG_JPEG PNG PNG8 JPEG WEBP TIFF,,raster,,,
-GPKG,QUALITY,int,Quality for JPEG and WEBP tiles,75,,1.0,raster,100.0,,
-GPKG,ZLEVEL,int,DEFLATE compression level for PNG tiles,6,,1.0,raster,9.0,,
+GPKG,QUALITY,int,Quality for JPEG and WEBP tiles,75,,1,raster,100,,
+GPKG,ZLEVEL,int,DEFLATE compression level for PNG tiles,6,,1,raster,9,,
 GPKG,DITHER,boolean,Whether to apply Floyd-Steinberg dithering (for TILE_FORMAT=PNG8),NO,,,raster,,,
 GPKG,TILING_SCHEME,string,Which tiling scheme to use: pre-defined value or custom inline/outline JSON definition,CUSTOM,CUSTOM GoogleCRS84Quad PseudoTMS_GlobalGeodetic PseudoTMS_GlobalMercator GoogleMapsCompatible InspireCRS84Quad,,raster,,,
 GPKG,ZOOM_LEVEL_STRATEGY,string-select,Strategy to determine zoom level. Only used for TILING_SCHEME != CUSTOM,AUTO,AUTO LOWER UPPER,,raster,,,
@@ -80,8 +80,8 @@ GPKG,ADD_GPKG_OGR_CONTENTS,boolean,Whether to add a gpkg_ogr_contents table to k
 GRIB,DATA_ENCODING,string-select,How data is encoded internally,AUTO,AUTO SIMPLE_PACKING COMPLEX_PACKING IEEE_FLOATING_POINT PNG JPEG2000,,,,,
 GRIB,NBITS,int,Number of bits per value,0,,,,,,
 GRIB,DECIMAL_SCALE_FACTOR,int,Value such that raw values are multiplied by 10^DECIMAL_SCALE_FACTOR before integer encoding,0,,,,,,
-GRIB,SPATIAL_DIFFERENCING_ORDER,int,Order of spatial difference,0,,0.0,,2.0,,
-GRIB,COMPRESSION_RATIO,int,N:1 target compression ratio for JPEG2000,1,,1.0,,100.0,,
+GRIB,SPATIAL_DIFFERENCING_ORDER,int,Order of spatial difference,0,,0,,2,,
+GRIB,COMPRESSION_RATIO,int,N:1 target compression ratio for JPEG2000,1,,1,,100,,
 GRIB,JPEG2000_DRIVER,string-select,Explicitly select a JPEG2000 driver,,JP2OPENJPEG JPEG2000,,,,,
 GRIB,DISCIPLINE,int,Discipline of the processed data,,,,,,,
 GRIB,IDS,string,String equivalent to the GRIB_IDS metadata item,,,,,,,
@@ -97,8 +97,8 @@ GRIB,PDS_TEMPLATE_NUMBERS,string,Product definition template raw numbers,,,,,,,
 GRIB,PDS_TEMPLATE_ASSEMBLED_VALUES,string,Product definition template assembled values,,,,,,,
 GRIB,INPUT_UNIT,string,Unit of input values. Only for temperatures. C or K,,,,,,,
 GRIB,BAND_*,string,Override options at band level,,,,,,,
-GTiff,COMPRESS,string-select,,,NONE LZW PACKBITS JPEG CCITTRLE CCITTFAX3 CCITTFAX4 DEFLATE LZMA ZSTD WEBP LERC LERC_DEFLATE LERC_ZSTD,,,,,
-GTiff,PREDICTOR,int,"Predictor Type (1=default, 2=horizontal differencing, 3=floating point prediction)",,,,,,,
+GTiff,COMPRESS,string-select,,LZW,NONE LZW PACKBITS JPEG CCITTRLE CCITTFAX3 CCITTFAX4 DEFLATE LZMA ZSTD WEBP LERC LERC_DEFLATE LERC_ZSTD,,,,,
+GTiff,PREDICTOR,int,"Predictor Type (1=default, 2=horizontal differencing, 3=floating point prediction)",2,,,,,,
 GTiff,DISCARD_LSB,string,Number of least-significant bits to set to clear as a single value or comma-separated list of values for per-band values,,,,,,,
 GTiff,JPEG_QUALITY,int,JPEG quality 1-100,75,,,,,,
 GTiff,JPEGTABLESMODE,int,"Content of JPEGTABLES tag. 0=no JPEGTABLES tag, 1=Quantization tables only, 2=Huffman tables only, 3=Both",1,,,,,,
@@ -107,7 +107,7 @@ GTiff,LZMA_PRESET,int,LZMA compression level 0(fast)-9(slow),6,,,,,,
 GTiff,ZSTD_LEVEL,int,ZSTD compression level 1(fast)-22(slow),9,,,,,,
 GTiff,MAX_Z_ERROR,float,Maximum error for LERC compression,0,,,,,,
 GTiff,WEBP_LEVEL,int,WEBP quality level. Low values result in higher compression ratios,75,,,,,,
-GTiff,NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS,1,,,,,,
+GTiff,NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS,ALL_CPUS,,,,,,
 GTiff,NBITS,int,"BITS for sub-byte files (1-7), sub-uint16_t (9-15), sub-uint32_t (17-31), or float32 (16)",,,,,,,
 GTiff,INTERLEAVE,string-select,,PIXEL,BAND PIXEL,,,,,
 GTiff,TILED,boolean,Switch to tiled format,,,,,,,
@@ -121,7 +121,7 @@ GTiff,SPARSE_OK,boolean,Should empty blocks be omitted on disk?,FALSE,,,,,,
 GTiff,ALPHA,string-select,Mark first extrasample as being alpha,,NO,,,,,
 GTiff,PROFILE,string-select,,GDALGeoTIFF,GDALGeoTIFF GeoTIFF BASELINE,,,,,
 GTiff,PIXELTYPE,string-select,,,DEFAULT SIGNEDBYTE,,,,,
-GTiff,BIGTIFF,string-select,Force creation of BigTIFF file,,YES NO IF_NEEDED IF_SAFER,,,,,
+GTiff,BIGTIFF,string-select,Force creation of BigTIFF file,IF_SAFER,YES NO IF_NEEDED IF_SAFER,,,,,
 GTiff,ENDIANNESS,string-select,Force endianness of created file. For DEBUG purpose mostly,NATIVE,NATIVE INVERTED LITTLE BIG,,,,,
 GTiff,COPY_SRC_OVERVIEWS,boolean,Force copy of overviews of source dataset (CreateCopy()),NO,,,,,,
 GTiff,SOURCE_ICC_PROFILE,string,ICC profile,,,,,,,
@@ -138,11 +138,11 @@ GTiff,STREAMABLE_OUTPUT,boolean,Enforce a mode compatible with a streamable file
 GTiff,GEOTIFF_KEYS_FLAVOR,string-select,Which flavor of GeoTIFF keys must be used,STANDARD,STANDARD ESRI_PE,,,,,
 GTiff,GEOTIFF_VERSION,string-select,Which version of GeoTIFF must be used,AUTO,AUTO 1.0 1.1,,,,,
 HF2,VERTICAL_PRECISION,float,Vertical precision.,0.01,,,,,,
-HF2,COMPRESS,boolean,Set to true to produce a GZip compressed file.,false,,,,,,
+HF2,COMPRESS,boolean,Set to true to produce a GZip compressed file.,FALSE,,,,,,
 HF2,BLOCKSIZE,int,Tile size.,256,,,,,,
-HFA,BLOCKSIZE,integer,tile width/height (32-2048),64.0,,,,,,
+HFA,BLOCKSIZE,integer,tile width/height (32-2048),64,,,,,,
 HFA,USE_SPILL,boolean,Force use of spill file,,,,,,,
-HFA,COMPRESSED,boolean,compress blocks,,,,,,COMPRESS,
+HFA,COMPRESSED,boolean,compress blocks,YES,,,,,COMPRESS,
 HFA,PIXELTYPE,string,"By setting this to SIGNEDBYTE, a new Byte file can be forced to be written as signed byte",,,,,,,
 HFA,AUX,boolean,Create an .aux file,,,,,,,
 HFA,IGNOREUTM,boolean,Ignore UTM when selecting coordinate system - will use Transverse Mercator. Only used for Create() method,,,,,,,
@@ -177,14 +177,14 @@ JP2OpenJPEG,GeoJP2,boolean,Whether to emit a GeoJP2 box,YES,,,,,,
 JP2OpenJPEG,GMLJP2,boolean,Whether to emit a GMLJP2 v1 box,YES,,,,,,
 JP2OpenJPEG,GMLJP2V2_DEF,string,"Definition file to describe how a GMLJP2 v2 box should be generated. If set to YES, a minimal instance will be created",,,,,,,
 JP2OpenJPEG,QUALITY,string,"Single quality value or comma separated list of increasing quality values for several layers, each in the 0-100 range",25,,,,,,
-JP2OpenJPEG,REVERSIBLE,boolean,True if the compression is reversible,false,,,,,,
-JP2OpenJPEG,RESOLUTIONS,int,Number of resolutions.,,,1.0,,30.0,,
+JP2OpenJPEG,REVERSIBLE,boolean,True if the compression is reversible,FALSE,,,,,,
+JP2OpenJPEG,RESOLUTIONS,int,Number of resolutions.,,,1,,30,,
 JP2OpenJPEG,BLOCKXSIZE,int,Tile Width,1024,,,,,,
 JP2OpenJPEG,BLOCKYSIZE,int,Tile Height,1024,,,,,,
 JP2OpenJPEG,PROGRESSION,string-select,,LRCP,LRCP RLCP RPCL PCRL CPRL,,,,,
-JP2OpenJPEG,SOP,boolean,True to insert SOP markers,false,,,,,,
-JP2OpenJPEG,EPH,boolean,True to insert EPH markers,false,,,,,,
-JP2OpenJPEG,YCBCR420,boolean,if RGB must be resampled to YCbCr 4:2:0,false,,,,,,
+JP2OpenJPEG,SOP,boolean,True to insert SOP markers,FALSE,,,,,,
+JP2OpenJPEG,EPH,boolean,True to insert EPH markers,FALSE,,,,,,
+JP2OpenJPEG,YCBCR420,boolean,if RGB must be resampled to YCbCr 4:2:0,FALSE,,,,,,
 JP2OpenJPEG,YCC,boolean,if RGB must be transformed to YCC color space (lossless MCT transform),YES,,,,,,
 JP2OpenJPEG,NBITS,int,"Bits (precision) for sub-byte files (1-7), sub-uint16 (9-15), sub-uint32 (17-31)",,,,,,,
 JP2OpenJPEG,1BIT_ALPHA,boolean,Whether to encode the alpha channel as a 1-bit channel,NO,,,,,,
@@ -195,14 +195,14 @@ JP2OpenJPEG,JPX,boolean,Whether to advertise JPX features when a GMLJP2 box is w
 JP2OpenJPEG,GEOBOXES_AFTER_JP2C,boolean,Whether to place GeoJP2/GMLJP2 boxes after the code-stream,NO,,,,,,
 JP2OpenJPEG,PRECINCTS,string,"Precincts size as a string of the form {w,h},{w,h},... with power-of-two values",,,,,,,
 JP2OpenJPEG,TILEPARTS,string-select,Whether to generate tile-parts and according to which criterion,DISABLED,DISABLED RESOLUTIONS LAYERS COMPONENTS,,,,,
-JP2OpenJPEG,CODEBLOCK_WIDTH,int,Codeblock width,64,,4.0,,1024.0,,
-JP2OpenJPEG,CODEBLOCK_HEIGHT,int,Codeblock height,64,,4.0,,1024.0,,
-JP2OpenJPEG,CT_COMPONENTS,int,"If there is one color table, number of color table components to write. Autodetected if not specified.",,,3.0,,4.0,,
+JP2OpenJPEG,CODEBLOCK_WIDTH,int,Codeblock width,64,,4,,1024,,
+JP2OpenJPEG,CODEBLOCK_HEIGHT,int,Codeblock height,64,,4,,1024,,
+JP2OpenJPEG,CT_COMPONENTS,int,"If there is one color table, number of color table components to write. Autodetected if not specified.",,,3,,4,,
 JP2OpenJPEG,WRITE_METADATA,boolean,"Whether metadata should be written, in a dedicated JP2 XML box",NO,,,,,,
 JP2OpenJPEG,MAIN_MD_DOMAIN_ONLY,boolean,(Only if WRITE_METADATA=YES) Whether only metadata from the main domain should be written,NO,,,,,,
 JP2OpenJPEG,USE_SRC_CODESTREAM,boolean,"When source dataset is JPEG2000, whether to reuse the codestream of the source dataset unmodified",NO,,,,,,
 JP2OpenJPEG,CODEBLOCK_STYLE,string,"Comma-separated combination of BYPASS, RESET, TERMALL, VSC, PREDICTABLE, SEGSYM or value between 0 and 63",,,,,,,
-JP2OpenJPEG,PLT,boolean,True to insert PLT marker segments,false,,,,,,
+JP2OpenJPEG,PLT,boolean,True to insert PLT marker segments,FALSE,,,,,,
 JPEG,PROGRESSIVE,boolean,whether to generate a progressive JPEG,NO,,,,,,
 JPEG,QUALITY,int,"good=100, bad=0, default=75",,,,,,,
 JPEG,WORLDFILE,boolean,whether to generate a worldfile,NO,,,,,,
@@ -211,8 +211,8 @@ JPEG,ARITHMETIC,boolean,whether to use arithmetic encoding,NO,,,,,,
 JPEG,COMMENT,string,Comment,,,,,,,
 JPEG,SOURCE_ICC_PROFILE,string,ICC profile encoded in Base64,,,,,,,
 JPEG,EXIF_THUMBNAIL,boolean,whether to generate an EXIF thumbnail(overview). By default its max dimension will be 128,NO,,,,,,
-JPEG,THUMBNAIL_WIDTH,int,Forced thumbnail width,,,32.0,,512.0,,
-JPEG,THUMBNAIL_HEIGHT,int,Forced thumbnail height,,,32.0,,512.0,,
+JPEG,THUMBNAIL_WIDTH,int,Forced thumbnail width,,,32,,512,,
+JPEG,THUMBNAIL_HEIGHT,int,Forced thumbnail height,,,32,,512,,
 JPEG,WRITE_EXIF_METADATA,boolean,whether to write EXIF_ metadata in a EXIF segment,YES,,,,,,
 KMLSuperoverlay,NAME,string,Overlay name,,,,,,,
 KMLSuperoverlay,DESCRIPTION,string,Overlay description,,,,,,,
@@ -254,10 +254,10 @@ MBTiles,NAME,string,Tileset name,,,,"raster,vector",,,
 MBTiles,DESCRIPTION,string,A description of the layer,,,,"raster,vector",,,
 MBTiles,TYPE,string-select,Layer type,overlay,overlay baselayer,,"raster,vector",,,
 MBTiles,VERSION,string,"The version of the tileset, as a plain number",1.1,,,raster,,,
-MBTiles,BLOCKSIZE,int,Block size in pixels,256,,64.0,raster,8192.0,,
-MBTiles,TILE_FORMAT,string-select,Format to use to create tiles,PNG,PNG PNG8 JPEG,,raster,,,
-MBTiles,QUALITY,int,Quality for JPEG tiles,75,,1.0,raster,100.0,,
-MBTiles,ZLEVEL,int,DEFLATE compression level for PNG tiles,6,,1.0,raster,9.0,,
+MBTiles,BLOCKSIZE,int,Block size in pixels,256,,64,raster,8192,,
+MBTiles,TILE_FORMAT,string-select,Format to use to create tiles,JPEG,PNG PNG8 JPEG,,raster,,,
+MBTiles,QUALITY,int,Quality for JPEG tiles,75,,1,raster,100,,
+MBTiles,ZLEVEL,int,DEFLATE compression level for PNG tiles,6,,1,raster,9,,
 MBTiles,DITHER,boolean,Whether to apply Floyd-Steinberg dithering (for TILE_FORMAT=PNG8),NO,,,raster,,,
 MBTiles,ZOOM_LEVEL_STRATEGY,string-select,Strategy to determine zoom level.,AUTO,AUTO LOWER UPPER,,raster,,,
 MBTiles,RESAMPLING,string-select,Resampling algorithm.,BILINEAR,NEAREST BILINEAR CUBIC CUBICSPLINE LANCZOS MODE AVERAGE,,raster,,,
@@ -265,8 +265,8 @@ MBTiles,WRITE_BOUNDS,boolean,Whether to write the bounds metadata,YES,,,raster,,
 MBTiles,WRITE_MINMAXZOOM,boolean,Whether to write the minzoom and maxzoom metadata,YES,,,raster,,,
 MBTiles,BOUNDS,string,Override default value for bounds metadata item,,,,"raster,vector",,,
 MBTiles,CENTER,string,Override default value for center metadata item,,,,"raster,vector",,,
-MBTiles,MINZOOM,int,Minimum zoom level,0,,0.0,vector,22.0,,
-MBTiles,MAXZOOM,int,Maximum zoom level,5,,0.0,vector,22.0,,
+MBTiles,MINZOOM,int,Minimum zoom level,0,,0,vector,22,,
+MBTiles,MAXZOOM,int,Maximum zoom level,5,,0,vector,22,,
 MBTiles,CONF,string,"Layer configuration as a JSon serialized string, or a filename pointing to a JSon file",,,,vector,,,
 MBTiles,SIMPLIFICATION,float,Simplification factor,,,,vector,,,
 MBTiles,SIMPLIFICATION_MAX_ZOOM,float,Simplification factor at max zoom,,,,vector,,,
@@ -274,12 +274,12 @@ MBTiles,EXTENT,unsigned int,Number of units in a tile,4096,,,vector,,,
 MBTiles,BUFFER,unsigned int,Number of units for geometry buffering,80,,,vector,,,
 MBTiles,COMPRESS,boolean,Whether to deflate-compress tiles,YES,,,vector,,,
 MBTiles,TEMPORARY_DB,string,Filename with path for the temporary database,,,,vector,,,
-MBTiles,MAX_SIZE,unsigned int,Maximum size of a tile in bytes,500000,,100.0,vector,,,
-MBTiles,MAX_FEATURES,unsigned int,Maximum number of features per tile,200000,,1.0,vector,,,
+MBTiles,MAX_SIZE,unsigned int,Maximum size of a tile in bytes,500000,,100,vector,,,
+MBTiles,MAX_FEATURES,unsigned int,Maximum number of features per tile,200000,,1,vector,,,
 MEM,INTERLEAVE,string-select,,BAND,BAND PIXEL,,,,,
-netCDF,FORMAT,string-select,,NC,NC NC2 NC4 NC4C,,,,,
-netCDF,COMPRESS,string-select,,NONE,NONE DEFLATE,,raster,,,
-netCDF,ZLEVEL,int,DEFLATE compression level 1-9,1,,,raster,,,
+netCDF,FORMAT,string-select,,NC4C,NC NC2 NC4 NC4C,,,,,
+netCDF,COMPRESS,string-select,,DEFLATE,NONE DEFLATE,,raster,,,
+netCDF,ZLEVEL,int,DEFLATE compression level 1-9,6,,,raster,,,
 netCDF,WRITE_BOTTOMUP,boolean,,YES,,,raster,,,
 netCDF,WRITE_GDAL_TAGS,boolean,,YES,,,,,,
 netCDF,WRITE_LONLAT,string-select,,,YES NO IF_NEEDED,,raster,,,
@@ -301,7 +301,7 @@ NGW,CACHE_MAX_SIZE,integer,"The cache maximum size in bytes. If cache reached ma
 NGW,JSON_DEPTH,integer,"The depth of json response that can be parsed. If depth is greater than this value, parse error occurs",32,,,"raster,vector",,,
 NGW,RASTER_QML_PATH,string,Raster QMS style path,,,,raster,,,
 NGW,EXTENSIONS,string,Comma separated extensions list. Available are description and attachment,,,,vector,,,
-NITF,IC,string-select,Compression mode. NC=no compression. C3/M3=JPEG compression. C8=JP2 compression through the JPEG2000 write capable drivers,NC,NC C3 M3 C8,,,,,
+NITF,IC,string-select,Compression mode. NC=no compression. C3/M3=JPEG compression. C8=JP2 compression through the JPEG2000 write capable drivers,C8,NC C3 M3 C8,,,,,
 NITF,QUALITY,int,JPEG quality 10-100,75,,,,,,
 NITF,PROGRESSIVE,boolean,JPEG progressive mode,,,,,,,
 NITF,RESTART_INTERVAL,int,"Restart interval (in MCUs). -1 for auto, 0 for none, > 0 for user specified",-1,,,,,,
@@ -322,87 +322,87 @@ NITF,BLOCKYSIZE,int,Set the block height,,,,,,,
 NITF,BLOCKSIZE,int,Set the block with and height. Overridden by BLOCKXSIZE and BLOCKYSIZE,,,,,,,
 NITF,TEXT,string,TEXT options as text-option-name=text-option-content,,,,,,,
 NITF,CGM,string,CGM options in cgm-option-name=cgm-option-content,,,,,,,
-NITF,CLEVEL,string,Complexity level,,,,,,,2.0
-NITF,OSTAID,string,Originating Station ID,,,,,,,10.0
-NITF,FDT,string,File Date and Time,,,,,,,14.0
-NITF,FTITLE,string,File Title,,,,,,,80.0
-NITF,FSCLAS,string,File Security Classification,,,,,,,1.0
-NITF,FSCLSY,string,File Classification Security System,,,,,,,2.0
-NITF,FSCODE,string,File Codewords,,,,,,,11.0
-NITF,FSCTLH,string,File Control and Handling,,,,,,,2.0
-NITF,FSREL,string,File Releasing Instructions,,,,,,,20.0
-NITF,FSDCTP,string,File Declassification Type,,,,,,,2.0
-NITF,FSDCDT,string,File Declassification Date,,,,,,,8.0
-NITF,FSDCXM,string,File Declassification Exemption,,,,,,,4.0
-NITF,FSDG,string,File Downgrade,,,,,,,1.0
-NITF,FSDGDT,string,File Downgrade Date,,,,,,,8.0
-NITF,FSCLTX,string,File Classification Text,,,,,,,43.0
-NITF,FSCATP,string,File Classification Authority Type,,,,,,,1.0
-NITF,FSCAUT,string,File Classification Authority,,,,,,,40.0
-NITF,FSCRSN,string,File Classification Reason,,,,,,,1.0
-NITF,FSSRDT,string,File Security Source Date,,,,,,,8.0
-NITF,FSCTLN,string,File Security Control Number,,,,,,,15.0
-NITF,FSCOP,string,File Copy Number,,,,,,,5.0
-NITF,FSCPYS,string,File Number of Copies,,,,,,,5.0
-NITF,ONAME,string,Originator Name,,,,,,,24.0
-NITF,OPHONE,string,Originator Phone Number,,,,,,,18.0
-NITF,IID1,string,Image Identifier 1,,,,,,,10.0
-NITF,IDATIM,string,Image Date and Time,,,,,,,14.0
-NITF,TGTID,string,Target Identifier,,,,,,,17.0
-NITF,IID2,string,Image Identifier 2,,,,,,,80.0
-NITF,ISCLAS,string,Image Security Classification,,,,,,,1.0
-NITF,ISCLSY,string,Image Classification Security System,,,,,,,2.0
-NITF,ISCODE,string,Image Codewords,,,,,,,11.0
-NITF,ISCTLH,string,Image Control and Handling,,,,,,,2.0
-NITF,ISREL,string,Image Releasing Instructions,,,,,,,20.0
-NITF,ISDCTP,string,Image Declassification Type,,,,,,,2.0
-NITF,ISDCDT,string,Image Declassification Date,,,,,,,8.0
-NITF,ISDCXM,string,Image Declassification Exemption,,,,,,,4.0
-NITF,ISDG,string,Image Downgrade,,,,,,,1.0
-NITF,ISDGDT,string,Image Downgrade Date,,,,,,,8.0
-NITF,ISCLTX,string,Image Classification Text,,,,,,,43.0
-NITF,ISCATP,string,Image Classification Authority Type,,,,,,,1.0
-NITF,ISCAUT,string,Image Classification Authority,,,,,,,40.0
-NITF,ISCRSN,string,Image Classification Reason,,,,,,,1.0
-NITF,ISSRDT,string,Image Security Source Date,,,,,,,8.0
-NITF,ISCTLN,string,Image Security Control Number,,,,,,,15.0
-NITF,ISORCE,string,Image Source,,,,,,,42.0
-NITF,ICAT,string,Image Category,,,,,,,8.0
-NITF,ABPP,string,Actual Bits-Per-Pixel Per Band,,,,,,,2.0
-NITF,PJUST,string,Pixel Justification,,,,,,,1.0
-NITF,ICOM,string,Image Comments (up to 9x80 characters),,,,,,,720.0
-NITF,IDLVL,string,Image Display Level,,,,,,,3.0
-NITF,IALVL,string,Image Attachment Level,,,,,,,3.0
-NITF,ILOCROW,string,Image Location Row,,,,,,,5.0
-NITF,ILOCCOL,string,Image Location Column,,,,,,,5.0
+NITF,CLEVEL,string,Complexity level,,,,,,,2
+NITF,OSTAID,string,Originating Station ID,,,,,,,10
+NITF,FDT,string,File Date and Time,,,,,,,14
+NITF,FTITLE,string,File Title,,,,,,,80
+NITF,FSCLAS,string,File Security Classification,,,,,,,1
+NITF,FSCLSY,string,File Classification Security System,,,,,,,2
+NITF,FSCODE,string,File Codewords,,,,,,,11
+NITF,FSCTLH,string,File Control and Handling,,,,,,,2
+NITF,FSREL,string,File Releasing Instructions,,,,,,,20
+NITF,FSDCTP,string,File Declassification Type,,,,,,,2
+NITF,FSDCDT,string,File Declassification Date,,,,,,,8
+NITF,FSDCXM,string,File Declassification Exemption,,,,,,,4
+NITF,FSDG,string,File Downgrade,,,,,,,1
+NITF,FSDGDT,string,File Downgrade Date,,,,,,,8
+NITF,FSCLTX,string,File Classification Text,,,,,,,43
+NITF,FSCATP,string,File Classification Authority Type,,,,,,,1
+NITF,FSCAUT,string,File Classification Authority,,,,,,,40
+NITF,FSCRSN,string,File Classification Reason,,,,,,,1
+NITF,FSSRDT,string,File Security Source Date,,,,,,,8
+NITF,FSCTLN,string,File Security Control Number,,,,,,,15
+NITF,FSCOP,string,File Copy Number,,,,,,,5
+NITF,FSCPYS,string,File Number of Copies,,,,,,,5
+NITF,ONAME,string,Originator Name,,,,,,,24
+NITF,OPHONE,string,Originator Phone Number,,,,,,,18
+NITF,IID1,string,Image Identifier 1,,,,,,,10
+NITF,IDATIM,string,Image Date and Time,,,,,,,14
+NITF,TGTID,string,Target Identifier,,,,,,,17
+NITF,IID2,string,Image Identifier 2,,,,,,,80
+NITF,ISCLAS,string,Image Security Classification,,,,,,,1
+NITF,ISCLSY,string,Image Classification Security System,,,,,,,2
+NITF,ISCODE,string,Image Codewords,,,,,,,11
+NITF,ISCTLH,string,Image Control and Handling,,,,,,,2
+NITF,ISREL,string,Image Releasing Instructions,,,,,,,20
+NITF,ISDCTP,string,Image Declassification Type,,,,,,,2
+NITF,ISDCDT,string,Image Declassification Date,,,,,,,8
+NITF,ISDCXM,string,Image Declassification Exemption,,,,,,,4
+NITF,ISDG,string,Image Downgrade,,,,,,,1
+NITF,ISDGDT,string,Image Downgrade Date,,,,,,,8
+NITF,ISCLTX,string,Image Classification Text,,,,,,,43
+NITF,ISCATP,string,Image Classification Authority Type,,,,,,,1
+NITF,ISCAUT,string,Image Classification Authority,,,,,,,40
+NITF,ISCRSN,string,Image Classification Reason,,,,,,,1
+NITF,ISSRDT,string,Image Security Source Date,,,,,,,8
+NITF,ISCTLN,string,Image Security Control Number,,,,,,,15
+NITF,ISORCE,string,Image Source,,,,,,,42
+NITF,ICAT,string,Image Category,,,,,,,8
+NITF,ABPP,string,Actual Bits-Per-Pixel Per Band,,,,,,,2
+NITF,PJUST,string,Pixel Justification,,,,,,,1
+NITF,ICOM,string,Image Comments (up to 9x80 characters),,,,,,,720
+NITF,IDLVL,string,Image Display Level,,,,,,,3
+NITF,IALVL,string,Image Attachment Level,,,,,,,3
+NITF,ILOCROW,string,Image Location Row,,,,,,,5
+NITF,ILOCCOL,string,Image Location Column,,,,,,,5
 NITF,TRE,string,"Under the format TRE=tre-name,tre-contents",,,,,,,
 NITF,FILE_TRE,string,"Under the format FILE_TRE=tre-name,tre-contents",,,,,,,
 NITF,BLOCKA_BLOCK_COUNT,int,,,,,,,,
 NITF,DES,string,Under the format DES=des-name=des-contents,,,,,,,
 NITF,NUMDES,int,Number of DES segments. Only to be used on first image segment,0,,,,,,
-NITF,BLOCKA_BLOCK_INSTANCE_*,string,,,,,,,,2.0
-NITF,BLOCKA_N_GRAY_*,string,,,,,,,,5.0
-NITF,BLOCKA_L_LINES_*,string,,,,,,,,5.0
-NITF,BLOCKA_LAYOVER_ANGLE_*,string,,,,,,,,3.0
-NITF,BLOCKA_SHADOW_ANGLE_*,string,,,,,,,,3.0
-NITF,BLOCKA_BLANKS_*,string,,,,,,,,16.0
-NITF,BLOCKA_FRLC_LOC_*,string,,,,,,,,21.0
-NITF,BLOCKA_LRLC_LOC_*,string,,,,,,,,21.0
-NITF,BLOCKA_LRFC_LOC_*,string,,,,,,,,21.0
-NITF,BLOCKA_FRFC_LOC_*,string,,,,,,,,21.0
+NITF,BLOCKA_BLOCK_INSTANCE_*,string,,,,,,,,2
+NITF,BLOCKA_N_GRAY_*,string,,,,,,,,5
+NITF,BLOCKA_L_LINES_*,string,,,,,,,,5
+NITF,BLOCKA_LAYOVER_ANGLE_*,string,,,,,,,,3
+NITF,BLOCKA_SHADOW_ANGLE_*,string,,,,,,,,3
+NITF,BLOCKA_BLANKS_*,string,,,,,,,,16
+NITF,BLOCKA_FRLC_LOC_*,string,,,,,,,,21
+NITF,BLOCKA_LRLC_LOC_*,string,,,,,,,,21
+NITF,BLOCKA_LRFC_LOC_*,string,,,,,,,,21
+NITF,BLOCKA_FRFC_LOC_*,string,,,,,,,,21
 NITF,SDE_TRE,boolean,Write GEOLOB and GEOPSB TREs (only geographic SRS for now),NO,,,,,,
 NITF,RPC00B,boolean,"Write RPC00B TRE (either from source TRE, or from RPC metadata)",YES,,,,,,
 NITF,RPCTXT,boolean,Write out _RPC.TXT file,NO,,,,,,
 NITF,USE_SRC_NITF_METADATA,boolean,Whether to use NITF source metadata in NITF-to-NITF conversions,YES,,,,,,
-NWT_GRD,ZMIN,float,Minimum cell value of raster for defining RGB scaling,-2e+37,,,,,,
-NWT_GRD,ZMAX,float,Maximum cell value of raster for defining RGB scaling,2e+38,,,,,,
-NWT_GRD,BRIGHTNESS,int,Brightness to be recorded in TAB file. Only affects reading with MapInfo,50.0,,,,,,
-NWT_GRD,CONTRAST,int,Contrast to be recorded in TAB file. Only affects reading with MapInfo,50.0,,,,,,
-NWT_GRD,TRANSCOLOR,int,Transparent color to be recorded in TAB file. Only affects reading with MapInfo,0.0,,,,,,
-NWT_GRD,TRANSLUCENCY,int,Level of translucency to be recorded in TAB file. Only affects reading with MapInfo,0.0,,,,,,
+NWT_GRD,ZMIN,float,Minimum cell value of raster for defining RGB scaling,-2.00E+37,,,,,,
+NWT_GRD,ZMAX,float,Maximum cell value of raster for defining RGB scaling,2.00E+38,,,,,,
+NWT_GRD,BRIGHTNESS,int,Brightness to be recorded in TAB file. Only affects reading with MapInfo,50,,,,,,
+NWT_GRD,CONTRAST,int,Contrast to be recorded in TAB file. Only affects reading with MapInfo,50,,,,,,
+NWT_GRD,TRANSCOLOR,int,Transparent color to be recorded in TAB file. Only affects reading with MapInfo,0,,,,,,
+NWT_GRD,TRANSLUCENCY,int,Level of translucency to be recorded in TAB file. Only affects reading with MapInfo,0,,,,,,
 PAux,INTERLEAVE,string-select,,BAND,BAND LINE PIXEL,,,,,
 PCIDSK,INTERLEAVING,string-select,raster data organization,BAND,PIXEL BAND FILE TILED,,,,,
-PCIDSK,COMPRESSION,string-select,compression - (INTERLEAVING=TILED only),NONE,NONE RLE JPEG,,,,,
+PCIDSK,COMPRESSION,string-select,compression - (INTERLEAVING=TILED only),RLE,NONE RLE JPEG,,,,,
 PCIDSK,TILESIZE,int,Tile Size (INTERLEAVING=TILED only),127,,,,,,
 PCIDSK,TILEVERSION,int,Tile Version (INTERLEAVING=TILED only),2,,,,,,
 PDF,COMPRESS,string-select,Compression method for raster data,DEFLATE,NONE DEFLATE JPEG JPEG2000,,,,,
@@ -480,13 +480,13 @@ PNG,WRITE_METADATA_AS_TEXT,boolean,Whether to write source dataset metadata in T
 PNG,NBITS,int,"Force output bit depth: 1, 2 or 4",,,,,,,
 PNM,MAXVAL,unsigned int,Maximum color value,,,,,,,
 R,ASCII,boolean,"For ASCII output, default NO",,,,,,,
-R,COMPRESS,boolean,"Produced Compressed output, default YES",,,,,,,
+R,COMPRESS,boolean,"Produced Compressed output, default YES",YES,,,,,,
 Rasterlite,WIPE,boolean,Erase all preexisting data in the specified table,NO,,,,,,
 Rasterlite,TILED,boolean,Use tiling,YES,,,,,,
 Rasterlite,BLOCKXSIZE,int,Tile Width,256,,,,,,
 Rasterlite,BLOCKYSIZE,int,Tile Height,256,,,,,,
 Rasterlite,DRIVER,string,GDAL driver to use for storing tiles,GTiff,,,,,,
-Rasterlite,COMPRESS,string,(GTiff driver) Compression method,NONE,,,,,,
+Rasterlite,COMPRESS,string,(GTiff driver) Compression method,LZW,,,,,,
 Rasterlite,QUALITY,int,"(JPEG-compressed GTiff, JPEG and WEBP drivers) JPEG/WEBP Quality 1-100",75,,,,,,
 Rasterlite,PHOTOMETRIC,string-select,(GTiff driver) Photometric interpretation,,MINISBLACK MINISWHITE PALETTE RGB CMYK YCBCR CIELAB ICCLAB ITULAB,,,,,
 SQLite,SPATIALITE,boolean,Whether to create a Spatialite database,NO,,,,,,
@@ -496,9 +496,9 @@ RMF,MTW,boolean,Create MTW DEM matrix,,,,,,,
 RMF,BLOCKXSIZE,int,Tile Width,,,,,,,
 RMF,BLOCKYSIZE,int,Tile Height,,,,,,,
 RMF,RMFHUGE,string-select,Creation of huge RMF file (Supported by GIS Panorama since v11),,NO YES IF_SAFER,,,,,
-RMF,COMPRESS,string-select,,NONE,NONE LZW JPEG RMF_DEM,,,,,
+RMF,COMPRESS,string-select,,LZW,NONE LZW JPEG RMF_DEM,,,,,
 RMF,JPEG_QUALITY,int,JPEG quality 1-100,75,,,,,,
-RMF,NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS,1,,,,,,
+RMF,NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS,ALL_CPUS,,,,,,
 RRASTER,PIXELTYPE,string,"By setting this to SIGNEDBYTE, a new Byte file can be forced to be written as signed byte",,,,,,,
 RRASTER,INTERLEAVE,string-select,,BIL,BIP BIL BSQ,,,,,
 Terragen,MINUSERPIXELVALUE,float,Lowest logical elevation,,,,,,,
@@ -522,7 +522,7 @@ VICAR,TARGET_NAME,string,Value of MAP.TARGET_NAME,,,,,,,
 VICAR,USE_SRC_LABEL,boolean,Whether to use source label in VICAR to VICAR conversions,YES,,,,,,
 VICAR,USE_SRC_MAP,boolean,Whether to use MAP property from source label in VICAR to VICAR conversions,NO,,,,,,
 VICAR,LABEL,string,"Label to use, either as a JSON string or a filename containing one",,,,,,,
-VICAR,COMPRESS,string-select,Compression method,NONE,NONE BASIC BASIC2,,,,,
+VICAR,COMPRESS,string-select,Compression method,BASIC,NONE BASIC BASIC2,,,,,
 WEBP,QUALITY,float,"good=100, bad=0",75,,,,,,
 WEBP,LOSSLESS,boolean,Whether lossless compression should be used,FALSE,,,,,,
 WEBP,PRESET,string-select,kind of image,DEFAULT,DEFAULT PICTURE PHOTO DRAWING ICON TEXT,,,,,
@@ -541,26 +541,26 @@ WEBP,PARTITIONS,int,log2(number of token partitions) in [0..3],0,,,,,,
 WEBP,PARTITION_LIMIT,int,"quality degradation allowed to fit the 512k limit on prediction modes coding (0=no degradation, 100=full)",0,,,,,,
 WEBP,EXACT,int,"preserve the exact RGB values under transparent area. off=0, on=1",0,,,,,,
 XYZ,COLUMN_SEPARATOR,string,Separator between fields., ,,,,,,
-XYZ,ADD_HEADER_LINE,boolean,Add an header line with column names.,false,,,,,,
+XYZ,ADD_HEADER_LINE,boolean,Add an header line with column names.,FALSE,,,,,,
 XYZ,SIGNIFICANT_DIGITS,int,Number of significant digits when writing floating-point numbers (%g format; default with 18).,,,,,,,
 XYZ,DECIMAL_PRECISION,int,Number of decimal places when writing floating-point numbers (%f format).,,,,,,,
-Zarr,COMPRESS,string-select,Compression method,NONE,NONE BLOSC ZLIB GZIP LZMA ZSTD LZ4,,,,,
+Zarr,COMPRESS,string-select,Compression method,GZIP,NONE BLOSC ZLIB GZIP LZMA ZSTD LZ4,,,,,
 Zarr,FILTER,string-select,Filter method (only for ZARR_V2),NONE,NONE DELTA,,,,,
 Zarr,BLOCKSIZE,string,Comma separated list of chunk size along each dimension,,,,,,,
 Zarr,CHUNK_MEMORY_LAYOUT,string-select,Whether to use C (row-major) order or F (column-major) order in chunks,C,C F,,,,,
 Zarr,STRING_FORMAT,string-select,,STRING,STRING UNICODE,,,,,
 Zarr,DIM_SEPARATOR,string,Dimension separator in chunk filenames. Default to decimal point for ZarrV2 and slash for ZarrV3,,,,,,,
 Zarr,BLOSC_CNAME,string-select,Compressor name. Only used when COMPRESS=BLOSC,lz4,blosclz lz4 lz4hc snappy zlib zstd,,,,,
-Zarr,BLOSC_CLEVEL,int,Compression level. Only used when COMPRESS=BLOSC,5,,1.0,,9.0,,
+Zarr,BLOSC_CLEVEL,int,Compression level. Only used when COMPRESS=BLOSC,5,,1,,9,,
 Zarr,BLOSC_SHUFFLE,string-select,Type of shuffle algorithm. Only used when COMPRESS=BLOSC,BYTE,BIT,,,,,
 Zarr,BLOSC_BLOCKSIZE,int,Block size. Only used when COMPRESS=BLOSC,0,,,,,,
-Zarr,BLOSC_NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS. Only used when COMPRESS=BLOSC,1,,,,,,
-Zarr,ZLIB_LEVEL,int,Compression level. Only used when COMPRESS=ZLIB,6,,1.0,,9.0,,
-Zarr,GZIP_LEVEL,int,Compression level. Only used when COMPRESS=GZIP,6,,1.0,,9.0,,
-Zarr,LZMA_PRESET,int,Compression level. Only used when COMPRESS=LZMA,6,,0.0,,9.0,,
+Zarr,BLOSC_NUM_THREADS,string,Number of worker threads for compression. Can be set to ALL_CPUS. Only used when COMPRESS=BLOSC,ALL_CPUS,,,,,,
+Zarr,ZLIB_LEVEL,int,Compression level. Only used when COMPRESS=ZLIB,6,,1,,9,,
+Zarr,GZIP_LEVEL,int,Compression level. Only used when COMPRESS=GZIP,6,,1,,9,,
+Zarr,LZMA_PRESET,int,Compression level. Only used when COMPRESS=LZMA,6,,0,,9,,
 Zarr,LZMA_DELTA,int,Delta distance in byte. Only used when COMPRESS=LZMA,1,,,,,,
-Zarr,ZSTD_LEVEL,int,Compression level. Only used when COMPRESS=ZSTD,13,,1.0,,22.0,,
-Zarr,LZ4_ACCELERATION,int,"Acceleration factor. The higher, the less compressed. Only used when COMPRESS=LZ4",1,,1.0,,,,
+Zarr,ZSTD_LEVEL,int,Compression level. Only used when COMPRESS=ZSTD,13,,1,,22,,
+Zarr,LZ4_ACCELERATION,int,"Acceleration factor. The higher, the less compressed. Only used when COMPRESS=LZ4",1,,1,,,,
 Zarr,DELTA_DTYPE,string,Data type following NumPy array protocol type string (typestr) format. Only used when FILTER=DELTA,,,,,,,
 Zarr,ARRAY_NAME,string,"Array name. If not specified, deduced from the filename",,,,,,,
 Zarr,APPEND_SUBDATASET,boolean,Whether to append the new dataset to an existing Zarr hierarchy,NO,,,,,,
