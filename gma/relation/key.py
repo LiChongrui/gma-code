@@ -17,7 +17,7 @@ class RasterFormatInfo:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
             
         NeedColumns = ['DCAP_CREATECOPY', 'DCAP_OPEN', 'DCAP_RASTER', 'DCAP_VIRTUALIO',
-                       'DMD_CREATIONDATATYPES', 'DMD_EXTENSION', 'DMD_EXTENSIONS',
+                       'DMD_CREATIONDATATYPES', 'DMD_EXTENSION', 
                        'DMD_LONGNAME', 'DCAP_CREATE', 'DMD_SUBDATASETS','DCAP_UPDATE',
                        'DCAP_MULTIDIM_RASTER', 'DCAP_VECTOR', 'DCAP_FEATURE_STYLES',
                        'DCAP_MULTIPLE_VECTOR_LAYERS', 'DCAP_COORDINATE_EPOCH',
@@ -67,10 +67,6 @@ class RasterFormatInfo:
     def GetCompressibleFormats(self):
         '''获取可压缩的的栅格驱动'''
         return set(self._RAConfig.loc[self._RAConfig['DCAP_COMPRESS'].isnull() == False].index)
-    
-    def GetFormatInfo(self, Format):
-        '''获取某一栅格驱动支持的信息'''
-        return GetRasterFormat(Format)
 
 class GetRasterFormat:
     
@@ -142,6 +138,38 @@ class GetRasterFormat:
         else:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
         return  DataType    
+    
+def GetCreationOption(Format):
+    '''获取某一栅格驱动支持的创建信息'''
+    PARLFile = os.path.join(ScriptPath, 'config\\racreationoption.luo')
+    try:
+        RACOption = pd.read_csv(PARLFile, encoding = 'utf-8')
+    except:
+        raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+        
+    NeedColumns = ['name', 'type', 'description', 'default', 'Value', 'min', 'scope',
+                   'max', 'alias', 'maxsize', 'FORMAT']
+    
+    if set(NeedColumns) != set(RACOption.columns):
+        raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+    RACOption = RACOption.set_index('FORMAT') 
+        
+    DEL = []
+    try:
+        CData = RACOption.loc[Format]
+        for c in CData.columns:
+            if CData[c].isna().all() == True:
+                DEL.append(c) 
+        CData = CData.drop(columns = DEL).reset_index(drop=True).fillna('None')
+    except:
+        CData = ''
+    
+    return CData
+    
+    
+    
+    
+    
     
 RasterFormat1 = {'AAIGrid', 'BT', 'CALS', 'COG', 'DTED', 'EHdr', 'ENVI', 'ERS',
                 'EXR', 'FIT', 'GIF', 'GPKG', 'GRIB', 'GS7BG', 'GSAG', 'GSBG',
