@@ -78,7 +78,7 @@ def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'E
             OutFilePath = OutFilePath.replace(EXT, "_1" + EXT)
 
         OutData = ogr.GetDriverByName(OutFormat).CreateDataSource(OutFilePath)
-        LCOptions = key.GenVCOptions(OutFormat)
+        LCOptions = key.GenVLCOptions(OutFormat)
         OutLayer = OutData.CreateLayer(OutLayerName, srs = Spat, geom_type = VectorType,
                                        options = LCOptions)
 
@@ -215,7 +215,7 @@ def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
 
     '''
     Open(InFile)
-    LCOptions = key.GenVCOptions(OutFormat)
+    LCOptions = key.GenVLCOptions(OutFormat)
 
     Options = gdal.VectorTranslateOptions(format = OutFormat,
                                           dstSRS = Projection,
@@ -245,7 +245,7 @@ class VectorGEOProcessing:
         self.MethodLayer = self.MethodDataSet.GetLayer()
 
         self.oDS = ogr.GetDriverByName(self.OutFormat).CreateDataSource(self.OutFile)
-        LCOptions = key.GenVCOptions(self.OutFormat)
+        LCOptions = key.GenVLCOptions(self.OutFormat)
 
         self.oLayer = self.oDS.CreateLayer(InLayerName, srs = Proj,
                                            geom_type = GeoType, options = LCOptions)
@@ -314,7 +314,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
             "MVT", "NGW", "MapML", "TIGER"。
     '''
     Open(InFile)
-    LCOptions = key.GenVCLayerOptions(OutFormat)
+    LCOptions = key.GenVLCOptions(OutFormat)
 
     Options = gdal.VectorTranslateOptions(format = OutFormat,
                                           layerCreationOptions = LCOptions)

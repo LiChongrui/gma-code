@@ -408,7 +408,7 @@ def GetVELayerCreationOption(Format):
     return CData
 
 
-def GenVCLayerOptions(Format):
+def GenVLCOptions(Format):
     '''根据栅格格式生成创建选项。--> list''' 
     CreationOptionInfo = GetVELayerCreationOption(Format)
     if len(CreationOptionInfo) == 0:
@@ -424,57 +424,11 @@ def GetVectorEXTFromDriver(Driver):
     '''根据矢量驱动名称输出扩展名。--> str'''
     return GetVectorFormat(Driver).Extension
 
+
 VectorFormat = VectorFormatInfo().GetCreatableFormats()
 
 
-def GetSHPOptions(ENCODING = 'UTF-8',
-                  RESIZE = True,
-                  LIMIT_2GB = False,
-                  SPATIAL_INDEX = False
-                  ):
-    '''
-    简介
-    ----------
-    获取创建 ESRI Shapefile 矢量文件的 【选项】列表!
-
-    参数
-    ----------
-    ENCODING = 'UTF-8' 或 其他格式。创建矢量文件的字段编码。默认为'utf-8'。
-
-        其他格式 可参考 'https://baike.baidu.com/item/%E5%AD%97%E7%AC%A6%E7%BC%96%E7%A0%81/8446880?fr=aladdin'。
-
-    RESIZE = bool。是否调整字段大小为最佳。默认自动调整（True）。
-
-    LIMIT_2GB = bool。是否强制解除 '.SHP'、'.DBF' 文件2GB大小的限制。默认不解除（False）。
-
-    SPATIAL_INDEX = bool。是否生成空间索引文件（.qix）。默认不生成（False）。
-
-    返回
-    ----------
-    创建矢量文件选项，类型为列表（list）。
-
-    '''
-    LCOptions = []
-
-    LCOptions.append('ENCODING=%s' % ENCODING)
-
-    if RESIZE is True:
-        LCOptions.append('RESIZE=YES')
-
-    if LIMIT_2GB is True:
-        LCOptions.append('2GB_LIMIT=YES')
-
-    if SPATIAL_INDEX is True:
-        LCOptions.append('SPATIAL_INDEX=YES')
-
-    return LCOptions
-
-def GenVCOptions(Format):
-    '''根据矢量格式生成创建选项。'''
-    if Format == 'ESRI Shapefile':
-        return GetSHPOptions()
-    else:
-        return []
+########### 其他
 
 def SetMemoryUse(Size = None, Percentage = 0.9):
     '''
@@ -510,6 +464,4 @@ def SetMemoryUse(Size = None, Percentage = 0.9):
         MP = psutil.virtual_memory().free * 0.9
 
     return MP
-
-
 
