@@ -151,7 +151,7 @@ class GetRasterFormat:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
         return  DataType    
     
-def GetCreationOption(Format):
+def GetRACreationOption(Format):
     '''获取某一栅格驱动支持的创建信息。--> DataFrame'''
     PARLFile = os.path.join(ScriptPath, 'config\\racreationoption.luo')
     try:
@@ -184,11 +184,7 @@ def GetCreationOption(Format):
 
 RasterFormat = RasterFormatInfo().GetCreatableFormats()
 
-VectorFormat = {'ESRI Shapefile', 'PCIDSK', 'PDS4', 'PDF', 'MBTiles',
-                'MapInfo File', 'Memory', 'CSV', 'GML', 'LIBKML', 'KML',
-                'GeoJSON', 'OGR_GMT', 'GPKG', 'SQLite', 'WAsP',
-                'FlatGeobuf', 'Geoconcept', 'GeoRSS', 'ODS', 'XLSX',
-                'JML', 'VDV', 'MVT', 'MapML'}
+
 
 FillingMethod = {'time', 'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 
                  'quadratic', 'cubic', 'spline', 'barycentric', 'polynomial', 
@@ -247,11 +243,9 @@ FeatureType = {'Unknown': 0,
                'LinearRing': 101
                }
 
-
-
 def GenRCOptions(Format):
     '''根据栅格格式生成创建选项。--> list''' 
-    CreationOptionInfo = GetCreationOption(Format)
+    CreationOptionInfo = GetRACreationOption(Format)
     if len(CreationOptionInfo) == 0:
         CreationOption =  []
     else:
@@ -382,9 +376,55 @@ class GetVectorFormat:
             raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
         return  DataType    
 
+def GetVELayerCreationOption(Format):
+    '''获取某一栅格驱动支持的创建信息。--> DataFrame'''
+    PARLFile = os.path.join(ScriptPath, 'config\\velayercreationoption.luo')
+    try:
+        RACOption = pd.read_csv(PARLFile, encoding = 'utf-8')
+    except:
+        raise RuntimeError('矢量配置文件异常，请重新安装 gma !') from None
+        
+    NeedColumns = ['FORMAT', 'name', 'type', 'description', 'default', 'alias', 'Value',
+                   'deprecated_alias', 'min', 'max']
+    
+    if set(NeedColumns) != set(RACOption.columns):
+        raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+    RACOption = RACOption.set_index('FORMAT') 
+        
+    DEL = []
+    try:
+        CData = RACOption.loc[Format]
+        
+        for c in CData.columns:
+            if c in ['name','default']:
+                continue
+            if CData[c].isna().all() == True:
+                DEL.append(c) 
+        CData = CData.drop(columns = DEL).reset_index(drop=True) 
+        CData[CData.columns] = CData[CData.columns].astype('object')
+    except:
+        CData = pd.DataFrame(columns = ['name', 'default'])
+    
+    return CData
+
+
+def GenVCLayerOptions(Format):
+    '''根据栅格格式生成创建选项。--> list''' 
+    CreationOptionInfo = GetVELayerCreationOption(Format)
+    if len(CreationOptionInfo) == 0:
+        CreationOption =  []
+    else:
+        NAIndex = CreationOptionInfo.index[CreationOptionInfo['default'].isna()]
+        CreationOptionInfo = CreationOptionInfo.drop(index = NAIndex)
+        CreationOption = list(CreationOptionInfo['name'] + '=' + CreationOptionInfo['default'])
+    return CreationOption
+
+
 def GetVectorEXTFromDriver(Driver):
     '''根据矢量驱动名称输出扩展名。--> str'''
     return GetVectorFormat(Driver).Extension
+
+VectorFormat = VectorFormatInfo().GetCreatableFormats()
 
 
 def GetSHPOptions(ENCODING = 'UTF-8',

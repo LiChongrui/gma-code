@@ -314,7 +314,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
             "MVT", "NGW", "MapML", "TIGER"。
     '''
     Open(InFile)
-    LCOptions = key.GenVCOptions(OutFormat)
+    LCOptions = key.GenVCLayerOptions(OutFormat)
 
     Options = gdal.VectorTranslateOptions(format = OutFormat,
                                           layerCreationOptions = LCOptions)

@@ -183,7 +183,7 @@ PGDump,COLUMN_TYPES,string,A list of strings of format field_name=pg_field_type 
 PGDump,POSTGIS_VERSION,string,A string formatted as X.Y,2.2,,,,,
 PGDump,DESCRIPTION,string,Description string to put in the pg_description system table,,,,,,
 Selafin,DATE,float,"Date of the time step, in seconds, relative to the starting date of the simulation.",,,,,,
-ESRI Shapefile,SHPT,string-select,type of shape,automatically detected,,POINT ARC POLYGON MULTIPOINT POINTZ ARCZ POLYGONZ MULTIPOINTZ POINTM ARCM POLYGONM MULTIPOINTM POINTZM ARCZM POLYGONZM MULTIPOINTZM MULTIPATCH NONE NULL,,,
+ESRI Shapefile,SHPT,string-select,type of shape,,,POINT ARC POLYGON MULTIPOINT POINTZ ARCZ POLYGONZ MULTIPOINTZ POINTM ARCM POLYGONM MULTIPOINTM POINTZM ARCZM POLYGONZM MULTIPOINTZM MULTIPATCH NONE NULL,,,
 ESRI Shapefile,2GB_LIMIT,boolean,Restrict .shp and .dbf to 2GB,NO,,,,,
 ESRI Shapefile,ENCODING,string,DBF encoding,LDID/87,,,,,
 ESRI Shapefile,RESIZE,boolean,To resize fields to their optimal size.,NO,,,,,
