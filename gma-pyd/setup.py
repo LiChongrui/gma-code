@@ -4,7 +4,7 @@ import os, shutil
 import platform
 
 name = 'gma'
-version = '1.0.7a1'
+version = '1.0.7a10'
 
 if platform.system() == 'Windows':
     platforms = 'win_' + platform.machine().lower()
@@ -15,7 +15,7 @@ else:
 license = 'MIT'
 author = 'Li Chongrui'
 author_email = '506827624@qq.com'
-python_requires = ">=3.8"
+python_requires = ">=3.8.8"
 url = 'http://gma.luosgeo.com/'
 install_requires = ["pandas >= 1.3.3", "numpy >= 1.19.5", "scipy >= 1.7.1", "psutil >= 5.8.0", "tqdm"]
 description = 'Geographic and Meteorological Analysis.'

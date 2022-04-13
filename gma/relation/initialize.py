@@ -76,14 +76,15 @@ def INITCoordinatePoint(Points, Type = 'Distance'):
 
 def INITDataType(DataType):
     '''初始化数据类型。并返回数据类型代码。'''
+    DT = key.SupportedDataType.RasterDataType
     if isinstance(DataType, int):
-        if DataType not in key.DataType.values():
+        if DataType not in DT.values():
             raise TypeError('输出数据 类型错误!')
     elif isinstance(DataType, str):
-        if DataType not in key.DataType.keys():
+        if DataType not in DT.keys():
             raise TypeError('输出数据 类型错误!')
         else:
-           DataType =  key.DataType[DataType]
+           DataType =  DT[DataType]
 
     return DataType
 

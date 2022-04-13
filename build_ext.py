@@ -14,7 +14,7 @@ for pyd in glob.glob('**/*.pyd', recursive = True):
 
 # 编译其他文件为pyd
 model_list = [f for f in glob.glob('*/**/*[!_].py', recursive = True) if 'setup' not in f]
-pyd_modules = cythonize(model_list)
+pyd_modules = cythonize(model_list, compiler_directives={'language_level' : "3"})
 setup(ext_modules = pyd_modules)
 
 # 清理临时文件
@@ -28,9 +28,10 @@ for c in c_files:
 # 重命名pyd文件，并将pyd文件其移动至 **-pyd 文件夹下对应位置
 pyd_model_name = glob.glob('**/*.pyd', recursive = True)
 init_model_name = glob.glob('**/__*__.py', recursive = True)
+config_model_name = glob.glob('**/*.luo', recursive = True)
 
 # 剔除前次生成的-pyd文件夹下的.py文件
-BuildFile = [f for f in pyd_model_name + init_model_name if '-pyd' not in f]
+BuildFile = [f for f in pyd_model_name + init_model_name + config_model_name if '-pyd' not in f]
 
 for pm in BuildFile:
 
@@ -55,7 +56,7 @@ for pm in BuildFile:
 
     if os.path.exists(NewLOC):
         os.remove(NewLOC)
-    if '__init__' in pm:
+    if '__init__' in pm or '.luo' in pm:
         shutil.copy(NewName, NewLOC)
     else:
         shutil.move(NewName, NewLOC)

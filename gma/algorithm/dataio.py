@@ -3,7 +3,7 @@
 from osgeo import gdal, ogr
 import pandas as pd
 import numpy as np
-from gma.relation import key 
+from gma.relation import driver
 
 gdal.UseExceptions()
 
@@ -53,7 +53,7 @@ class RasterOpen:
         self._RasterPath = RasterPath
 
         if Mode == 1:
-            UpdateFormat = key.RasterConfig().GetUpdatableFormats()
+            UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
             try:
                 Driver = gdal.Info(self._RasterPath, format='json')['driverShortName']
             except:

@@ -176,7 +176,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
             GPKG, NGW, ENVI, EHdr, ISCE。
 
         注意：目前，除部分自带压缩的驱动，仅对 GTiff, HFA, netCDF 进行了完整的压缩支持。
-        多维数据（netCDF, HDF4Image等）转出请使用 MultiSDSToTif。
+        多维数据（netCDF, HDF4等）转出请使用 MultiSDSToTif。
 
     '''
     GDALDataSet = Open(InFile).GetGDALDataset()
@@ -471,7 +471,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
     oLayer.CreateField(oFieldID)
 
-    LCOptions = key.GenVCOptions(OutFormat)
+    LCOptions = key.GenVLCOptions(OutFormat)
     gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = gdal.TermProgress_nocb, options = LCOptions)
     oDS.SyncToDisk()
 

@@ -71,25 +71,25 @@ LIBKML,VISIBILITY,integer,Value of <visibility> element of layer container (0/1)
 LIBKML,OPEN,integer,Value of <open> element of layer container (0/1),,,,,,
 LIBKML,SNIPPET,string,Value of <snippet> element of layer container,,,,,,
 LIBKML,DESCRIPTION,string,Value of <description> element of layer container,,,,,,
-LIBKML,LOOKAT_LONGITUDE,float,<longitude> of a <LookAt> element at layer level,,,,,-180.0,180.0
-LIBKML,LOOKAT_LATITUDE,float,<latitude> of a <LookAt> element at layer level,,,,,-90.0,90.0
-LIBKML,LOOKAT_RANGE,float,<range> of a <LookAt> element at layer level,,,,,0.0,
+LIBKML,LOOKAT_LONGITUDE,float,<longitude> of a <LookAt> element at layer level,,,,,-180,180
+LIBKML,LOOKAT_LATITUDE,float,<latitude> of a <LookAt> element at layer level,,,,,-90,90
+LIBKML,LOOKAT_RANGE,float,<range> of a <LookAt> element at layer level,,,,,0,
 LIBKML,LOOKAT_HEADING,float,<heading> of a <LookAt> element at layer level,,,,,,
 LIBKML,LOOKAT_TILT,float,<tilt> of a <LookAt> element at layer level,,,,,,
 LIBKML,LOOKAT_ALTITUDE,float,<altitude> of a <LookAt> element at layer level,,,,,,
 LIBKML,LOOKAT_ALTITUDEMODE,string-select,<altitudeMode> of a <LookAt> element at layer level,,,clampToGround relativeToGround absolute clampToSeaFloor relativeToSeaFloor,,,
-LIBKML,CAMERA_LONGITUDE,float,<longitude> of a <Camera> element at layer level,,,,,-180.0,180.0
-LIBKML,CAMERA_LATITUDE,float,<latitude> of a <Camera> element at layer level,,,,,-90.0,90.0
+LIBKML,CAMERA_LONGITUDE,float,<longitude> of a <Camera> element at layer level,,,,,-180,180
+LIBKML,CAMERA_LATITUDE,float,<latitude> of a <Camera> element at layer level,,,,,-90,90
 LIBKML,CAMERA_HEADING,float,<heading> of a <Camera> element at layer level,,,,,,
 LIBKML,CAMERA_TILT,float,<tilt> of a <Camera> element at layer level,,,,,,
 LIBKML,CAMERA_ROLL,float,<roll> of a <Camera> element at layer level,,,,,,
 LIBKML,CAMERA_ALTITUDE,float,<altitude> of a <Camera> element at layer level,,,,,,
 LIBKML,CAMERA_ALTITUDEMODE,string-select,<altitudeMode> of a <Camera> element at layer level,,,clampToGround relativeToGround absolute clampToSeaFloor relativeToSeaFloor,,,
 LIBKML,ADD_REGION,boolean,Whether to generate a <Region> element to control when objects of the layer are visible or not,NO,,,,,
-LIBKML,REGION_XMIN,float,West coordinate of the region,,,,,-180.0,180.0
-LIBKML,REGION_YMIN,float,South coordinate of the region,,,,,-90.0,90.0
-LIBKML,REGION_XMAX,float,East coordinate of the region,,,,,-180.0,180.0
-LIBKML,REGION_YMAX,float,North coordinate of the region,,,,,-90.0,90.0
+LIBKML,REGION_XMIN,float,West coordinate of the region,,,,,-180,180
+LIBKML,REGION_YMIN,float,South coordinate of the region,,,,,-90,90
+LIBKML,REGION_XMAX,float,East coordinate of the region,,,,,-180,180
+LIBKML,REGION_YMAX,float,North coordinate of the region,,,,,-90,90
 LIBKML,REGION_MIN_LOD_PIXELS,float,minimum size in pixels of the region so that it is displayed,256,,,,,
 LIBKML,REGION_MAX_LOD_PIXELS,float,maximum size in pixels of the region so that it is displayed (-1=infinite),-1,,,,,
 LIBKML,REGION_MIN_FADE_EXTENT,float,"distance over which the geometry fades, from fully opaque to fully transparent",0,,,,,
@@ -127,8 +127,8 @@ MSSQLSpatial,FID,string,Name of the FID column to create,ogr_fid,,,,,
 MSSQLSpatial,FID64,boolean,Whether to create the FID column with bigint type to handle 64bit wide ids,NO,,,,,
 MSSQLSpatial,GEOMETRY_NULLABLE,boolean,Whether the values of the geometry column can be NULL,YES,,,,,
 MSSQLSpatial,EXTRACT_SCHEMA_FROM_LAYER_NAME,boolean,Whether a dot in a layer name should be considered as the separator for the schema and table name,YES,,,,,
-MVT,MINZOOM,int,Minimum zoom level,,,,,0.0,22.0
-MVT,MAXZOOM,int,Maximum zoom level,,,,,0.0,22.0
+MVT,MINZOOM,int,Minimum zoom level,,,,,0,22
+MVT,MAXZOOM,int,Maximum zoom level,,,,,0,22
 MVT,NAME,string,Target layer name,,,,,,
 MVT,DESCRIPTION,string,A description of the layer,,,,,,
 netCDF,RECORD_DIM_NAME,string,Name of the unlimited dimension,record,,,,,
@@ -185,7 +185,7 @@ PGDump,DESCRIPTION,string,Description string to put in the pg_description system
 Selafin,DATE,float,"Date of the time step, in seconds, relative to the starting date of the simulation.",,,,,,
 ESRI Shapefile,SHPT,string-select,type of shape,,,POINT ARC POLYGON MULTIPOINT POINTZ ARCZ POLYGONZ MULTIPOINTZ POINTM ARCM POLYGONM MULTIPOINTM POINTZM ARCZM POLYGONZM MULTIPOINTZM MULTIPATCH NONE NULL,,,
 ESRI Shapefile,2GB_LIMIT,boolean,Restrict .shp and .dbf to 2GB,NO,,,,,
-ESRI Shapefile,ENCODING,string,DBF encoding,LDID/87,,,,,
+ESRI Shapefile,ENCODING,string,DBF encoding,UTF-8,,,,,
 ESRI Shapefile,RESIZE,boolean,To resize fields to their optimal size.,NO,,,,,
 ESRI Shapefile,SPATIAL_INDEX,boolean,To create a spatial index.,NO,,,,,
 ESRI Shapefile,DBF_DATE_LAST_UPDATE,string,Modification date to write in DBF header with YYYY-MM-DD format,,,,,,
