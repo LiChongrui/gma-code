@@ -238,6 +238,17 @@ class Check:
         elif NumThreads != 'ALL_CPUS':
             raise InTypeError(NumThreads, 'thread')
             
+            
+    ###### 图层检查
+    def LayerID(ID):
+        '''图层ID检查'''
+        try:
+            ID = int(ID)
+            ValueType(ID, 'uint')
+        except:
+            raise InTypeError(ID, 'uint') from None
+    
+            
     ###### 属性表字段相关检查
     def OutNameField(OutNameField):
         '''字段名称检查'''
