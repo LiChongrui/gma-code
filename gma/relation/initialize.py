@@ -219,7 +219,10 @@ class Check:
 
     def Dimension(Dimension):
         '''维度设置检查'''
-        ValueType(Dimension, 'pint')
+        if isinstance(Dimension, list) is False:
+            Dimension = [Dimension]
+        for D in Dimension:
+            ValueType(D, 'pint')
 
     def VectorFormat(VectorFormat):
         '''矢量文件格式'''
