@@ -77,14 +77,11 @@ def INITCoordinatePoint(Points, Type = 'Distance'):
 def INITDataType(DataType):
     '''初始化数据类型。并返回数据类型代码。'''
     DT = key.SupportedDataType.RasterDataType
-    if isinstance(DataType, int):
-        if DataType not in DT.values():
-            raise TypeError('输出数据 类型错误!')
-    elif isinstance(DataType, str):
-        if DataType not in DT.keys():
-            raise TypeError('输出数据 类型错误!')
-        else:
-           DataType =  DT[DataType]
+    if DataType not in list(sum(DT.items(), ())):
+        raise TypeError(f'不支持的数据类型： {DataType} !')
+    else:
+        if isinstance(DataType, str):
+            DataType = DT[DataType]
 
     return DataType
 
@@ -145,9 +142,46 @@ def ValueType(Value, Type):
             if Value < 0:
                 raise InTypeError(Value, Type)
 
+
+####### 路径和字符
+def ChineseStr(String):
+    '''中文字符检查'''
+    for CH in str(String):
+        if (u'\u4e00' <= CH <= u'\u9fff'):
+            return True
+    return False
+    
+                          
+def SUPCNFilePath(Path, Format = None):
+    '''输出文件路经检查'''
+    if isinstance(Path, str) is False:
+        raise InTypeError(Path, 'path')
+        
+    if Format in ['netCDF']:
+        if ChineseStr(Path) == True:
+            raise TypeError(f'驱动格式 {Format} 输出路径不支持中文！输出路径：{Path}' )
+
+    Path = os.path.dirname(Path)
+    
+    if os.path.isdir(Path) is False:
+        raise InTypeError(Path, 'path')
+                
+def SUPCNDirPath(Path, Format = None):
+    '''输出文件夹路经检查'''
+    if isinstance(Path, str) is False:
+        raise InTypeError(Path, 'path')
+    if os.path.isdir(Path) is False:
+        raise InTypeError(Path, 'path')
+ 
+    if Format in ['netCDF']:
+        if ChineseStr(Path) == True:
+            raise TypeError(f'驱动格式 {Format} 输出路径不支持中文！输出路径：{Path}' )
+    
+###### 地理参数检查
 class Check:
     
     '''rasp、vesp相关参数检查'''
+    ## 下版废弃
     def InFiles(Paths):
         '''输入路经检查'''
         if isinstance(Paths, list) is False:
@@ -155,7 +189,7 @@ class Check:
         for F in Paths:
             if os.path.exists(F) is False:
                 raise InTypeError(F, 'path')
-
+    ## 下版废弃            
     def OutFile(Path):
         '''输出文件路经检查'''
         if isinstance(Path, str) is False:
@@ -165,12 +199,14 @@ class Check:
 
         if os.path.exists(Path) is False:
             raise InTypeError(Path, 'path')
-
+        
+    ## 下版废弃
     def OutDirPath(Path):
         '''输出文件夹路经检查'''
         if os.path.exists(str(Path)) is False:
             raise InTypeError(Path, 'path')
-
+            
+    ## 下版废弃
     def RasterFormat(RasterFormat):
         '''栅格驱动检查'''
         if RasterFormat not in key.RasterFormat:
@@ -223,7 +259,8 @@ class Check:
             Dimension = [Dimension]
         for D in Dimension:
             ValueType(D, 'pint')
-
+            
+    ## 下版废弃
     def VectorFormat(VectorFormat):
         '''矢量文件格式'''
         if VectorFormat not in key.VectorFormat:

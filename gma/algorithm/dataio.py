@@ -4,6 +4,7 @@ from osgeo import gdal, ogr
 import pandas as pd
 import numpy as np
 from gma.relation import driver
+import os
 
 gdal.UseExceptions()
 
@@ -49,8 +50,12 @@ def Open(InFile, Mode = 0):
     
 class RasterOpen:
     '''栅格操作。'''
-    def __init__(self, RasterPath, Mode = 0):          
-        self._RasterPath = RasterPath
+    def __init__(self, RasterPath, Mode = 0):
+        RasterPath = str(RasterPath)
+        if os.path.exists(RasterPath):
+            self._RasterPath = RasterPath
+        else:
+            raise RuntimeError(f'栅格文件 {RasterPath} 不存在！') from None
 
         if Mode == 1:
             UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
@@ -60,7 +65,7 @@ class RasterOpen:
                 raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
                 
             if Driver not in UpdateFormat:
-                raise RuntimeError(f'栅格格式 {Driver} 不支持更新！') from None
+                raise RuntimeError(f'栅格驱动格式 {Driver} 不支持更新！') from None
 
         try:          
             self.RasterTran = gdal.Open(RasterPath, Mode)
@@ -226,7 +231,12 @@ class RasterOpen:
 class VectorOpen:
     
     def __init__(self, VectorPath, Mode = 0):
-        self.VectorPath = VectorPath
+        VectorPath = str(VectorPath)
+        if os.path.exists(VectorPath):
+            self.VectorPath = VectorPath
+        else:
+            raise RuntimeError(f'矢量文件 {VectorPath} 不存在！') from None
+        
         try:
             self.VectorTran = ogr.Open(VectorPath, Mode)
         except:

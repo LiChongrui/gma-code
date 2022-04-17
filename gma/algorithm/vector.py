@@ -336,15 +336,19 @@ class GeometricProcessing:
         '''简化几何的基础方法'''
         FU = self.LY.GetFeature(F)
         NN = FU.GetGeometryRef()
-        
         # 删除空面
         if NN is None:
             self.LY.DeleteFeature(F)  
             return 
         
-        if self.OnlyHeal is True and NN.IsValid() is True:
+        if self.CM is not None:
+            if getattr(NN, self.CM)() < 1e-8:
+                self.LY.DeleteFeature(F)
             return
         
+        if self.OnlyHeal is True and NN.IsValid() is True:
+            return
+         
         NNValid = NN.Simplify(self.Tolerance)
         
         FU.SetGeometry(NNValid)
@@ -361,6 +365,15 @@ class GeometricProcessing:
         '''图层处理'''
         for L in range(self.LCount):
             self.LY = self.DS.GetLayer(L)
+            
+            LYType = self.LY.GetGeomType()
+            if LYType in [3, 6]:
+                self.CM = 'GetArea'
+            elif LYType in [2, 4, 101]:
+                self.CM = 'Length'
+            else:
+                self.CM = None
+ 
             self.FCount = self.LY.GetFeatureCount()
             getattr(GeometricProcessing, PROMethod)(self)    
         self.DS.FlushCache() 

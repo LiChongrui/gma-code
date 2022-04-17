@@ -3,371 +3,622 @@
 import os, re
 from osgeo import gdal, ogr, osr, gdal_array
 import numpy as np
-from gma.relation import key
-from gma import osf
+from gma.relation import key, initialize
+from gma import osf, config, math
 from gma.algorithm import dataio 
-
-Open = dataio.RasterOpen
+import xml.etree.ElementTree as ET
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
-def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    波段合成。将单波段文件合成多波段文件。
-
-    参数
-    ----------
-    InFiles: str 或 list。波段合成路径的集合。
-
-    OutFile: str。输出栅格路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    if isinstance(InFiles, list) is False:
-        InFiles= [InFiles]
+class FORProcessing:
+    
+    def __init__(self, Format):
         
-    GDALDataSets = [Open(InFile).GetGDALDataset() for InFile in InFiles]
+        '''驱动和输入参数检查'''
+        self.Format = str(Format)
+        CFormat = config.RasterFormatInfo().TransformableFormats
+        if self.Format not in CFormat:
+            CreateFS = ', '.join(list(config.RasterFormatInfo().CreatableFormats))
+            CopyFS = ', '.join(list(config.RasterFormatInfo().CopyableFormats))
+            raise TypeError(f'不支持生成 {Format} 格式的文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
+        self._FormatSet = config.GetRasterFormat(Format)
+        self.RCOptions = key.GenRCOptions(Format) 
+        self.MemoryLimit = key.SetMemoryUse()
 
-    VRTXML = gdal.BuildVRT("", GDALDataSets, separate = True, bandList = [1])
+    def _DeterminePAR(self, DataSet, **kwargs):
+        '''检查输出驱动是否支持配置的数据类型、波段设置或色彩映射表！'''
+        # 定位配置参数（数据类型，多波段支持）（输入驱动不支持坐标系时会创建外部坐标参数，这里不做检查）
+        ################## 将核对值（未配置则以输入栅格的对应值），就将核对值与驱动支持的结果进行核对
+        ###### 检查数据类型
+        FSCDataType = self._FormatSet.CreationDataType
+        SupportedDT = list(sum(FSCDataType.items(), ()))
+        if 'DataType' in kwargs:
+            SetedDT = kwargs['DataType']
+        else:
+            SetedDT = DataSet.DataType
+            
+        if SetedDT in SupportedDT:
+            pass
+        else:
+            FSCDataTypeName = ', '.join(FSCDataType.keys())
+            if isinstance(SetedDT, int):
+                DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
+                SetedDT = DTCodeValue[SetedDT]
+            raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {FSCDataTypeName} 类型的数据。配置类型：{SetedDT}！')
+        
+        if 'COMPRESS=JPEG' in self.RCOptions:
+            if SetedDT not in ['Byte', 1, 'UInt16', 2]:
+                raise TypeError("JPEG 压缩仅支持 Byte, UInt16 类型的数据！")
+            CTable = DataSet.GetGDALDataset().GetRasterBand(1).GetColorTable()
+            if CTable is not None:
+                raise TypeError("JPEG 压缩不支持色彩映射表！")
+        
+        ###### 检查波段
+        SupportedBands = self._FormatSet.Multiband
+        if 'Bands' in kwargs:
+            SetedBands = kwargs['Bands']
+        else:
+            SetedBands = DataSet.Bands
+   
+        if SupportedBands == 'Yes':
+            pass
+        elif SupportedBands != 'No':
+            if SetedBands not in SupportedBands:
+                raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {SupportedBands} 波段！配置波段数 {SetedBands} ！')
+        else:
+            if SetedBands != 1:
+                raise TypeError(f'输出驱动格式 {self.Format} 仅支持单波段数据！配置波段数 {SetedBands} ！')
+                
+    def _OpenFs(self, InFiles, AllHavePROJ = False):
+        '''打开并检查文件列表'''
+        if isinstance(InFiles, list) is False:
+            InFiles= [InFiles]
+            
+        Projection = []    
+        GDALDataSets = []
+        for InFile in InFiles:
+            DataSet = dataio.RasterOpen(InFile)
+            P = DataSet.Projection
+            if P != '':
+                Projection.append(P)
+            RAProcessing._DeterminePAR(self, DataSet, Bands = len(InFiles))
+            GDALDataSets.append(DataSet.GetGDALDataset())
+            
+        if AllHavePROJ == False:
+            Include = [0, len(InFiles)]
+            Info = '全含或全不含'
+        else:
+            Include = [len(InFiles)]
+            Info = '全含'
+            
+        if len(Projection) not in Include:
+            raise TypeError(f'输入栅格必须{Info}坐标系 ！')
+        
+        return GDALDataSets
+    
+class RAProcessing(FORProcessing):
+    
+    def __init__(self, Format):
+        
+        FORProcessing.__init__(self, Format)
+        
+    def BandSynthesis(self, InFiles, OutFile):
+        '''
+        波段合成。将单波段文件合成多波段文件。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+            
+        GDALDataSets = RAProcessing._OpenFs(self, InFiles)
 
-    RCOptions = key.GenRCOptions(OutFormat)
+        VRTXML = gdal.BuildVRT("", GDALDataSets, separate = True, bandList = [1])
 
-    Options = gdal.TranslateOptions(format = OutFormat,
-                                    creationOptions = RCOptions,
-                                    callback = gdal.TermProgress_nocb)
-
-    gdal.Translate(OutFile, VRTXML, options = Options)
-
-    GenerateOVR(OutFile)
-
-def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    波段分解。将多波段文件拆分（或提取）为单波段文件。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutPath: str。输出文件夹路径。
-
-    **可选参数
-    ----------
-    Bands = None 或 list。需要导出文件的波段，编号从 1 开始。默认全部导出（None）。
-
-    OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    DataSet = Open(InFile)
-    BandInfo = DataSet.Info['bands']
-
-    if BandInfo == []:
-        raise TypeError('InFile 不存在或数据为空！')
-
-    if Bands is None:
-        Bands = np.arange(len(BandInfo)) + 1    
-    elif isinstance(Bands, int):
-        Bands = [Bands]
-    elif isinstance(Bands, list) is False:
-        raise TypeError('Bands 类型必须为 int, list 或 None！')
-
-    EXT = key.GetRasterEXTFromDriver(OutFormat)
-    OutName = os.path.splitext(os.path.join(OutPath, os.path.basename(InFile)))[0]
-    RCOptions = key.GenRCOptions(OutFormat)
-
-    for b in Bands:
-
-        OutFile = OutName + '_' + str(b) + EXT
-
-        Options = gdal.TranslateOptions(format = OutFormat,
-                                        creationOptions = RCOptions,
-                                        bandList = [b],
+        Options = gdal.TranslateOptions(format = self.Format,
+                                        creationOptions = self.RCOptions,
                                         callback = gdal.TermProgress_nocb)
 
-        gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
-
-        GenerateOVR(OutFile)
-
-def Clip(InFile, OutFile, CutLineFile, InNoData = None, OutNoData = None, MaskBoundary = True, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    按矢量裁剪栅格。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutFile: str。输出栅格路径。
-
-    CutLineFile: str。裁剪矢量文件路径。
-
-    **可选参数
-    ----------
-    InNoData = float。输入栅格的无效值。默认不指定（None）无效值。
-
-    OutNoData = float。输出栅格的无效值。默认不指定（None）无效值。
-
-    MaskBoundary = bool。是否掩膜边界外数据。默认掩膜（True）。
-
-    OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-
-    GDALDataSet = Open(InFile).GetGDALDataset()
-
-    if GDALDataSet.GetProjection() == '':
-        raise RuntimeError('输入栅格数据不含坐标系或坐标系异常！')
-    
-    RCOptions = key.GenRCOptions(OutFormat)
-
-    MemoryLimit = key.SetMemoryUse()
-    
-    VDataSet = dataio.VectorOpen(CutLineFile)
-
-    for i in range(VDataSet.LayerCount):
-        VLayer = VDataSet.GetLayer(i)
-        if VLayer.Projection == '':
-            raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')
-    
-    Options = gdal.WarpOptions(format = OutFormat,
-                               cutlineDSName = CutLineFile,
-                               srcNodata = InNoData,
-                               dstNodata = OutNoData,
-                               cropToCutline = MaskBoundary,
-                               warpMemoryLimit = MemoryLimit,
-                               creationOptions = RCOptions,
-                               callback = gdal.TermProgress_nocb)
-
-    gdal.Warp(OutFile, GDALDataSet, options = Options)
-
-    GenerateOVR(OutFile)
-
-def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    将一个栅格数据集转换为其他格式。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutFile: str。输出栅格路径。
-
-    **可选参数
-    ----------
-    OutFarmat = str。输出数据驱动。默认为'GTiff'。
-
-        其他支持的格式: VRT, COG, NITF, HFA, ELAS, AAIGrid, DTED, PNG, JPEG, MEM, GIF,
-            FITS, XPM, BMP, PCIDSK, PCRaster, ILWIS, SGI, SRTMHGT, Leveller, Terragen, GMT,
-            netCDF, HDF4Image, ISIS3, ISIS2, PDS4, VICAR, ERS, JP2OpenJPEG, FIT, GRIB,
-            RMF, WMS, RST, INGR, GSAG, GSBG, GS7BG, R, KMLSUPEROVERLAY, WEBP, PDF,
-            Rasterlite, MBTiles, CALS, WMTS, MRF, PNM, PAux, MFF, MFF2, BT, LAN, IDA,
-            LCP, GTX, NTv2, CTable2, KRO, ROI_PAC, RRASTER, BYN, ARG, USGSDEM, BAG, NWT_GRD,
-            ADRG, BLX, PostGISRaster, SAGA, XYZ, HF2, ZMap, SIGDEM, EXR, DB2ODBC,
-            GPKG, NGW, ENVI, EHdr, ISCE。
-
-        注意：目前，除部分自带压缩的驱动，仅对 GTiff, HFA, netCDF 进行了完整的压缩支持。
-        多维数据（netCDF, HDF4等）转出请使用 MultiSDSToTif。
-
-    '''
-    GDALDataSet = Open(InFile).GetGDALDataset()
-    
-    RCOptions = key.GenRCOptions(OutFormat)
-
-    Options = gdal.TranslateOptions(format = OutFormat,
-                                    creationOptions = RCOptions,
-                                    callback = gdal.TermProgress_nocb)
-
-    gdal.Translate(OutFile, GDALDataSet, options = Options)
-
-    GenerateOVR(OutFile)
-
-def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    影像【镶嵌】。
-
-    参数
-    ----------
-    InFiles: list。镶嵌影像路径集合。
-
-    OutFile: str。输出文件路径。
-
-    **可选参数
-    ----------
-    InNoData = float 或 list。输入栅格的无效值。默认自动搜索每个输入栅格的无效值（None）。
-
-    OutNoData = float。输出栅格的无效值。默认根据输入栅格自动设置（None）。
-
-    OutFarmat = str。输出数据格式。默认为'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    if isinstance(InFiles, list) is False:
-        InFiles= [InFiles]
-    GDALDataSets = [Open(InFile).GetGDALDataset() for InFile in InFiles]
-       
-    if InNoData is None:
-        WO = ['UNIFIED_SRC_NODATA=NO']
-    else:
-        WO = []
-
-    RCOptions = key.GenRCOptions(OutFormat)
-    MemoryLimit = key.SetMemoryUse()
-
-    Options = gdal.WarpOptions(format = OutFormat,
-                               srcNodata = InNoData,
-                               dstNodata = OutNoData,
-                               creationOptions = RCOptions,
-                               warpOptions = WO,
-                               warpMemoryLimit = MemoryLimit,
-                               callback = gdal.TermProgress_nocb)
-
-    gdal.Warp(OutFile, GDALDataSets, options = Options)
-
-    GenerateOVR(OutFile)
-
-def Resample(InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    栅格【重采样】。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutFile: str。输出栅格路径。
-
-    Resolution: float。重采样分辨率。
-
-    **可选参数
-    ----------
-    Method = int 或 str。重采样方法。默认为 'Cubic'法（2）。
-
-        支持的重采样方法包括：0: Nearest Neighbour, 1: Bilinear, 2: Cubic, 3: CubicSpline, 4: Lanczos,
-        5: Average, 6: RMS, 7: Mode。
-
-    InNoData = float。输入栅格的无效值。默认自动搜索输入栅格的无效值（None）。
-
-    OutNoData = float。输出栅格的无效值。默认与 InNoData 的无效值相同（None）。
-
-    OutFarmat = str。输出数据格式。默认为'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    DataSet = Open(InFile)
-    
-    if InNoData is None:
-        InNoData = DataSet.NoData
-
-    if OutNoData is None:
-        OutNoData = InNoData
-
-    VRTXML = gdal.BuildVRT("", DataSet.GetGDALDataset(), 
-                           xRes = Resolution, yRes = Resolution, 
-                           srcNodata = InNoData,
-                           VRTNodata = OutNoData,
-                           resampleAlg = Method)
-    
-    RCOptions = key.GenRCOptions(OutFormat)
-    
-    gdal.GetDriverByName(OutFormat).CreateCopy(OutFile, VRTXML, False,
-                                               RCOptions,
-                                               callback = gdal.TermProgress_nocb)
-
-    GenerateOVR(OutFile)
-
-def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    栅格【重投影】。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutFile: str。输出栅格路径。
-
-    OutProjection: str。输出栅格坐标系（EPSG 或 wkb 格式）。
-
-    **可选参数
-    ----------
-    InNoData = float。输入栅格的无效值。默认自动搜索输入栅格的无效值（None）。
-
-    OutNoData = float。输出栅格的无效值。默认与 InNoData 的无效值相同（None）。
-
-    OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    DataSet = Open(InFile)
-    
-    if InNoData is None:
-        InNoData = DataSet.NoData
-
-    if OutNoData is None:
-        OutNoData = InNoData
-
-    RCOptions = key.GenRCOptions(OutFormat)
-    MemoryLimit = key.SetMemoryUse()
-
-    Options = gdal.WarpOptions(format = OutFormat,
-                               dstSRS = OutProjection,
-                               srcNodata = InNoData,
-                               dstNodata = OutNoData,
-                               creationOptions = RCOptions,
-                               warpMemoryLimit = MemoryLimit,
-                               callback = gdal.TermProgress_nocb)
-
-    gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
-
-    GenerateOVR(OutFile)
-
-def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection = None):
-    '''
-    简介
-    ----------
-    将 科学数据集 数据【转换】为 GTiff 数据。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutPath: str。输出文件夹路径。
-
-    **可选参数
-    ----------
-    Variable = list。要转换变量的 字符串 列表。默认转换所有变量（None）。
-
-    Dimension = list。要转换维度的 整型数 列表。默认转换所有维度（None）。
-
-    Projection = str。输入数据的 X,Y 坐标系。默认为 'WGS84'。
-
-    '''
-
-    def _SubDataSetToTif(SubDataset):
-
-        if Dimension is not None:
-
-            Bands = [int(dim) for dim in Dimension if dim >= 0 and dim <= SubDataset.RasterCount - 1]
-
-            if Bands is False:
-                raise TypeError('维度参数设置错误！')
+        gdal.Translate(OutFile, VRTXML, options = Options) 
+        
+    def BandDecomposition(self, InFile, OutPath, Bands = None):
+        '''
+        波段分解。将多波段文件拆分（或提取）为单波段文件。
+        '''
+        DataSet = dataio.RasterOpen(InFile)
+        initialize.SUPCNDirPath(OutPath, self.Format)
+        if Bands is None:
+            Bands = range(1, DataSet.Bands + 1)
         else:
-            Bands = np.arange(0, SubDataset.RasterCount)
+            Bands = math.ToNumericArray(Bands)
+            if Bands.ndim == 0:
+                Bands = np.array([Bands])
+                
+            if np.isnan(Bands).any() == False:
+                if (min(Bands) < 1) or (max(Bands) > DataSet.Bands):
+                    BandLimit = '～'.join(list(set(['1', str(DataSet.Bands)])))
+                    raise TypeError(f'接受的波段序号：{BandLimit}！设置值：{list(Bands)}！')
+                Bands = list(set(Bands))
+            else:
+                raise TypeError('波段设置值必须为 int, 整数型 list 或 None！')
+                
+
+        RAProcessing._DeterminePAR(self, DataSet, Bands = 1)    
+
+        EXT = self._FormatSet.Extension
+        OutName = os.path.splitext(os.path.join(OutPath, os.path.basename(InFile)))[0]
 
         for b in Bands:
 
-            TranDataset = SubDataset.GetRasterBand(int(b + 1))
+            OutFile = OutName + '_' + str(b) + EXT
+
+            Options = gdal.TranslateOptions(format = self.Format,
+                                            creationOptions = self.RCOptions,
+                                            bandList = [b],
+                                            callback = gdal.TermProgress_nocb)
+
+            gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
+
+    def Clip(self, InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData = None, OutNoData = None):
+        '''
+        按矢量裁剪栅格。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        initialize.CheckGEOPAR(CutLineFile = CutLineFile, InNoData = InNoData,
+                               OutNoData = OutNoData, LayerID = LayerID)
+        
+        DataSet = dataio.Open(InFile)
+        RAProcessing._DeterminePAR(self, DataSet)
+            
+        if DataSet.Projection == '':
+            raise RuntimeError('输入栅格数据不含坐标系或坐标系异常！')
+            
+        VDataSet = dataio.VectorOpen(CutLineFile)
+        # 图层配置
+        Layers = VDataSet.LayerCount
+        if LayerID not in range(Layers):
+            raise RuntimeError(f'输入矢量的最大图层 ID 为 {Layers - 1}，设置值：{LayerID}！')
+            
+        VLayer = VDataSet.GetLayer(LayerID)
+        if VLayer.Projection == '':
+            raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')
+            
+        LayerName = VLayer.Layer.GetName()
+        
+        # 要素配置
+        if FeatureID is None:
+            FID = None
+        elif isinstance(FeatureID, list):
+            Feature = VLayer.FeatureCount
+            SetFID = math.ToNumericArray(FeatureID)
+            if SetFID.ndim == 0:
+                SetFID = [SetFID]
+            FID = [f"'{int(i)}'" for i in SetFID if i in range(Feature)]
+            if FID == []:
+                raise RuntimeError(f'要素 ID 设置 {FeatureID} 不在可接受的范围 (0 - {Feature - 1}) 内！')
+            FID = f"FID in ({','.join(FID)})"
+            
+        else:
+            raise RuntimeError('要素 ID 必须为 None 或 列表！')
+        
+        Options = gdal.WarpOptions(format = self.Format,
+                                   cutlineDSName = CutLineFile,
+                                   srcNodata = InNoData,
+                                   dstNodata = OutNoData,
+                                   warpMemoryLimit = self.MemoryLimit,
+                                   creationOptions = self.RCOptions,
+                                   cutlineLayer = LayerName,
+                                   cropToCutline = True,
+                                   cutlineWhere = FID,
+                                   callback = gdal.TermProgress_nocb)
+
+
+        gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
+            
+    def ToOtherFormat(self, InFile, OutFile):
+        '''
+        格式转换。将一个栅格数据集转换为其他格式。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        DataSet = dataio.RasterOpen(InFile)
+        
+        RAProcessing._DeterminePAR(self, DataSet)
+
+        Options = gdal.TranslateOptions(format = self.Format,
+                                        creationOptions = self.RCOptions,
+                                        callback = gdal.TermProgress_nocb)
+
+        gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
+        
+    def Mosaic(self, InFiles, OutFile, InNoData = None, OutNoData = None):
+        '''
+        【栅格镶嵌】。将多个栅格数据集合并到一个新的栅格数据集中。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        initialize.CheckGEOPAR(InNoData = InNoData, OutNoData = OutNoData)
+        
+        GDALDataSets = RAProcessing._OpenFs(self, InFiles)
+
+        if InNoData is None:
+            WO = ['UNIFIED_SRC_NODATA=NO']
+        else:
+            WO = []
+
+        Options = gdal.WarpOptions(format = self.Format,
+                                   srcNodata = InNoData,
+                                   dstNodata = OutNoData,
+                                   creationOptions = self.RCOptions,
+                                   warpOptions = WO,
+                                   warpMemoryLimit = self.MemoryLimit,
+                                   callback = gdal.TermProgress_nocb)
+
+        gdal.Warp(OutFile, GDALDataSets, options = Options)
+        
+    def Resample(self, InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData = None):
+        '''
+        【重采样】。更改栅格数据的空间分辨率。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        initialize.CheckGEOPAR(Resolution = Resolution, ResampleMethod = Method, 
+                               InNoData = InNoData, OutNoData = OutNoData)
+        
+        DataSet = dataio.RasterOpen(InFile)
+        RAProcessing._DeterminePAR(self, DataSet)
+        
+        if InNoData is None:
+            InNoData = DataSet.NoData
+
+        if OutNoData is None:
+            OutNoData = InNoData
+
+        VRTXML = gdal.BuildVRT("", DataSet.GetGDALDataset(), 
+                               xRes = Resolution, yRes = Resolution, 
+                               srcNodata = InNoData,
+                               VRTNodata = OutNoData,
+                               resampleAlg = Method)
+
+        gdal.GetDriverByName(self.Format).CreateCopy(OutFile, VRTXML, False,
+                                                     self.RCOptions,
+                                                     callback = gdal.TermProgress_nocb)
+        
+    def Reproject(self, InFile, OutFile, OutProjection, InNoData = None, OutNoData = None):
+        '''
+        【重投影】。将空间数据从一种坐标系投影到另一种坐标系。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        initialize.CheckGEOPAR(Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
+        
+        DataSet = dataio.RasterOpen(InFile)
+        RAProcessing._DeterminePAR(self, DataSet)
+        
+        if InNoData is None:
+            InNoData = DataSet.NoData
+
+        if OutNoData is None:
+            OutNoData = InNoData
+
+        Options = gdal.WarpOptions(format = self.Format,
+                                   dstSRS = OutProjection,
+                                   srcNodata = InNoData,
+                                   dstNodata = OutNoData,
+                                   transformerOptions = ['SRC_METHOD=NO_GEOTRANSFORM'],
+                                   creationOptions = self.RCOptions,
+                                   warpMemoryLimit = self.MemoryLimit,
+                                   callback = gdal.TermProgress_nocb)
+
+        gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
+        
+    def Deformation(self, InFiles, OutFile, CutLineFile = None, ResampleMethod = 0, Resolution = None,
+                    OutProjection = None, InNoData = None, OutNoData = None):
+    
+        '''
+        【流程化处理】。完成镶嵌-裁剪-重采样-重投影-格式转换等其中一个或多个功能。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        initialize.CheckGEOPAR(Resolution = Resolution, ResampleMethod = ResampleMethod,
+                               Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
+               
+        GDALDataSets = RAProcessing._OpenFs(self, InFiles, AllHavePROJ = True)
+    
+        if CutLineFile is not None:
+                    
+            VDataSet = dataio.VectorOpen(CutLineFile)        
+            for i in range(VDataSet.LayerCount):
+                VLayer = VDataSet.GetLayer(i)
+                if VLayer.Projection == '':
+                    raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')        
+            
+    
+        Options = gdal.WarpOptions(format = self.Format,
+                                   cutlineDSName = CutLineFile,
+                                   cropToCutline = True,
+                                   srcNodata = InNoData,
+                                   dstNodata = OutNoData,
+                                   dstSRS = OutProjection,
+                                   xRes = Resolution,
+                                   yRes = Resolution,
+                                   resampleAlg = ResampleMethod,
+                                   creationOptions = self.RCOptions,
+                                   warpMemoryLimit = self.MemoryLimit,
+                                   callback = gdal.TermProgress_nocb)
+    
+        gdal.Warp(OutFile, GDALDataSets, options = Options)
+        
+    def OrthophotoCorrection(self, InFile, OutFile, DEM = None, Resample = 0):
+        '''
+        【正射校正】。根据有理多项式系数（RPC）对影像进行正射校正。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        initialize.CheckGEOPAR(ResampleMethod = Resample)
+        
+        if DEM is None:
+            TFO = ''
+        elif isinstance(DEM, str):
+            dataio.RasterOpen(DEM)
+            TFO = [r'RPC_DEM=%s' % DEM]
+        else:
+            DEM = math.ToNumericArray(DEM)
+            if DEM.ndim == 0 and np.isnan(DEM).any() == False:
+                TFO = ['RPC_HEIGHT=%s' % DEM]
+            else:
+                raise TypeError('DEM 必须为 None, 数字或一个栅格文件的路径。')
+                
+        DataSet = dataio.RasterOpen(InFile)
+        RAProcessing._DeterminePAR(self, DataSet)
+        Info = str(DataSet.Info).lower()
+        if 'rpc ' in Info or "'rpc'" in Info:
+            pass
+        else:
+            raise ValueError("未找到输入栅格的 RPC（有理多项式系数）元数据！输入栅格必须有内部 RPC 或同路径下描述 RPC 的外部 .rpb 或 _RPC.txt 文件。") 
+
+        Options = gdal.WarpOptions(format = self.Format,
+                                   rpc = True,
+                                   transformerOptions = TFO,
+                                   resampleAlg = Resample,
+                                   creationOptions = self.RCOptions,
+                                   warpMemoryLimit = self.MemoryLimit,
+                                   callback = gdal.TermProgress_nocb)
+
+        gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
+        
+        
+    def ChangeDataType(self, InFile, OutFile, DataType):
+        '''
+        【数据类型转换】。转换栅格数据的数据类型。
+        '''
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        DataSet = dataio.RasterOpen(InFile)
+        DataType = initialize.INITDataType(DataType)
+        RAProcessing._DeterminePAR(self, DataSet, DataType = DataType)
+        
+        GDALDataSet = DataSet.GetGDALDataset()
+
+        Options = gdal.TranslateOptions(format = self.Format,
+                                        creationOptions = self.RCOptions,
+                                        outputType = DataType,
+                                        callback = gdal.TermProgress_nocb)
+
+        gdal.Translate(OutFile, GDALDataSet, options = Options)        
+
+
+    def WriteRaster(self, OutFile, DataArray, Projection = None, Transform = None, DataType = None, NoData = None):
+        '''
+        【写出栅格】。将数组保存为栅格文件。
+        '''
+        CFormat = config.RasterFormatInfo().CreatableFormats
+        if self.Format not in CFormat:
+            if 'VRT' in CFormat:
+                CFormat.remove('VRT')
+            CFormatS = ', '.join(list(CFormat))
+            raise ValueError(f'不支持将数组写出为 {self.Format} 格式！（支持写出的格式：{CFormatS}）')
+        
+        initialize.CheckGEOPAR(Projection = Projection, OutNoData = NoData)
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        
+        # 初始化数据
+        if isinstance(DataArray, np.ndarray) is False:
+            raise TypeError('写出数据必须为数组！')       
+        
+        if Transform is None:
+            pass
+        else:
+            Transform = math.ToNumericArray(Transform)
+            if Transform.ndim == 1 and np.isnan(Transform).any() == False:
+                if len(Transform) == 6:
+                    Transform = tuple(Transform)
+                else:
+                    raise TypeError('仿射变换必须为 6 数据元组！')
+            else:
+                raise TypeError('仿射变换必须为 6 数据元组！')
+
+
+        if DataType is not None:
+            DataType = initialize.INITDataType(DataType)
+        else:
+            DataArrayType = DataArray.dtype.name
+
+            if DataArrayType == 'int8':
+                DataType = 1
+            elif DataArrayType == 'uint16':
+                DataType = 2
+            elif DataArrayType == 'int16':
+                DataType = 3
+            elif DataArrayType == 'uint32':
+                DataType = 4
+            elif DataArrayType == 'int32':
+                DataType = 5
+            elif DataArrayType == 'float32':
+                DataType = 6
+            elif DataArrayType == 'float64':
+                DataType = 7
+            elif 'complex' in DataArrayType:
+                DataType = 11
+            elif 'uint' in DataArrayType:
+                DataType = 4
+            elif 'int' in DataArrayType:
+                DataType = 5
+            else:
+                raise TypeError(f'不支持 {DataArrayType} 类型数据的写出！')
+                
+        # 初始化数据类型
+        FSCDataType = self._FormatSet.CreationDataType
+        if DataType not in FSCDataType.values():
+            DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
+            SDT = ', '.join(list(FSCDataType.keys()))
+            raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {SDT} 类型的数据。配置类型：{DTCodeValue[DataType]}！')
+        
+        # 初始化多波段
+        DataArray = DataArray.squeeze()
+        Shape = DataArray.shape
+        if len(Shape) == 3:
+            zsize = Shape[0]
+        elif len(Shape) == 2:
+            zsize = 1
+        else:
+            raise TypeError(f'写出数组必须为 2 维或 3 维！输入维度：{DataArray.ndim}')
+        xsize = Shape[-1]
+        ysize = Shape[-2]
+        
+        Bands = config.GetRasterFormat(self.Format).Multiband
+        if Bands == 'Yes':
+            pass 
+        else:
+            if Bands == 'No':
+                Bands = [1]
+            if zsize not in Bands:
+                raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {Bands} 波段！配置波段数： {zsize} ！')
+        
+
+        DataFormat = gdal.GetDriverByName(self.Format)
+
+        Dataset = DataFormat.Create(OutFile, xsize, ysize, zsize, DataType, self.RCOptions)
+
+        if Transform is not None:
+            Dataset.SetGeoTransform(Transform)
+
+        if Projection is not None:
+            Dataset.SetProjection(Projection)
+
+        for i in range(zsize):
+
+            if NoData is not None:
+                Dataset.GetRasterBand(i + 1).SetNoDataValue(NoData)
+
+            if zsize == 1:
+                Dataset.GetRasterBand(i + 1).WriteArray(DataArray)
+            else:
+                Dataset.GetRasterBand(i + 1).WriteArray(DataArray[i])
+
+            Dataset.GetRasterBand(i + 1).ComputeStatistics(False)
+
+        del Dataset
+        
+    def SplitImage(self, InFile, OutPath, Size = 256, Lap = 0, FillValue = None):
+        '''
+        【影像切片】。将一幅影像切分为特定行列数的小影像（切片）。
+        '''
+        initialize.SUPCNDirPath(OutPath)
+        # 检查参数
+        if isinstance(Size, int):
+            if Size <= 0:
+                raise TypeError(f'切片大小设置不正确！必须为正整数！设置值：{Size}')
+        else:
+            raise TypeError(f'切片大小设置不正确！必须为正整数！设置值：{Size}')
+    
+        if isinstance(Lap, int):
+            if Lap < 0:
+                raise TypeError(f'重叠度必须为自然数！设置值：{Lap}')
+        else:
+            raise TypeError(f'重叠度必须为自然数！设置值：{Lap}')
+    
+        if Lap >= Size:
+            raise TypeError(f'重叠度 {Lap} 必须小于切片大小 {Size}！' )
+    
+        DataSet = dataio.RasterOpen(InFile)
+        RAProcessing._DeterminePAR(self, DataSet)
+        
+        # 获取栅格驱动和扩展名
+        EXT = self._FormatSet.Extension
+        
+        # 记录输出基准文件名
+        OutName = os.path.join(OutPath, os.path.basename(InFile))[:-len(EXT)]
+    
+        if self.Format in ['netCDF']:
+            if initialize.ChineseStr(OutName) == True:
+                raise TypeError(f'驱动格式 {self.Format} 输出路径不支持中文！输出路径：{OutName}_xx{EXT}' )
+        
+        # 获取无效值
+        NoData = DataSet.NoData
+    
+        # 边缘数据处理方式
+        FM = FillValue
+        if FillValue == 'AUTO':
+            FM = NoData
+        elif isinstance(FillValue, int):
+            FM = FillValue
+        elif FillValue != None:
+            raise TypeError(f'FillValue 值设置不正确！必须为 None、"Auto" 或者 float！设置值：{FillValue}')
+    
+        # 总行列数
+        Columns, Rows = DataSet.Columns, DataSet.Rows
+    
+        # 切片间隔
+        Step = Size - Lap
+       
+        # 生成所有切片的[输出文件名，切片范围 [左, 上, 宽度, 高度]]
+        SplitWINs = []
+        for LeftX in range(0, Columns, Step):
+    
+            for TopY in range(0, Rows, Step):
+    
+                OutFile = f'{OutName}_{LeftX}_{TopY}{EXT}'
+                
+                if FillValue != None:
+                    SplitWIN = [LeftX, TopY, Size, Size]
+                else:
+                    if LeftX + Size > Columns:
+                        XSize =  Columns - LeftX
+                    else:
+                        XSize = Size
+    
+                    if TopY + Size > Rows:
+                        YSize = Rows - TopY
+                    else:
+                        YSize = Size
+    
+                    SplitWIN = [LeftX, TopY, XSize, YSize]
+    
+                SplitWINs.append([OutFile, SplitWIN])
+    
+        # 定义一个切片函数
+        def SP(PAT):
+            gdal.Translate(PAT[0], InFile, srcWin = PAT[1],
+                           noData = FM,
+                           format = self.Format,
+                           creationOptions = self.RCOptions)
+    
+        # 多线程切片
+        osf.MultiThreading(SP, SplitWINs, THNumber = 'ALL_CPUS')     
+
+def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection = None):
+    '''
+    【多维数据转 GTiff】。将含有子数据集的多维数据提取为 GTiff。
+    '''
+    initialize.SUPCNDirPath(OutPath)
+    initialize.CheckGEOPAR(Variable = Variable, Dimension = Dimension, Projection = Projection)
+    
+    def _SubDataSetToTif(SubDataset, Dimension):
+        
+        if Dimension is not None:
+            if isinstance(Dimension, list) is False:
+                Dimension = [Dimension]
+            Bands = set([dim for dim in Dimension if dim >= 1 and dim <= SubDataset.RasterCount])
+            if Bands == set():
+                raise TypeError(f'配置的维度 {Dimension} 均超过了输入多维数据的最大维度 {SubDataset.RasterCount}！')
+        else:
+            Bands = list(range(1, SubDataset.RasterCount + 1))
+            
+        for b in Bands:
+
+            TranDataset = SubDataset.GetRasterBand(b)
             Metadata = TranDataset.GetMetadata()
 
             BaseName =  os.path.basename(InFile)
@@ -382,15 +633,13 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
 
             Options = gdal.TranslateOptions(format = 'GTiff',
                                             creationOptions = RCOptions,
-                                            bandList = [b + 1],
+                                            bandList = [b],
                                             outputSRS = Projection,
                                             callback = gdal.TermProgress_nocb)
 
             gdal.Translate(OutFile, SubDataset, options = Options)
 
-            GenerateOVR(OutFile)
-
-    Dataset = Open(InFile)
+    Dataset = dataio.RasterOpen(InFile)
     
     if Projection is None:
         Projection = Dataset.Projection
@@ -399,7 +648,7 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     else:
         Projection = osr.GetUserInputAsWKT(Projection)    
 
-    SDSDataset = Dataset.GetGDALDataset()
+    SDSDataset = Dataset.RasterTran
 
     Subsets = SDSDataset.GetSubDatasets()
 
@@ -411,42 +660,23 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
             if Variable is not None:
                 if Var in Variable:
                     SubDataset = gdal.Open(Subset[0])
-                    _SubDataSetToTif(SubDataset)
+                    _SubDataSetToTif(SubDataset,Dimension)
 
             else:
                 SubDataset = gdal.Open(Subset[0])
-                _SubDataSetToTif(SubDataset)
+                _SubDataSetToTif(SubDataset, Dimension)
 
     else:
-          _SubDataSetToTif(SDSDataset)
+          _SubDataSetToTif(SDSDataset, Dimension)   
 
 def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
-    ----------
-    栅格转矢量。
-
-    参数
-    ----------
-    InFile: str。输入栅格路径。
-
-    OutVector: str。输出矢量路径
-
-    **可选参数
-    ----------
-    FieldName = str。输出矢量字段的名称。默认为 'Value'。
-
-    TranBand = int。要转换的波段。默认转换第一个波段（1）。
-
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 vesp.gma.ToOtherFormat 函数。
-
-    描述
-    ----------
-    不需要设置类型（点、线、面等），默认根据栅格数据自动确定类型。
-
+    【栅格转矢量】。将栅格数据转换为矢量数据。
     '''
-
-    InDataSet = Open(InFile).GetGDALDataset()
+    initialize.SUPCNFilePath(OutVector, OutFormat)
+    initialize.CheckGEOPAR(Variable = FieldName, Bands = TranBand, VectorFormat = OutFormat)
+    
+    InDataSet = dataio.RasterOpen(InFile).GetGDALDataset()
     TranData = InDataSet.GetRasterBand(TranBand)
     NoData = TranData.GetNoDataValue()
     
@@ -475,138 +705,51 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = gdal.TermProgress_nocb, options = LCOptions)
     oDS.SyncToDisk()
 
-def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format = 'GTiff',
-                DataType = None, NoData = None):
-
+def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resample = 'NEAREST', BlockSize = 128):
     '''
-    简介
-    ----------
-    将数组保存为栅格文件。
-
-    参数
-    ----------
-    OutFile: str。输出栅格路径。
-
-    DataArray: array。输入数组。
-
-    **可选参数
-    ----------
-    Projection = str。输出栅格坐标系。默认不指定坐标系（None）。
-
-    Transform = tuple。输出栅格的仿射变换。默认不指定仿射变换（None）。
-
-    Format = str。输出文件格式。默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    DataType = int。输出栅格数据类型。默认根据写出数组的数据类型确定（None）。
-
-        其他的数据类型还包括：
-            '未知类型': 0, '8位无符号整型': 1, '16位无符号整型': 2, '16位整型': 3, '32位无符号整型': 4,
-            '32位整型': 5, '32位浮点': 6, '64位浮点': 7, '16位复整型': 8, '32位复整型': 9,
-            '32位复浮点型': 10, '64位复浮点型': 11。
-
-    NoData = int。输出栅格的无效值。默认不设置无效值（None）。
-
+    【构建栅格金字塔】。为 GTiff 文件构造 .ovr 栅格金字塔，或为其他类型的栅格数据强制构造 .ovr 金字塔 。
     '''
-
-    if DataType is None:
-        DataArrayType = DataArray.dtype.name
-
-        if DataArrayType == 'int8':
-            DataType = 1
-        elif DataArrayType == 'uint16':
-            DataType = 2
-        elif DataArrayType == 'int16':
-            DataType = 3
-        elif DataArrayType == 'uint32':
-            DataType = 4
-        elif DataArrayType == 'int32':
-            DataType = 5
-        elif DataArrayType == 'float32':
-            DataType = 6
-        elif DataArrayType == 'float64':
-            DataType = 7
-        elif 'complex' in DataArrayType:
-            DataType = 11
-        elif 'uint' in DataArrayType:
-            DataType = 4
-        elif 'int' in DataArrayType:
-            DataType = 5
-        else:
-            raise ValueError(f'不支持 {DataArrayType} 类型数据的写出！')
-
-    xsize = DataArray.shape[-1]
-    ysize = DataArray.shape[-2]
-    if len(DataArray.shape) == 2:
-        zsize = 1
-    else:
-        zsize = DataArray.shape[-3]
-
-    DataFormat = gdal.GetDriverByName(Format)
-
-    RCOptions = key.GenRCOptions(Format)
-    Dataset = DataFormat.Create(OutFile, xsize, ysize, zsize, DataType, RCOptions)
-
-    if Transform is not None:
-        Dataset.SetGeoTransform(Transform)
-
-    if Projection is not None:
-        Dataset.SetProjection(Projection)
-
-    for i in range(zsize):
-
-        if NoData is not None:
-            Dataset.GetRasterBand(i + 1).SetNoDataValue(NoData)
-
-        if zsize == 1:
-            Dataset.GetRasterBand(i + 1).WriteArray(DataArray)
-        else:
-            Dataset.GetRasterBand(i + 1).WriteArray(DataArray[i])
-
-        Dataset.GetRasterBand(i + 1).ComputeStatistics(False)
-
-    del Dataset
-
-    GenerateOVR(OutFile)
-
-def GenerateOVR(InFile, Method = 'NEAREST', BlockSize = 128, Force = False, MINSize = 10):
-    '''
-    简介
-    ----------
-    创建 .ovr 金字塔。
-
-    参数
-    ----------
-    InFile: str。栅格文件路径。
-
-    **可选参数
-    ----------
-    Method = str。创建 .ovr 金字塔重采样方法。默认为 'NEAREST'。其他方法包括：
-
-        'AVERAGE'，'AVERAGE_MAGPHASE'，'RMS'，'BILINEAR'，'CUBIC'，'CUBICSPLINE'，
-        'GAUSS'，'LANCZOS'，'MODE' 或 'NONE'。
-
-    BlockSize = int。金字塔块大小。默认 128。BlockSize 值在 64 ~ 4096之间。
-
-    Force = bool。是否为所有类型的文件添加 .ovr 金字塔。默认只为 GTiff 驱动的栅格添加金字塔。
-
-    MINSize = float。需要创建金字塔的栅格文件的最小文件大小（MB）。小于此大小的栅格文件不会被创建金字塔。默认为 10 MB。
-
-    '''
-
-    DataSet = Open(InFile)
+ 
+    initialize.CheckGEOPAR(Force = Force, FileSize = MINSize, BlockSize = BlockSize)
+    DataSet = dataio.RasterOpen(InFile)
     Driver = DataSet.Driver
-    GDALDataSet = DataSet.GetGDALDataset()
+    DataType = DataSet.DataType
+    
+    SUPResample = ['AVERAGE','AVERAGE_MAGPHASE','RMS','BILINEAR','CUBIC','CUBICSPLINE','GAUSS','LANCZOS','MODE','NEAREST','NONE']
+    if Resample not in SUPResample:
+        raise TypeError(f"不支持的重采样方法 {Resample}。请从 {', '.join(SUPResample)} 中筛选！")
+      
+    try:
+        GDALDataSet = DataSet.GetGDALDataset()
+    except:
+        return
     if Driver == 'GTiff' or Force == True:
+        OVRFile = InFile + '.ovr'
+        
+        if os.path.exists(OVRFile):
+            os.remove(OVRFile)
 
         if GDALDataSet.RasterCount > 4:
             return
 
         if os.path.getsize(InFile) / 1024 ** 2 < MINSize:
             return
-
-        gdal.SetConfigOption('COMPRESS_OVERVIEW', 'DEFLATE')
+        
+        if DataType in [6, 7, 10, 11]:
+            PREDICTOR = '3'
+        else:
+            PREDICTOR = '2'
+        
+        ## 压缩检查
+        CompressMode = config.GetRasterFormat('GTiff').CompressMode
+        if Compress not in CompressMode:
+            raise TypeError(f"不支持的压缩模式 {Compress}。请从 {', '.join(CompressMode)} 中筛选！")
+        if Compress == 'JPEG' and DataType not in [1,2]:
+            raise TypeError("JPEG 压缩仅支持 Byte, UInt16 类型的数据！")
+  
+        gdal.SetConfigOption('COMPRESS_OVERVIEW', Compress)
         gdal.SetConfigOption('TIFF_USE_OVR', 'True')
-        gdal.SetConfigOption('PREDICTOR_OVERVIEW', '2')
+        gdal.SetConfigOption('PREDICTOR_OVERVIEW', PREDICTOR)
 
         Rows = GDALDataSet.RasterYSize
         Columns = GDALDataSet.RasterXSize
@@ -618,343 +761,40 @@ def GenerateOVR(InFile, Method = 'NEAREST', BlockSize = 128, Force = False, MINS
 
         OverviewList = [int(2 ** i) for i in range(1, Level + 1)]
 
-        GDALDataSet.BuildOverviews(resampling = Method,
+        GDALDataSet.BuildOverviews(resampling = Resample,
                                    overviewlist = OverviewList,
                                    callback = gdal.TermProgress_nocb)
-
-class Fusion:
-    '''
-    类方法
-    ----------
-    【影像融合】。
-
-    初始化
-    ----------
-    InPanchromatic: str。输入全色影像路径。
-
-    Multispectral: str。输入多光谱影像数据。
-
-    OutFile: str。输出栅格路径。
-
-    '''
-
-    def __init__(self, InPanchromatic, InMultispectral, OutFile):
-
-        self.InPanchromatic = InPanchromatic
-        self.InMultispectral = InMultispectral
-        self.OutFile = OutFile
-
-    def Pansharpen(self, ResampleMethod = None, SpatAdjust = None, Bands = None,
-                   NumThreads = None, BitDepth = None, InNoData = None, OutFormat = 'GTiff'):
-        '''
-        简介
-        ----------
-        【Pansharp】融合。
-
-        **可选参数
-        ----------
-        ResampleMethod: str。重采样方法。默认为 'Cubic'（None）。
-
-            重采样方法包括：'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos', 'Average'。
-
-        SpatAdjust: str。空间坐标系调整。默认为'Union'（None）。
-
-            调整方法包括：'Union', 'Intersection', 'None', 'NoneWithoutWarning'。
-
-        Bands = list。融合多光谱波段列表。例如[1,2...]，波段计数从 1 开始。默认融合输入多光谱数据的所有波段（None）。
-
-            ***每个波段的权重值（'Weights'）相同，根据 Bands 数量确定，为 1 / len(Bands)。
-
-        NumThreads = int 或 'ALL_CPUS'。融合使用计算机 CPU 的线程数。默认不使用多线程（None）。
-
-        BitDepth = int。生成数据的位深。默认不设置位深（None）, 但如果全色波段存在 NBITS 值，则使用该值作为位深。
-
-        InNoData = float。全色和多光谱影像的无效值（所有输入数据的无效值应当相同，否则该设置无效），输出文件的无效值也为该值。默认不设置无效值（None）。
-
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-        '''
-
-        Open(self.InPanchromatic)
-
-        MultiDs = Open(self.InMultispectral).GetGDALDataset()
-
-        AllBandsNumbers = MultiDs.RasterCount
-        if Bands is None:
-            MultiDataset = [MultiDs.GetRasterBand(b + 1) for b in range(AllBandsNumbers)]
-            Bands = [b + 1 for b in range(AllBandsNumbers)]
-        else:
-            MultiDataset = [MultiDs.GetRasterBand(b) for b in Bands]
-
-        Weights = [1 / len(Bands) for b in Bands]
-
-        VRTXml = """<VRTDataset subClass="VRTPansharpenedDataset">\n""" + """  <PansharpeningOptions>\n"""
-
-        VRTXml += """      <AlgorithmOptions>\n"""
-        VRTXml += """        <Weights>"""
-
-        for i, weight in enumerate(Weights):
-            if i > 0:
-                VRTXml += ","
-            VRTXml += "%.16g" % weight
-        VRTXml += "</Weights>\n"
-        VRTXml += """      </AlgorithmOptions>\n"""
-
-        if ResampleMethod is not None:
-            VRTXml += '      <Resampling>%s</Resampling>\n' % ResampleMethod
-
-        if NumThreads is not None:
-            VRTXml += '      <NumThreads>%s</NumThreads>\n' % NumThreads
-
-        if BitDepth is not None:
-            VRTXml += '      <BitDepth>%s</BitDepth>\n' % BitDepth
-
-        if InNoData is not None:
-            VRTXml += '      <NoData>%s</NoData>\n' % InNoData
-
-        if SpatAdjust is not None:
-            VRTXml += '      <SpatialExtentAdjustment>%s</SpatialExtentAdjustment>\n' % SpatAdjust
-
-        PanRelative = '0'
-
-        VRTXml += """    <PanchroBand>
-          <SourceFilename relativeToVRT="%s">%s</SourceFilename>
-          <SourceBand>1</SourceBand>
-        </PanchroBand>\n""" % (PanRelative, self.InPanchromatic)
-
-        for i, SBand in enumerate(MultiDataset):
-            DstBand = ''
-            for j, band in enumerate(Bands):
-                if i + 1 == band:
-                    DstBand = ' dstBand="%d"' % (j + 1)
-                    break
-
-            MsRelative = '0'
-            MsName = MultiDs.GetDescription()
-
-            VRTXml += """    <SpectralBand%s>
-          <SourceFilename relativeToVRT="%s">%s</SourceFilename>
-          <SourceBand>%d</SourceBand>
-        </SpectralBand>\n""" % (DstBand, MsRelative, MsName, SBand.GetBand())
-
-        VRTXml += """  </PansharpeningOptions>\n"""
-        VRTXml += """</VRTDataset>\n"""
-
-        VRTDataSet = gdal.Open(VRTXml)
-        RCOptions = key.GenRCOptions(OutFormat)
-        gdal.GetDriverByName(OutFormat).CreateCopy(self.OutFile, VRTDataSet, 0,
-                                                   RCOptions,
-                                                   callback = gdal.TermProgress_nocb)
-
-        GenerateOVR(self.OutFile)
-
-def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 'GTiff'):
-    '''
-    参数
-    ----------
-    正射校正。
-
-    参数
-    ----------
-    InFile: str。栅格文件路径。
-
-        输入栅格必须有内部 RPC（有理多项式系数）元数据或同路径下描述 RPC 的外部 .rpb 或 _RPC.txt 文件。
-
-    OutFile: str。输出栅格路径。
-
-    **可选参数
-    ----------
-    DEM = float 或 str。用于 RPC 计算的固定高度 或 DEM 文件的名称。默认不设置此参数（None）。
-
-    Resample = int 或 str。重采样方法。默认为 'Nearest Neighbour'法（0）。
-
-        支持的重采样方法包括：0: Nearest Neighbour, 1: Bilinear, 2: Cubic, 3: CubicSpline, 4: Lanczos,
-        5: Average, 6: RMS, Mode。
-
-    OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    DataSet = Open(InFile)
-    Info = str(DataSet.Info).lower()
-    if 'rpc ' in Info or "'rpc'" in Info:
-        pass
-    else:
-        raise ValueError("未找到输入栅格的 RPC（有理多项式系数）元数据！输入栅格必须有内部 RPC 或同路径下描述 RPC 的外部 .rpb 或 _RPC.txt 文件。") 
-            
         
-    if DEM is None:
-        TFO = ''
-    elif isinstance(DEM, str):
-        TFO = [r'RPC_DEM=%s' % DEM]
-    else:
-        TFO = ['RPC_HEIGHT=%s' % float(DEM)]
-
-    RCOptions = key.GenRCOptions(OutFormat)
-    MemoryLimit = key.SetMemoryUse()
-
-    Options = gdal.WarpOptions(format = OutFormat,
-                               rpc = True,
-                               transformerOptions = TFO,
-                               resampleAlg = Resample,
-                               creationOptions = RCOptions,
-                               warpMemoryLimit = MemoryLimit,
-                               callback = gdal.TermProgress_nocb)
-
-    gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
-
-    GenerateOVR(OutFile)
-
-def Deformation(InFiles, OutFile, CutLineFile = None,
-                ResampleMethod = 0, Resolution = None,
-                OutProjection = None,
-                InNoData = None, OutNoData = None,
-                OutFormat = 'GTiff'):
-
-    '''
-    简介
-    ----------
-    栅格形变。完成镶嵌-裁剪-重采样-重投影-格式转换等其中一个或多个功能。
-
-    参数
-    ----------
-    InFiles: str 或 list。输入栅格路径。如果为列表，则列表内所有的栅格将被【镶嵌】（Mosaic）。
-
-    OutFile: str。输出栅格路径。
-
-    **可选参数
-    ----------
-    CutLineFile = str。【裁剪】。如果有，将用此 矢量文件 裁剪输出栅格。
-
-    Resolution = float。【重采样分辨率】。设置重采样分辨率。
-
-    Resample = int 或 str。【重采样】方法。默认为 'Nearest Neighbour'法（0）。
-
-        支持的重采样方法包括：0: Nearest Neighbour, 1: Bilinear, 2: Cubic, 3: CubicSpline, 4: Lanczos,
-        5: Average, 6: RMS, Mode。
-
-    OutProjection = str。【重投影】栅格坐标系名称。输出栅格坐标系（EPSG 、 wkb 或 坐标名称）。
-
-    InNoData = float。【输入无效值】。输入栅格的无效值。
-
-    OutNoData = float。【输出无效值】。输出栅格的无效值。
-
-    OutFormat = str。【格式转换】。输出栅格格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    if isinstance(InFiles, list) is False:
-        InFiles = [InFiles]
-    GDALDataSets = [Open(InFile).GetGDALDataset() for InFile in InFiles]
-    
-    RCOptions = key.GenRCOptions(OutFormat)
-    MemoryLimit = key.SetMemoryUse()
-
-    if CutLineFile is not None:
-        for GDALDS in GDALDataSets:
-            if GDALDS.GetProjection() == '':
-                raise RuntimeError(f'输入栅格 {GDALDS.GetDescription()} 不含坐标系或坐标系异常！')
-                
-        VDataSet = dataio.VectorOpen(CutLineFile)        
-        for i in range(VDataSet.LayerCount):
-            VLayer = VDataSet.GetLayer(i)
-            if VLayer.Projection == '':
-                raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')        
         
-
-    Options = gdal.WarpOptions(format = OutFormat,
-                               cutlineDSName = CutLineFile,
-                               cropToCutline = True,
-                               srcNodata = InNoData,
-                               dstNodata = OutNoData,
-                               dstSRS = OutProjection,
-                               xRes = Resolution,
-                               yRes = Resolution,
-                               resampleAlg = ResampleMethod,
-                               creationOptions = RCOptions,
-                               warpMemoryLimit = MemoryLimit,
-                               callback = gdal.TermProgress_nocb)
-
-    gdal.Warp(OutFile, GDALDataSets, options = Options)
-
-    GenerateOVR(OutFile)
-
-def ChangeDataType(InFile, OutFile, DataType, BitDepth = None, OutFormat = 'GTiff'):
-    '''
-    简介
-    ----------
-    【数据类型转换】。转换栅格数据的数据类型。
-
-    参数
-    ----------
-    InFiles: str 输入栅格路径。
-
-    OutFile: str。输出栅格路径。
-
-    DataType: int。输出栅格数据类型的代码。
-
-        数据类型包括：
-            '未知类型（字节型）': 0, '8位无符号整型': 1, '16位无符号整型': 2, '16位整型': 3, '32位无符号整型': 4,
-            '32位整型': 5, '32位浮点': 6, '64位浮点': 7, '16位复整型': 8, '32位复整型': 9,
-            '32位复浮点型': 10, '64位复浮点型': 11。
-
-    **可选参数
-    ----------
-    NBITS = int。输出栅格位深。仅为 'GTiff' 文件提供位深支持。
-
-    OutFormat = str。输出栅格格式，默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
-
-    '''
-    GDALDataSet = Open(InFile).GetGDALDataset()
-    if OutFormat == 'GTiff' and BitDepth is not None:
-        RCOptions = key.GetGTiffOptions(NBITS = BitDepth)
-    else:
-        RCOptions = key.GenRCOptions(OutFormat)
-
-    Options = gdal.TranslateOptions(format = OutFormat,
-                                    creationOptions = RCOptions,
-                                    outputType = DataType,
-                                    callback = gdal.TermProgress_nocb)
-
-    gdal.Translate(OutFile, GDALDataSet, options = Options)
-
-    GenerateOVR(OutFile)
-
 def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     '''
-    简介
-    ----------
     【添加色彩映射表】。为栅格数据添加色彩映射。
-
-    参数
-    ----------
-    InFile: str 输入栅格路径。
-
-    **可选参数
-    ----------
-    TemplateFile = str。模板栅格路径。若设置模板栅格，则将模板栅格的色彩映射表添加到输入栅格。
-
-    ColorTable = dict。色彩映射表。格式为 {值: (R,G,B,A)}。默认不设置（None）。
-
-        例如：ColorTable = {10:(200,50,100,255), 20:(200,50,100,255)}。
-
-        若设置了 ColorTable，则：
-
-        1、若 TemplateFile 未设置（None），则用 ColorTable 更新输入栅格的色彩映射表。
-
-        2、若设置了 TemplateFile，则以 TemplateFile 色彩映射表为基础，并用 ColorTable 更新该基础色彩映射表，
-        然后将更新后的色彩映射表添加到输入栅格中。
-
     '''
     # 原始数据集
-    DataSet = Open(InFile, gdal.GA_Update).GetGDALDataset()
-    Band = DataSet.GetRasterBand(1)
+    DataSet = dataio.RasterOpen(InFile, gdal.GA_Update)
+    DataType = DataSet.DataType
+    
+    Drive = DataSet.Driver
+    FormatSet = config.GetRasterFormat(Drive)
+    SUPCTDataType = FormatSet.ColorTableDataType
+    
+    if SUPCTDataType == {}:
+        raise TypeError(f"输入文件驱动 {Drive} 不支持色彩映射表！")
+    elif DataType not in SUPCTDataType.values():
+        DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
+        SetedDT = DTCodeValue[DataType]
+        raise TypeError(f"输入文件驱动 {Drive} 仅 {', '.join(SUPCTDataType.keys())} 类型的数据支持色彩映射表。配置类型：{SetedDT}！")
+    
+    GDALDataset = DataSet.GetGDALDataset()
+    Band = GDALDataset.GetRasterBand(1)
 
     # 读取模板数据的色彩映射表
     if TemplateFile is not None:
-        TemplateDataSet = gdal.Open(TemplateFile)
+        TemplateDataSet = dataio.RasterOpen(TemplateFile).GetGDALDataset()
         CTable = TemplateDataSet.GetRasterBand(1).GetColorTable()
 
         if CTable is None:
-            raise AttributeError("模板文件 %s 的色彩映射表不存在！" % TemplateFile)
+            raise TypeError(f"模板文件 {TemplateFile} 的色彩映射表不存在！")
     else:
         CTable = Band.GetColorTable()
         if CTable is None:
@@ -964,127 +804,138 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     if ColorTable is not None:
 
         if isinstance(ColorTable, dict):
-            for K, V in ColorTable.items():
+            for K, V in ColorTable.items(): 
+                
+                if isinstance(K, int) is False:
+                    raise TypeError(f"映射值 {K} 必须为整数!")
+                elif (-999999999 <= K <= 999999999) is False:
+                    raise TypeError(f"映射值 {K} 必须在 -999999999～999999999 之间!")
+
+                ColorVUInt8 = sum(map(lambda x:False if isinstance(x, int) is False else True if (0 <= x <= 255) else False, V))
+                if ColorVUInt8 != len(V):
+                    raise TypeError(f"色彩配置 {V} 必须均为整数且在 0～255 之间!")
+                    
+                if len(V) not in [3,4]:
+                    raise TypeError(f"色彩配置 {V} 长度必须为 3 (R, G, B) 或 4 (R, G, B, A)！")
+                                
                 CTable.SetColorEntry(K, V)
         else:
             raise TypeError("色彩映射表必须为字典{值：色彩(R, G, B, A)}!")
 
     Band.SetRasterColorTable(CTable)
     Band.SetRasterColorInterpretation(gdal.GCI_PaletteIndex)
-    DataSet.FlushCache()
-
-def SplitImage(InFile, OutPath, Size = 256, Lap = 0, FillValue = None):
+    GDALDataset.FlushCache()         
+        
+class Fusion:
     '''
-    简介
-    ----------
-    【影像切片】。将一幅影像切分为特定行列数的小影像（切片）。
-
-    参数
-    ----------
-	InFile: str。输入栅格路径。
-
-    OutPath: str。输出文件夹路径。
-
-        输出切片会自动命名。命名规则：
-
-            <输入文件名>_<切片左边界>_<切片上边界>.xxx
-
-            其中 xxx 为输入影像驱动格式的扩展名。
-
-    **可选参数
-    ----------
-    Size = int。切片大小。切片结果的行列数大小。默认为 256。
-
-    Lap = int。输出相邻切片的重叠度，默认不重叠（0）。
-
-    FillValue = None、float 或 'AUTO'。边缘切片不足 Size 大小时的处理方法。不同参数的含义：
-
-        （1）None: （默认设置）忽略边缘值。不会进行扩展，不足 Size 大小的部分切片时将被舍弃。
-
-        （2）float: 不足 Size 的部分将用此值填充。
-
-        （2）'AUTO': 不足 Size 的部分将用输入栅格的 NoData 值填充。若 NoData不存在，则自动尝试扩展填充值。
-
+    【影像融合】。
     '''
-    # 检查参数
-    if isinstance(Size, int):
-        if Size <= 0:
-            raise TypeError('切片大小设置不正确！必须为 正整数！设置值：%s' % Size)
-    else:
-        raise TypeError('切片大小设置不正确！必须为 正整数！设置值：%s' % Size)
 
-    if isinstance(Lap, int):
-        if Lap < 0:
-            raise TypeError('重叠度设置不正确！必须 >= 0！设置值：%s' % Lap)
-    else:
-        raise TypeError('重叠度设置不正确！必须 >= 0！设置值：%s' % Lap)
+    def __init__(self, InPanchromatic, InMultispectral, OutFile, OutFormat = 'GTiff'):
+        # 检查路径和格式
+        initialize.SUPCNFilePath(OutFile, OutFormat)
+        self.Format = OutFormat
+        # 检查输入文件
+        InPanchromaticSet = dataio.RasterOpen(InPanchromatic)
+        MultiSet = dataio.RasterOpen(InMultispectral)
+        if InPanchromaticSet.Projection == '' or MultiSet.Projection == '':
+            raise TypeError('输出多光谱和全色影像必须具有坐标系/投影！')
+        
+        # 写出驱动检查
+        FormatSet = FORProcessing(OutFormat)    
+        FormatSet._DeterminePAR(MultiSet)
+        self.RCOptions = FormatSet.RCOptions
+        self.GDALMultiDs = MultiSet.GetGDALDataset()
+  
+        self.InPanchromatic = InPanchromatic
 
-    if Lap >= Size:
+        self.OutFile = OutFile
 
-        raise TypeError('重叠度 <%s> 必须小于切片大小 <%s>！' % (Lap, Size))
+    def Pansharpen(self, ResampleMethod = None, SpatAdjust = None, Bands = None,
+                   NumThreads = None, BitDepth = None, InNoData = None):
+        '''
+        【Pansharp】融合。
+        '''
+        initialize.CheckGEOPAR(ResampleMethod = ResampleMethod, Bands = Bands, NumThreads = NumThreads, 
+                               InNoData = InNoData)        
+       
+        AllBandsNumbers = self.GDALMultiDs.RasterCount
+        if Bands is not None:
+            IBands = list(set(Bands) - set(range(1, AllBandsNumbers + 1)))
+            if IBands != []:
+                raise TypeError(f'多光谱数据设置的波段值 {IBands} 超过了输入多光谱数据的最大值 {AllBandsNumbers}！')
+        else:
+            Bands = list(range(1, AllBandsNumbers + 1))
 
-    DataSet = Open(InFile)
+       
+        PanRelative = '0'
+        
+        # 根节点
+        Root = ET.Element('VRTDataset')
+        Root.set('subClass',"VRTPansharpenedDataset")
 
-    # 获取无效值
-    NoData = DataSet.NoData
+        ## 参数节点
+        PANOptions = ET.SubElement(Root, "PansharpeningOptions")
 
-    # 边缘数据处理方式
-    FM = FillValue
-    if FillValue == 'AUTO':
-        FM = NoData
-    elif isinstance(FillValue, int):
-        FM = FillValue
-    elif FillValue != None:
-        raise TypeError('FillValue 值设置不正确！必须为 None、"Auto" 或者 float！设置值：%s' % FillValue)
+        ### 算法
+        Algorithm = ET.SubElement(PANOptions, "AlgorithmOptions")
+        Weights = ET.SubElement(Algorithm, "Weights")
+        Weights.text = ','.join([str(1 / len(Bands)) for b in Bands])
+        
+        ### 重采样
+        REM = ET.SubElement(PANOptions, "Resampling")
+        if ResampleMethod is not None:
+            REM.text = ResampleMethod     
+            
+        ### 多线程
+        NumT = ET.SubElement(PANOptions, "NumThreads")
+        if NumThreads is not None:
+            NumT.text = str(NumThreads)            
+            
+        ### 位深
+        BitD = ET.SubElement(PANOptions, "BitDepth")
+        if BitDepth in range(1, 32):
+            BitD.text = str(BitDepth)
+            
+        ### 无效值
+        ND = ET.SubElement(PANOptions, "NoData")
+        if InNoData is not None:
+            ND.text = str(InNoData)            
+        
+        ### 空间坐标系调整
+        SEA = ET.SubElement(PANOptions, "SpatialExtentAdjustment")
+        if SpatAdjust is not None:
+            SEA.text = str(SpatAdjust)   
+            
+        ### 全色影像
+        PanB = ET.SubElement(PANOptions, "PanchroBand")
+        #### 资源点
+        PBSourceF = ET.SubElement(PanB, "SourceFilename")
+        PBSourceF.set('relativeToVRT', PanRelative)
+        PBSourceF.text = self.InPanchromatic
 
-    # 总行列数
-    Columns, Rows = DataSet.Columns, DataSet.Rows
+        PBSourceB = ET.SubElement(PanB, "SourceBand")
+        PBSourceB.text = '1'   
+        
+        ### 多光谱影像
+        for i in range(len(Bands)):
+            SpeB = ET.SubElement(PANOptions, "SpectralBand")
+            SpeB.set('dstBand',str(i + 1))
 
-    # 获取栅格驱动和扩展名
-    OutFormat = DataSet.Driver
-    EXT = key.GetRasterEXTFromDriver(OutFormat)
+            SNSourceF = ET.SubElement(SpeB, "SourceFilename")
+            SNSourceF.set('relativeToVRT', PanRelative)
+            SNSourceF.text = self.GDALMultiDs.GetDescription()
 
-    # 生成创建选项
-    RCOptions = key.GenRCOptions(OutFormat)
+            SNSourceB = ET.SubElement(SpeB, "SourceBand")
+            SNSourceB.text = str(Bands[i])
 
-    # 切片间隔
-    Step = Size - Lap
+        VRTXml = str(ET.tostring(Root), encoding = 'UTF-8')
+     
+        Options = gdal.TranslateOptions(format = self.Format,
+                                        creationOptions = self.RCOptions,
+                                        callback = gdal.TermProgress_nocb)
 
-    # 记录输出基准文件名
-    OutName = os.path.join(OutPath, os.path.basename(InFile))[:-len(EXT)]
+        gdal.Translate(self.OutFile, VRTXml, options = Options)
 
-    # 生成所有切片的[输出文件名，切片范围 [左, 上, 宽度, 高度]]
-    SplitWINs = []
-    for LeftX in range(0, Columns, Step):
 
-        for TopY in range(0, Rows, Step):
-
-            OutFile = f'{OutName}_{LeftX}_{TopY}{EXT}'
-
-            if FillValue != None:
-                SplitWIN = [LeftX, TopY, Size, Size]
-            else:
-                if LeftX + Size > Columns:
-                    XSize =  Columns - LeftX
-                else:
-                    XSize = Size
-
-                if TopY + Size > Rows:
-                    YSize = Rows - TopY
-                else:
-                    YSize = Size
-
-                SplitWIN = [LeftX, TopY, XSize, YSize]
-
-            SplitWINs.append([OutFile, SplitWIN])
-
-    # 定义一个切片函数
-    def SP(PAT):
-        gdal.Translate(PAT[0], InFile, srcWin = PAT[1],
-                       noData = FM,
-                       format = OutFormat,
-                       creationOptions = RCOptions)
-
-    # 多线程切片
-    osf.MultiThreading(SP, SplitWINs, THNumber = 'ALL_CPUS')
-
+        

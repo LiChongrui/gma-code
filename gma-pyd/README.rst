@@ -74,6 +74,21 @@ Space miscellaneous calculation (smc)
 
 * TRANCoordinate: Transform the coordinates of the input point to the coordinates of the target coordinate system.
 
+Raster analysis (raa)
+---------------------------
+
+* Roughness: Calculate roughness from any supported DEM raster file.
+
+* HillShade: Calculate hill shade from any supported DEM raster file.
+
+* Slope: Calculate slope from any supported DEM raster file.
+
+* Aspect: Calculate aspect from any supported DEM raster file.
+
+* TRI: Calculate terrain ruggedness index from any supported DEM raster file.
+
+* TPI: Calculate topographic position index from any supported DEM raster file.
+
 Raster processing (rasp)
 ---------------------------
 

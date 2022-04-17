@@ -3,7 +3,7 @@
 栅格分析函数包。
 """
 
-from gma.algorithm import dem as _demp
+import gma.algorithm.dem as _demp
 
 class DEM:
     
@@ -30,11 +30,8 @@ class DEM:
         Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
 
         '''
-        _demp.Roughness(InFile, 
-                        OutFile,
-                        OutFormat = OutFormat, 
-                        ComputeEdges = ComputeEdges, 
-                        Band = Band)
+        
+        _demp.DEMProcessing(OutFormat).Roughness(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band)
         
     def HillShade(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0,
                   Azimuth = 315.0, Altitude = 45.0, Combined = False, ZevenbergenThorne = False):
@@ -70,17 +67,10 @@ class DEM:
         ZevenbergenThorne = False。是否改用 ZevenbergenThorne 法计算。默认（False）不使用（即采用 Horn 法计算）。不为 True 的设置均视为 Fasle。
        
         '''
-        _demp.HillShade(InFile, 
-                        OutFile, 
-                        OutFormat = OutFormat,
-                        ComputeEdges = ComputeEdges, 
-                        Band = Band, 
-                        ZFactor = ZFactor, 
-                        Scale = Scale,      
-                        Azimuth = Azimuth, 
-                        Altitude = Altitude, 
-                        Combined = Combined, 
-                        ZevenbergenThorne = ZevenbergenThorne)
+        
+        _demp.DEMProcessing(OutFormat).HillShade(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band, ZFactor = ZFactor, 
+                                                 Scale = Scale, Azimuth = Azimuth, Altitude = Altitude, Combined = Combined, 
+                                                 ZevenbergenThorne = ZevenbergenThorne)
         
     def Slope(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, Scale = 1.0, 
               UseDegree = True, ZevenbergenThorne = False):
@@ -109,15 +99,10 @@ class DEM:
         
         ZevenbergenThorne = bool。是否改用 ZevenbergenThorne 法计算。默认（False）不使用（即采用 Horn 法计算）。不为 True 的设置均视为 Fasle。
        
-        '''    
-        _demp.Slope(InFile, 
-                    OutFile, 
-                    OutFormat = OutFormat, 
-                    ComputeEdges = ComputeEdges, 
-                    Band = Band, 
-                    Scale = Scale,
-                    UseDegree = UseDegree, 
-                    ZevenbergenThorne = ZevenbergenThorne)        
+        '''  
+        
+        _demp.DEMProcessing(OutFormat).Slope(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band, Scale = Scale,
+                                             UseDegree = UseDegree, ZevenbergenThorne = ZevenbergenThorne)        
     
     def Aspect(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, 
                ZevenbergenThorne = False, Trigonometric = False, ZeroForFlat = False):
@@ -151,14 +136,9 @@ class DEM:
         ZeroForFlat = bool。是否将坡向为 0°的的区域赋值为 0。默认不赋值为 0 （即赋值为 NoData(-9999)）。不为 True 的设置均视为 Fasle。
        
         '''
-        _demp.Aspect(InFile, 
-                     OutFile, 
-                     OutFormat = OutFormat, 
-                     ComputeEdges = ComputeEdges, 
-                     Band = Band, 
-                     ZevenbergenThorne = ZevenbergenThorne, 
-                     Trigonometric = Trigonometric, 
-                     ZeroForFlat = ZeroForFlat)
+        
+        _demp.DEMProcessing(OutFormat).Aspect(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band, ZevenbergenThorne = ZevenbergenThorne, 
+                                              Trigonometric = Trigonometric, ZeroForFlat = ZeroForFlat)
     
     def TRI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
@@ -183,11 +163,8 @@ class DEM:
         Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
        
         '''
-        _demp.TRI(InFile,
-                  OutFile,
-                  OutFormat = OutFormat, 
-                  ComputeEdges = ComputeEdges,
-                  Band = Band)
+        
+        _demp.DEMProcessing(OutFormat).TRI(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band)
     
     def TPI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
@@ -212,8 +189,6 @@ class DEM:
         Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
        
         '''
-        _demp.TPI(InFile,
-                  OutFile, 
-                  OutFormat = OutFormat, 
-                  ComputeEdges = ComputeEdges, 
-                  Band = Band)
+        _demp.DEMProcessing(OutFormat).TPI(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band)
+
+

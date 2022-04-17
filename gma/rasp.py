@@ -3,12 +3,7 @@
 栅格处理函数包。
 """
 
-from gma.algorithm import raster
-from gma.relation import initialize
-
-os = raster.os
-Open = raster.Open
-CheckPAT = initialize.CheckGEOPAR
+import gma.algorithm.raster as _rasp
 
 def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
     '''
@@ -28,9 +23,7 @@ def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
 
     '''
 
-    CheckPAT(InFiles = InFiles, OutFile = OutFile, RasterFormat = OutFormat)
-
-    raster.BandSynthesis(InFiles, OutFile, OutFormat)
+    _rasp.RAProcessing(OutFormat).BandSynthesis(InFiles, OutFile)
 
 def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
     '''
@@ -51,11 +44,10 @@ def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
     OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutPath, Bands = Bands, RasterFormat = OutFormat)
+    
+    _rasp.RAProcessing(OutFormat).BandDecomposition(InFile, OutPath, Bands = Bands)    
 
-    raster.BandDecomposition(InFile, OutPath, Bands = Bands, OutFormat = OutFormat)
-
-def Clip(InFile, OutFile, CutLineFile, InNoData = None, OutNoData = None, MaskBoundary = True, OutFormat = 'GTiff'):
+def Clip(InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
     简介
     ----------
@@ -71,23 +63,23 @@ def Clip(InFile, OutFile, CutLineFile, InNoData = None, OutNoData = None, MaskBo
 
     **可选参数
     ----------
+    LayerID = int。输入裁剪矢量的图层 ID。默认第一个图层（0）。
+    
+    FeatureID = int。掩膜图层的要素 ID。默认掩膜全部要素（None）。
+    
     InNoData = float。输入栅格的无效值。默认不指定（None）无效值。
 
     OutNoData = float。输出栅格的无效值。默认不指定（None）无效值。
 
-    MaskBoundary = bool。是否掩膜边界外数据。默认掩膜（True）。
-
     OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
     '''
-
-    CheckPAT(InFiles = InFile, OutFile = OutFile, CutLineFile = CutLineFile,
-             InNoData = InNoData, OutNoData = OutNoData,
-             MaskBoundary = MaskBoundary, RasterFormat = OutFormat)
-
-    raster.Clip(InFile, OutFile, CutLineFile, InNoData = InNoData,
-                OutNoData = OutNoData, MaskBoundary = MaskBoundary,
-                OutFormat = OutFormat)
+    
+    _rasp.RAProcessing(OutFormat).Clip(InFile, OutFile, CutLineFile, 
+                                       LayerID = LayerID,
+                                       FeatureID = FeatureID,
+                                       InNoData = InNoData,
+                                       OutNoData = OutNoData)
 
 def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
     '''
@@ -103,23 +95,19 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
 
     **可选参数
     ----------
-    OutFarmat = str。输出数据驱动。默认为'GTiff'。
+    OutFarmat = str。输出数据驱动。默认为 'GTiff'。
 
-        其他支持的格式:'AAIGrid', 'BT', 'CALS', 'COG', 'DTED', 'EHdr', 'ENVI', 'ERS',
-                        'EXR', 'FIT', 'GIF', 'GPKG', 'GRIB', 'GS7BG', 'GSAG', 'GSBG',
-                        'GTiff', 'HDF4Image','HF2', 'HFA', 'ISCE', 'ISIS2', 'ISIS3',
-                        'JP2OpenJPEG', 'JPEG', 'LAN', 'MBTiles', 'XPM', 'XYZ', 'netCDF',
-                        'MFF2', 'MRF', 'NITF', 'PAux', 'PCIDSK', 'PCRaster', 'PNG',
-                        'RST', 'Rasterlite', 'SIGDEM', 'USGSDEM', 'VICAR', 'VRT', 'BMP'。
-
-        注意：目前，除部分自带压缩的驱动，仅对 GTiff, HFA, netCDF 进行了完整的压缩支持。
-        多维数据（netCDF, HDF4Image等）转出请使用 MultiSDSToTif。
-
+        其他支持的格式还有：'AAIGrid', 'ADRG', 'ARG', 'BAG', 'BLX', 'BMP', 'BT', 'BYN', 'CALS',
+            'CEOS', 'COG', 'CTable2', 'DDS', 'DTED', 'EHdr', 'ELAS', 'ENVI', 'ERS', 'EXR', 'FIT',
+            'FITS', 'GIF', 'GPKG', 'GS7BG', 'GSBG', 'GTiff', 'HDF4Image', 'HF2', 'HFA', 'ILWIS', 'ISCE',
+            'ISIS2', 'ISIS3', 'JP2OpenJPEG', 'JPEG', 'KMLSuperoverlay', 'KRO', 'LCP', 'Leveller',
+            'MBTiles', 'MEM', 'MFF', 'MFF2', 'MRF', 'NITF', 'NTv2', 'NWT_GRD', 'PAux', 'netCDF',
+            'PCIDSK', 'PCRaster', 'PDF', 'PDS4', 'PNG', 'PNM', 'PostGISRaster', 'R', 'RMF', 'ROI_PAC',
+            'RRASTER', 'RST', 'Rasterlite', 'SAGA', 'SGI', 'SIGDEM', 'SQLite', 'Terragen', 'USGSDEM',
+            'VICAR', 'VRT', 'WEBP', 'WMS', 'XPM', 'XYZ', 'ZMAP', 'Zarr'。
     '''
-
-    CheckPAT(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat)
-
-    raster.ToOtherFormat(InFile, OutFile, OutFormat = OutFormat)
+    
+    _rasp.RAProcessing(OutFormat).ToOtherFormat(InFile, OutFile)
 
 def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
@@ -143,10 +131,8 @@ def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTi
 
     '''
 
-    CheckPAT(InFiles = InFiles, OutFile = OutFile, InNoData = InNoData,
-             OutNoData = OutNoData, RasterFormat = OutFormat)
+    _rasp.RAProcessing(OutFormat).Mosaic(InFiles, OutFile, InNoData = InNoData, OutNoData = OutNoData)
 
-    raster.Mosaic(InFiles, OutFile, InNoData = InNoData, OutNoData = OutNoData, OutFormat = OutFormat)
 
 def Resample(InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
@@ -177,11 +163,10 @@ def Resample(InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData
 
     '''
 
-    CheckPAT(InFiles = InFile, OutFile = OutFile, Resolution =  Resolution,
-             ResampleMethod = Method, InNoData = InNoData, OutNoData = OutNoData, RasterFormat = OutFormat)
-
-    raster.Resample(InFile, OutFile, Resolution, Method = Method,
-                    InNoData = InNoData, OutNoData = OutNoData, OutFormat = OutFormat)
+    _rasp.RAProcessing(OutFormat).Resample(InFile, OutFile, Resolution, 
+                                           Method = Method,
+                                           InNoData = InNoData, 
+                                           OutNoData = OutNoData)
 
 def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
@@ -195,7 +180,7 @@ def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None,
 
     OutFile: str。输出栅格路径。
 
-    OutProjection: str。输出栅格坐标系（EPSG 或 wkb 格式）。
+    OutProjection: str。输出栅格坐标系（EPSG、wkb 或坐标系名称等）。
 
     **可选参数
     ----------
@@ -206,11 +191,9 @@ def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None,
     OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutFile, Projection = OutProjection,
-             InNoData = InNoData, OutNoData = OutNoData, RasterFormat = OutFormat)
-
-    raster.Reproject(InFile, OutFile, OutProjection, InNoData = InNoData,
-                     OutNoData = InNoData, OutFormat = OutFormat)
+    _rasp.RAProcessing(OutFormat).Reproject(InFile, OutFile, OutProjection, 
+                                            InNoData = InNoData,
+                                            OutNoData = InNoData)
 
 def ChangeDataType(InFile, OutFile, DataType, OutFormat = 'GTiff'):
     '''
@@ -235,11 +218,9 @@ def ChangeDataType(InFile, OutFile, DataType, OutFormat = 'GTiff'):
     OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutFile, RasterFormat = OutFormat)
-
-    DataType = initialize.INITDataType(DataType)
-
-    raster.ChangeDataType(InFile, OutFile, DataType, OutFormat = OutFormat)
+    
+    _rasp.RAProcessing(OutFormat).ChangeDataType(InFile, OutFile, DataType)
+                                           
 
 def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection = None):
     '''
@@ -262,16 +243,8 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     Projection = str。输入数据的 X，Y 坐标系。默认自动读取输入多维数据的坐标系（None）。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutPath)
-    if Variable is not None:
-        CheckPAT(Variable = Variable)
-    if Dimension is not None:
-        CheckPAT(Dimension = Dimension)
-    if Projection is not None:    
-        CheckPAT(Projection = Projection)
-
-    raster.MultiSDSToTif(InFile, OutPath, Variable = Variable,
-                         Dimension = Dimension, Projection = Projection)
+    
+    _rasp.MultiSDSToTif(InFile, OutPath, Variable = Variable, Dimension = Dimension, Projection = Projection)
 
 def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = 'ESRI Shapefile'):
     '''
@@ -298,12 +271,8 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     不需要设置类型（点、线、面等），默认根据栅格数据自动确定类型。
 
     '''
-
-    CheckPAT(InFiles = InFile, OutFile = OutVector, Variable = FieldName, Bands = TranBand,
-             VectorFormat = OutFormat)
-
-    raster.ToVector(InFile, OutVector, FieldName = FieldName, TranBand = TranBand,
-                          OutFormat = OutFormat)
+    
+    _rasp.ToVector(InFile, OutVector, FieldName = FieldName, TranBand = TranBand, OutFormat = OutFormat)
 
 def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format = 'GTiff',
                 DataType = None, NoData = None):
@@ -331,24 +300,12 @@ def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format 
     NoData = int。输出栅格的无效值。默认不设置无效值（None）。
 
     '''
-    CheckPAT(OutFile = OutFile, Projection = Projection, RasterFormat = Format, OutNoData = NoData)
+    
+    _rasp.RAProcessing(Format).WriteRaster(OutFile, DataArray, Projection = Projection, Transform = Transform,
+                                           DataType = DataType, NoData = NoData)
 
-    if isinstance(DataArray, raster.np.ndarray) is False:
-        raise TypeError(' 写出数据 必须为 数组! ')
 
-    if isinstance(Transform, tuple) is False:
-        raise TypeError(' 仿射变换 必须为 6 数据元组! ')
-    elif len(Transform) != 6:
-        raise TypeError(' 仿射变换 必须为 6 数据元组! ')
-
-    if DataType is not None:
-
-        DataType = initialize.INITDataType(DataType)
-
-    raster.WriteRaster(OutFile, DataArray, Projection = Projection, Transform = Transform,
-                       Format = Format, DataType = DataType, NoData = NoData)
-
-def GenerateOVR(InFile, Force = False, MINSize = 10):
+def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resample = 'NEAREST', BlockSize = 128):
     '''
     简介
     ----------
@@ -363,11 +320,24 @@ def GenerateOVR(InFile, Force = False, MINSize = 10):
     Force = bool。是否为所有类型的文件添加 .ovr 金字塔。默认（False）只为 GTiff 驱动的栅格添加金字塔。
 
     MINSize = float。需要创建金字塔的栅格文件的最小文件大小（MB）。小于此大小的栅格文件不会被创建金字塔。默认为 10 MB。
+    
+    Compress = str。金字塔文件的压缩方式。默认 DEFLATE 压缩。
+    
+        其他可配置的压缩方式包括：NONE, LZW, PACKBITS, JPEG, CCITTRLE, CCITTFAX3, CCITTFAX4, DEFLATE, 
+                                LZMA, ZSTD, WEBP, LERC, LERC_DEFLATE, LERC_ZSTD。
+    
+    Resample = str。生成金字塔文件的重采样方法。默认 NEAREST 法。
+    
+        其他可配置的重采样方法包括：'AVERAGE','AVERAGE_MAGPHASE','RMS','BILINEAR','CUBIC','CUBICSPLINE','GAUSS',
+                                  'LANCZOS','MODE','NEAREST','NONE'。
+                                
+    BlockSize = int。生成金字塔过程的块大小。默认为 128。                            
+    
 
     '''
-    CheckPAT(InFiles = InFile, Force = Force, FileSize = MINSize)
-
-    raster.GenerateOVR(InFile, Method = 'NEAREST', BlockSize = 128, Force = Force, MINSize = MINSize)
+    
+    _rasp.GenerateOVR(InFile, Force = Force, MINSize = MINSize, Compress = Compress, Resample = Resample, 
+                      BlockSize = BlockSize)
 
 def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 'GTiff'):
     '''
@@ -392,23 +362,12 @@ def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 
     OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
     '''
+    
+    _rasp.RAProcessing(OutFormat).OrthophotoCorrection(InFile, OutFile, DEM = DEM, Resample = Resample)
 
-    CheckPAT(InFiles = InFile, OutFile = OutFile, ResampleMethod = Resample, RasterFormat = OutFormat)
-    if DEM is None:
-        pass
-    elif isinstance(DEM, (int, float, str)) is False:
-        raise TypeError('DEM 必须为 None, 数字或一个栅格文件的路径。')
-    elif isinstance(DEM, str):
-        if os.path.isfile(str(DEM)) is False:
-            raise TypeError('DEM 必须为 None, 数字或一个栅格文件的路径。')
 
-    raster.OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = Resample, OutFormat = OutFormat)
-
-def Deformation(InFiles, OutFile, CutLineFile = None,
-                ResampleMethod = 0, Resolution = None,
-                OutProjection = 'WGS84',
-                InNoData = None, OutNoData = None,
-                OutFormat = 'GTiff'):
+def Deformation(InFiles, OutFile, CutLineFile = None, ResampleMethod = 0, Resolution = None,
+                OutProjection = None, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
 
     '''
     简介
@@ -429,9 +388,9 @@ def Deformation(InFiles, OutFile, CutLineFile = None,
 
     ResampleMethod = int 或 str。重采样方法。默认为 'Nearest Neighbour'法（0）。其他重采样方法详见 Resample 函数。
 
-    OutProjection = str。重投影栅格坐标系名称。输出栅格坐标系（EPSG 、 wkb 或 坐标名称）。
+    OutProjection = str。重投影栅格坐标系名称。输出栅格坐标系（EPSG 、 wkb 或坐标系名称等）。
 
-    InNoData = float。输入无效值。输入栅格的无效值。
+    InNoData = float。输入栅格的无效值。默认自动搜索输入栅格的无效值（None）。
 
     OutNoData = float。输出无效值。默认与 InNoData 的无效值相同（None）。
 
@@ -439,16 +398,13 @@ def Deformation(InFiles, OutFile, CutLineFile = None,
 
     '''
 
-    CheckPAT(InFiles = InFiles, OutFile = OutFile, CutLineFile = CutLineFile,
-             Resolution = Resolution, ResampleMethod = ResampleMethod,
-             Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData,
-             RasterFormat = OutFormat)
-
-    raster.Deformation(InFiles, OutFile, CutLineFile = CutLineFile,
-                       ResampleMethod = ResampleMethod, Resolution = Resolution,
-                       OutProjection = OutProjection,
-                       InNoData = InNoData, OutNoData = OutNoData,
-                       OutFormat = OutFormat)
+    _rasp.RAProcessing(OutFormat).Deformation(InFiles, OutFile, 
+                                              CutLineFile = CutLineFile, 
+                                              ResampleMethod = ResampleMethod, 
+                                              Resolution = Resolution, 
+                                              OutProjection = OutProjection, 
+                                              InNoData = InNoData, 
+                                              OutNoData = OutNoData)
 
 class Fusion:
     '''
@@ -456,28 +412,24 @@ class Fusion:
     ----------
     【影像融合】。
 
-    初始化
-    ----------
-    InPanchromatic: str。输入全色影像路径。
-
-    Multispectral: str。输入多光谱影像数据。
-
-    OutFile: str。输出栅格路径。
-
     '''
+    
+    def Pansharpen(InPanchromatic, InMultispectral, OutFile, ResampleMethod = None, SpatAdjust = None, Bands = None,
+                   NumThreads = None, BitDepth = None, InNoData = None, OutFormat = 'GTiff'):
 
-    def __init__(self, InPanchromatic, InMultispectral, OutFile):
-
-        CheckPAT(InFiles = [InPanchromatic, InMultispectral], OutFile = OutFile)
-
-        self.FusionFileSet = raster.Fusion(InPanchromatic, InMultispectral, OutFile)
-
-    def Pansharpen(self, ResampleMethod = None, SpatAdjust = None, Bands = None,
-                   NumThreads = None, InNoData = None, OutFormat = 'GTiff'):
         '''
         简介
         ----------
         【Pansharpen】融合。对全色影像和多光谱影像基于Pansharpen方法进行融合。
+        
+        参数
+        ----------        
+        
+        InPanchromatic: str。输入全色影像路径。
+
+        Multispectral: str。输入多光谱影像数据。
+
+        OutFile: str。输出栅格路径。
 
         **可选参数
         ----------
@@ -500,14 +452,10 @@ class Fusion:
         OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
         '''
-        CheckPAT(ResampleMethod = ResampleMethod, Projection = SpatAdjust, Bands = Bands,
-                 NumThreads = NumThreads, InNoData = InNoData,
-                 RasterFormat = OutFormat)
-
-
-        self.FusionFileSet.Pansharpen(ResampleMethod = ResampleMethod, SpatAdjust = SpatAdjust,
-                                      Bands = Bands, NumThreads = NumThreads,
-                                      InNoData = InNoData, OutFormat = OutFormat)
+        
+        _rasp.Fusion(InPanchromatic, InMultispectral, OutFile, OutFormat).Pansharpen(ResampleMethod = ResampleMethod, SpatAdjust = SpatAdjust,
+                                                                                     Bands = Bands, NumThreads = NumThreads, BitDepth = BitDepth,
+                                                                                     InNoData = InNoData)
 
 def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     '''
@@ -535,16 +483,10 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
         然后将更新后的色彩映射表添加到输入栅格中。
 
     '''
+    
+    _rasp.AddColorTable(InFile, TemplateFile = TemplateFile, ColorTable = ColorTable)
 
-    CheckPAT(InFiles = InFile)
-    if TemplateFile is None:
-        pass
-    else:
-        CheckPAT(InFiles = TemplateFile)
-
-    raster.AddColorTable(InFile, TemplateFile = TemplateFile, ColorTable = ColorTable)
-
-def SplitImage(InFile, OutPath, Size = 256, Lap = 0, FillValue = None):
+def SplitImage(InFile, OutPath, Size = 256, Lap = 0, FillValue = None, OutFormat = 'GTiff'):
     '''
     简介
     ----------
@@ -575,11 +517,13 @@ def SplitImage(InFile, OutPath, Size = 256, Lap = 0, FillValue = None):
         （2）float: 不足 Size 的部分将用此值填充。
 
         （2）'AUTO': 不足 Size 的部分将用输入栅格的 NoData 值填充。若 NoData不存在，则自动尝试扩展填充值。
+        
+    OutFormat = str。输出栅格文件格式。默认为 'GTiff'，其他格式详见 ToOtherFormat 函数。
 
     '''
+    
+    _rasp.RAProcessing(OutFormat).SplitImage(InFile, OutPath, Size = Size, Lap = Lap, FillValue = FillValue)
 
-    CheckPAT(InFiles = InFile, OutFile = OutPath)
 
-    raster.SplitImage(InFile, OutPath, Size = Size, Lap = Lap, FillValue = FillValue)
      
     
