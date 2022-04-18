@@ -89,8 +89,6 @@ def GetRasterEXTFromDriver(Driver):
     '''根据栅格驱动名称输出扩展名。--> str'''
     return driver.GetRasterFormat(Driver).Extension
 
-
-
 def GetVectorEXTFromDriver(Driver):
     '''根据矢量驱动名称输出扩展名。--> str'''
     return driver.GetVectorFormat(Driver).Extension

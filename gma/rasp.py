@@ -127,7 +127,7 @@ def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTi
 
     OutNoData = float。输出栅格的无效值。默认根据输入栅格自动设置（None）。
 
-    OutFarmat = str。输出数据格式。默认为'GTiff'。其他格式详见 ToOtherFormat 函数。
+    OutFarmat = str。输出数据格式。默认为 'GTiff'。其他格式详见 ToOtherFormat 函数。
 
     '''
 
@@ -152,8 +152,8 @@ def Resample(InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData
     ----------
     Method = int 或 str。重采样方法。默认为 'Cubic'法（2）。
 
-        支持的重采样方法包括：0: Nearest Neighbour, 1: Bilinear, 2: Cubic, 3: CubicSpline, 4: Lanczos,
-        5: Average, 6: RMS, 7: Mode。
+        支持的重采样方法包括：0: 'Nearest Neighbour', 1: 'Bilinear', 2: 'Cubic', 3: 'CubicSpline', 4: 'Lanczos',
+        5: 'Average', 6: 'RMS', 7: 'Mode'。
 
     InNoData = float。输入栅格的无效值。默认自动搜索输入栅格的无效值（None）。
 
@@ -321,15 +321,15 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
 
     MINSize = float。需要创建金字塔的栅格文件的最小文件大小（MB）。小于此大小的栅格文件不会被创建金字塔。默认为 10 MB。
     
-    Compress = str。金字塔文件的压缩方式。默认 DEFLATE 压缩。
+    Compress = str。金字塔文件的压缩方式。默认 'DEFLATE' 压缩。
     
-        其他可配置的压缩方式包括：NONE, LZW, PACKBITS, JPEG, CCITTRLE, CCITTFAX3, CCITTFAX4, DEFLATE, 
-                                LZMA, ZSTD, WEBP, LERC, LERC_DEFLATE, LERC_ZSTD。
+        其他可配置的压缩方式包括：'NONE', 'LZW', 'PACKBITS', 'JPEG', 'CCITTRLE', 'CCITTFAX3', 'CCITTFAX4', 'DEFLATE', 
+                                'LZMA', 'ZSTD', 'WEBP', 'LERC', 'LERC_DEFLATE', 'LERC_ZSTD'。
     
-    Resample = str。生成金字塔文件的重采样方法。默认 NEAREST 法。
+    Resample = str。生成金字塔文件的重采样方法。默认 'NEAREST' 法。
     
-        其他可配置的重采样方法包括：AVERAGE, AVERAGE_MAGPHASE, RMS, BILINEAR, CUBIC, CUBICSPLINE, GAUSS, 
-                                  LANCZOS, MODE, NEAREST, NONE。
+        其他可配置的重采样方法包括：'AVERAGE', 'AVERAGE_MAGPHASE', 'RMS', 'BILINEAR', 'CUBIC', 'CUBICSPLINE', 'GAUSS', 
+                                  'LANCZOS', 'MODE', 'NEAREST', 'NONE'。
                                 
     BlockSize = int。生成金字塔过程的块大小。默认为 128。                            
     
