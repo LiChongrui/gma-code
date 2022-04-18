@@ -4,7 +4,7 @@ Preface
 
 For most scholars of geosciences or meteorology, data processing is a big project, which can take several hours or days of data processing. Without good tools or methods, it will be extremely difficult to analyze and research data with multiple time series (such as time series remote sensing data) and large-scale (such as nationwide), because data processing itself is very time-consuming and labor-intensive.
 
-In order to solve these problems, gma (Geographic and Meteorological Analysis) encapsulates the data processing process (Depends on GDAL, pandas and numpy). Including index, osf, math, smc, rasp, vesp and other modules.
+In order to solve these problems, gma (Geographic and Meteorological Analysis) encapsulates the data processing process (Depends on gdal, pandas, numpy et al.). Including index, osf, math, smc, raa, rasp, vesp and other modules.
 
 Index Calculation (index)
 ----------------------------
@@ -77,17 +77,17 @@ Space miscellaneous calculation (smc)
 Raster analysis (raa)
 ---------------------------
 
-* Roughness: Calculate roughness from any supported DEM raster file.
+* DEM.Roughness: Calculate roughness from any supported DEM raster file.
 
-* HillShade: Calculate hill shade from any supported DEM raster file.
+* DEM.HillShade: Calculate hill shade from any supported DEM raster file.
 
-* Slope: Calculate slope from any supported DEM raster file.
+* DEM.Slope: Calculate slope from any supported DEM raster file.
 
-* Aspect: Calculate aspect from any supported DEM raster file.
+* DEM.Aspect: Calculate aspect from any supported DEM raster file.
 
-* TRI: Calculate terrain ruggedness index from any supported DEM raster file.
+* DEM.TRI: Calculate terrain ruggedness index from any supported DEM raster file.
 
-* TPI: Calculate topographic position index from any supported DEM raster file.
+* DEM.TPI: Calculate topographic position index from any supported DEM raster file.
 
 Raster processing (rasp)
 ---------------------------

@@ -328,8 +328,8 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
     
     Resample = str。生成金字塔文件的重采样方法。默认 NEAREST 法。
     
-        其他可配置的重采样方法包括：'AVERAGE','AVERAGE_MAGPHASE','RMS','BILINEAR','CUBIC','CUBICSPLINE','GAUSS',
-                                  'LANCZOS','MODE','NEAREST','NONE'。
+        其他可配置的重采样方法包括：AVERAGE, AVERAGE_MAGPHASE, RMS, BILINEAR, CUBIC, CUBICSPLINE, GAUSS, 
+                                  LANCZOS, MODE, NEAREST, NONE。
                                 
     BlockSize = int。生成金字塔过程的块大小。默认为 128。                            
     
