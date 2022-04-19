@@ -684,7 +684,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     if NoData is None:
         Mask = None
     else:
-        MaskArray = np.ones((InDataSet.RasterYSize, InDataSet.RasterXSize), int)
+        MaskArray = np.ones((InDataSet.RasterYSize, InDataSet.RasterXSize), np.uint8)
         MaskArray[np.where(TranData.ReadAsArray() == NoData)] = 0
 
         MaskDataSet = gdal_array.OpenArray(MaskArray, prototype_ds = InDataSet)
