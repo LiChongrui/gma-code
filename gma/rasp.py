@@ -65,7 +65,7 @@ def Clip(InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData =
     ----------
     LayerID = int。输入裁剪矢量的图层 ID。默认第一个图层（0）。
     
-    FeatureID = int。掩膜图层的要素 ID。默认掩膜全部要素（None）。
+    FeatureID = list。掩膜图层的要素 ID。默认掩膜全部要素（None）。
     
     InNoData = float。输入栅格的无效值。默认不指定（None）无效值。
 

@@ -23,17 +23,28 @@ def ToNumericArray(Data):
     类型: array。    
 
     '''
+    
     if isinstance(Data, pd.DataFrame) is False:
         DA = initialize.INITDataArray(Data).squeeze()
+        Shape = DA.shape
         if DA.ndim == 0:
+            if DA.dtype.name.lower() == 'object':
+                return np.array(np.nan)
             DA = [DA]
+        elif DA.ndim >= 3:
+            DA = DA.ravel()   
         Data = pd.DataFrame(DA)
-        
+    else:
+        Shape = Data.shape
+  
     StrData = Data.select_dtypes(include = ['object'])
     if StrData.empty is False:
         Data[StrData.columns] = pd.to_numeric(StrData.values.ravel(), errors = 'coerce').reshape(StrData.shape)
+        
+    Data = Data.values.reshape(Shape)
     
-    return Data.values.squeeze()
+    return Data
+
 
 def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
     '''
