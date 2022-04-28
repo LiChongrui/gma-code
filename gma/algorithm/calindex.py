@@ -6,7 +6,7 @@
 import numpy as np
 from gma.math import ToNumericArray
 from gma.relation import initialize
-
+np.seterr(divide='ignore', invalid='ignore')
 
 def CALIndex(*args):
     '''初始化指数。【波长由短到长】'''
@@ -15,8 +15,6 @@ def CALIndex(*args):
     else:
         raise TypeError(f'暂不支持 {len(args)} 个数要素的指数！')
 
-        
-        
 def INITArray(*args):    
     '''初始化数据'''
     Data = initialize.INITDataArray(*args)
@@ -30,7 +28,6 @@ def INITArray(*args):
         Data = [ToNumericArray(Data)]
     
     return Data
-
 
 class CAL2I:
     '''2 要素指数'''
@@ -55,7 +52,88 @@ class CAL2I:
         '''【NDWI】。计算归一化水指数。(Green - Nir) / (Green + Nir)'''
         Green, Nir = self.Data
         NDWI = (Green - Nir) / (Green + Nir)
-        return NDWI  
+        return NDWI
+    
+    def TVDI(self, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta = 0.01,
+             VINoData = None, LSTNoData = None, OutNoData = -1):
+
+        '''【TVDI】。计算温度植被干旱指数。'''
+        VI, LST = self.Data
+        # 初始化参数
+        ValidVIRange = ToNumericArray(ValidVIRange)
+        if ValidVIRange.size != 2:
+            raise ValueError(f'拟合植被指数的有效值范围值必须 [左边界, 右边界]。配置值 {ValidVIRange}')    
+        ValidLSTRange = ToNumericArray(ValidLSTRange)
+        if ValidLSTRange.size != 2:
+            raise ValueError(f'拟合陆表温度的有效值范围值必须 [左边界, 右边界]。配置值 {ValidLSTRange}') 
+        Delta = ToNumericArray(Delta)
+        if Delta.size != 1:
+            raise ValueError(f'样本间距只能为一个值。配置值 {Delta}')
+        OutNoData = ToNumericArray(OutNoData)
+        if OutNoData.size != 1:
+            raise ValueError(f'输出无效值必须为一个值。配置值 {OutNoData}')
+        
+        if VINoData != None:
+            VINoData = ToNumericArray(VINoData)
+            if VINoData.size != 1:
+                raise ValueError(f'拟合植被指数配置错误。配置值 {VINoData}')
+        if LSTNoData != None:
+            LSTNoData = ToNumericArray(LSTNoData)   
+            if LSTNoData.size != 1:
+                raise ValueError(f'拟合植被指数配置错误。配置值 {LSTNoData}')
+        
+        # 格式化有效VI和LST
+        ValidMinVI, ValidMaxVI = ValidVIRange
+        ValidMinLST, ValidMaxLST = ValidLSTRange
+
+        ValidValueLocation = np.where((VI >= ValidMinVI) & (VI <= ValidMaxVI) & (LST >= ValidMinLST) & (LST <= ValidMaxLST))
+
+        if ValidValueLocation is False:
+            raise ValueError('输入数据的有效范围区间内不含有任何有效数据！')
+            
+        ValidVI = VI[ValidValueLocation]
+        ValidLST = LST[ValidValueLocation]
+
+        # 计算切片分组中心值
+        XVI = np.arange(ValidMinVI + Delta * 0.5, ValidMaxVI - Delta * 0.5, Delta)
+        # 获取干湿边数据
+        DryLST = np.array([])
+        WetLST = np.array([])
+        NoVI = []
+        for i in np.arange(0, len(XVI), 1):
+
+            Left = ValidMinVI + i * Delta
+            Right = ValidMinVI + (i + 1) * Delta
+
+            SectionLST = ValidLST[np.where((ValidVI >= Left) & (ValidVI <= Right))]
+            if SectionLST.size == 0:
+                NoVI.append(i)
+            else:
+                DryLST = np.append(DryLST, min(SectionLST))
+                WetLST = np.append(WetLST, max(SectionLST))
+
+        XVI = np.delete(XVI, NoVI)
+        if len(XVI) < 2:
+            print(XVI)
+            raise ValueError('输入的有效拟合数据过少，请检查原始数据或有效值配置！')
+        
+        # 干湿边方程拟合
+        WetA, WetB = np.polyfit(XVI, WetLST, deg = 1)
+        DryA, DryB = np.polyfit(XVI, DryLST, deg = 1)
+
+        # 计算TVDI
+        CAUValueLocation = np.where((VI != VINoData) & (LST != LSTNoData))
+        CAUVI = VI[CAUValueLocation]
+        CAULST = LST[CAUValueLocation]
+
+        ValidTVDI = (CAULST - (DryA * CAUVI + DryB)) / ((WetA * CAUVI + WetB) - (DryA * CAUVI + DryB))
+
+        TVDI = np.full(VI.shape, OutNoData, dtype = VI.dtype)
+
+        TVDI[CAUValueLocation] = ValidTVDI
+
+        return TVDI, XVI, WetLST, DryLST, [WetA, WetB], [DryA, DryB]
+
 
 class CAL3I:
     '''3 要素指数'''
@@ -135,6 +213,7 @@ class CAL6I:
         ET0 = (RC * 900 * U * (ES - EA) / ((MaxT + MinT) * 0.5+ 273.15) / (DT + RC * (1 + 0.34 * U)) + 0.408 * DT * RN / (DT + RC * (1 + 0.34 * U)))
 
         return ET0   
+    
     
 
         

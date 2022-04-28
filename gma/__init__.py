@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 try:
-    from . import index, math, osf, rasp, vesp, smc, raa, config
-    from .algorithm.dataio import Open
+    from gma import index, math, osf, rasp, vesp, smc, raa, config
+    from gma.algorithm.dataio import Open
     from importlib_metadata import version
     
 except ModuleNotFoundError as F:
