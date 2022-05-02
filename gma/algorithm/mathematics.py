@@ -104,9 +104,6 @@ class Smooth:
     def __init__(self, Data, WindowSize, Times = 1, Axis = None):
 
         self.Data = ToNumericArray(Data)
-        
-        if np.isnan(self.Data).any():
-            self.Data = FillNoData(self.Data)
             
         if self.Data.ndim == 0:
             self.Data = np.array([self.Data])
@@ -120,7 +117,7 @@ class Smooth:
             raise ValueError(f'滑窗口必须为奇数。设置值：{WindowSize}！')
   
         if WindowSize > self.Data.shape[self.Axis]:
-            raise ValueError(f'平滑窗口必须小于平滑轴数据数量。设置值：{WindowSize}，最大值 {self.Data.shape[self.Axis]}！')   
+            raise ValueError(f'平滑窗口必须小于平滑轴数据数量。设置值：{WindowSize}，最大值：{self.Data.shape[self.Axis]}！')   
         
         self.WindowSize = WindowSize
         
@@ -187,6 +184,9 @@ class Smooth:
         if self.Data.size == 1:
             MAData = self.Data
         else:
+            if self.WindowSize <= 1:
+                raise ValueError(f'平滑窗口大小必须大于 1。设置值：{self.WindowSize}！')
+
             MAData = Smooth._SmoothBase(self, Polyorder = 1, Delta = 1, Mode = Mode)
         return MAData
     
@@ -270,24 +270,28 @@ class Evaluation:
         elif Method == 'spearman':
             Method ='spearmans'
         else:
-            raise ValueError(f'相关系数的计算方法 {Method} 不存在！请从 pearsonr, kendalltau，spearmanr 中选择！') 
+            raise ValueError(f'相关系数的计算方法 {Method} 不存在！请从 pearson, kendall，spearman 中选择！') 
      
-
         Shape = list(self.Shape)
         Shape[self.Axis] = 1
         OutCORR = np.zeros(Shape)
         OurP = np.zeros(Shape)
         
         for Index in np.ndindex(*Shape):
-            SliceLOC = list(Index)
-            SliceLOC[self.Axis] = slice(self.Shape[self.Axis])
-            DataM = self.M[tuple(SliceLOC)]
-            DataS = self.S[tuple(SliceLOC)]
 
             if self.M.size < 2:
                 OutCORR[Index], OurP[Index] = np.nan, np.nan
             else:
-                OutCORR[Index], OurP[Index] = getattr(stats, Method)(DataM, DataS)
+                SliceLOC = list(Index)
+                SliceLOC[self.Axis] = slice(self.Shape[self.Axis])
+                DataM = self.M[tuple(SliceLOC)]
+                DataS = self.S[tuple(SliceLOC)]
+                if len(np.unique(DataM)) == 1 or len(np.unique(DataS)) == 1:
+                    OutCORR[Index], OurP[Index] = np.nan, np.nan
+                elif np.isnan(DataM).any() or np.isnan(DataS).any():
+                    OutCORR[Index], OurP[Index] = np.nan, np.nan
+                else:
+                    OutCORR[Index], OurP[Index] = getattr(stats, Method)(DataM, DataS)
 
         return OutCORR.squeeze(), OurP.squeeze()
             
