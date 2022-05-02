@@ -95,7 +95,7 @@ def INITDataArray(*args):
         try:
              DataArray = np.array(args[i])
         except:
-            raise InTypeError(Type = 'array') from None
+           raise ValueError('输入数据元素数量或形状不一致！' )
         if NUMArray == 1:
             return DataArray
         else:

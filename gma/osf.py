@@ -246,7 +246,7 @@ class Rename:
         New = os.path.join(self.DIRPath, PureName[Start: Start + Length] + EXT)
         os.renames(self.FilePath, New)
 
-def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', *args, **kwargs):
+def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''
     简介
     ----------
@@ -261,11 +261,13 @@ def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', *args, **kwarg
     **可选参数
     ----------
     THNumber = int 或 'ALL_CPUS'。线程数，默认是所有 逻辑 CPU 核心数（'ALL_CPUS'）。
+    
+    Process = bool。是否显示多线程进度条。默认显示（True）。
 
     *args：Function 的固定参数。传递给 Function 的不变参数。从 Function 的第一个开始固定。
 
     **kwargs：Function 的可选参数。传递给 Function 的不变可选参数。
-
+    
     返回
     ----------
     类型：list。每个参数带入 Function 执行后的返回值列表。与 MTParameters 的顺序一致。
@@ -302,28 +304,32 @@ def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', *args, **kwarg
     # 确认参数
     if len(MTParameters) == 0:
         raise ValueError('多线程参数不能为空列表！')
+    elif len(MTParameters) == 1:
+        return [DEF(MTParameters[0])]
 
     # 确认线程数量
     if THN > len(MTParameters):
         THN = len(MTParameters)
-    
+      
     OUTs = []
 
     # 创建线程池
     Pool = ThreadPoolExecutor(max_workers = THN)
-    pbar = tqdm.tqdm(total = len(MTParameters))
-    for i in range(0, len(MTParameters), THN):
+    
+    if Process == True:
+        TR = tqdm.trange(0, len(MTParameters), THN, desc = f'Total: <{len(MTParameters)}> Thread')
+    else:
+        TR = range(0, len(MTParameters), THN)
+
+    for i in TR:
+
         MTP = MTParameters[i: i + THN]
         O = Pool.map(DEF, MTP)
-
         if THN == 1:
             OUTs.append(O)
         else:
             OUTs = OUTs + list(O)
 
-        pbar.update(THN)
-
-    pbar.close
     Pool.shutdown()
 
     return OUTs

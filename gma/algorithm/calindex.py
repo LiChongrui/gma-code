@@ -6,7 +6,7 @@
 import numpy as np
 from gma.math import ToNumericArray
 from gma.relation import initialize
-np.seterr(divide='ignore', invalid='ignore')
+np.seterr(divide = 'ignore', invalid = 'ignore')
 
 def CALIndex(*args):
     '''初始化指数。【波长由短到长】'''
@@ -190,7 +190,7 @@ class CAL6I:
 
         WS  = np.arccos(-np.tan(RAD) * np.tan(Dec)) # 时角,取决于纬度
 
-        RA = 24 * 60 / np.pi * 0.082 * DR * (WS * np.sin(RAD) * np.sin(Dec) + np.cos(RAD) * np.cos(Dec) * np.sin(WS)) #大气层外太阳辐射通量
+        RA = 24 * 60 / np.pi * 0.082 * DR * (WS * np.sin(RAD) * np.sin(Dec) + np.cos(RAD) * np.cos(Dec) * np.sin(WS)) # 大气层外太阳辐射通量
 
         ND = 24 * WS / np.pi #白昼时数
 
