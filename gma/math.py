@@ -134,7 +134,7 @@ class Evaluation:
 
     Simulation: list。模拟数据。
     
-    Axis = int。数据评估使用的轴。默认（None）将输入数据展开为 1 维数据，轴向为 0。
+    Axis = int。数据评估使用的轴。默认（None）将输入数据展开为 1 维数据，轴为 0。
 
     '''
     def __init__(self, Measure, Simulation, Axis = None):
