@@ -9,7 +9,6 @@ import glob
 import tqdm
 import sysconfig
 
-
 PowerShell = r"%windir%\System32\WindowsPowerShell\v1.0\powershell.exe"
 
 AnacondaPath = sysconfig.get_config_vars('base')[0]
@@ -28,7 +27,7 @@ ENVs = [env.split()[0] for env in str(ENVInfo).split('\n')[2:-2]]
 
 Tenv = tqdm.tqdm(ENVs)
 for env in Tenv:
-    Tenv.set_description(f"当前环境 {env}：编译(1/2)")
+    Tenv.set_description(f"当前环境 {env}：编译")
     
     # 编译
     BuildPYD = [f"conda activate {env};",
@@ -40,7 +39,7 @@ for env in Tenv:
                           stderr = subprocess.PIPE
                           )
     
-    Tenv.set_description(f"当前环境 {env}：打包(2/2)")
+    Tenv.set_description(f"当前环境 {env}：打包")
     
     # 生成 whl
     WHLSetups = glob.glob('**/setup.py', recursive = True)

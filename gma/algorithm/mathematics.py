@@ -33,34 +33,67 @@ def ToNumericArray(Data):
     
     return Data
 
-def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
+def _ChangeAxis(Data, Axis):
+    '''数据和维度转换'''
+    Data = ToNumericArray(Data)
+    if Axis is None:  
+        if Data.ndim == 2:
+            Axis = -2
+        elif Data.ndim > 2:
+            Axis = -3
+        else:
+            Axis = -1
+    elif isinstance(Axis, int):
+        if Axis not in list(range(Data.ndim)) + list(range(-Data.ndim,0)):
+            if Data.ndim in [0, 1]:
+                InfoM = '值 0 或 1'
+            else:
+                InfoM = f'范围 0 ~ {Data.ndim - 1} 或 {-Data.ndim} ~ -1'
+            raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+    else:
+        raise ValueError(f'平滑轴类型错误。设置值：{Axis}！') 
+        
+    return Data, Axis
+       
+def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs):
     '''对缺失值或异常值值进行【插补】。'''
     
-    Method = initialize.INITFillingMethod(Method)
-
-    # 格式化数据
-    if isinstance(Data, pd.DataFrame):
-        Data = pd.DataFrame(ToNumericArray(Data), columns = Data.columns)
-    elif isinstance(Data, pd.Series):
-        Data = pd.to_numeric(Data, errors = 'coerce')
-    else:
-        Data0 = ToNumericArray(Data)
-        Shape = Data0.shape
-        if Data0.ndim >= 3:
-            Data = [pd.DataFrame(Data0[i]) for i in np.ndindex(Data0.shape[:-2])]       
-        elif Data0.ndim == 0:
-            Data = [pd.DataFrame([Data0])]
-        else:
-            Data = [pd.DataFrame(Data0)]
-            
     # 格式化填充值
     if FillValue is None:
-        FillValue = [np.nan, np.inf]
+        FillValue = [np.inf]
     elif isinstance(FillValue, list) is False:
         FillValue = [FillValue, np.inf]
     else:
         FillValue = FillValue + [np.inf]
+         
+    FillValue = np.unique(ToNumericArray(FillValue))
+    FillValue = FillValue[np.isnan(FillValue) == False]
+     
+    CON = ' | '.join([f'(Data == {i})'for i in FillValue]).replace('inf', 'np.inf')
+    
+    Method = initialize.INITFillingMethod(Method)
 
+    def _FormatData(Data):   
+        Data = ToNumericArray(Data).astype(float)
+        Data[eval(CON)] = np.nan
+        return Data
+
+    # 格式化数据
+    if isinstance(Data, pd.DataFrame):
+        Data = pd.DataFrame(_FormatData(Data), columns = Data.columns)
+    elif isinstance(Data, pd.Series):
+        Data = pd.Series(_FormatData(Data), name = Data.name)
+    else: 
+        Data, Axis = _ChangeAxis(_FormatData(Data), Axis)
+        Shape = Data.shape
+        if Data.ndim >= 2:
+            Data = np.swapaxes(Data, 0, Axis)
+            S = Data.shape
+            Data = Data.reshape((S[0],np.prod(S[1:])))
+        elif Data.ndim == 0:
+            Data = np.array([Data])
+        Data = [pd.DataFrame(Data)] 
+    
     # 格式化边缘值填充方法
     if Method == 'pad':
         LD = 'forward'
@@ -68,8 +101,9 @@ def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
         LD = 'both'
         
     def _FillData(FData):
-        FData = FData.replace(FillValue, np.nan)
-   
+
+        if FData.isna().all(axis = None):
+            return FData
         # 对 polynomial 和 spline 插值方法初始化阶数
         if Method in ['polynomial', 'spline']:
             if 'order' not in kwargs:          
@@ -90,8 +124,10 @@ def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
         
     if isinstance(Data, list):
         Data = MultiThreading(_FillData, Data, Process = False)
-        Data = ToNumericArray(Data).reshape(Shape)
-
+        Data = ToNumericArray(Data)
+        if len(Shape) >= 2:
+            Data = np.swapaxes(Data.reshape(S), 0, Axis)
+        Data = Data.reshape(Shape)
     else:
         Data = _FillData(Data)
 
@@ -107,7 +143,10 @@ class Smooth:
             
         if self.Data.ndim == 0:
             self.Data = np.array([self.Data])
-        
+            
+        if np.isnan(self.Data).any():
+            raise ValueError('输入平滑数据中含有无效值。请检查数据！')
+            
         Smooth.__Axis__(self, Axis)
           
         if isinstance(WindowSize, int):

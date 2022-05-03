@@ -23,7 +23,7 @@ def ToNumericArray(Data):
     
     return _gmams.ToNumericArray(Data)
 
-def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
+def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs):
     '''
     简介
     ----------
@@ -47,6 +47,8 @@ def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
         'piecewise_polynomial'（分段多项式）,'pchip'（分段三次Hermite多项式插值）, 'akima'（akima光滑插值）, 
         'cubicspline'（3次样条）。
 
+    Axis = int。数据插补使用的轴。默认（None）数据小于 3 维以第 1 个维度为轴，高于 3 维以倒数第 3 个维度为轴。
+
     **kwargs。传递给插值函数的其他参数。例如： Method 为 'polynomial' 或 'spline' 需要设置 order(阶数)，默认阶数为 3。
 
     返回
@@ -54,7 +56,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', **kwargs):
     类型: Series，DataFrame 返回输入类型；list, tuple, array 返回 array。
 
     '''
-    return _gmams.FillNoData(Data, FillValue = FillValue, Method = Method, **kwargs)
+    return _gmams.FillNoData(Data, FillValue = FillValue, Method = Method, Axis = Axis, **kwargs)
 
 class Smooth:
     '''
