@@ -294,12 +294,17 @@ class RAProcessing(FORProcessing):
 
         if OutNoData is None:
             OutNoData = InNoData
+            
+        if DataSet.Projection == '':
+            TFO = ['SRC_METHOD=NO_GEOTRANSFORM']
+        else:
+            TFO = []
 
         Options = gdal.WarpOptions(format = self.Format,
                                    dstSRS = OutProjection,
                                    srcNodata = InNoData,
                                    dstNodata = OutNoData,
-                                   transformerOptions = ['SRC_METHOD=NO_GEOTRANSFORM'],
+                                   transformerOptions = TFO,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
                                    callback = gdal.TermProgress_nocb)

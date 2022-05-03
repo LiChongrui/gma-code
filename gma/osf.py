@@ -3,13 +3,7 @@
 系统交互操作。
 """
 
-from datetime import datetime, timedelta
-import os
-import zipfile
-import glob
-import tqdm
-from functools import partial
-from concurrent.futures import ThreadPoolExecutor
+from gma.algorithm import interact as _osf
 
 def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
 
@@ -51,43 +45,7 @@ def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
 
     '''
 
-    # 格式化输入目录
-    if isinstance(Path, str):
-        Path = [Path]
-    elif isinstance(Path, list) is False:
-        return []
-
-    # 格式化通配符
-    if Search == 'DIR':
-        Wildcard =  '/**/'
-    elif Search == 'ALL':
-        Wildcard =  '/**/*'
-    else:
-        if EXT is None:
-            Wildcard =  '/**/*.*'
-        elif isinstance(EXT, list):
-            Wildcard = ['/**/*' + str(E) for E in EXT]
-        else:
-            Wildcard = '/**/*' + str(EXT)
-
-    # 通配所有路径
-    if isinstance(Wildcard, list):
-        SPath = sum([glob.glob(P + W, recursive = True) for P in Path for W in Wildcard if os.path.exists(P)], [])
-    else:
-        SPath = sum([glob.glob(P + Wildcard, recursive = True) for P in Path if os.path.exists(P)], [])
-
-    # 提取和排除 含设定字符串的路径
-    if Include is not None:
-        if isinstance(Include, list) is False:
-            Include = [Include]
-        SPath = [P for P in SPath for I in Include if str(I) in os.path.basename(P)]
-
-    if Exclude is not None:
-        if isinstance(Exclude, list) is False:
-            Exclude = [Exclude]
-        SPath = [P for P in SPath if sum([str(E) in os.path.basename(P) for E in Exclude]) == 0]
-
-    return SPath
+    return _osf.GetPath(Path, EXT = EXT, Include = Include, Exclude = Exclude, Search = Search)
 
 def Zip(Path, ZipFilePath, Mode = 'w'):
     '''
@@ -110,14 +68,7 @@ def Zip(Path, ZipFilePath, Mode = 'w'):
         'a': 如果目标'.zip'存在，则目标文件内容会被更新。
 
     '''
-    items = GetPath(Path, Search = 'ALL')
-    new_zip = zipfile.ZipFile(ZipFilePath, Mode, zipfile.ZIP_DEFLATED)
-
-    if os.path.isdir(Path):
-        new_zip.write(Path, Path.replace(os.path.dirname(Path), ''))
-
-    for item in items:
-        new_zip.write(item, item.replace(os.path.dirname(Path), ''))
+    _osf.Zip(Path, ZipFilePath, Mode = Mode)
 
 def UnZip(ZipFilePath, OutPath):
     '''
@@ -132,10 +83,7 @@ def UnZip(ZipFilePath, OutPath):
     OutPath: str。解压后存储文件的路径。
 
     '''
-    zip_fn = zipfile.ZipFile(ZipFilePath, "r")
-    namelist = zip_fn.namelist()
-    for item in namelist:
-        zip_fn.extract(item, OutPath)
+    _osf.UnZip(ZipFilePath, OutPath)
 
 def DateSeries(StartDate, EndDate, DateDelta, Format = '%Y%m%d'):
     '''
@@ -157,18 +105,7 @@ def DateSeries(StartDate, EndDate, DateDelta, Format = '%Y%m%d'):
 
     '''
 
-    STDate = datetime.strptime(StartDate, Format)
-    ENDate = datetime.strptime(EndDate, Format)
-
-    DLTDay = (ENDate - STDate).days
-    ResultList = []
-    for i in range(0, DLTDay + 1, DateDelta):
-
-        TMPDay = STDate + timedelta(days = i)
-        TMPDayStr = TMPDay.strftime(Format)
-        ResultList.append(TMPDayStr)
-
-    return ResultList
+    return _osf.DateSeries(StartDate, EndDate, DateDelta, Format = Format)
 
 class Rename:
     '''
@@ -183,9 +120,7 @@ class Rename:
     '''
     def __init__(self, FilePath):
 
-        self.FilePath = FilePath
-        self.DIRPath = os.path.dirname(FilePath)
-        self.FileName = os.path.basename(FilePath)
+        self._Rename = _osf.Rename(FilePath)
 
     def Modify(self, NewName):
         '''
@@ -198,9 +133,8 @@ class Rename:
         NewName: str。新文件或文件夹名。
 
         '''
+        self._Rename.Modify(NewName)
 
-        New = os.path.join(self.DIRPath, NewName)
-        os.renames(self.FilePath, New)
 
     def Replace(self, OldString, NewString):
         '''
@@ -216,8 +150,7 @@ class Rename:
 
         '''
 
-        New = os.path.join(self.DIRPath, self.FileName.replace(OldString, NewString))
-        os.renames(self.FilePath, New)
+        self._Rename.Modify(OldString, NewString)
 
     def Intercept(self, Start, Length):
         '''
@@ -234,17 +167,7 @@ class Rename:
         Length: int。截取字符串的长度。
 
         '''
-        if os.path.isfile(self.FilePath):
-            PureName = os.path.splitext(self.FileName)[0]
-            EXT = os.path.splitext(self.FileName)[1]
-            if EXT == '':
-                raise ValueError('<%s>文件名为空！' % self.FilePath)
-        else:
-            PureName = self.FileName
-            EXT = ''
-
-        New = os.path.join(self.DIRPath, PureName[Start: Start + Length] + EXT)
-        os.renames(self.FilePath, New)
+        self._Rename.Intercept(Start, Length)
 
 def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''
@@ -274,62 +197,4 @@ def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True
 
     '''
 
-    # 构造偏函数来固定特定参数
-    if args:
-        if kwargs:
-            DEF = partial(Function, *args, **kwargs)
-        else:
-            DEF = partial(Function, *args)
-    else:
-        if kwargs:
-            DEF = partial(Function, **kwargs)
-        else:
-            DEF = partial(Function)
-
-    if isinstance(MTParameters, list) is False:
-        raise TypeError('参数集合 必须 为列表！设置类型：%s' % type(MTParameters))
-
-    # 初始化线程数
-    if THNumber == 'ALL_CPUS':
-        THN = os.cpu_count()
-
-    elif isinstance(THNumber, int):
-        if THNumber > 0:
-            THN = THNumber
-        else:
-            raise ValueError('线程数设置不正确！线程数必须大于 0 或为 ALL_CPUS！设置值：%s' % THNumber)
-    else:
-        raise TypeError('线程数设置不正确！线程数必须大于 0 或为 ALL_CPUS！设置值：%s' % THNumber)
-
-    # 确认参数
-    if len(MTParameters) == 0:
-        raise ValueError('多线程参数不能为空列表！')
-    elif len(MTParameters) == 1:
-        return [DEF(MTParameters[0])]
-
-    # 确认线程数量
-    if THN > len(MTParameters):
-        THN = len(MTParameters)
-      
-    OUTs = []
-
-    # 创建线程池
-    Pool = ThreadPoolExecutor(max_workers = THN)
-    
-    if Process == True:
-        TR = tqdm.trange(0, len(MTParameters), THN, desc = f'Total: <{len(MTParameters)}> Thread')
-    else:
-        TR = range(0, len(MTParameters), THN)
-
-    for i in TR:
-
-        MTP = MTParameters[i: i + THN]
-        O = Pool.map(DEF, MTP)
-        if THN == 1:
-            OUTs.append(O)
-        else:
-            OUTs = OUTs + list(O)
-
-    Pool.shutdown()
-
-    return OUTs
+    return _osf.MultiThreading(Function, MTParameters, THNumber = THNumber, Process = Process, *args, **kwargs)
