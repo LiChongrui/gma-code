@@ -7,7 +7,6 @@ import numpy as np
 from scipy import signal, stats
 from gma.relation import initialize
 import pandas as pd
-from gma.osf import MultiThreading
 
 def ToNumericArray(Data):
     '''【转换为数字型数组】。强制将输入数据转为数字型数组，无法转换的值将会被修改为 nan。'''
@@ -81,8 +80,10 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
     # 格式化数据
     if isinstance(Data, pd.DataFrame):
         Data = pd.DataFrame(_FormatData(Data), columns = Data.columns)
+        TP = 1
     elif isinstance(Data, pd.Series):
         Data = pd.Series(_FormatData(Data), name = Data.name)
+        TP = 2
     else: 
         Data, Axis = _ChangeAxis(_FormatData(Data), Axis)
         Shape = Data.shape
@@ -92,7 +93,8 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
             Data = Data.reshape((S[0],np.prod(S[1:])))
         elif Data.ndim == 0:
             Data = np.array([Data])
-        Data = [pd.DataFrame(Data)] 
+        Data = pd.DataFrame(Data)
+        TP = 3
     
     # 格式化边缘值填充方法
     if Method == 'pad':
@@ -104,6 +106,20 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
 
         if FData.isna().all(axis = None):
             return FData
+        
+        if Method not in ['index', 'pad', 'values', 'linear', 'krogh', 'zero', 'nearest']:
+            if ((FData.isna() == False).sum() <= 4).any():
+                raise ValueError('插补维度中有一组或多组数据有效值数量小于 4！请更换插补方法或检查数据！') 
+        # elif Method == 'time':
+        #     FData = FData.astype('datetime64[ns]')
+            # if isinstance(FData, pd.DataFrame):
+            #     if (FData.dtypes == 'datetime64[ns]').all() == False:
+            #         print(FData.dtypes)
+            #         raise ValueError('time 插值数据必须都为时间格式！') 
+            # else:
+            #     if FData.dtype == '<M8[ns]' == False:
+            #         raise ValueError('time 插值数据必须都为时间格式！') 
+                
         # 对 polynomial 和 spline 插值方法初始化阶数
         if Method in ['polynomial', 'spline']:
             if 'order' not in kwargs:          
@@ -121,16 +137,26 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
             FData = FData.backfill()
 
         return FData
-        
-    if isinstance(Data, list):
-        Data = MultiThreading(_FillData, Data, Process = False)
-        Data = ToNumericArray(Data)
+
+    if TP == 3:
+        Data = _FillData(Data).to_numpy()
         if len(Shape) >= 2:
             Data = np.swapaxes(Data.reshape(S), 0, Axis)
         Data = Data.reshape(Shape)
+    elif TP == 1:
+        if Axis is None or Axis == 0:
+            Data = _FillData(Data)
+        elif Axis == 1:
+            Data = _FillData(Data.T).T   
+        else:
+            raise ValueError('DataFrame 插值轴仅支持 0，1。设置值：{Axis}！') 
+    
     else:
-        Data = _FillData(Data)
-
+        if Axis is None or Axis == 0:
+            Data = _FillData(Data)
+        else:
+            raise ValueError('Series 插值轴仅支持 0。设置值：{Axis}！') 
+        
     return Data
 
 class Smooth:

@@ -21,7 +21,7 @@ ResampleMethod = {'Nearest Neighbour': 0,'Bilinear': 1,'Cubic': 2,'CubicSpline':
 FeatureType = {'Unknown': 0,'Point': 1,'Line': 2,'Polygon': 3,'Multipoint': 4,'Multiline': 5,
                'Multipolygon': 6,'LinearRing': 101}
 
-FillingMethod = {'time', 'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 
+FillingMethod = {'index', 'values', 'pad', 'nearest', 'zero', 'slinear', #'time', 
                  'quadratic', 'cubic', 'spline', 'barycentric', 'polynomial', 
                  'from_derivatives', 'linear', 'krogh', 'piecewise_polynomial',
                  'pchip', 'akima', 'cubicspline'}

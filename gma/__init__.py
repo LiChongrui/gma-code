@@ -3,7 +3,7 @@
 try:
     from gma import index, math, osf, rasp, vesp, smc, raa, config
     from gma.algorithm.dataio import Open
-    from importlib_metadata import version
+    from importlib.metadata import version
     
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]
@@ -26,3 +26,12 @@ except:
     __version__ = "unknown"
 finally:
     del version
+    
+try:
+    __gdalversion__ = rasp._rasp.gdal.__version__
+except:
+     raise ImportError('不支持当前安装的 gdal ，请更新 gdal！')    
+if __gdalversion__ < '3.3.1':
+    raise ImportError(f'gdal 版本过低，当前版本 {__gdalversion__}, 最低版本 3.3.1，请更新 gdal！')
+
+
