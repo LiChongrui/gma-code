@@ -59,6 +59,7 @@ class CAL2I:
 
         '''【TVDI】。计算温度植被干旱指数。'''
         VI, LST = self.Data
+        
         # 初始化参数
         ValidVIRange = ToNumericArray(ValidVIRange)
         if ValidVIRange.size != 2:
@@ -86,7 +87,7 @@ class CAL2I:
         ValidMinVI, ValidMaxVI = ValidVIRange
         ValidMinLST, ValidMaxLST = ValidLSTRange
 
-        ValidValueLocation = np.where((VI >= ValidMinVI) & (VI <= ValidMaxVI) & (LST >= ValidMinLST) & (LST <= ValidMaxLST))
+        ValidValueLocation = (VI >= ValidMinVI) & (VI <= ValidMaxVI) & (LST >= ValidMinLST) & (LST <= ValidMaxLST)
 
         if ValidValueLocation is False:
             raise ValueError('输入数据的有效范围区间内不含有任何有效数据！')
@@ -105,16 +106,15 @@ class CAL2I:
             Left = ValidMinVI + i * Delta
             Right = ValidMinVI + (i + 1) * Delta
 
-            SectionLST = ValidLST[np.where((ValidVI >= Left) & (ValidVI <= Right))]
+            SectionLST = ValidLST[(ValidVI >= Left) & (ValidVI <= Right)]
             if SectionLST.size == 0:
                 NoVI.append(i)
             else:
-                DryLST = np.append(DryLST, min(SectionLST))
-                WetLST = np.append(WetLST, max(SectionLST))
+                DryLST = np.append(DryLST, max(SectionLST))
+                WetLST = np.append(WetLST, min(SectionLST))
 
         XVI = np.delete(XVI, NoVI)
         if len(XVI) < 2:
-            print(XVI)
             raise ValueError('输入的有效拟合数据过少，请检查原始数据或有效值配置！')
         
         # 干湿边方程拟合
@@ -122,16 +122,14 @@ class CAL2I:
         DryA, DryB = np.polyfit(XVI, DryLST, deg = 1)
 
         # 计算TVDI
-        CAUValueLocation = np.where((VI != VINoData) & (LST != LSTNoData))
+        CAUValueLocation = (VI != VINoData) & (LST != LSTNoData)
         CAUVI = VI[CAUValueLocation]
         CAULST = LST[CAUValueLocation]
 
         ValidTVDI = (CAULST - (DryA * CAUVI + DryB)) / ((WetA * CAUVI + WetB) - (DryA * CAUVI + DryB))
 
         TVDI = np.full(VI.shape, OutNoData, dtype = VI.dtype)
-
         TVDI[CAUValueLocation] = ValidTVDI
-
         return TVDI, XVI, WetLST, DryLST, [WetA, WetB], [DryA, DryB]
 
 
