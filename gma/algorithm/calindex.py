@@ -126,7 +126,7 @@ class CAL2I:
         CAUVI = VI[CAUValueLocation]
         CAULST = LST[CAUValueLocation]
 
-        ValidTVDI = (CAULST - (DryA * CAUVI + DryB)) / ((WetA * CAUVI + WetB) - (DryA * CAUVI + DryB))
+        ValidTVDI = (CAULST - (WetA * CAUVI + WetB)) / ((DryA * CAUVI + DryB) - (WetA * CAUVI + WetB))
 
         TVDI = np.full(VI.shape, OutNoData, dtype = VI.dtype)
         TVDI[CAUValueLocation] = ValidTVDI
