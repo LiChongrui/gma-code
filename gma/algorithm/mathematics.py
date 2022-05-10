@@ -333,7 +333,7 @@ class Evaluation:
         elif Method == 'kendall':
             Method ='kendalltau'
         elif Method == 'spearman':
-            Method ='spearmans'
+            Method ='spearmanr'
         else:
             raise ValueError(f'相关系数的计算方法 {Method} 不存在！请从 pearson, kendall，spearman 中选择！') 
      

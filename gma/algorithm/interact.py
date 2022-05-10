@@ -2,8 +2,8 @@
 """
 系统交互操作。
 """
-
-from datetime import datetime, timedelta
+import pandas as pd
+import datetime as dt
 import os
 import zipfile
 import glob
@@ -71,21 +71,21 @@ def UnZip(ZipFilePath, OutPath):
     for item in namelist:
         zip_fn.extract(item, OutPath)
 
-def DateSeries(StartDate, EndDate, DateDelta, Format = '%Y%m%d'):
+def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     '''【日期序列】。构造一个日期序列列表。'''
 
-    STDate = datetime.strptime(StartDate, Format)
-    ENDate = datetime.strptime(EndDate, Format)
-
-    DLTDay = (ENDate - STDate).days
-    ResultList = []
-    for i in range(0, DLTDay + 1, DateDelta):
-
-        TMPDay = STDate + timedelta(days = i)
-        TMPDayStr = TMPDay.strftime(Format)
-        ResultList.append(TMPDayStr)
-
-    return ResultList
+    try:
+        TS = dt.datetime.strptime(StartDate, Format)
+        TE = dt.datetime.strptime(EndDate, Format)
+    except:
+        raise TypeError(f'无法按照配置的格式 {Format} 转换 {StartDate, EndDate} 为日期！')
+    
+    try:
+        DTRange = pd.date_range(TS, TE, freq = DateDelta)
+    except:
+        raise TypeError(f'无法按照配置的时间间隔 {DateDelta} 生成日期序列！')
+    
+    return DTRange
 
 class Rename:
     '''【重命名】文件或文件夹。'''
