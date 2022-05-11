@@ -78,12 +78,12 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
         TS = dt.datetime.strptime(StartDate, Format)
         TE = dt.datetime.strptime(EndDate, Format)
     except:
-        raise TypeError(f'无法按照配置的格式 {Format} 转换 {StartDate, EndDate} 为日期！')
+        raise TypeError(f'无法按照配置的格式 {Format} 转换 {StartDate, EndDate} 为日期！') from None
     
     try:
         DTRange = pd.date_range(TS, TE, freq = DateDelta)
     except:
-        raise TypeError(f'无法按照配置的时间间隔 {DateDelta} 生成日期序列！')
+        raise TypeError(f'无法按照配置的时间间隔 {DateDelta} 生成日期序列！') from None
     
     return DTRange
 

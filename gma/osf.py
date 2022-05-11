@@ -97,17 +97,27 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
 
     EndDate: str。结束日期。例如 '20201231'。
 
-    DateDelta: str。间隔日期，默认为天（'D'）。
-
     **可选参数
     ----------
-    Format = '%Y%m%d'。日期序列格式。默认为 '%Y%m%d'（年月日）。
+    DateDelta = str。间隔日期，默认为天（'D'）。
+    
+    Format = '%Y%m%d'。日期序列格式。默认为 '%Y%m%d'。
     
     返回
     ----------
     类型：DatetimeIndex。
     
-    *格式说明*
+    *时间间隔*
+    ----------
+    D	天	
+    M	月。默认提取 月 最后一天
+    Y	年。默认提取年 最后一个月 最后一天
+    A	年。默认提取最后一天，格式 （int）A-月份缩写
+    T	分钟	
+    S	秒
+    W	周。格式 （int）W-星期缩写
+    
+    *日期序列格式*
     ----------
     %y	两位数的年份表示（00-99）
     %Y	四位数的年份表示（0000-9999）
@@ -129,7 +139,6 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     %U	一年中的星期数（00-53）星期天为星期的开始
     %j	年内的一天（001-366）	
     %c	本地相应的日期表示和时间表示
-
     '''
 
     return _osf.DateSeries(StartDate, EndDate, DateDelta = DateDelta, Format = Format)
