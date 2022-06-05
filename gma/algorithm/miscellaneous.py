@@ -7,6 +7,7 @@ from osgeo import osr, ogr
 from gma.relation import initialize
 import numpy as np
 import warnings
+np.seterr(all = 'ignore')
 
 warnings.filterwarnings('error')
 

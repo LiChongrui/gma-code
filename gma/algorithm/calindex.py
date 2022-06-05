@@ -6,7 +6,7 @@
 import numpy as np
 from gma.math import ToNumericArray
 from gma.relation import initialize
-np.seterr(divide = 'ignore', invalid = 'ignore')
+np.seterr(all = 'ignore')
 
 def CALIndex(*args):
     '''初始化指数。【波长由短到长】'''
@@ -81,7 +81,7 @@ class CAL2I:
         if LSTNoData != None:
             LSTNoData = ToNumericArray(LSTNoData)   
             if LSTNoData.size != 1:
-                raise ValueError(f'拟合植被指数配置错误。配置值 {LSTNoData}')
+                raise ValueError(f'拟合陆表温度配置错误。配置值 {LSTNoData}')
         
         # 格式化有效VI和LST
         ValidMinVI, ValidMaxVI = ValidVIRange

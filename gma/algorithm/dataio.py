@@ -176,7 +176,10 @@ class RasterOpen:
             ColumnSize = Columns - LeftColumn
         else:
             ColumnSize = TestSize(ColumnSize, Columns)
-       
+         
+        ColumnSize = min([ColumnSize, Columns - LeftColumn])
+        RowSize = min([RowSize, Rows - LeftRow])        
+        
         if BandList is None:
             pass
         else:

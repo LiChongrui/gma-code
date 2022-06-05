@@ -7,6 +7,7 @@ import numpy as np
 from scipy import signal, stats
 from gma.relation import initialize
 import pandas as pd
+np.seterr(all = 'ignore')
 
 def ToNumericArray(Data):
     '''【转换为数字型数组】。强制将输入数据转为数字型数组，无法转换的值将会被修改为 nan。'''
