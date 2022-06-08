@@ -56,6 +56,8 @@ def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
 def Zip(Path, ZipFilePath, Mode = 'w'):
     '''【压缩】。将目标路径下所有文件压缩为 .zip 文件。'''
     items = GetPath(Path, Search = 'ALL')
+    if items == []:
+        print('警告：输入路径下不包含任何文件或文件夹！')
     new_zip = zipfile.ZipFile(ZipFilePath, Mode, zipfile.ZIP_DEFLATED)
 
     if os.path.isdir(Path):
@@ -66,7 +68,10 @@ def Zip(Path, ZipFilePath, Mode = 'w'):
 
 def UnZip(ZipFilePath, OutPath):
     '''【解压缩】。解压缩 .zip 文件。'''
-    zip_fn = zipfile.ZipFile(ZipFilePath, "r")
+    try:
+        zip_fn = zipfile.ZipFile(str(ZipFilePath), "r")
+    except:
+        raise RuntimeError(f'{ZipFilePath} 文件异常或文件不存在！') from None
     namelist = zip_fn.namelist()
     for item in namelist:
         zip_fn.extract(item, OutPath)
@@ -91,24 +96,32 @@ class Rename:
     '''【重命名】文件或文件夹。'''
     def __init__(self, FilePath):
 
-        self.FilePath = FilePath
+        self.FilePath = str(FilePath)
+        if os.path.exists(self.FilePath) is False:
+            raise ValueError(f'文件 {FilePath} 不存在！')
         self.DIRPath = os.path.dirname(FilePath)
         self.FileName = os.path.basename(FilePath)
 
     def Modify(self, NewName):
         '''【修改】。将原有文件（夹）名修改为新名。'''
 
-        New = os.path.join(self.DIRPath, NewName)
+        New = os.path.join(self.DIRPath, str(NewName))
         os.renames(self.FilePath, New)
 
     def Replace(self, OldString, NewString):
         '''【替换】。替换原文件（夹）名中字符串后作为新文件（夹）名。'''
 
-        New = os.path.join(self.DIRPath, self.FileName.replace(OldString, NewString))
+        New = os.path.join(self.DIRPath, 
+                           self.FileName.replace(str(OldString), str(NewString)))
         os.renames(self.FilePath, New)
 
     def Intercept(self, Start, Length):
         '''【截取】。截取文件（夹）名中的部分字符串作为新文件（夹）名。'''
+        if isinstance(Start, int) and isinstance(Length, int):
+            pass
+        else:
+            raise ValueError('Start, Length 必须均为整数！')
+        
         if os.path.isfile(self.FilePath):
             PureName = os.path.splitext(self.FileName)[0]
             EXT = os.path.splitext(self.FileName)[1]

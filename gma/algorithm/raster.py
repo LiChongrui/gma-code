@@ -70,11 +70,10 @@ class FORProcessing:
             if SetedBands != 1:
                 raise TypeError(f'输出驱动格式 {self.Format} 仅支持单波段数据！配置波段数 {SetedBands} ！')
                 
-    def _OpenFs(self, InFiles, AllHavePROJ = False):
+    def _OpenFs(self, InFiles, AllHavePROJ = False, Bands = None):
         '''打开并检查文件列表'''
         if isinstance(InFiles, list) is False:
-            InFiles= [InFiles]
-            
+            InFiles= [InFiles]           
         Projection = []    
         GDALDataSets = []
         for InFile in InFiles:
@@ -82,7 +81,11 @@ class FORProcessing:
             P = DataSet.Projection
             if P != '':
                 Projection.append(P)
-            RAProcessing._DeterminePAR(self, DataSet, Bands = len(InFiles))
+            if Bands is not None:
+                Bands = len(InFiles)
+            else:
+                Bands = DataSet.Bands
+            RAProcessing._DeterminePAR(self, DataSet, Bands = Bands)
             GDALDataSets.append(DataSet.GetGDALDataset())
             
         if AllHavePROJ == False:
@@ -109,7 +112,7 @@ class RAProcessing(FORProcessing):
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
             
-        GDALDataSets = RAProcessing._OpenFs(self, InFiles)
+        GDALDataSets = RAProcessing._OpenFs(self, InFiles, Bands = 'NUMInFiles')
 
         VRTXML = gdal.BuildVRT("", GDALDataSets, separate = True, bandList = [1])
 
@@ -236,6 +239,8 @@ class RAProcessing(FORProcessing):
         initialize.CheckGEOPAR(InNoData = InNoData, OutNoData = OutNoData)
         
         GDALDataSets = RAProcessing._OpenFs(self, InFiles)
+        if len({GDS.RasterCount for GDS in GDALDataSets}) != 1:
+            raise RuntimeError('所有输入栅格必须含有相同的波段数！')
 
         if InNoData is None:
             WO = ['UNIFIED_SRC_NODATA=NO']
@@ -322,6 +327,8 @@ class RAProcessing(FORProcessing):
                                Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
                
         GDALDataSets = RAProcessing._OpenFs(self, InFiles, AllHavePROJ = True)
+        if len({GDS.RasterCount for GDS in GDALDataSets}) != 1:
+            raise RuntimeError('所有输入栅格必须含有相同的波段数！')
     
         if CutLineFile is not None:
                     

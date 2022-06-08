@@ -186,7 +186,7 @@ class Rename:
 
         '''
 
-        self._Rename.Modify(OldString, NewString)
+        self._Rename.Replace(OldString, NewString)
 
     def Intercept(self, Start, Length):
         '''

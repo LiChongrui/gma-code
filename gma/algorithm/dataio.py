@@ -29,6 +29,10 @@ def Open(InFile, Mode = 0):
     '''
     if Mode not in [0, 1]:
         Mode = 0
+    
+    InFile = str(InFile)
+    if os.path.exists(InFile) is False:
+        raise RuntimeError(f'输入文件 {InFile} 不存在！') from None
 
     try:     
         INITDataSet = RasterOpen(InFile, Mode)
@@ -176,10 +180,10 @@ class RasterOpen:
             ColumnSize = Columns - LeftColumn
         else:
             ColumnSize = TestSize(ColumnSize, Columns)
-         
+
         ColumnSize = min([ColumnSize, Columns - LeftColumn])
         RowSize = min([RowSize, Rows - LeftRow])        
-        
+    
         if BandList is None:
             pass
         else:
@@ -306,31 +310,39 @@ class Layer:
         Boundary = self.Layer.GetExtent()
         return Boundary
     
+    def _GetFirstFeature(self):
+        '''获取第一个图层和对应的 ID'''
+        FU = self.Layer.GetFeature(0)
+        FFID = 0
+        if FU is None:
+            FU = self.Layer.GetFeature(1)
+            FFID = 1
+        return FU, FFID
+    
     @property
     def FieldNames(self):
         '''【字段名】。类属性，获取属性表字段名列表。'''
-        FU = self.Layer.GetFeature(0)
+        FU = Layer._GetFirstFeature(self)[0]
         return FU.keys()
     
     @property
     def FieldDataTypes(self):
         '''【字段数据类型】。类属性，获取属性表字段名数据类型。'''
-        FU = self.Layer.GetFeature(0)
+        FU = Layer._GetFirstFeature(self)[0]
         DataType = [FU.GetFieldType(f) for f in FU.keys()]
         return dict(zip(FU.keys(), DataType))
     
     def GetAttributeTable(self):
         '''【获取属性表】。获取图层属性表。'''
-                     
         FutureCount = self.Layer.GetFeatureCount()
         AT = pd.DataFrame()
-        FU = self.Layer.GetFeature(0)
+        FU, FFID = Layer._GetFirstFeature(self)
         FieldNames = FU.keys()
         FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames]
         AT.at[0, FieldNames] = FU.items().values()
-        for F in range(1, FutureCount):
+        for F in range(1 + FFID, FutureCount + FFID):
             FU = self.Layer.GetFeature(F)
-            AT.at[F, FieldNames] = FU.items().values()
+            AT.at[F - FFID, FieldNames] = FU.items().values()
             
         AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
         
