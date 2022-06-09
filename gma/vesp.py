@@ -3,10 +3,7 @@
 矢量处理函数包。
 """
 
-from gma.algorithm import vector
-from gma.relation import initialize
-Open = vector.Open
-CheckPAT = initialize.CheckGEOPAR
+import gma.algorithm.vector as _vesp
 
 def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'ESRI Shapefile'):
     '''
@@ -35,10 +32,8 @@ def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'E
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutPath, OutNameField = OutNameField, Separator = Separator,
-             VectorFormat = OutFormat)
-    vector.Split(InFile, OutPath, OutNameField = OutNameField, Separator = Separator,
-                 OutFormat = OutFormat)
+
+    _vesp.VEProcessing(OutFormat).Split(InFile, OutPath, OutNameField = OutNameField, Separator = Separator)
 
 def Check(InFile):
     '''
@@ -61,8 +56,8 @@ def Check(InFile):
         Invalid layer&FID: 无效图层和图层内无效要素的FID。
 
     '''
-    CheckPAT(InFiles = InFile)
-    return vector.Check(InFile)
+
+    return _vesp.Check(InFile)
 
 def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
@@ -87,11 +82,8 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
     OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 gma.rasp.ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutFile, Resolution = Resolution,
-             Attribute = Attribute, OutNoData = OutNoData, RasterFormat = OutFormat)
-
-    vector.ToRaster(InFile, OutFile, Resolution, Attribute = Attribute,
-                    OutNoData = OutNoData, OutFormat = OutFormat)
+    _vesp.ToRaster(InFile, OutFile, Resolution, Attribute = Attribute,
+                     OutNoData = OutNoData, OutFormat = OutFormat)
 
 def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     '''
@@ -112,10 +104,8 @@ def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutFile, Projection = Projection,
-             VectorFormat = OutFormat)
 
-    vector.Reproject(InFile, OutFile, Projection, OutFormat = OutFormat)
+    _vesp.VEProcessing(OutFormat).Reproject(InFile, OutFile, Projection)
 
 def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
@@ -137,9 +127,8 @@ def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = [InFile, MethodFile] , OutFile = OutFile, VectorFormat = OutFormat)
-
-    vector.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Clip()
+    
+    _vesp.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Clip()
 
 def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
@@ -161,9 +150,8 @@ def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = [InFile, MethodFile] , OutFile = OutFile, VectorFormat = OutFormat)
-
-    vector.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Erase()
+    
+    _vesp.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Erase()
 
 def Intersection(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -184,9 +172,8 @@ def Intersection(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = [InFile, MethodFile] , OutFile = OutFile, VectorFormat = OutFormat)
-
-    vector.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Intersection()
+    
+    _vesp.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Intersection()
 
 def Union(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -207,9 +194,8 @@ def Union(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = [InFile, MethodFile] , OutFile = OutFile, VectorFormat = OutFormat)
 
-    vector.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Union()
+    _vesp.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Union()
 
 def Update(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -230,9 +216,8 @@ def Update(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = [InFile, MethodFile] , OutFile = OutFile, VectorFormat = OutFormat)
 
-    vector.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Update()
+    _vesp.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).Update()
 
 def SymDifference(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -253,9 +238,8 @@ def SymDifference(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
 
     '''
-    CheckPAT(InFiles = [InFile, MethodFile] , OutFile = OutFile, VectorFormat = OutFormat)
 
-    vector.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).SymDifference()
+    _vesp.VectorGEOProcessing(InFile, MethodFile, OutFile, OutFormat = OutFormat).SymDifference()
 
 def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -280,9 +264,8 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
                         'JML', 'VDV', 'MVT', 'MapML'。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutFile, VectorFormat = OutFormat)
-
-    vector.ToOtherFormat(InFile, OutFile, OutFormat = OutFormat)
+    
+    _vesp.VEProcessing(OutFormat).ToOtherFormat(InFile, OutFile)
     
     
 def Simplify(InFile, OutFile, Tolerance = 0):
@@ -302,9 +285,8 @@ def Simplify(InFile, OutFile, Tolerance = 0):
     Tolerance = float。简化几何要素时允许的容差。默认为 0。
 
     '''
-    CheckPAT(InFiles = InFile, OutFile = OutFile, Tolerance = Tolerance)
     
-    vector.GeometricProcessing(InFile, OutFile, OnlyHeal = False, Tolerance = Tolerance).Processing('Simplify')
+    _vesp.GeometricProcessing(InFile, OutFile, OnlyHeal = False, Tolerance = Tolerance).Processing('Simplify')
 
 def FixGeometry(InFile, OutFile = None):
     '''
@@ -321,11 +303,7 @@ def FixGeometry(InFile, OutFile = None):
     OutFile = str。输出矢量文件路径。如果不设置（None），则直接在输入矢量文件上修复几何错误。
     
     '''
-    if OutFile is None:
-        CheckPAT(InFiles = InFile)
-    else:
-        CheckPAT(InFiles = InFile, OutFile = OutFile)
-    
-    vector.GeometricProcessing(InFile, OutFile, OnlyHeal = True).Processing('Simplify')
+ 
+    _vesp.GeometricProcessing(InFile, OutFile, OnlyHeal = True).Processing('Simplify')
     
     

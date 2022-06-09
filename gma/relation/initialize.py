@@ -172,7 +172,7 @@ def SUPCNDirPath(Path, Format = None):
         raise InTypeError(Path, 'path')
     if os.path.isdir(Path) is False:
         raise InTypeError(Path, 'path')
- 
+    # 不支持中文的驱动
     if Format in ['netCDF']:
         if ChineseStr(Path) == True:
             raise TypeError(f'驱动格式 {Format} 输出路径不支持中文！输出路径：{Path}' )

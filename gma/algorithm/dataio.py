@@ -70,6 +70,8 @@ class RasterOpen:
                 
             if Driver not in UpdateFormat:
                 raise RuntimeError(f'栅格驱动格式 {Driver} 不支持更新！') from None
+        elif Mode != 0:
+            Mode = 0
 
         try:          
             self.RasterTran = gdal.Open(RasterPath, Mode)
@@ -242,14 +244,26 @@ class VectorOpen:
         if os.path.exists(VectorPath):
             self.VectorPath = VectorPath
         else:
-            raise RuntimeError(f'矢量文件 {VectorPath} 不存在！') from None
+            raise RuntimeError(f'矢量文件 {VectorPath} 不存在！') from None  
+            
+        if Mode != 1:
+            Mode = 0
         
-        try:
+        try:      
             self.VectorTran = ogr.Open(VectorPath, Mode)
         except:
             raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
+        
         if self.VectorTran is None:
-            raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
+            if Mode == 1: 
+                VDS = ogr.Open(VectorPath)
+                if VDS is not None:
+                    Driver = VDS.GetDriver().GetName()
+                    raise RuntimeError(f'矢量驱动格式 {Driver} 不支持更新！') from None
+                else:
+                    raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
+            else:
+                raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
             
     @property
     def Driver(self):

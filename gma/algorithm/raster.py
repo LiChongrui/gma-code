@@ -5,7 +5,7 @@ from osgeo import gdal, ogr, osr, gdal_array
 import numpy as np
 from gma.relation import key, initialize
 from gma import osf, config, math
-from gma.algorithm import dataio 
+from gma.algorithm import dataio, vector
 import xml.etree.ElementTree as ET
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
@@ -21,7 +21,7 @@ class FORProcessing:
         if self.Format not in CFormat:
             CreateFS = ', '.join(list(config.RasterFormatInfo().CreatableFormats))
             CopyFS = ', '.join(list(config.RasterFormatInfo().CopyableFormats))
-            raise TypeError(f'不支持生成 {Format} 格式的文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
+            raise TypeError(f'不支持生成 {Format} 格式的栅格文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
         self._FormatSet = config.GetRasterFormat(Format)
         self.RCOptions = key.GenRCOptions(Format) 
         self.MemoryLimit = key.SetMemoryUse()
@@ -685,6 +685,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     '''
     【栅格转矢量】。将栅格数据转换为矢量数据。
     '''
+    vector.FORProcessing(OutFormat)
     initialize.SUPCNFilePath(OutVector, OutFormat)
     initialize.CheckGEOPAR(Variable = FieldName, Bands = TranBand, VectorFormat = OutFormat)
     
