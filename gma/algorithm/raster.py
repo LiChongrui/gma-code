@@ -11,6 +11,16 @@ import xml.etree.ElementTree as ET
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
+
+def _Open(InFile, Mode = 0):
+    '''打开栅格'''
+    DataSet = dataio.RasterOpen(InFile, Mode)
+    Subsets = DataSet.RasterTran.GetSubDatasets()
+    if Subsets: 
+        raise TypeError('不支持对含有子数据集的多维数据的直接处理！请先将子数据集转出！')
+    else:
+        return DataSet
+
 class FORProcessing:
     
     def __init__(self, Format):
@@ -77,7 +87,7 @@ class FORProcessing:
         Projection = []    
         GDALDataSets = []
         for InFile in InFiles:
-            DataSet = dataio.RasterOpen(InFile)
+            DataSet = _Open(InFile)
             P = DataSet.Projection
             if P != '':
                 Projection.append(P)
@@ -126,7 +136,7 @@ class RAProcessing(FORProcessing):
         '''
         波段分解。将多波段文件拆分（或提取）为单波段文件。
         '''
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         initialize.SUPCNDirPath(OutPath, self.Format)
         if Bands is None:
             Bands = range(1, DataSet.Bands + 1)
@@ -168,7 +178,7 @@ class RAProcessing(FORProcessing):
         initialize.CheckGEOPAR(CutLineFile = CutLineFile, InNoData = InNoData,
                                OutNoData = OutNoData, LayerID = LayerID)
         
-        DataSet = dataio.Open(InFile)
+        DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
             
         if DataSet.Projection == '':
@@ -221,7 +231,7 @@ class RAProcessing(FORProcessing):
         格式转换。将一个栅格数据集转换为其他格式。
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         
         RAProcessing._DeterminePAR(self, DataSet)
 
@@ -265,7 +275,7 @@ class RAProcessing(FORProcessing):
         initialize.CheckGEOPAR(Resolution = Resolution, ResampleMethod = Method, 
                                InNoData = InNoData, OutNoData = OutNoData)
         
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
         
         if InNoData is None:
@@ -291,7 +301,7 @@ class RAProcessing(FORProcessing):
         initialize.SUPCNFilePath(OutFile, self.Format)
         initialize.CheckGEOPAR(Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
         
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
         
         if InNoData is None:
@@ -364,7 +374,7 @@ class RAProcessing(FORProcessing):
         if DEM is None:
             TFO = ''
         elif isinstance(DEM, str):
-            dataio.RasterOpen(DEM)
+            _Open(DEM)
             TFO = [r'RPC_DEM=%s' % DEM]
         else:
             DEM = math.ToNumericArray(DEM)
@@ -373,7 +383,7 @@ class RAProcessing(FORProcessing):
             else:
                 raise TypeError('DEM 必须为 None, 数字或一个栅格文件的路径。')
                 
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
         Info = str(DataSet.Info).lower()
         if 'rpc ' in Info or "'rpc'" in Info:
@@ -397,7 +407,7 @@ class RAProcessing(FORProcessing):
         【数据类型转换】。转换栅格数据的数据类型。
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         DataType = initialize.INITDataType(DataType)
         RAProcessing._DeterminePAR(self, DataSet, DataType = DataType)
         
@@ -544,7 +554,7 @@ class RAProcessing(FORProcessing):
         if Lap >= Size:
             raise TypeError(f'重叠度 {Lap} 必须小于切片大小 {Size}！' )
     
-        DataSet = dataio.RasterOpen(InFile)
+        DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
         
         # 获取栅格驱动和扩展名
@@ -626,7 +636,7 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
             if Bands == set():
                 raise TypeError(f'配置的维度 {Dimension} 均超过了输入多维数据的最大维度 {SubDataset.RasterCount}！')
         else:
-            Bands = list(range(1, SubDataset.RasterCount + 1))
+            Bands = range(1, SubDataset.RasterCount + 1)
             
         for b in Bands:
 
@@ -665,15 +675,14 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     Subsets = SDSDataset.GetSubDatasets()
 
     if Subsets:
-
         for Subset in Subsets:
             Var = Subset[0].split(':')[-1]
-
             if Variable is not None:
+                if isinstance(Variable, list) is False:
+                    Variable = [Variable]
                 if Var in Variable:
                     SubDataset = gdal.Open(Subset[0])
-                    _SubDataSetToTif(SubDataset,Dimension)
-
+                    _SubDataSetToTif(SubDataset, Dimension)
             else:
                 SubDataset = gdal.Open(Subset[0])
                 _SubDataSetToTif(SubDataset, Dimension)
@@ -689,7 +698,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     initialize.SUPCNFilePath(OutVector, OutFormat)
     initialize.CheckGEOPAR(Variable = FieldName, Bands = TranBand, VectorFormat = OutFormat)
     
-    InDataSet = dataio.RasterOpen(InFile).GetGDALDataset()
+    InDataSet = _Open(InFile).GetGDALDataset()
     TranData = InDataSet.GetRasterBand(TranBand)
     NoData = TranData.GetNoDataValue()
     
@@ -724,7 +733,7 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
     '''
  
     initialize.CheckGEOPAR(Force = Force, FileSize = MINSize, BlockSize = BlockSize)
-    DataSet = dataio.RasterOpen(InFile)
+    DataSet = _Open(InFile)
     Driver = DataSet.Driver
     DataType = DataSet.DataType
     
@@ -784,7 +793,7 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     【添加色彩映射表】。为栅格数据添加色彩映射。
     '''
     # 原始数据集
-    DataSet = dataio.RasterOpen(InFile, gdal.GA_Update)
+    DataSet = _Open(InFile, gdal.GA_Update)
     DataType = DataSet.DataType
     
     Drive = DataSet.Driver
@@ -803,7 +812,7 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
 
     # 读取模板数据的色彩映射表
     if TemplateFile is not None:
-        TemplateDataSet = dataio.RasterOpen(TemplateFile).GetGDALDataset()
+        TemplateDataSet = _Open(TemplateFile).GetGDALDataset()
         CTable = TemplateDataSet.GetRasterBand(1).GetColorTable()
 
         if CTable is None:
@@ -849,8 +858,8 @@ class Fusion:
         initialize.SUPCNFilePath(OutFile, OutFormat)
         self.Format = OutFormat
         # 检查输入文件
-        InPanchromaticSet = dataio.RasterOpen(InPanchromatic)
-        MultiSet = dataio.RasterOpen(InMultispectral)
+        InPanchromaticSet = _Open(InPanchromatic)
+        MultiSet = _Open(InMultispectral)
         if InPanchromaticSet.Projection == '' or MultiSet.Projection == '':
             raise TypeError('输出多光谱和全色影像必须具有坐标系/投影！')
         

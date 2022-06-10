@@ -251,7 +251,10 @@ class Check:
 
     def Variable(Variable):
         '''多维变量检查'''
-        ValueType(Variable, 'str')
+        if isinstance(Variable, list) is False:
+            Variable = [Variable]
+        for V in Variable:
+            ValueType(V, 'str')
 
     def Dimension(Dimension):
         '''维度设置检查'''

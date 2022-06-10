@@ -8,7 +8,7 @@ import os
 
 gdal.UseExceptions()
 
-def Open(InFile, Mode = 0):
+def Open(InFile, Mode = 0, Methed = 'gma'):
     '''
     简介
     ----------
@@ -20,7 +20,9 @@ def Open(InFile, Mode = 0):
 
     **可选参数
     ----------
-    Mode = int。打开方式，默认为只读（0）。也可为 1（可写模式）。参数设置错误则返回只读模式。
+    Mode = int。读取模式，默认为只读（0）。也可为 1（可写模式）。参数设置错误则返回只读模式。
+    
+    Methed = str。打开方式（gma 或 osgeo）。默认以 gma 定义的方式打开。参数设置错误则以 gma 的方式打开。
     
     返回
     ----------    
@@ -31,9 +33,21 @@ def Open(InFile, Mode = 0):
         Mode = 0
     
     InFile = str(InFile)
+    if Methed.lower() == 'osgeo':
+        try:
+            return gdal.Open(InFile, Mode)
+        except:
+            pass
+        OGRDS = ogr.Open(InFile, Mode)
+        
+        if OGRDS is None:
+            INFO = '不能以 osgeo 的方式打开文件！请检查：1、文件路径是否正确。2、osgeo 是否支持此类型的数据！'
+            raise RuntimeError(INFO) from None
+        else:
+            return OGRDS
+
     if os.path.exists(InFile) is False:
         raise RuntimeError(f'输入文件 {InFile} 不存在！') from None
-
     try:     
         INITDataSet = RasterOpen(InFile, Mode)
         SubDS = INITDataSet.RasterTran.GetSubDatasets()
@@ -50,7 +64,6 @@ def Open(InFile, Mode = 0):
         return INITDataSet
     except:
         raise RuntimeError(f'无法读取 {InFile} ！不支持的 栅格/矢量 数据格式！') from None
-    
     
 class RasterOpen:
     '''栅格操作。'''
@@ -74,7 +87,7 @@ class RasterOpen:
             Mode = 0
 
         try:          
-            self.RasterTran = gdal.Open(RasterPath, Mode)
+            self.RasterTran = gdal.Open(self._RasterPath, Mode)
         except:
             raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
 

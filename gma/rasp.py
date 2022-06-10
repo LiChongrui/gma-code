@@ -226,7 +226,7 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     '''
     简介
     ----------
-    【多维数据转 GTiff】。将含有子数据集的多维数据提取为 GTiff。
+    【多维数据转 GTiff】。将含有子数据集的多维数据提取为单波段的 GTiff 格式文件。
 
     参数
     ----------
