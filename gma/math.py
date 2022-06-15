@@ -3,7 +3,7 @@
 一些数学运算的相关算法。
 """
 
-from gma.algorithm import mathematics as _gmams
+import gma.algorithm.mathematics as _gmams
 
 def ToNumericArray(Data):
     '''
@@ -92,7 +92,7 @@ class Smooth:
 
         Delta = float。将应用过滤器的样本间距。默认为 1。
 
-        Mode = str。边缘数据处理方法。默认为 插补（'interp'）。
+        Mode = str。边缘数据处理方法。默认为插补（'interp'）。
 
             其他方法：'mirror', 'nearest', 'wrap'。
 
@@ -112,7 +112,7 @@ class Smooth:
 
          **可选参数
         ----------
-        Mode = str。边缘数据处理方法。默认为 采用最近数据填充（'nearest'）。
+        Mode = str。边缘数据处理方法。默认采用最近数据填充（'nearest'）。
 
             其他方法：'mirror', 'interp', 'wrap'。
 

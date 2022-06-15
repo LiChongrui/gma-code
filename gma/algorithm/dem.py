@@ -1,25 +1,25 @@
 # -*- coding: utf-8 -*-
 
 from osgeo import gdal
-from gma.algorithm.raster import FORProcessing 
+from gma.algorithm.formatio import RAFORProcessing
 from gma.relation import initialize
 from gma.algorithm import dataio 
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
-class DEMProcessing(FORProcessing):
+class DEMProcessing(RAFORProcessing):
     
     
     def __init__(self, Format):
         
-        FORProcessing.__init__(self, Format)
+        RAFORProcessing.__init__(self, Format)
         
         
     def _DetermineDEMPAR(self, DataSet, ComputeEdges = True, Band = 1, **kwargs):
         '''核对DEM创建参数'''
         Bands = DataSet.Bands
-        FORProcessing._DeterminePAR(self, DataSet)
+        RAFORProcessing._DeterminePAR(self, DataSet)
         ## 边缘值
         if ComputeEdges != True:
             ComputeEdges = False     

@@ -5,116 +5,20 @@ from osgeo import gdal, ogr, osr, gdal_array
 import numpy as np
 from gma.relation import key, initialize
 from gma import osf, config, math
-from gma.algorithm import dataio, vector
+from gma.algorithm import dataio
+from gma.algorithm.formatio import VEFORProcessing, RAFORProcessing, _Open
 import xml.etree.ElementTree as ET
+
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
-
-def _Open(InFile, Mode = 0):
-    '''打开栅格'''
-    DataSet = dataio.RasterOpen(InFile, Mode)
-    Subsets = DataSet.RasterTran.GetSubDatasets()
-    if Subsets: 
-        raise TypeError('不支持对含有子数据集的多维数据的直接处理！请先将子数据集转出！')
-    else:
-        return DataSet
-
-class FORProcessing:
+    
+class RAProcessing(RAFORProcessing):
     
     def __init__(self, Format):
         
-        '''驱动和输入参数检查'''
-        self.Format = str(Format)
-        CFormat = config.RasterFormatInfo().TransformableFormats
-        if self.Format not in CFormat:
-            CreateFS = ', '.join(list(config.RasterFormatInfo().CreatableFormats))
-            CopyFS = ', '.join(list(config.RasterFormatInfo().CopyableFormats))
-            raise TypeError(f'不支持生成 {Format} 格式的栅格文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
-        self._FormatSet = config.GetRasterFormat(Format)
-        self.RCOptions = key.GenRCOptions(Format) 
-        self.MemoryLimit = key.SetMemoryUse()
-
-    def _DeterminePAR(self, DataSet, **kwargs):
-        '''检查输出驱动是否支持配置的数据类型、波段设置或色彩映射表！'''
-        # 定位配置参数（数据类型，多波段支持）（输入驱动不支持坐标系时会创建外部坐标参数，这里不做检查）
-        ################## 将核对值（未配置则以输入栅格的对应值），就将核对值与驱动支持的结果进行核对
-        ###### 检查数据类型
-        FSCDataType = self._FormatSet.CreationDataType
-        SupportedDT = list(sum(FSCDataType.items(), ()))
-        if 'DataType' in kwargs:
-            SetedDT = kwargs['DataType']
-        else:
-            SetedDT = DataSet.DataType
-            
-        if SetedDT in SupportedDT:
-            pass
-        else:
-            FSCDataTypeName = ', '.join(FSCDataType.keys())
-            if isinstance(SetedDT, int):
-                DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
-                SetedDT = DTCodeValue[SetedDT]
-            raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {FSCDataTypeName} 类型的数据。配置类型：{SetedDT}！')
-        
-        if 'COMPRESS=JPEG' in self.RCOptions:
-            if SetedDT not in ['Byte', 1, 'UInt16', 2]:
-                raise TypeError("JPEG 压缩仅支持 Byte, UInt16 类型的数据！")
-            CTable = DataSet.GetGDALDataset().GetRasterBand(1).GetColorTable()
-            if CTable is not None:
-                raise TypeError("JPEG 压缩不支持色彩映射表！")
-        
-        ###### 检查波段
-        SupportedBands = self._FormatSet.Multiband
-        if 'Bands' in kwargs:
-            SetedBands = kwargs['Bands']
-        else:
-            SetedBands = DataSet.Bands
-   
-        if SupportedBands == 'Yes':
-            pass
-        elif SupportedBands != 'No':
-            if SetedBands not in SupportedBands:
-                raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {SupportedBands} 波段！配置波段数 {SetedBands} ！')
-        else:
-            if SetedBands != 1:
-                raise TypeError(f'输出驱动格式 {self.Format} 仅支持单波段数据！配置波段数 {SetedBands} ！')
-                
-    def _OpenFs(self, InFiles, AllHavePROJ = False, Bands = None):
-        '''打开并检查文件列表'''
-        if isinstance(InFiles, list) is False:
-            InFiles= [InFiles]           
-        Projection = []    
-        GDALDataSets = []
-        for InFile in InFiles:
-            DataSet = _Open(InFile)
-            P = DataSet.Projection
-            if P != '':
-                Projection.append(P)
-            if Bands is not None:
-                Bands = len(InFiles)
-            else:
-                Bands = DataSet.Bands
-            RAProcessing._DeterminePAR(self, DataSet, Bands = Bands)
-            GDALDataSets.append(DataSet.GetGDALDataset())
-            
-        if AllHavePROJ == False:
-            Include = [0, len(InFiles)]
-            Info = '全含或全不含'
-        else:
-            Include = [len(InFiles)]
-            Info = '全含'
-            
-        if len(Projection) not in Include:
-            raise TypeError(f'输入栅格必须{Info}坐标系 ！')
-        
-        return GDALDataSets
-    
-class RAProcessing(FORProcessing):
-    
-    def __init__(self, Format):
-        
-        FORProcessing.__init__(self, Format)
+        RAFORProcessing.__init__(self, Format)
         
     def BandSynthesis(self, InFiles, OutFile):
         '''
@@ -694,7 +598,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     '''
     【栅格转矢量】。将栅格数据转换为矢量数据。
     '''
-    vector.FORProcessing(OutFormat)
+    VEFORProcessing(OutFormat)
     initialize.SUPCNFilePath(OutVector, OutFormat)
     initialize.CheckGEOPAR(Variable = FieldName, Bands = TranBand, VectorFormat = OutFormat)
     
@@ -864,7 +768,7 @@ class Fusion:
             raise TypeError('输出多光谱和全色影像必须具有坐标系/投影！')
         
         # 写出驱动检查
-        FormatSet = FORProcessing(OutFormat)    
+        FormatSet = RAFORProcessing(OutFormat)    
         FormatSet._DeterminePAR(MultiSet)
         self.RCOptions = FormatSet.RCOptions
         self.GDALMultiDs = MultiSet.GetGDALDataset()

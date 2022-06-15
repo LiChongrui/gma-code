@@ -5,84 +5,17 @@ import os
 from osgeo import gdal, ogr
 import numpy as np
 from gma.relation import key, initialize
-from gma import config
-from gma.algorithm import dataio, raster
+from gma.algorithm.formatio import VEFORProcessing, RAFORProcessing
+from gma.algorithm import dataio
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
-class FORProcessing:
-    
-    def __init__(self, Format):
-        
-        '''驱动和输入参数检查'''
-        self.Format = str(Format)
-        CFormat = config.VectorFormatInfo().TransformableFormats
-        if self.Format not in CFormat:
-            CreateFS = ', '.join(list(config.VectorFormatInfo().CreatableFormats))
-            CopyFS = ', '.join(list(config.VectorFormatInfo().CopyableFormats))
-            raise TypeError(f'不支持生成 {Format} 格式的文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
-        self._FormatSet = config.GetVectorFormat(Format)
-        self.VLCOptions = key.GenVLCOptions(Format) 
-
-    def _DeterminePAR(self, DataSet, **kwargs):
-        '''检查图层和属性表字段数据类型！'''
-        ###### 图层检查
-        DSLYs = DataSet.LayerCount
-        if DSLYs > 1 and config.GetVectorFormat('netCDF').MultiLayer != 'Yes':
-            raise TypeError(f'输出驱动格式 {self.Format} 不支持多图层。输入图层数：{DSLYs}。')
-            
-        ###### 检查数据类型
-        FSCDataType = self._FormatSet.CreationFieldDataType
-        SupportedFDT = list(sum(FSCDataType.items(), ()))
-        for LYs in range(DSLYs):
-            LY = DataSet.GetLayer(LYs)
-            SetedDT = list(LY.FieldDataTypes.values())
-            if SetedDT == []:
-                continue
-            if set(SetedDT) & set(SupportedFDT) != set(SetedDT):
-                raise TypeError(f'图层 {LYs} 不支持 {set(SetedDT) - set(SupportedFDT)} 类型的属性表!')
-                
-    def _OpenFs(self, InFiles, AllHavePROJ = False):
-        '''打开并检查文件列表'''
-        if isinstance(InFiles, list) is False:
-            TP = 1
-            InFiles = [InFiles]
-        else:
-            TP = 0
-            
-        Projection = []
-        OGRDS = []
-        LYs = 0
-        for InFile in InFiles:
-            DataSet = dataio.VectorOpen(InFile)
-            P = [DataSet.GetLayer(LY).Projection for LY in range(DataSet.LayerCount)]
-            if '' in P:
-                P.remove('')
-            Projection.append(P)
-            LYs = LYs + DataSet.LayerCount
-            OGRDS.append(DataSet.GetOGRDataSource())
-        Projection = sum(Projection, [])
-        
-        if AllHavePROJ == False:
-            Include = [0, LYs]
-            Info = '全含或全不含'
-        else:
-            Include = [LYs]
-            Info = '全含'
-            
-        if len(Projection) not in Include:
-            raise TypeError(f'输入矢量的图层必须{Info}坐标系 ！')
-        if TP == 1:
-            OGRDS = OGRDS[0]
-        
-        return OGRDS
-
-class VEProcessing(FORProcessing):
+class VEProcessing(VEFORProcessing):
     
     def __init__(self, Format):
         '''矢量处理'''
-        FORProcessing.__init__(self, Format)  
+        VEFORProcessing.__init__(self, Format)  
         
     def _LayerField(Layer, OutNameField):
         '''核对图层属性表与设置的属性表'''
@@ -222,7 +155,7 @@ def Check(InFile):
 
 def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, OutFormat = 'GTiff'):
     '''矢量【转栅格】。'''
-    raster.FORProcessing(OutFormat)
+    RAFORProcessing(OutFormat)
     InDataSet = dataio.VectorOpen(InFile)
     initialize.SUPCNFilePath(OutFile, OutFormat)
 
@@ -260,10 +193,10 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
     
     gdal.Rasterize(OutFile, InFile, options = Options)
 
-class VectorGEOProcessing(FORProcessing):
+class VectorGEOProcessing(VEFORProcessing):
     '''一些矢量处理'''
     def __init__(self, InFile, MethodFile, OutFile, OutFormat):
-        FORProcessing.__init__(self, OutFormat)
+        VEFORProcessing.__init__(self, OutFormat)
         self.InFile = InFile
         self.MethodFile = MethodFile
         initialize.SUPCNFilePath(OutFile, OutFormat)
@@ -272,7 +205,7 @@ class VectorGEOProcessing(FORProcessing):
 
     def GetLayers(self):
         '''获取图层'''
-        self.InDataSet, self.MethodDataSet = FORProcessing._OpenFs(self, [self.InFile, self.MethodFile])
+        self.InDataSet, self.MethodDataSet = VEFORProcessing._OpenFs(self, [self.InFile, self.MethodFile])
         if self.InDataSet.GetLayerCount() != 1 or self.MethodDataSet.GetLayerCount() != 1:
             raise RuntimeError('目前仅支持 单图层 的矢量几何处理！')
         self.InLayer = self.InDataSet.GetLayer()
