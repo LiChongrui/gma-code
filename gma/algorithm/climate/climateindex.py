@@ -1,0 +1,32 @@
+# -*- coding: utf-8 -*-
+"""
+"""
+import numpy as np
+from gma.algorithm.calindex import INITArray
+from gma.algorithm.climate.utils import *
+
+def SPEI(PRE, PET, Axis = None, Scale = 1):
+    '''计算SPEI'''
+    C0, C1, C2, d1, d2, d3 = 2.515517, 0.802853, 0.010328,1.432788, 0.189269, 0.001308
+    
+    PRE, PET = INITArray(PRE, PET)
+    WB = PRE - PET
+    # 0.数据准备
+    DP = DataPreparation(WB, Axis) 
+    WBInScale = DP.SumScale(Scale)
+    WBInScaleNan, WBInScaleData = np.split(WBInScale, (Scale - 1,), axis = DP.Axis)
+    
+    # 1.计算参数
+    PF = ParameterFitting(WBInScaleData, Axis)
+    Alpha, Beta, Gamma1 = PF.LogLogistic()
+
+    # 2.计算SPEI
+    ## 2.1 计算累积概率
+    P = 1 - 1 / (1 + (Alpha / (WBInScaleData - Gamma1)) ** Beta)
+    LOCMAX = P > 0.5
+    P = np.where(P > 0.5, 1 - P, P)
+    ## 2.2 计算 SPEI
+    W = np.sqrt(-2 * np.log(P))
+    SPEI = W - (C0 + C1 * W + C2 * W ** 2) / (1 + d1 * W + d2 * W ** 2 + d3 * W ** 3)
+    SPEI = np.where(LOCMAX, -SPEI, SPEI)
+    return np.concatenate((WBInScaleNan, SPEI), axis = DP.Axis)

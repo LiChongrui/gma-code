@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+
+import numpy as np
+from scipy import special, signal
+from gma import math
+
+class DataPreparation:
+    
+    def __init__(self, Data, Axis = None):
+
+        self.Data = math.ToNumericArray(Data)
+
+        DataPreparation.__Axis__(self, Axis)
+        
+    def __Axis__(self, Axis):
+        '''检查轴设置。若为 None 则将所有数据展开到 1 维！'''
+        if Axis is None:  
+            self.Data = self.Data.flatten()
+            self.Axis = 0           
+        elif isinstance(Axis, int):
+            DNdim = self.Data.ndim
+
+            if Axis not in list(range(DNdim)) + list(range(-DNdim, 0)):
+                if DNdim in [0, 1]:
+                    InfoM = '值 0 或 1'
+                else:
+                    InfoM = f'范围 0 ~ {DNdim - 1} 或 {-DNdim} ~ -1'
+                    
+                raise ValueError(f'轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+            else:
+                self.Axis = Axis
+        else:
+            raise ValueError(f'轴类型错误。设置值：{Axis}！')
+        
+    def SumScale(self, Scale = 1):
+        '''对水分平衡进行尺度累积'''
+        if isinstance(Scale, int):
+            if Scale <= 0:
+                raise ValueError('时间尺度值必须为正整数！')
+        else:
+            raise ValueError('时间尺度值必须为正整数！')    
+
+        
+        Shape = list(self.Data.shape)
+        if Shape[self.Axis] >= Scale:
+            Shape[self.Axis] = Scale
+        else:
+            return np.full(Shape, np.nan)
+        
+        # 离散卷积求和
+        SlidingSums = signal.fftconvolve(self.Data, np.ones(Shape), mode = "valid", axes = self.Axis)
+        # 舍弃的 nan 数组
+        Shape[self.Axis] = Scale - 1
+        Full = np.full(Shape, np.nan)
+        return np.concatenate((Full, SlidingSums), axis = self.Axis)
+    
+class ParameterFitting(DataPreparation):
+    
+    def __init__(self, Data, Axis = None):
+        DataPreparation.__init__(self, Data, Axis)
+        
+    def _PWD(self):
+        '''概率加权距'''
+        PWD = np.sort(self.Data, axis = self.Axis)
+        N = PWD.shape[self.Axis]
+        i = np.linspace(1, N, N)
+        Ndim = self.Data.ndim
+        def _LD(p): 
+            LD = (1 - (i - 0.35) / N) ** p
+            LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)
+            return (LDNew * PWD).mean(axis = self.Axis)
+        
+        return [_LD(p) for p in range(3)]
+        
+    def LogLogistic(self):
+        '''Log-Logistic 三参数拟合！'''
+        W0, W1, W2 = ParameterFitting._PWD(self)
+        
+        Beta = (2 * W1 - W0) / (6 *W1 - W0 - 6 * W2)
+        Alpha = (W0 - 2 * W1) * Beta / (special.gamma(1 + (1 / Beta)) * special.gamma(1 - (1 / Beta)))
+        Gamma1 = W0 - Alpha * (special.gamma(1 + ( 1 / Beta)) * special.gamma(1 - (1 / Beta)))
+        
+        return np.expand_dims(Alpha, self.Axis), np.expand_dims(Beta, self.Axis), np.expand_dims(Gamma1, self.Axis)
+    
