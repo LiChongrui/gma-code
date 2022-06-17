@@ -93,7 +93,10 @@ def INITDataArray(*args):
     for i in range(NUMArray):
 
         try:
-             DataArray = np.array(args[i])
+            if isinstance(args[i], np.ndarray):
+                DataArray = args[i]
+            else:
+                DataArray = np.array(args[i])
         except MemoryError:
             raise MemoryError('内存不足！' ) from None
         except:

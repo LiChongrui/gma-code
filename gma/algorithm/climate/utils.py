@@ -52,7 +52,7 @@ class DataPreparation:
         # 舍弃的 nan 数组
         Shape[self.Axis] = Scale - 1
         Full = np.full(Shape, np.nan)
-        return np.concatenate((Full, SlidingSums), axis = self.Axis)
+        return np.concatenate((Full, SlidingSums), axis = self.Axis, dtype = self.Data.dtype)
     
 class ParameterFitting(DataPreparation):
     

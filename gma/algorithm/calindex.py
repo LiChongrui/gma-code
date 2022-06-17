@@ -17,7 +17,8 @@ def CALIndex(*args):
 
 def INITArray(*args):    
     '''初始化数据'''
-    Data = initialize.INITDataArray(*args)
+    Data = [initialize.INITDataArray(a) if isinstance(a, np.ndarray) is False else a for a in args]
+    
     NUM = len(args)
     if NUM > 1:
         Data = [ToNumericArray(Data[i]) for i in range(NUM)]
