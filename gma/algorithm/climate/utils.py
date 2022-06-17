@@ -76,7 +76,7 @@ class ParameterFitting(DataPreparation):
         '''Log-Logistic 三参数拟合！'''
         W0, W1, W2 = ParameterFitting._PWD(self)
         
-        Beta = (2 * W1 - W0) / (6 *W1 - W0 - 6 * W2)
+        Beta = (2 * W1 - W0) / (6 * W1 - W0 - 6 * W2)
         Alpha = (W0 - 2 * W1) * Beta / (special.gamma(1 + (1 / Beta)) * special.gamma(1 - (1 / Beta)))
         Gamma1 = W0 - Alpha * (special.gamma(1 + ( 1 / Beta)) * special.gamma(1 - (1 / Beta)))
         

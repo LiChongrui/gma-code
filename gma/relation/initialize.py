@@ -94,8 +94,10 @@ def INITDataArray(*args):
 
         try:
              DataArray = np.array(args[i])
+        except MemoryError:
+            raise MemoryError('内存不足！' ) from None
         except:
-           raise ValueError('输入数据元素数量或形状不一致！' )
+           raise ValueError('输入数据元素数量或形状不一致！' ) from None
         if NUMArray == 1:
             return DataArray
         else:

@@ -13,9 +13,13 @@ def SPEI(PRE, PET, Axis = None, Scale = 1):
     WB = PRE - PET
     # 0.数据准备
     DP = DataPreparation(WB, Axis) 
+    Axis = DP.Axis
     WBInScale = DP.SumScale(Scale)
-    WBInScaleNan, WBInScaleData = np.split(WBInScale, (Scale - 1,), axis = DP.Axis)
-    
+    if Scale > WBInScale.shape[Axis]:
+        return np.full(WBInScale.shape, np.nan)
+    WBInScaleNan, WBInScaleData = np.split(WBInScale, (Scale - 1,), axis = Axis)
+    if WBInScaleData.shape[Axis] < 3:
+        return np.full(WBInScale.shape, np.nan)
     # 1.计算参数
     PF = ParameterFitting(WBInScaleData, Axis)
     Alpha, Beta, Gamma1 = PF.LogLogistic()
@@ -29,4 +33,4 @@ def SPEI(PRE, PET, Axis = None, Scale = 1):
     W = np.sqrt(-2 * np.log(P))
     SPEI = W - (C0 + C1 * W + C2 * W ** 2) / (1 + d1 * W + d2 * W ** 2 + d3 * W ** 3)
     SPEI = np.where(LOCMAX, -SPEI, SPEI)
-    return np.concatenate((WBInScaleNan, SPEI), axis = DP.Axis)
+    return np.concatenate((WBInScaleNan, SPEI), axis = Axis)

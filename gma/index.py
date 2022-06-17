@@ -4,6 +4,7 @@
 """
 
 from gma.algorithm.calindex import CALIndex as _CALI
+from gma.algorithm.climate import climateindex as _CI
 
 def EVI(Blue, Red, Nir):
     '''
@@ -173,16 +174,30 @@ def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta =
                                LSTNoData = LSTNoData,
                                OutNoData = OutNoData)
 
-# def SPEI(PRE, ET0):
+def SPEI(PRE, PET, Axis = None, Scale = 1):
+    '''
+    简介
+    ----------
+    【标准化降水蒸散指数】。利用 Log-Logistic 分布拟合参数计算标准化降水蒸散指数。
     
+    参数
+    ----------
+    PRE: array。降水量（mm）。
+
+    PET: array。潜在蒸散量（mm）。指大片而均匀的自然表面在足够湿润条件下水体保持充分供应时的蒸散量，可用 Penman-Monteith 法、Thornthwaite 法或其他方法计算获得。
+
+    **可选参数
+    ----------
+    Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
+
+    Scale = int。时间尺度。默认为 1。时间尺度建立在数据维度上，例如月、日或其他。
+
+    返回
+    ----------
+    类型: array。
     
-#     '''
-#     简介
-#     ----------
-#     【标准化降水整散指数】。
-    
-#     '''
-    
+    '''
+    return _CI.SPEI(PRE, PET, Axis, Scale)
     
     
     
