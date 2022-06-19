@@ -2,7 +2,8 @@
 
 import pandas as _pd
 import os as _os
-import gma.relation.key as _key
+# import gma.relation.key as _key
+from gma.relation import dtype as _dt
 
 _ConfigPath = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 
@@ -143,7 +144,7 @@ class GetRasterFormat:
         return Multiband
     
     def _GetDTNameAndCode(DataTypeNameList): 
-        DataType = _key.SupportedDataType.RasterDataType
+        DataType = _dt.SupportedDataType.RasterDataType
         AllDTN = DataType.keys()
         if DataTypeNameList == ['']:
             DataType = {}
@@ -294,7 +295,7 @@ class GetVectorFormat:
         return self._Details['Multiple Vector Layers']
     
     def _GetDTNameAndCode(DataTypeNameList): 
-        DataType = _key.SupportedDataType.FieldDataType
+        DataType = _dt.SupportedDataType.FieldDataType
         AllDTN = DataType.keys()
         if DataTypeNameList == ['']:
             DataType = {}

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 
 from osgeo import gdal
-from gma.algorithm.formatio import RAFORProcessing
+from gma.algorithm.core.format import RAFORProcessing
 from gma.relation import initialize
-from gma.algorithm import dataio 
+from gma.algorithm.core import dataio 
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()

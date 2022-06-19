@@ -5,8 +5,8 @@ from osgeo import gdal, ogr, osr, gdal_array
 import numpy as np
 from gma.relation import key, initialize
 from gma import osf, config, math
-from gma.algorithm import dataio
-from gma.algorithm.formatio import VEFORProcessing, RAFORProcessing, _Open
+from gma.algorithm.core import dataio
+from gma.algorithm.core.format import VEFORProcessing, RAFORProcessing, _Open
 import xml.etree.ElementTree as ET
 
 

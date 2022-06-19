@@ -5,8 +5,8 @@ import os
 from osgeo import gdal, ogr
 import numpy as np
 from gma.relation import key, initialize
-from gma.algorithm.formatio import VEFORProcessing, RAFORProcessing
-from gma.algorithm import dataio
+from gma.algorithm.core.format import VEFORProcessing, RAFORProcessing
+from gma.algorithm.core import dataio
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()

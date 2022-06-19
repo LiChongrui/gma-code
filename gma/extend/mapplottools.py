@@ -10,8 +10,8 @@ from functools import partial
 
 import numpy as np
 
-from gma.algorithm.dataio import Open
-from gma import smc
+from gma.algorithm.core.dataio import Open
+from gma.utils import smc
 from osgeo import osr
 
 

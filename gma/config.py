@@ -1,3 +1,3 @@
 # -*- coding: utf-8 -*-
 
-from .relation.driver import *
+from gma.relation.driver import *

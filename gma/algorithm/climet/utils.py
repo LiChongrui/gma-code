@@ -2,13 +2,16 @@
 
 import numpy as np
 from scipy import special, signal
-from gma import math
+# from gma import math
+from gma.algorithm.mathematics import ToNumericArray
 
 class DataPreparation:
     
     def __init__(self, Data, Axis = None):
 
-        self.Data = math.ToNumericArray(Data)
+        self.Data = ToNumericArray(Data)
+        if self.Data.size == 1:
+            self.Data = np.array([self.Data])
 
         DataPreparation.__Axis__(self, Axis)
         
@@ -50,9 +53,13 @@ class DataPreparation:
         # 离散卷积求和
         SlidingSums = signal.fftconvolve(self.Data, np.ones(Shape), mode = "valid", axes = self.Axis)
         # 舍弃的 nan 数组
-        Shape[self.Axis] = Scale - 1
-        Full = np.full(Shape, np.nan)
-        return np.concatenate((Full, SlidingSums), axis = self.Axis, dtype = self.Data.dtype)
+        # Shape[self.Axis] = Scale - 1
+        # Full = np.full(Shape, np.nan)
+        # return np.concatenate((Full, SlidingSums), axis = self.Axis, dtype = self.Data.dtype)
+        PWidth = self.Data.ndim * [(0,0)] 
+        PWidth[self.Axis] = (Scale - 1, 0)
+        
+        return np.pad(SlidingSums, PWidth, mode = "constant", constant_values = np.nan)
     
 class ParameterFitting(DataPreparation):
     
@@ -81,4 +88,10 @@ class ParameterFitting(DataPreparation):
         Gamma1 = W0 - Alpha * (special.gamma(1 + ( 1 / Beta)) * special.gamma(1 - (1 / Beta)))
         
         return np.expand_dims(Alpha, self.Axis), np.expand_dims(Beta, self.Axis), np.expand_dims(Gamma1, self.Axis)
+    
+def IsLeap(Year):
+    """判断是否为如年！"""
+    if isinstance(Year, int) is False:
+        raise ValueError('年份应为整数！')
+    return Year % 4 == 0 and (Year % 100 != 0 or Year % 400 == 0)
     
