@@ -80,7 +80,7 @@ class ParameterFitting(DataPreparation):
         return [_LD(p) for p in range(3)]
         
     def LogLogistic(self):
-        '''Log-Logistic 三参数拟合！'''
+        '''Log-Logistic 分布三参数拟合！'''
         W0, W1, W2 = ParameterFitting._PWD(self)
         
         Beta = (2 * W1 - W0) / (6 * W1 - W0 - 6 * W2)
@@ -88,6 +88,18 @@ class ParameterFitting(DataPreparation):
         Gamma1 = W0 - Alpha * (special.gamma(1 + ( 1 / Beta)) * special.gamma(1 - (1 / Beta)))
         
         return np.expand_dims(Alpha, self.Axis), np.expand_dims(Beta, self.Axis), np.expand_dims(Gamma1, self.Axis)
+    
+    def Gamma(self):
+        '''gamma 分布的参数'''
+        Mean = np.nanmean(self.Data, axis = self.Axis)
+        LogMean = np.log(Mean)
+        
+        Logs = np.log(self.Data)
+        MeanLogs = np.nanmean(Logs, axis = self.Axis)
+        a = LogMean - MeanLogs
+        Alphas = (1 + np.sqrt(1 + 4 * a / 3)) / (4 * a)
+        Betas = Mean / Alphas
+        return np.expand_dims(Alphas, self.Axis), np.expand_dims(Betas, self.Axis)
     
 def IsLeap(Year):
     """判断是否为如年！"""
