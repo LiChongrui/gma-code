@@ -75,7 +75,7 @@ class ParameterFitting(DataPreparation):
         def _LD(p): 
             LD = (1 - (i - 0.35) / N) ** p
             LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)
-            return (LDNew * PWD).mean(axis = self.Axis)
+            return np.nanmean(LDNew * PWD, axis = self.Axis)
         
         return [_LD(p) for p in range(3)]
         
