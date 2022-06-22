@@ -16,7 +16,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     '''
     简介
     ----------
-    【标准化降水蒸散指数】。利用 Log-Logistic 分布拟合参数计算标准化降水蒸散指数。
+    【标准化降水蒸散指数】。基于 Log-Logistic 分布计算标准化降水蒸散指数。
     
     参数
     ----------
@@ -31,6 +31,8 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     Scale = int。时间尺度。默认为 1。例如：1月、3月或其他。
     
     Periodicity = int。周期。默认为 12。例如：月尺度可以以 12 为周期。
+    
+        *注意：Scale、Periodicity 基于计算轴！
 
     返回
     ----------
@@ -50,7 +52,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
     简介
     ----------
-    【标准化降水指数】。利用 Gamma 分布拟合参数计算标准化降水指数。
+    【标准化降水指数】。基于 Gamma 分布计算标准化降水指数。
     
     参数
     ----------
@@ -63,6 +65,8 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     Scale = int。时间尺度。默认为 1。例如：1月、3月或其他。
     
     Periodicity = int。周期。默认为 12。例如：月尺度可以以 12 为周期，日尺度可以以 365 为周期。
+    
+        *注意：Scale、Periodicity 基于计算轴！
 
     返回
     ----------
@@ -77,7 +81,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     return _CI.SPI(PRE, Axis, Scale, Periodicity)
 
 
-class ETO:
+class ET0:
     
     def PenmanMonteith(PRS, WIN, TMAX, TMIN, RHU, SSH, LAT, Day, ELE):
         '''
@@ -114,7 +118,7 @@ class ETO:
         return _ET0.PenmanMonteith(PRS, WIN, TMAX, TMIN, RHU, SSH, LAT, Day, ELE).CAL()
     
     
-    def Thornthwaite(TEM, StartYear = 1992, LAT = 34.6, StartMonth = 1, Axis = None):
+    def Thornthwaite(TEM, LAT = 34.6, Axis = None, StartYear = 1992, StartMonth = 1):
         '''
         简介
         ----------
@@ -122,18 +126,22 @@ class ETO:
     
         参数
         ----------
-        TEM: float 或 array。月平均气温（℃）。
+        TEM: array。月平均气温（℃）。
         
         **可选参数
         ----------
-        StartYear = int。（计算轴上）数据起始年份（用于月辐射矫正）。默认为 1992 年。
-    
-        LAT = float 或 array。数据纬度值（用于月辐射矫正）（°）。默认为 34.6N。
-    
-        StartMonth = int。（计算轴上）数据起始月份。默认为 1。
-    
+        LAT = float 或 array。数据纬度值（°）。默认为 34.6° N。
+        
+            *注意：若 LAT 为数组，其在非计算轴上应与输入数据具有相同的形状！
+
         Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
         
+        StartYear = int。数据起始年份。默认为 1992 年。
+    
+        StartMonth = int。数据起始月份。默认为 1。
+        
+            *注意：StartYear、StartMonth 基于计算轴！
+
         返回
         ----------
         类型: array。
@@ -144,9 +152,9 @@ class ETO:
         Geographical Review, Vol. 38, 55-94.
         '''
         
-        return _ET0.Thornthwaite(TEM, StartYear, LAT, StartMonth, Axis).CAL()   
+        return _ET0.Thornthwaite(TEM, LAT, Axis, StartYear, StartMonth).CAL()   
     
-    def Hargreaves(TMAX, TMIN, LAT = 35, TMean = None, StartYear = 1992, StartDayOfYear = 1, Axis = None):
+    def Hargreaves(TMAX, TMIN, LAT = 34.6, TMean = None, Axis = None, StartYear = 1992, StartDayOfYear = 1):
         '''
         简介
         ----------
@@ -160,16 +168,20 @@ class ETO:
         
         **可选参数
         ----------
-        LAT = float 或 array。数据纬度值（°）。默认北纬 35°。
+        LAT = float 或 array。数据纬度值（°）。默认为 34.6° N。
+        
+            *注意：若 LAT 为数组，其在非计算轴上应与输入数据具有相同的形状！
     
         TMean = float 或 array。日最高气温（℃）。默认（None）为最高最低气温的平均值（TMAX + TMIN） * 0.5。
         
-        StartYear = int。（计算轴上）数据起始年份。默认 1992 年。
-        
-        StartDayOfYear = int。（计算轴上）数据起始日序。默认为 1。
-    
         Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
         
+        StartYear = int。数据起始年份。默认 1992 年。
+        
+        StartDayOfYear = int。数据起始日序。默认为 1。
+        
+            *注意：StartYear、StartDayOfYear 基于计算轴！
+            
         返回
         ----------
         类型: array。
@@ -181,7 +193,7 @@ class ETO:
         ISBN 92-5-104219-5
         '''
         
-        return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, StartYear, StartDayOfYear, Axis).CAL()   
+        return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, Axis, StartYear, StartDayOfYear).CAL()   
     
     
     

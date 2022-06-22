@@ -142,8 +142,8 @@ class PenmanMonteith:
         return PMET0  
 
 class Thornthwaite:
-    
-    def __init__(self, TEM, StartYear = None, LAT = None, StartMonth = 1, Axis = None):
+
+    def __init__(self, TEM, LAT = None, Axis = None, StartYear = None, StartMonth = 1):
         PD = DataPreparation(TEM, Axis)
         self.TEM = PD.Data
         self.Axis = PD.Axis
@@ -251,7 +251,7 @@ class Thornthwaite:
     
 class Hargreaves:
     
-    def __init__(self, TMAX, TMIN, LAT = 35, TMean = None, StartYear = 1992, StartDayOfYear = 1, Axis = None):
+    def __init__(self, TMAX, TMIN, LAT = 34.6, TMean = None, Axis = None, StartYear = 1992, StartDayOfYear = 1):
 
         if TMean is None:
             self.TMAX, self.TMIN = INITArray(TMAX, TMIN)
@@ -326,7 +326,12 @@ class Hargreaves:
         for S in range(0, self.SHP[self.Axis], Slice):
             
             # 将纬度平铺
-            RA = GeneralLAT(DOYs[S:S+Slice], self.LAT[S:S+Slice]).SolarRadiationFluxOA().T
+            if self.LAT.size == 1:
+                LL = self.LAT
+            else:
+                LL = self.LAT[S:S+Slice]
+            
+            RA = GeneralLAT(DOYs[S:S+Slice], LL).SolarRadiationFluxOA().T
 
             HGET0[S:S+Slice] = 0.0023 * (self.TMean[S:S+Slice] + 17.8) * (self.TMAX[S:S+Slice] - self.TMIN[S:S+Slice]) ** 0.5 * 0.408 * RA
 
