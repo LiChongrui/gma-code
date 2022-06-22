@@ -229,7 +229,7 @@ class Thornthwaite:
         MeanTHT = np.nanmean(CALTEM, axis = 0)
         
         # 计算热指数（I）
-        HeatIndex = np.sum(np.power(MeanTHT / 5.0, 1.514), axis = 0)
+        HeatIndex = np.nansum(np.power(MeanTHT / 5.0, 1.514), axis = 0)
   
         # 计算a系数
         a = (6.75e-07 * HeatIndex ** 3) - (7.71e-05 * HeatIndex ** 2) + (1.792e-02 * HeatIndex) + 0.49239

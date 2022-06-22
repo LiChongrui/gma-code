@@ -2,12 +2,8 @@
 """
 气象气候指数。
 
-参考文献
+其他参考
 ----------
-Allen, Richard et al (1998) Crop evapotranspiration - Guidelines for computing
-crop water requirements - FAO Irrigation and drainage paper 56
-ISBN 92-5-104219-5
-
 Goswami, D. Yogi (2015) Principles of Solar Engineering, Third Edition
 ISBN 97-8-146656-3780
 
@@ -16,7 +12,7 @@ ISBN 97-8-146656-3780
 from gma.algorithm.climet import clindex as _CI
 from gma.algorithm.climet import et0 as _ET0
 
-def SPEI(PRE, PET, Axis = None, Scale = 1):
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     '''
     简介
     ----------
@@ -26,20 +22,59 @@ def SPEI(PRE, PET, Axis = None, Scale = 1):
     ----------
     PRE: array。降水量（mm）。
 
-    PET: array。潜在蒸散量（mm）。指大片而均匀的自然表面在足够湿润条件下水体保持充分供应时的蒸散量，可用 Penman-Monteith 法、Thornthwaite 法或其他方法计算获得。
+    PET: array。潜在蒸散量（mm）。
 
     **可选参数
     ----------
     Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
 
-    Scale = int。时间尺度。默认为 1。时间尺度建立在计算轴上，例如月、日或其他。
+    Scale = int。时间尺度。默认为 1。例如：1月、3月或其他。
+    
+    Periodicity = int。周期。默认为 12。例如：月尺度可以以 12 为周期。
 
     返回
     ----------
     类型: array。
     
+    参考文献
+    ----------
+    Vicente-Serrano S M , S Beguería, JI López-Moreno. A Multiscalar Drought Index 
+    Sensitive to Global Warming: The Standardized Precipitation Evapotranspiration Index[J]. 
+    Journal of Climate, 2010, 23(7):1696-1718.  
     '''
-    return _CI.SPEI(PRE, PET, Axis, Scale)
+
+    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity)
+
+
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+    '''
+    简介
+    ----------
+    【标准化降水指数】。利用 Gamma 分布拟合参数计算标准化降水指数。
+    
+    参数
+    ----------
+    PRE: array。降水量（mm）。
+
+    **可选参数
+    ----------
+    Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
+
+    Scale = int。时间尺度。默认为 1。例如：1月、3月或其他。
+    
+    Periodicity = int。周期。默认为 12。例如：月尺度可以以 12 为周期，日尺度可以以 365 为周期。
+
+    返回
+    ----------
+    类型: array。
+    
+    参考文献
+    ----------
+    McKee T B, Doesken N J, Kleis J. The relationship of drought frequency and duration to time scales[R]. 
+    Eighth Conf. on Applied Climatology, Anaheim, CA: American Meteor Society, 1993.
+    '''
+
+    return _CI.SPI(PRE, Axis, Scale, Periodicity)
 
 
 class ETO:
@@ -79,7 +114,7 @@ class ETO:
         return _ET0.PenmanMonteith(PRS, WIN, TMAX, TMIN, RHU, SSH, LAT, Day, ELE).CAL()
     
     
-    def Thornthwaite(TEM, StartYear = None, LAT = None, StartMonth = 1, Axis = None):
+    def Thornthwaite(TEM, StartYear = 1992, LAT = 34.6, StartMonth = 1, Axis = None):
         '''
         简介
         ----------
@@ -91,13 +126,9 @@ class ETO:
         
         **可选参数
         ----------
-        StartYear = int。（计算轴上）数据起始年份（用于月辐射矫正）。默认不配置年份（None）。
+        StartYear = int。（计算轴上）数据起始年份（用于月辐射矫正）。默认为 1992 年。
     
-        LAT = float 或 array。数据纬度值（用于月辐射矫正）（°）。默认不配置纬度（None）。
-        
-            * StartYear 和 LAT 必须同时配置才会进行矫正！
-
-            * 在非计算轴上，LAT 应和 TEM 具有相同的形状！
+        LAT = float 或 array。数据纬度值（用于月辐射矫正）（°）。默认为 34.6N。
     
         StartMonth = int。（计算轴上）数据起始月份。默认为 1。
     
@@ -106,13 +137,11 @@ class ETO:
         返回
         ----------
         类型: array。
-        
-        
+              
         参考文献
         ----------
         Thornthwaite, C.W. (1948) An approach toward a rational classification of climate.
         Geographical Review, Vol. 38, 55-94.
-    
         '''
         
         return _ET0.Thornthwaite(TEM, StartYear, LAT, StartMonth, Axis).CAL()   
@@ -145,13 +174,11 @@ class ETO:
         ----------
         类型: array。
         
-        
         参考文献
         ----------
-        Allen, Richard et al (1998) Crop evapotranspiration - Guidelines for computing
-        crop water requirements - FAO Irrigation and drainage paper 56
+        Allen, Richard et al (1998) Crop evapotranspiration - Guidelines for computing crop 
+        water requirements - FAO Irrigation and drainage paper 56
         ISBN 92-5-104219-5
-    
         '''
         
         return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, StartYear, StartDayOfYear, Axis).CAL()   

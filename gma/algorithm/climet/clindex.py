@@ -4,7 +4,6 @@
 import numpy as np
 from gma.algorithm.core.arraypro import INITArray
 from gma.algorithm.climet.utils import *
-from gma.algorithm.climet import static
 from scipy import stats
 np.seterr(all = 'ignore')
 
@@ -25,7 +24,7 @@ def _SliceCAL(Data, Axis, CALMethod):
     SPLen = 2000 ** 2 // DL + 1
     ####
     
-    CALResult = np.zeros((S0, S1))
+    CALResult = np.zeros((S0, S1), dtype = WBInScaleData.dtype)
     for i in range(0, S1, SPLen):
         CALResult[:, i: i + SPLen] = eval(CALMethod)(WBInScaleData[:, i: i + SPLen])
     
@@ -62,8 +61,10 @@ def LogLogisticCP(Data, Axis):
     PF = ParameterFitting(Data, Axis)
     Alpha, Beta, Gamma1 = PF.LogLogistic()
      
-    # Probabilities = 1 / (1 + (Alpha / (PF.Data - Gamma1)) ** Beta)
-    Probabilities = stats.fisk.cdf(PF.Data, Beta, loc = Gamma1, scale = Alpha)
+    Probabilities = 1 / (1 + (Alpha / (PF.Data - Gamma1)) ** Beta)
+    
+    # 由于 scipy 对 non 值处理过于简单，这里不使用 scipy 的函数
+    # Probabilities = stats.fisk.cdf(PF.Data, Beta, loc = Gamma1, scale = Alpha)
 
     return Probabilities
 
@@ -107,24 +108,15 @@ def _RestoreReshapeAndExtend(Data, Axis, Shape):
     Data = np.swapaxes(Data, Axis, 0)
     
     return Data
-    
-#################################### SPEI
-# def _CALSPEI(Data, Probabilities):
-#     '''计算SPEI(废弃)'''
-#     C0, C1, C2, d1, d2, d3 = static._SPEIC
-#     # 1.计算累积概率
-#     LOCMAX = Probabilities > 0.5
-#     Probabilities = np.where(Probabilities > 0.5, 1 - Probabilities, Probabilities)
-    
-#     # 2.计算 SPEI
-#     W = np.sqrt(-2 * np.log(Probabilities))
-#     SPEIR = W - (C0 + C1 * W + C2 * W ** 2) / (1 + d1 * W + d2 * W ** 2 + d3 * W ** 3)
-#     SPEIR = np.where(LOCMAX, -SPEIR, SPEIR)
-#     return SPEIR
 
-
+############### 计算分布结果
 def _Compute(Data, Axis, Scale, Periodicity, Distribution):
-    '''自动计算'''
+    '''自动计算'''   
+    if isinstance(Periodicity, int):
+        if Periodicity <= 0:
+            raise ValueError('周期值必须为正整数！')
+    else:
+        raise ValueError('周期值必须为正整数！')    
     # 0.数据准备
     DP = DataPreparation(Data, Axis) 
     SHP = DP.Data.shape
@@ -153,7 +145,7 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     
     return OutInScale
     
-
+#################################### SPEI
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     '''计算SPEI'''
     PRE, PET = INITArray(PRE, PET)
@@ -164,34 +156,9 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     return SPEIInScale
 
 #################################### SPI
-
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''计算 SPI'''
-    # 0.数据准备
-    # DP = DataPreparation(PRE, Axis) 
-    # Axis = DP.Axis
-    # # 1.计算尺度
-    # WBInScale = DP.SumScale(Scale)
-    # if Scale > WBInScale.shape[Axis] or Scale > Periodicity:
-    #     return np.full(WBInScale.shape, np.nan)
-    
-    # # 2.更改输入数据维度为 （Axis / Periodicity, Periodicity, X, Y ...）
-    # WBInScale = _ReshapeAndExtend(WBInScale, Axis, Periodicity)
-    
-    # # WBInScaleNan, WBInScaleData = np.split(WBInScale, (Scale - 1,), axis = Axis)
-    # # if WBInScaleData.shape[Axis] < 3:
-    # #     return np.full(WBInScale.shape, np.nan)
-    
-    # # 3.计算累积概率
-    # Probabilities = GammaCP(WBInScale, 0)
-    # if DP.Data.shape[Axis] <= Periodicity:
-    #     Probabilities = np.expand_dims(Probabilities, 0)
 
-    # SPIInScale = stats.norm.ppf(Probabilities) 
-    
-    # # 5.还原数据
-    # SPIInScale = _RestoreReshapeAndExtend(SPIInScale, Axis, DP.Data.shape)
-    
     SPIInScale = _Compute(PRE, Axis, Scale, Periodicity, 'Gamma')
     
     return SPIInScale

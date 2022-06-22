@@ -25,7 +25,7 @@ class DataPreparation:
 
             if Axis not in list(range(DNdim)) + list(range(-DNdim, 0)):
                 if DNdim in [0, 1]:
-                    InfoM = '值 0 或 1'
+                    InfoM = '值 0 或 -1'
                 else:
                     InfoM = f'范围 0 ~ {DNdim - 1} 或 {-DNdim} ~ -1'
                     
@@ -41,17 +41,20 @@ class DataPreparation:
             if Scale <= 0:
                 raise ValueError('时间尺度值必须为正整数！')
         else:
-            raise ValueError('时间尺度值必须为正整数！')    
+            raise ValueError('时间尺度值必须为正整数！')   
+                  
+        if Scale == 1:
+            return self.Data
 
-        
         Shape = list(self.Data.shape)
-        if Shape[self.Axis] >= Scale:
-            Shape[self.Axis] = Scale
-        else:
+        if Shape[self.Axis] < Scale:
             return np.full(Shape, np.nan)
-        
+        else:
+            Shape = self.Data.ndim * [1] 
+            Shape[self.Axis] = Scale
+
         # 离散卷积求和
-        SlidingSums = signal.fftconvolve(self.Data, np.ones(Shape), mode = "valid", axes = self.Axis)
+        SlidingSums = signal.convolve(self.Data, np.ones(Shape), mode = "valid")
         # 舍弃的 nan 数组
         # Shape[self.Axis] = Scale - 1
         # Full = np.full(Shape, np.nan)
@@ -75,7 +78,7 @@ class ParameterFitting(DataPreparation):
         def _LD(p): 
             LD = (1 - (i - 0.35) / N) ** p
             LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)
-            return np.nanmean(LDNew * PWD, axis = self.Axis)
+            return np.nanmean(LDNew * PWD, axis = self.Axis, dtype = self.Data.dtype)
         
         return [_LD(p) for p in range(3)]
         
