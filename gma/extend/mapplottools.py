@@ -11,7 +11,7 @@ from functools import partial
 import numpy as np
 
 from gma.algorithm.core.dataio import Open
-from gma.utils import smc
+from gma import smc
 from osgeo import osr
 
 

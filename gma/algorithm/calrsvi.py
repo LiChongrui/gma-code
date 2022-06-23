@@ -111,7 +111,6 @@ class CAL2I:
         TVDI[CAUValueLocation] = ValidTVDI
         return TVDI, XVI, WetLST, DryLST, [WetA, WetB], [DryA, DryB]
 
-
 class CAL3I:
     '''3 要素指数'''
     def __init__(self, *args):  

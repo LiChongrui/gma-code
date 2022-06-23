@@ -78,7 +78,7 @@ class ParameterFitting(DataPreparation):
         def _LD(p): 
             LD = (1 - (i - 0.35) / N) ** p
             LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)
-            return np.nanmean(LDNew * PWD, axis = self.Axis, dtype = self.Data.dtype)
+            return np.nanmean(LDNew * PWD, axis = self.Axis, dtype = self.Data.dtype, keepdims = True)
         
         return [_LD(p) for p in range(3)]
         
@@ -90,19 +90,19 @@ class ParameterFitting(DataPreparation):
         Alpha = (W0 - 2 * W1) * Beta / (special.gamma(1 + (1 / Beta)) * special.gamma(1 - (1 / Beta)))
         Gamma1 = W0 - Alpha * (special.gamma(1 + ( 1 / Beta)) * special.gamma(1 - (1 / Beta)))
         
-        return np.expand_dims(Alpha, self.Axis), np.expand_dims(Beta, self.Axis), np.expand_dims(Gamma1, self.Axis)
+        return Alpha, Beta, Gamma1
     
     def Gamma(self):
         '''gamma 分布的参数'''
-        Mean = np.nanmean(self.Data, axis = self.Axis)
+        Mean = np.nanmean(self.Data, axis = self.Axis, keepdims = True)
         LogMean = np.log(Mean)
         
         Logs = np.log(self.Data)
-        MeanLogs = np.nanmean(Logs, axis = self.Axis)
+        MeanLogs = np.nanmean(Logs, axis = self.Axis, keepdims = True)
         a = LogMean - MeanLogs
         Alphas = (1 + np.sqrt(1 + 4 * a / 3)) / (4 * a)
         Betas = Mean / Alphas
-        return np.expand_dims(Alphas, self.Axis), np.expand_dims(Betas, self.Axis)
+        return Alphas, Betas
     
 def IsLeap(Year):
     """判断是否为如年！"""

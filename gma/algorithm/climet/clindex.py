@@ -44,7 +44,7 @@ def GammaCP(Data, Axis):
         Data = Data - np.nanmin(Data)
         # Data = Data + 1000
     # 计算 0 值概率并填充 0 值 为 NaN
-    Zeros = np.expand_dims((Data == 0).sum(axis = Axis), axis = Axis)
+    Zeros = (Data == 0).sum(axis = Axis, keepdims = True)
     ProbabilitiesOfZero = Zeros / Data.shape[Axis]
     Data[Data == 0] = np.nan
 
@@ -109,7 +109,29 @@ def _RestoreReshapeAndExtend(Data, Axis, Shape):
     
     return Data
 
-############### 计算分布结果
+############### 不同的计算方式
+def _Fit(WBInScale, Periodicity, Distribution):
+    '''计算标准化指数'''
+    # 1.计算累积概率
+    Probabilities = eval(f'{Distribution}CP')(WBInScale, 0)
+    if Periodicity == 1:
+        Probabilities = np.expand_dims(Probabilities, 1)
+        
+    # 2.生成结果
+    OutInScale = stats.norm.ppf(Probabilities)   
+    return OutInScale
+
+def _API(WBInScale, Axis):
+    '''计算距平指数'''
+    # 1.计算平均值或趋势值
+    Mean = np.nanmean(WBInScale, axis = Axis, dtype = WBInScale.dtype, keepdims = True)
+    
+    # 4.生成结果
+    OutInScale = (WBInScale - Mean) / Mean
+    
+    return OutInScale
+
+############### 计算结果
 def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     '''自动计算'''   
     if isinstance(Periodicity, int):
@@ -119,28 +141,25 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
         raise ValueError('周期值必须为正整数！')    
     # 0.数据准备
     DP = DataPreparation(Data, Axis) 
-    SHP = DP.Data.shape
+    Data = DP.Data
+    SHP = Data.shape
     Axis = DP.Axis
+    
     # 1.计算尺度
     WBInScale = DP.SumScale(Scale)
-
-    if Scale > WBInScale.shape[Axis] or Scale > Periodicity:
+    if not (SHP[Axis] > Periodicity >= Scale):
         return np.full(WBInScale.shape, np.nan)
-    
+
     # 2.更改输入数据维度为 （Axis / Periodicity, Periodicity, X, Y ...）
     WBInScale = _ReshapeAndExtend(WBInScale, Axis, Periodicity)
-    
-    # 3.计算累积概率
-    Probabilities = eval(f'{Distribution}CP')(WBInScale, 0)
-    if SHP[Axis] <= Periodicity:
-        Probabilities = np.expand_dims(Probabilities, 0)
-    elif Periodicity == 1:
-        Probabilities = np.expand_dims(Probabilities, 1)
-        
-    # 4.生成结果
-    OutInScale = stats.norm.ppf(Probabilities) 
 
-    # 5.还原数据
+    # 3.生成结果
+    if Distribution == 'API':
+        OutInScale = _API(WBInScale, Axis)
+    else:
+        OutInScale = _Fit(WBInScale, Periodicity, Distribution)
+
+    # 4.还原数据
     OutInScale = _RestoreReshapeAndExtend(OutInScale, Axis, SHP)    
     
     return OutInScale
@@ -163,4 +182,9 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     
     return SPIInScale
 
-
+#################################### PAP
+def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
+    '''降水距平百分率'''
+    PAPInScale = _Compute(PRE, Axis, Scale, Periodicity, 'API') 
+    
+    return PAPInScale
