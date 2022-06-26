@@ -4,9 +4,24 @@ Preface
 
 For most scholars of geosciences or meteorology, data processing is a big project, which can take several hours or days of data processing. Without good tools or methods, it will be extremely difficult to analyze and research data with multiple time series (such as time series remote sensing data) and large-scale (such as nationwide), because data processing itself is very time-consuming and labor-intensive.
 
-In order to solve these problems, gma (Geographic and Meteorological Analysis) encapsulates the data processing process (Depends on gdal, pandas, numpy et al.). Including index, osf, math, smc, raa, rasp, vesp and other modules.
+In order to solve these problems, gma (Geographic and Meteorological Analysis) encapsulates the data processing process (Depends on gdal, pandas, numpy et al.). 
 
-Index Calculation (index)
+Climate and meteorology (climet)
+--------------------------------------
+
+* SPEI: Standardized precipitation evapotranspiration index.
+
+* SPI: Standardized precipitation index.
+
+* PAP: Precipitation anomaly percentage.
+
+* ET0.PenmanMonteith: The daily crop reference evapotranspiration is calculated based on penman Monteith method (FAO-56).
+
+* ET0.Thornthwaite: The monthly potential evapotranspiration is calculated based on Thornthwaite (1948) method.
+
+* ET0.Hargreaves: The daily potential evapotranspiration is calculated based on Hargreaves (1998) method.
+
+Remote sensing index (rsvi)
 ----------------------------
 
 * EVI: Enhanced Vegetation Index.
