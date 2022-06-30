@@ -1,10 +1,18 @@
 # -*- coding: utf-8 -*-
 
+try: 
+    import os
+    Here = os.path.dirname(__file__)
+    if Here not in os.environ['PATH']:
+        os.environ['PATH'] = Here + ';' + os.environ['PATH']
+    os.add_dll_directory(Here)     
+finally:
+    del os
+
 try:
     from gma import rsvi, climet, math, osf, rasp, vesp, smc, raa, config
     from gma.algorithm.core.dataio import Open
-    from importlib.metadata import version
-    
+ 
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]
     if Package == 'osgeo':
@@ -15,7 +23,6 @@ except ModuleNotFoundError as F:
     raise ModuleNotFoundError(MESS) from None
 except ImportError as I:
     Module = str(I).split()
-    print(str(I))
     if 'from' in Module:
         LOC = Module.index('from')
         raise ImportError(f'无法从 {Module[LOC+1]} 中导入 {Module[LOC-1]}！') from None
@@ -23,11 +30,11 @@ except ImportError as I:
         raise ImportError('父包未知，无法进行相对导入！') from None
 
 try:
+    from importlib.metadata import version
     __version__ = version(__name__)
+    del version
 except: 
     __version__ = "unknown"
-finally:
-    del version
     
 try:
     __gdalversion__ = rasp._rasp.gdal.__version__

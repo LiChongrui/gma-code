@@ -147,7 +147,7 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     
     # 1.计算尺度
     WBInScale = DP.SumScale(Scale)
-    if not (SHP[Axis] > Periodicity >= Scale):
+    if not (SHP[Axis] > Periodicity) and (SHP[Axis] > Scale):
         return np.full(WBInScale.shape, np.nan)
 
     # 2.更改输入数据维度为 （Axis / Periodicity, Periodicity, X, Y ...）
