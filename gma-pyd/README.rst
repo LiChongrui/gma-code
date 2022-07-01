@@ -32,8 +32,6 @@ Remote sensing index (rsvi)
 
 * NDVI: Normalized Difference Vegetation Index.
 
-* PM_ET0: Penman-Monteith method crop reference evapotranspiration.
-
 * TVDI: Calculate Temperature Vegetation Drought Index.
 
 Mathematical Calculations (math)

@@ -62,7 +62,6 @@ class VEProcessing(VEFORProcessing):
                 else:
                     _SplitFeature(Feature)
                 Feature = Layer.GetNextFeature()
-            
         
         def _SplitFeature(Feature):
             '''生成拆分的要素'''
@@ -123,7 +122,23 @@ class VEProcessing(VEFORProcessing):
                                               layerCreationOptions = self.VLCOptions)
 
         gdal.VectorTranslate(OutFile, InFile, options = Options)
+        
+    def ChangeGeometryType(self, InFile, OutFile, GType = 'MultiPolygon'):
+        """几何类型转换"""
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        dataio.VectorOpen(InFile)
+        GTypes = key.GeometryType
+        
+        if GType not in GTypes.keys():
+            raise ValueError(f'不支持的几何类型 {GType}！')
 
+        Options = gdal.VectorTranslateOptions(format = self.Format,
+                                              geometryType = GTypes[GType],
+                                              skipFailures = True,
+                                              layerCreationOptions = self.VLCOptions)
+    
+        gdal.VectorTranslate(OutFile, InFile, options = Options)
+        
 def Check(InFile):
     '''【检查】文件每个要素的有效性。'''
     VDataset = dataio.VectorOpen(InFile).GetOGRDataSource()
