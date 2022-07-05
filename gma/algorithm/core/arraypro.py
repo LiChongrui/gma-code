@@ -30,7 +30,24 @@ def INITArray(*args):
     
     return Data
 
-    
+def GMAToNumpyDT(DT):
+    '''返回 numpy 数据类型'''
+    if DT in ['Byte', 1]:
+        return np.uint8
+    elif DT in ['UInt16', 2]:
+        return np.uint16
+    elif DT in ['Int16', 3]:
+        return np.int16
+    elif DT in ['UInt32', 4]:
+        return np.uint32
+    elif DT in ['Int32', 5]:
+        return np.int32
+    elif DT in ['Float32', 6]:
+        return np.float32
+    elif DT in ['Float64', 7, 'Unknown', 0]:
+        return np.float64
+    else:
+        return np.complex64    
 
         
     

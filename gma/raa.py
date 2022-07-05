@@ -4,6 +4,7 @@
 """
 
 import gma.algorithm.dem as _demp
+import gma.algorithm.raan.comprehensive as _comp
 
 class DEM:
     
@@ -192,3 +193,40 @@ class DEM:
         _demp.DEMProcessing(OutFormat).TPI(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band)
 
 
+class Kernel:
+    
+    
+    def Aggregate(InFile, OutFile, KernelSize = 3, Method = 'Max', OutFormat = 'GTiff'):
+        '''
+        简介
+        ----------
+        栅格聚合。生成低分辨率栅格。
+
+        参数
+        ----------
+        InFile: str 。输入栅格路径。
+
+        OutFile: str。输出栅格路径。
+
+        **可选参数
+        ----------
+        KernelSize = int。像元系数。输出栅格分辨率会缩小 KernelSize 倍。默认为 3 。
+        
+        Method = str。聚合方法。指出确定每个输出像元值的方式。默认取最大值（Max）。
+        
+            *此外还支持：Mean（均值） ， Min（最小值），Sum（求和），Median（中值）。
+        
+        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        
+        **相关函数
+        ----------
+        rasp.Resample
+       
+        '''
+        _comp.COMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
+    
+    
+    
+    
+    
+    
