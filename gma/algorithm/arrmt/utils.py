@@ -1,0 +1,88 @@
+# -*- coding: utf-8 -*-
+
+import numpy as np
+from gma.algorithm.core.arraypro import ToNumericArray
+np.seterr(all = 'ignore')
+
+def OperationFUN(Method = 'Mean'):
+    '''确定运算函数'''
+    
+    NUMPYM = ['Mean', 'Max', 'Min', 'Sum', 'Median']
+    
+    if Method in NUMPYM:
+        FUN = eval(f'np.nan{Method.lower()}')
+    else:
+        raise TypeError(f'不支持的运算方法 {Method}！请从 {"，".join(NUMPYM)} 中选择')
+                   
+    return FUN
+
+def _NoData(NoData):
+    '''处理无效值'''
+    if NoData is None:
+        return np.inf
+    elif isinstance(NoData, (int, float)):
+        return NoData
+    else:
+        raise ValueError('无效值必须为数值！')   
+
+class KernelOperation:
+    
+    def __init__(self, Data, KernelSize = 3, NoData = None):
+        '''初始化数据核'''
+        self.Data = ToNumericArray(Data)
+        self.NoData = _NoData(NoData)
+        if isinstance(KernelSize, int):
+            if KernelSize <= 0:
+                raise ValueError('核大小必须为正整数')
+        else:
+            raise ValueError('核大小必须为正整数')   
+        self.KernelSize = KernelSize
+        self.SHP = self.Data.shape
+        self.NDim = self.Data.ndim
+
+    def _ChangeArrayTo3D(self):
+        '''计算核变换'''
+        if self.NDim > 2:
+            # 变换轴
+            S0, S1, S2 = np.prod(self.SHP[:-2], dtype = int), self.SHP[-2], self.SHP[-1]
+            Data = self.Data.reshape((S0, S1, S2)).transpose((1, 2, 0))
+        elif self.NDim < 2:
+            Data = np.expand_dims(self.Data, axis = list(range(self.Data.ndim, 3)))
+        else:
+            Data = self.Data.copy()
+            
+        # 扩展轴
+        def _EXP(x, y):
+            if x >= y:
+                r = x % y
+                return 0 if r == 0 else y - r
+            else:
+                return y - x
+            
+        PD = [(0,0)] * Data.ndim
+        PD[0] = (0, _EXP(Data.shape[0], self.KernelSize))
+        PD[1] = (0, _EXP(Data.shape[1], self.KernelSize))
+        Data = np.pad(Data, PD, constant_values = self.NoData)
+        # 重置轴
+        Data = Data.reshape(Data.shape[0] // self.KernelSize, self.KernelSize, *Data.shape[1:])
+        # 更新轴
+        NewShape = Data.shape
+        Data = Data.reshape(NewShape[0], self.KernelSize ** 2, NewShape[2] // self.KernelSize, *NewShape[3:], order = 'F')
+
+        return Data
+
+    def _RestoreReshape(self, Data):
+        '''对 _ChangeArrayTo3D 修改的维度和数据进行还原'''
+                
+        # 还原为原始维度
+        Data = Data.reshape(np.prod(Data.shape[:2]), *Data.shape[2:])
+        # 还原到初始状态
+        if self.NDim > 2:
+            Data = Data.transpose((2, 0, 1))
+            NewShape = list(self.SHP[:-2]) + list(Data.shape[1:])
+            Data = Data.reshape(NewShape)
+        elif self.NDim < 2:
+            Data = Data.flatten()
+            
+        return Data
+    

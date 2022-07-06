@@ -7,7 +7,7 @@ try:
         os.environ['PATH'] = Here + ';' + os.environ['PATH']
     os.add_dll_directory(Here)     
 finally:
-    del os
+    del os, Here
 
 try:
     from gma import rsvi, climet, math, osf, rasp, vesp, smc, raa, config

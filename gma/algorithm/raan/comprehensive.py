@@ -19,7 +19,7 @@ class COMCalculation(RAProcessing):
         self.DataType = self.DataSet.DataType
         self.Projection = self.DataSet.Projection
         self.Transform = self.DataSet.GeoTransform
-        self.DataType = self.DataSet.DataType
+
         self.NoData = self.DataSet.NoData
         self.Bands = self.DataSet.Bands
         self.Rows = self.DataSet.Rows
@@ -33,16 +33,17 @@ class COMCalculation(RAProcessing):
                 raise ValueError('核大小必须为正整数')
         else:
             raise ValueError('核大小必须为正整数') 
-        DT = GMAToNumpyDT(self.DataType)
-        Out = np.zeros([self.Bands, int(np.ceil(self.Rows / KernelSize)), int(np.ceil(self.Columns / KernelSize))], dtype = DT)
-
-        for b in range(self.Bands):
-            Out[b] = KernelOperation(self.DataSet.ToArray(BandList = b + 1), KernelSize).Aggregate(Method, self.NoData)
             
+        Data = self.DataSet.ToArray()
+        Out = KOperation(Data, KernelSize, self.NoData).Aggregate(Method)
+        
         GEOT = list(self.Transform)
         GEOT[1] = GEOT[1] * KernelSize
         GEOT[-1] = GEOT[-1] * KernelSize
         
-        RAProcessing.WriteRaster(self, self.OutFile, Out, Projection = self.Projection, Transform = tuple(GEOT),
-                                 DataType = self.DataType, NoData = self.NoData)
+        RAProcessing.WriteRaster(self, self.OutFile, Out, 
+                                 Projection = self.Projection, 
+                                 Transform = tuple(GEOT),
+                                 DataType = self.DataType, 
+                                 NoData = self.NoData)
             
