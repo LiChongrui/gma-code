@@ -2,10 +2,8 @@
 
 '''栅格综合'''
 
-import numpy as np
 from gma.algorithm.raster import RAProcessing
 from gma.algorithm.core.format import _Open
-from gma.algorithm.core.arraypro import GMAToNumpyDT
 from gma.algorithm.arrmt.kernel import *
 
 class COMCalculation(RAProcessing):
@@ -27,7 +25,6 @@ class COMCalculation(RAProcessing):
          
     def Aggregate(self, KernelSize = 3, Method = 'Max'):
         '''栅格聚合'''
-        
         if isinstance(KernelSize, int):
             if KernelSize <= 0:
                 raise ValueError('核大小必须为正整数')

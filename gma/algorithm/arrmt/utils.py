@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
-from gma.algorithm.core.arraypro import ToNumericArray
+from gma.algorithm.core.arraypro import *
 np.seterr(all = 'ignore')
 
 def OperationFUN(Method = 'Mean'):
@@ -16,29 +16,37 @@ def OperationFUN(Method = 'Mean'):
                    
     return FUN
 
-def _NoData(NoData):
-    '''处理无效值'''
-    if NoData is None:
-        return np.inf
-    elif isinstance(NoData, (int, float)):
-        return NoData
-    else:
-        raise ValueError('无效值必须为数值！')   
-
 class KernelOperation:
     
     def __init__(self, Data, KernelSize = 3, NoData = None):
         '''初始化数据核'''
         self.Data = ToNumericArray(Data)
-        self.NoData = _NoData(NoData)
+
         if isinstance(KernelSize, int):
             if KernelSize <= 0:
-                raise ValueError('核大小必须为正整数')
+                raise ValueError('核大小必须为正整数！')
         else:
-            raise ValueError('核大小必须为正整数')   
+            raise ValueError('核大小必须为正整数！')  
         self.KernelSize = KernelSize
+            
+        self.DT = self.Data.dtype
+            
+        if isinstance(NoData, (int, float)):
+            self.NoData = NoData
+        elif NoData is None:
+            if self.DT in [np.float32, np.float16, np.float64]:
+                self.NoData = np.nan
+            elif self.DT in [np.int8, np.int16, np.int64, np.uint8,np.uint16, np.uint64]:
+                self.NoData = np.iinfo(self.DT).min
+            else:
+                self.NoData = 0
+        else:
+            raise ValueError('NoData 必须为数值！')    
+   
+        
         self.SHP = self.Data.shape
         self.NDim = self.Data.ndim
+        
 
     def _ChangeArrayTo3D(self):
         '''计算核变换'''
@@ -63,6 +71,7 @@ class KernelOperation:
         PD[0] = (0, _EXP(Data.shape[0], self.KernelSize))
         PD[1] = (0, _EXP(Data.shape[1], self.KernelSize))
         Data = np.pad(Data, PD, constant_values = self.NoData)
+
         # 重置轴
         Data = Data.reshape(Data.shape[0] // self.KernelSize, self.KernelSize, *Data.shape[1:])
         # 更新轴
@@ -72,8 +81,7 @@ class KernelOperation:
         return Data
 
     def _RestoreReshape(self, Data):
-        '''对 _ChangeArrayTo3D 修改的维度和数据进行还原'''
-                
+        '''对 _ChangeArrayTo3D 修改的维度和数据进行还原'''      
         # 还原为原始维度
         Data = Data.reshape(np.prod(Data.shape[:2]), *Data.shape[2:])
         # 还原到初始状态

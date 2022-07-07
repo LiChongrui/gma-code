@@ -70,7 +70,7 @@ def LogLogisticCP(Data, Axis):
 
 
 def _ReshapeAndExtend(Data, Axis, Periodicity):
-    '''更改输入数据维度为 （Axis / Periodicity, Periodicity, X, Y ...），并补充末尾缺失数据'''
+    '''更改输入数据维度为 （Axis / Periodicity, Periodicity, N），并补充末尾缺失数据'''
     # 交换设置轴到 0 
     if Data.ndim > 1:
         Data = np.swapaxes(Data, 0, Axis)
@@ -124,7 +124,7 @@ def _Fit(WBInScale, Periodicity, Distribution):
 def _API(WBInScale, Axis):
     '''计算距平指数'''
     # 1.计算平均值或趋势值
-    Mean = np.nanmean(WBInScale, axis = Axis, dtype = WBInScale.dtype, keepdims = True)
+    Mean = np.nanmean(WBInScale, axis = Axis, dtype = np.float64, keepdims = True)
     
     # 4.生成结果
     OutInScale = (WBInScale - Mean) / Mean
@@ -150,7 +150,7 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     if not (SHP[Axis] > Periodicity) and (SHP[Axis] > Scale):
         return np.full(WBInScale.shape, np.nan)
 
-    # 2.更改输入数据维度为 （Axis / Periodicity, Periodicity, X, Y ...）
+    # 2.更改输入数据维度为 （Axis / Periodicity, Periodicity, N）
     WBInScale = _ReshapeAndExtend(WBInScale, Axis, Periodicity)
 
     # 3.生成结果

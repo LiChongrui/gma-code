@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 
 try: 
-    import os
+    import os, warnings
     Here = os.path.dirname(__file__)
     if Here not in os.environ['PATH']:
         os.environ['PATH'] = Here + ';' + os.environ['PATH']
-    os.add_dll_directory(Here)     
+    os.add_dll_directory(Here) 
+    warnings.filterwarnings("ignore")
 finally:
-    del os, Here
+    del os, warnings, Here
 
 try:
     from gma import rsvi, climet, math, osf, rasp, vesp, smc, raa, config
@@ -42,5 +43,7 @@ except:
       raise ImportError('不支持当前安装的 gdal ，请更新 gdal！')    
 if __gdalversion__ < '3.3.1':
     raise ImportError(f'gdal 版本过低，当前版本 {__gdalversion__}, 最低版本 3.3.1，请更新 gdal！')
+
+
 
 

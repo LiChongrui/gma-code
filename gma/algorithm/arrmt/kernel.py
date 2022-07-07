@@ -3,16 +3,14 @@
 一些数学运算的相关算法。
 """
 
-import numpy as np
 from gma.algorithm.arrmt.utils import *
-np.seterr(all = 'ignore')
 
 class KOperation(KernelOperation):
     
     def __init__(self, Data, KernelSize = 3, NoData = None):
         '''初始化数据核'''
-        KernelOperation.__init__(self, Data, KernelSize = 3, NoData = None)
-        
+        KernelOperation.__init__(self, Data, KernelSize, NoData)
+
     def Aggregate(self, Method = 'Max', MultiDIM = False):
         '''2维聚合。多维数据则按照最后两个维度聚合。'''
         FUN = OperationFUN(Method)
@@ -41,6 +39,7 @@ class KOperation(KernelOperation):
                     pass
                 else:
                     Out[s] = FUN(D)
+                    
         return Out
     
       

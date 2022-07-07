@@ -2,7 +2,6 @@
 
 import numpy as np
 from scipy import special, signal
-# from gma import math
 from gma.algorithm.mathematics import ToNumericArray
 
 class DataPreparation:
@@ -10,6 +9,9 @@ class DataPreparation:
     def __init__(self, Data, Axis = None):
 
         self.Data = ToNumericArray(Data)
+        if self.Data.dtype not in [np.float32, np.float16, np.float64]:
+            self.Data = self.Data.astype(np.float32)
+        
         if self.Data.size == 1:
             self.Data = np.array([self.Data])
 
