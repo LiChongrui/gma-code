@@ -7,14 +7,27 @@ np.seterr(all = 'ignore')
 def OperationFUN(Method = 'Mean'):
     '''确定运算函数'''
     
-    NUMPYM = ['Mean', 'Max', 'Min', 'Sum', 'Median']
+    NUMPYM = ['Mean', 'Max', 'Min', 'Sum', 'Median', 'Prod']
     
     if Method in NUMPYM:
         FUN = eval(f'np.nan{Method.lower()}')
     else:
-        raise TypeError(f'不支持的运算方法 {Method}！请从 {"，".join(NUMPYM)} 中选择')
+        raise TypeError(f'不支持的运算方法 {Method}！请从 {"，".join(NUMPYM)} 中选择！')
                    
     return FUN
+
+def GaussKernel(KernelSize = 3, Sigma = 1, STimes = 3):
+    '''生成高斯核'''
+    
+    SSigma = STimes * Sigma
+    X = np.linspace(-SSigma, SSigma, KernelSize)
+    Y = np.linspace(-SSigma, SSigma, KernelSize)
+    x, y = np.meshgrid(X, Y)
+
+    Gauss = 1 / (2 * np.pi * Sigma ** 2) * np.exp(- (x ** 2 + y ** 2) / (2 * Sigma ** 2))
+    
+    return Gauss / Gauss.sum()
+
 
 class KernelOperation:
     
@@ -31,6 +44,13 @@ class KernelOperation:
             
         self.DT = self.Data.dtype
             
+        KernelOperation._ADNoData(self, NoData)
+   
+        self.SHP = self.Data.shape
+        self.NDim = self.Data.ndim
+    
+    def _ADNoData(self, NoData):
+        '''适应 NoData '''
         if isinstance(NoData, (int, float)):
             self.NoData = NoData
         elif NoData is None:
@@ -41,13 +61,8 @@ class KernelOperation:
             else:
                 self.NoData = 0
         else:
-            raise ValueError('NoData 必须为数值！')    
-   
+            raise ValueError('NoData 必须为数值！')  
         
-        self.SHP = self.Data.shape
-        self.NDim = self.Data.ndim
-        
-
     def _ChangeArrayTo3D(self):
         '''计算核变换'''
         if self.NDim > 2:

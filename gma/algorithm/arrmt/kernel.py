@@ -12,7 +12,7 @@ class KOperation(KernelOperation):
         KernelOperation.__init__(self, Data, KernelSize, NoData)
 
     def Aggregate(self, Method = 'Max', MultiDIM = False):
-        '''2维聚合。多维数据则按照最后两个维度聚合。'''
+        '''聚合。多维数据则按照最后两个维度聚合。'''
         FUN = OperationFUN(Method)
         
         if self.SHP == ():
@@ -23,7 +23,10 @@ class KOperation(KernelOperation):
             Data = KernelOperation._ChangeArrayTo3D(self)
             Data = np.ma.masked_values(Data, self.NoData)
             Out = FUN(Data, axis = 1, keepdims = True)
-            Out = KernelOperation._RestoreReshape(self, Out).filled(self.NoData)      
+            Out = KernelOperation._RestoreReshape(self, Out)
+            if np.ma.isMaskedArray(Out):
+                Out = Out.filled(self.NoData)   
+   
         else:
             # 按照多维方式运算
             # 生成数据核边界

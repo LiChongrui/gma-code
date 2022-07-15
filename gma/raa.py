@@ -5,6 +5,7 @@
 
 import gma.algorithm.dem as _demp
 import gma.algorithm.raan.comprehensive as _comp
+import gma.algorithm.raan.enhancement as _eh
 
 class DEM:
     
@@ -214,19 +215,42 @@ class Kernel:
         
         Method = str。聚合方法。指出确定每个输出像元值的方式。默认取最大值（Max）。
         
-            *此外还支持：Mean（均值） ， Min（最小值），Sum（求和），Median（中值）。
+            *此外还支持：Mean（均值） ， Min（最小值），Sum（求和），Median（中值），Prod（乘积）。
         
         OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
         
         **相关函数
         ----------
         rasp.Resample
-       
+        
         '''
         _comp.COMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
     
     
-    
+    def GeneralFiltering(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):
+        '''
+        简介
+        ----------
+        普通滤波。对影像进行普通滤波处理。
+
+        参数
+        ----------
+        InFile: str 。输入栅格路径。
+
+        OutFile: str。输出栅格路径。
+
+        **可选参数
+        ----------
+        KernelSize = int。滤波核大小。默认为 3（× 3）。
+        
+        Method = str。滤波方法。默认中值滤波（Median）。
+        
+            *此外还支持：Mean（均值滤波），Min（最小值滤波），Sum（求和滤波），Max（最大值滤波），Prod（乘积滤波）。
+        
+        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+
+        '''
+        _eh.IMCalculation(InFile, OutFile, OutFormat).Blur(KernelSize, Method)    
     
     
     
