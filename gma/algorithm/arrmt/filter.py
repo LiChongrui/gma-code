@@ -4,24 +4,28 @@
 """
 
 from gma.algorithm.arrmt.utils import *
+from functools import partial
 
 class FOperation(KernelOperation):
     
     def __init__(self, Data, Kernel = 3, NoData = None):
         '''初始化数据核'''
-        
+
         self.Kernel = Kernel
-        self.Data = Data
+        self.Data = ToNumericArray(Data)
         FOperation._Kernel(self)
         self.NoData = NoData
         FOperation._ADNoData(self)
         KernelOperation.__init__(self, self.Data, self.KernelSize, self.NoData)
-        if self.Data.ndim < 2:
+        self.ND = self.Data.ndim
+        if self.ND < 2:
             raise TypeError(f'滤波数组至少为 2 维！输入维度 {self.Data.ndim} !')  
+        
         
     def _Kernel(self):
         '''滤波核初始化'''
         RE = '滤波核必须为正奇数或正奇数形状的数组！'
+
         if isinstance(self.Kernel, int):
             if self.Kernel <= 0 or self.Kernel % 2 != 1:
                 raise ValueError(RE)
@@ -35,15 +39,15 @@ class FOperation(KernelOperation):
                     raise ValueError(RE)  
             else:
                 raise ValueError(RE)
-            self.KernelSize = KShape[0] 
+            self.KernelSize = KShape[0]
         
+        # 检查核大小
+        MK = np.max(self.Data.shape[-2:])
+        if MK < self.KernelSize:
+            raise ValueError(f'滤波核大小超过了计算维度的最大值 {MK}。配置值：{self.KernelSize}！')
             
     def _ADNoData(self):
         '''适应数据'''
-        self.Data = ToNumericArray(self.Data)
-        
-        if self.KernelSize > 33:
-            raise ValueError(f'为不影响性能，gma 限制滤波核大小最大为 33！配置值 {self.KernelSize}！')
 
         # 标记异常数据
         if np.isnan(self.NoData):
@@ -76,8 +80,8 @@ class FOperation(KernelOperation):
             PD = [(0,0)] * NDIM
             PD[-2:] = [(self.PadNUM,0)] * 2
             
-        self.Data = np.pad(self.Data, PD, constant_values = self.NoData)
-             
+        self.Data = np.pad(self.Data, PD, constant_values = self.NoData)   
+    
     def _CAL(self):
         # 生成输出数组
         BOut = np.full(self.SHP, self.NoData, self.DT)
@@ -98,7 +102,7 @@ class FOperation(KernelOperation):
             KO = KernelOperation(D, self.KernelSize, self.NoData)
             KOD = KO._ChangeArrayTo3D()
             
-            Out = self.FUN(KOD, axis = 1, keepdims = True)
+            Out = self.FUN(KOD)
 
             ## 还原
             Out = KO._RestoreReshape(Out)
@@ -113,9 +117,8 @@ class FOperation(KernelOperation):
              
     def Blur(self, Method = 'Mean'):
         '''普通滤波。按照后两维方式计算。'''
-        self.FUN = OperationFUN(Method)
+        self.FUN = partial(OperationFUN(Method), axis = 1, keepdims = True)
         
-        self.ND = self.Data.ndim
         if self.KernelSize == 1:
             return self.Data
         
@@ -126,35 +129,32 @@ class FOperation(KernelOperation):
         BOut[self.LOC] = self.NoData
         return BOut
     
-    
-    # def GaussBlur(self):
-    #     '''高斯滤波。'''
-    #     if self.KernelSize == 1:
-    #         return self.Data
+    def _GaussM(self, D, GK):
+        '''高斯滤波运算'''
+        self.Kernel = GK.reshape(self.KernelSize ** 2, 1, order = 'F')
         
-    #     # 生成卷积核
-    #     GK = GaussKernel(KernelSize = 3, Sigma = 1, STimes = 3)
-    #     # 扩展卷积核到维度
-    #     self.ND = self.Data.ndim
-    #     if self.ND > 2:
-    #         GK = GK.reshape(*[1] * (self.ND - 2), *GK.shape)
-
-    #     FOperation._CONADDData(self)
-
-    #     return signal.convolve(self.Data, GK, mode = "valid") 
+        GMD = D * self.Kernel
+        
+        FUN = partial(OperationFUN(Method = 'Sum'), axis = 1, keepdims = True)
+        
+        return FUN(GMD)  
     
-    
-    # def _CONADDData(self):
-    #     '''对于卷积运算来说，_ADNoData 添加的数据不足，这里继续添加。'''
+    def GaussBlur(self):
+        '''高斯滤波。'''
 
-    #     CONPadNUM = self.KernelSize - self.KernelSize // 2 - 1
+        if self.KernelSize == 1:
+            return self.Data
+        
+        # 生成高斯核
+        GK = GaussKernel(KernelSize = self.KernelSize, Sigma = 1, STimes = 3)
 
-    #     NDIM = self.Data.ndim
-    #     if NDIM <= 2:
-    #         PD = [(CONPadNUM, 0)] * NDIM
-    #     else:
-    #         PD = [(0,0)] * NDIM
-    #         PD[-2:] = [(CONPadNUM,0)] * 2
-            
-    #     self.Data = np.pad(self.Data, PD, constant_values = self.NoData)          
+        self.FUN = partial(FOperation._GaussM, self, GK = GK)
+
+        BOut = FOperation._CAL(self)
+        
+        # 切除增加的数组
+        BOut = eval(f'BOut[{":," * (self.ND - 2)}:-self.PadNUM, :-self.PadNUM]')      
+        BOut[self.LOC] = self.NoData
+        
+        return BOut        
     

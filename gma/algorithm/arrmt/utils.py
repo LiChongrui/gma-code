@@ -18,7 +18,6 @@ def OperationFUN(Method = 'Mean'):
 
 def GaussKernel(KernelSize = 3, Sigma = 1, STimes = 3):
     '''生成高斯核'''
-    
     SSigma = STimes * Sigma
     X = np.linspace(-SSigma, SSigma, KernelSize)
     Y = np.linspace(-SSigma, SSigma, KernelSize)
@@ -27,7 +26,6 @@ def GaussKernel(KernelSize = 3, Sigma = 1, STimes = 3):
     Gauss = 1 / (2 * np.pi * Sigma ** 2) * np.exp(- (x ** 2 + y ** 2) / (2 * Sigma ** 2))
     
     return Gauss / Gauss.sum()
-
 
 class KernelOperation:
     
@@ -72,7 +70,7 @@ class KernelOperation:
         elif self.NDim < 2:
             Data = np.expand_dims(self.Data, axis = list(range(self.Data.ndim, 3)))
         else:
-            Data = self.Data.copy()
+            Data = self.Data
             
         # 扩展轴
         def _EXP(x, y):

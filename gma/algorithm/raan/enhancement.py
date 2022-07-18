@@ -22,15 +22,25 @@ class IMCalculation(RAProcessing):
         self.Bands = self.DataSet.Bands
         self.Rows = self.DataSet.Rows
         self.Columns = self.DataSet.Columns
-         
-    def Blur(self, KernelSize = 3, Method = 'Max'):
-        '''栅格滤波'''   
-        Data = self.DataSet.ToArray()
-        Out = FOperation(Data, KernelSize, self.NoData).Blur(Method)
-
+        
+    def _WriteRaster(self, Out):
+        '''写出栅格'''
         RAProcessing.WriteRaster(self, self.OutFile, Out, 
                                  Projection = self.Projection, 
                                  Transform = self.Transform,
                                  DataType = self.DataType, 
-                                 NoData = self.NoData)
-            
+                                 NoData = self.NoData)        
+         
+    def Blur(self, KernelSize = 3, Method = 'Max'):
+        '''普通滤波'''   
+        Data = self.DataSet.ToArray()
+        Out = FOperation(Data, KernelSize, self.NoData).Blur(Method)
+
+        IMCalculation._WriteRaster(self, Out)
+
+    def GaussBlur(self, KernelSize = 3):
+        '''高斯滤波'''   
+        Data = self.DataSet.ToArray()
+        Out = FOperation(Data, KernelSize, self.NoData).GaussBlur()
+
+        IMCalculation._WriteRaster(self, Out)          

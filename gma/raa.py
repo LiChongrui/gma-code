@@ -251,6 +251,27 @@ class Kernel:
 
         '''
         _eh.IMCalculation(InFile, OutFile, OutFormat).Blur(KernelSize, Method)    
+        
+    def GaussFiltering(InFile, OutFile, KernelSize = 3, OutFormat = 'GTiff'):
+        '''
+        简介
+        ----------
+        高斯滤波。利用高斯核对影像进行滤波处理。
+
+        参数
+        ----------
+        InFile: str 。输入栅格路径。
+
+        OutFile: str。输出栅格路径。
+
+        **可选参数
+        ----------
+        KernelSize = int。滤波核大小。默认为 3（× 3）。
+        
+        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+
+        '''
+        _eh.IMCalculation(InFile, OutFile, OutFormat).GaussBlur(KernelSize) 
     
     
     
