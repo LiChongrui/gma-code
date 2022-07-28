@@ -22,13 +22,15 @@ except ModuleNotFoundError as F:
         MESS = f"缺少 {Package} 库，请在终端使用 'pip install {Package}' 安装！"
     
     raise ModuleNotFoundError(MESS) from None
+    
 except ImportError as I:
     Module = str(I).split()
-    if 'from' in Module:
-        LOC = Module.index('from')
-        raise ImportError(f'无法从 {Module[LOC+1]} 中导入 {Module[LOC-1]}！') from None
-    else:
-        raise ImportError('父包未知，无法进行相对导入！') from None
+    raise ImportError(str(I)) from None
+    # if 'from' in Module:
+    #     LOC = Module.index('from')
+    #     raise ImportError(f'无法从 {Module[LOC+1]} 中导入 {Module[LOC-1]}！') from None
+    # else:
+    #     raise ImportError('父包未知，无法进行相对导入！') from None
 
 try:
     from importlib.metadata import version
@@ -40,7 +42,8 @@ except:
 try:
     __gdalversion__ = rasp._rasp.gdal.__version__
 except:
-      raise ImportError('不支持当前安装的 gdal ，请更新 gdal！')    
+      raise ImportError('不支持当前安装的 gdal ，请更新 gdal！')
+      
 if __gdalversion__ < '3.3.1':
     raise ImportError(f'gdal 版本过低，当前版本 {__gdalversion__}, 最低版本 3.3.1，请更新 gdal！')
 

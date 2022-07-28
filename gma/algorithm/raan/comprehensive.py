@@ -32,7 +32,7 @@ class COMCalculation(RAProcessing):
             raise ValueError('核大小必须为正整数') 
             
         Data = self.DataSet.ToArray()
-        Out = KOperation(Data, KernelSize, self.NoData).Aggregate(Method)
+        Out = KOperation(Data, KernelSize, self.NoData, Axis = (-2, -1)).Aggregate(Method)
         
         GEOT = list(self.Transform)
         GEOT[1] = GEOT[1] * KernelSize

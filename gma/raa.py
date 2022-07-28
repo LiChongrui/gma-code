@@ -250,7 +250,7 @@ class Kernel:
         OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
 
         '''
-        _eh.IMCalculation(InFile, OutFile, OutFormat).Blur(KernelSize, Method)    
+        _eh.IMCalculation(InFile, OutFile, OutFormat).Filter(KernelSize, Method)    
         
     def GaussFiltering(InFile, OutFile, KernelSize = 3, OutFormat = 'GTiff'):
         '''
@@ -271,7 +271,7 @@ class Kernel:
         OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
 
         '''
-        _eh.IMCalculation(InFile, OutFile, OutFormat).GaussBlur(KernelSize) 
+        _eh.IMCalculation(InFile, OutFile, OutFormat).GaussFilter(KernelSize) 
     
     
     

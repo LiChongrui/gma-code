@@ -31,16 +31,16 @@ class IMCalculation(RAProcessing):
                                  DataType = self.DataType, 
                                  NoData = self.NoData)        
          
-    def Blur(self, KernelSize = 3, Method = 'Max'):
+    def Filter(self, KernelSize = 3, Method = 'Max'):
         '''普通滤波'''   
         Data = self.DataSet.ToArray()
-        Out = FOperation(Data, KernelSize, self.NoData).Blur(Method)
+        Out = FOperation(Data, KernelSize, self.NoData).Filter(Method)
 
         IMCalculation._WriteRaster(self, Out)
 
-    def GaussBlur(self, KernelSize = 3):
+    def GaussFilter(self, KernelSize = 3):
         '''高斯滤波'''   
         Data = self.DataSet.ToArray()
-        Out = FOperation(Data, KernelSize, self.NoData).GaussBlur()
+        Out = FOperation(Data, KernelSize, self.NoData).GaussFilter()
 
         IMCalculation._WriteRaster(self, Out)          

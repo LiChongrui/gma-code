@@ -16,36 +16,64 @@ def OperationFUN(Method = 'Mean'):
                    
     return FUN
 
-def GaussKernel(KernelSize = 3, Sigma = 1, STimes = 3):
-    '''生成高斯核'''
-    SSigma = STimes * Sigma
-    X = np.linspace(-SSigma, SSigma, KernelSize)
-    Y = np.linspace(-SSigma, SSigma, KernelSize)
-    x, y = np.meshgrid(X, Y)
-
-    Gauss = 1 / (2 * np.pi * Sigma ** 2) * np.exp(- (x ** 2 + y ** 2) / (2 * Sigma ** 2))
+def GaussKernel(KernelSize = 3, KNDim = 2, Sigma = 1, NSRange = 3):
+    '''生成指定维度的高斯核'''
     
-    return Gauss / Gauss.sum()
+    # 确定高斯分布范围
+    SSigma = NSRange * Sigma 
+    
+    # 生产高斯核坐标
+    X = [np.linspace(-SSigma, SSigma, KernelSize)] * KNDim
+    Xs = np.meshgrid(*X, sparse = True)
+    S = (np.array(Xs) ** 2).sum(axis = 0)
+    # 生产高斯核
+    Gauss = 1 / (2 * np.pi * Sigma ** 2) * np.exp(-S / (2 * Sigma ** 2))
+    
+    return Gauss
 
 class KernelOperation:
     
-    def __init__(self, Data, KernelSize = 3, NoData = None):
+    def __init__(self, Data, KernelSize = 3, NoData = None, Axis = None):
         '''初始化数据核'''
-        self.Data = ToNumericArray(Data)
-
+        self.Data = ToNumericArray(Data)   
+        
+        # 标记数据类型、形状、维度
+        self.DT = self.Data.dtype  
+        self.SHP = self.Data.shape
+        self.NDim = self.Data.ndim
+        
+        # 初始化参数
+        KernelOperation._ADKernelSize(self, KernelSize)
+        KernelOperation._ADNoData(self, NoData)
+        KernelOperation._ADAxis(self, Axis)
+         
+    def _ADAxis(self, Axis):
+        '''初始化轴''' 
+        if Axis is None:
+            self.Axis = np.arange(self.NDim)            
+        else:
+            AXRange = [-self.NDim, self.NDim - 1]
+            self.Axis = ToNumericArray(Axis)
+            if np.isnan(self.Axis).any():
+                raise ValueError('计算轴必须为数字型列表！')    
+            self.Axis = self.Axis.astype(np.int32)
+            if (np.max(Axis) <= AXRange[1] and AXRange[0] <= np.min(Axis)) == False:
+                raise ValueError(f'计算轴必须在 {AXRange} 内！')
+            else:
+                self.Axis = np.unique(self.Axis)
+                
+        # 修改轴序号为正序
+        self.Axis = np.where(self.Axis < 0, self.Axis + self.NDim, self.Axis)
+                
+    def _ADKernelSize(self, KernelSize):
+        '''检查计算核'''
         if isinstance(KernelSize, int):
             if KernelSize <= 0:
                 raise ValueError('核大小必须为正整数！')
         else:
-            raise ValueError('核大小必须为正整数！')  
+            raise ValueError('核大小必须为正整数！')        
+        
         self.KernelSize = KernelSize
-            
-        self.DT = self.Data.dtype
-            
-        KernelOperation._ADNoData(self, NoData)
-   
-        self.SHP = self.Data.shape
-        self.NDim = self.Data.ndim
     
     def _ADNoData(self, NoData):
         '''适应 NoData '''
@@ -59,51 +87,56 @@ class KernelOperation:
             else:
                 self.NoData = 0
         else:
-            raise ValueError('NoData 必须为数值！')  
-        
-    def _ChangeArrayTo3D(self):
-        '''计算核变换'''
-        if self.NDim > 2:
-            # 变换轴
-            S0, S1, S2 = np.prod(self.SHP[:-2], dtype = int), self.SHP[-2], self.SHP[-1]
-            Data = self.Data.reshape((S0, S1, S2)).transpose((1, 2, 0))
-        elif self.NDim < 2:
-            Data = np.expand_dims(self.Data, axis = list(range(self.Data.ndim, 3)))
+            raise ValueError('NoData 必须为数值！')
+            
+    def PadData(self, Position = 'Both', PadUse = 'Aggregate', Mode = 'Edge', ConstantValues = 0):
+        '''填充数据'''
+        if PadUse == 'Aggregate':
+            L = self.KernelSize - 1
         else:
-            Data = self.Data
+            L = self.KernelSize // 2
             
-        # 扩展轴
-        def _EXP(x, y):
-            if x >= y:
-                r = x % y
-                return 0 if r == 0 else y - r
+        # 填充位置
+        if Position == 'Both':
+            PWL = L
+        elif Position == 'Front':
+            PWL = [L, 0]
+        elif Position == 'Back':
+            PWL = [0, L]
+        else:
+            raise ValueError('仅支持在轴前后（Both）、前（Front）、后（Back）三种数据填充方式！')
+
+        # 填充方法
+        if Mode in ['Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum', 'Reflect', 'Symmetric', 'Wrap','Empty']:
+            Mode = {'mode': Mode.lower()}
+        elif Mode == 'Constant':
+            if isinstance(ConstantValues, (int, float)):
+                Mode = {'mode': Mode.lower(), 'constant_values': ConstantValues}
             else:
-                return y - x
+                raise ValueError('填充值必须为实数！')
+        else:
+            raise ValueError(f'不支持的填充方法 {Mode}！')
             
-        PD = [(0,0)] * Data.ndim
-        PD[0] = (0, _EXP(Data.shape[0], self.KernelSize))
-        PD[1] = (0, _EXP(Data.shape[1], self.KernelSize))
-        Data = np.pad(Data, PD, constant_values = self.NoData)
+        # 确定填充数量
+        PW = np.array([(0,0)] * self.NDim)
+        PW[self.Axis] = PWL
+ 
+        return np.pad(self.Data, PW, **Mode)
 
-        # 重置轴
-        Data = Data.reshape(Data.shape[0] // self.KernelSize, self.KernelSize, *Data.shape[1:])
-        # 更新轴
-        NewShape = Data.shape
-        Data = Data.reshape(NewShape[0], self.KernelSize ** 2, NewShape[2] // self.KernelSize, *NewShape[3:], order = 'F')
+    def _FBCal(self, FUN, CD, **kwargs):
+        '''分块运算'''
+        ## 计算块数
+        if 'GK' in kwargs:
+            GK = kwargs['GK']
+        else:
+            GK = 1
 
-        return Data
-
-    def _RestoreReshape(self, Data):
-        '''对 _ChangeArrayTo3D 修改的维度和数据进行还原'''      
-        # 还原为原始维度
-        Data = Data.reshape(np.prod(Data.shape[:2]), *Data.shape[2:])
-        # 还原到初始状态
-        if self.NDim > 2:
-            Data = Data.transpose((2, 0, 1))
-            NewShape = list(self.SHP[:-2]) + list(Data.shape[1:])
-            Data = Data.reshape(NewShape)
-        elif self.NDim < 2:
-            Data = Data.flatten()
+        L = np.ceil(1e8 / np.prod(CD.shape[1:])).astype(np.int32)
+        Out = np.zeros(CD.shape[:self.NDim], dtype = self.DT)
+        
+        for i in np.arange(0, CD.shape[0], L):
+            MaskArray = np.ma.masked_values(CD[i:i+L] * GK, self.NoData, copy = False)
+            Out[i:i+L] = FUN(MaskArray, axis = tuple(np.arange(-len(self.Axis), 0))).filled(self.NoData)
             
-        return Data
+        return Out
     
