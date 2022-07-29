@@ -2,6 +2,7 @@
 
 import numpy as np
 from gma.algorithm.core.arraypro import *
+from functools import partial
 np.seterr(all = 'ignore')
 
 def OperationFUN(Method = 'Mean'):
@@ -131,12 +132,24 @@ class KernelOperation:
         else:
             GK = 1
 
+        if np.isnan(self.NoData):
+            MA = partial(np.ma.masked_invalid)
+        else:
+            MA = partial(np.ma.masked_values(value = self.NoData))
+
         L = np.ceil(1e8 / np.prod(CD.shape[1:])).astype(np.int32)
         Out = np.zeros(CD.shape[:self.NDim], dtype = self.DT)
         
         for i in np.arange(0, CD.shape[0], L):
-            MaskArray = np.ma.masked_values(CD[i:i+L] * GK, self.NoData, copy = False)
-            Out[i:i+L] = FUN(MaskArray, axis = tuple(np.arange(-len(self.Axis), 0))).filled(self.NoData)
+            MaskArray = MA(CD[i:i+L] * GK, copy = False)
+            AX = tuple(np.arange(-len(self.Axis), 0))
+            
+            Slice = np.array([':'] * self.NDim, dtype = np.object0)
+            Slice = np.append(Slice, [f'{self.KernelSize // 2}'] * self.Axis.size)
+            LOC = eval(f'MaskArray.mask[{",".join(Slice)}]')
+            
+            RA = FUN(MaskArray, axis = AX)
+            Out[i:i+L] = np.where(LOC, self.NoData, RA)
             
         return Out
     

@@ -31,16 +31,16 @@ class IMCalculation(RAProcessing):
                                  DataType = self.DataType, 
                                  NoData = self.NoData)        
          
-    def Filter(self, KernelSize = 3, Method = 'Max'):
+    def GeneralFilter(self, KernelSize = 3, Method = 'Max'):
         '''普通滤波'''   
         Data = self.DataSet.ToArray()
-        Out = FOperation(Data, KernelSize, self.NoData).Filter(Method)
+        Out = FOperation(Data, KernelSize, self.NoData, Axis = (-2, -1)).GeneralFilter(Method)
 
         IMCalculation._WriteRaster(self, Out)
 
     def GaussFilter(self, KernelSize = 3):
         '''高斯滤波'''   
         Data = self.DataSet.ToArray()
-        Out = FOperation(Data, KernelSize, self.NoData).GaussFilter()
+        Out = FOperation(Data, KernelSize, self.NoData, Axis = (-2, -1)).GaussFilter()
 
         IMCalculation._WriteRaster(self, Out)          

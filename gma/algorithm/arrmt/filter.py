@@ -66,7 +66,13 @@ class FOperation(KernelOperation):
         GK = np.expand_dims(GK / GK.sum(), tuple(np.arange(self.NDim)))
 
         CD = FOperation._RData(self)
-    
+        
+        # 爱因斯坦约定求和计算
+        # GK = GK / GK.sum()
+        # Letter = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        # AEIL = f'...{LL},{LL}->...'
+        # Out = np.einsum(AEIL, CD, GK)
+        
         Out = FOperation._FBCal(self, FUN, CD, GK = GK)
         
         return Out
