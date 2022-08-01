@@ -7,15 +7,11 @@ from gma.algorithm.arrmt.utils import *
 
 class FOperation(KernelOperation):
     
-    def __init__(self, Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', ConstantValues = None):
+    def __init__(self, Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge'):
         '''初始化数据核'''
         KernelOperation.__init__(self, Data, KernelSize, NoData, Axis)
         
         self.EdgeEXPMode = EdgeEXPMode
-        if ConstantValues is None:
-            self.ConstantValues = self.NoData
-        else:
-            self.ConstantValues = ConstantValues
         
         # 根据核的奇偶性定义填充方向
         if self.KernelSize % 2 == 0:
@@ -28,8 +24,7 @@ class FOperation(KernelOperation):
         # 填充数据  
         CD = FOperation.PadData(self, Position = self.Position, 
                                 PadUse = 'Filter',
-                                Mode = self.EdgeEXPMode, 
-                                ConstantValues = self.ConstantValues)
+                                Mode = self.EdgeEXPMode)
 
         # 转换数据
         CD = np.lib.stride_tricks.sliding_window_view(CD, window_shape = [self.KernelSize] * self.Axis.size,
@@ -70,6 +65,7 @@ class FOperation(KernelOperation):
         # 爱因斯坦约定求和计算
         # GK = GK / GK.sum()
         # Letter = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        # LL = Letter[:self.Axis.size]
         # AEIL = f'...{LL},{LL}->...'
         # Out = np.einsum(AEIL, CD, GK)
         

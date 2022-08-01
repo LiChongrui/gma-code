@@ -4,6 +4,8 @@
 """
 
 import gma.algorithm.mathematics as _gmams
+import gma.algorithm.arrmt.kernel as _kn
+import gma.algorithm.arrmt.filter as _fl
 
 def ToNumericArray(Data):
     '''
@@ -207,3 +209,110 @@ class Evaluation:
     def Methods():
         '''【记录方法】。记录 Evaluation 类中所有的评估方法。'''
         return _gmams.Evaluation.Methods()
+
+class Kernel:
+    
+    def Aggregate(Data, KernelSize = 3, NoData = None, Axis = None, Method = 'Max'):
+        '''
+        简介
+        ----------
+        数组聚合。生成缩小后数组。
+
+        参数
+        ----------
+        Data: 所有数据类型。需要计算的数据。
+
+        **可选参数
+        ----------
+        KernelSize = int。缩放系数。输出数组会缩放 KernelSize 倍。默认为 3 。
+        
+        NoData = float。输入数组中的无效值。此值不会参与聚合计算，默认自动设置（None）。
+        
+        Axis = int 或 list。计算轴。默认自动扩展到所有轴（None）。
+        
+        Method = str。聚合方法。指出确定每个输出像元值的方式。默认取最大值（Max）。
+        
+            *此外还支持：Mean（均值）， Min（最小值），Sum（求和），Median（中值）。
+            
+        **返回
+        ----------
+        类型：array。
+               
+        '''
+        
+        return _kn.KOperation(Data, KernelSize, NoData, Axis).Aggregate(Method)
+    
+    
+    def GeneralFilter(Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', Method = 'Mean'):
+        '''
+        简介
+        ----------
+        普通滤波。对数组进行普通滤波处理。
+
+        参数
+        ----------
+        Data: 所有数据类型。需要计算的数据。
+
+        **可选参数
+        ----------
+        KernelSize = int。滤波核大小。默认为 3 。
+        
+        NoData = float。输入数组中的无效值。此值不会参与滤波计算，默认自动设置（None）。
+        
+        Axis = int 或 list。计算轴。默认自动扩展到所有轴（None）。
+        
+        EdgeEXPMode = str 或 float。边缘数据扩展方法。默认使用边缘值扩展（'Edge'）。
+        
+            *此外还支持：'Edge'，'Linear_Ramp'，'Maximum'，'Mean'，'Median'，'Minimum'，            
+            'Reflect'，'Symmetric'，'Wrap'，'Empty'。
+            
+            *若配置为常数，则用此常数扩展。
+        
+        Method = str。滤波方法。指出确定每个输出像元值的方式。默认取均值（Mean）。
+        
+            *此外还支持：Mean（均值） ， Min（最小值），Sum（求和），Median（中值）。
+            
+        **返回
+        ----------
+        类型：array。
+               
+        '''
+        
+        return _fl.FOperation(Data, KernelSize, NoData, Axis, EdgeEXPMode).GeneralFilter(Method)
+    
+    def GaussFilter(Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', Sigma = 1, NSRange = 1):
+        '''
+        简介
+        ----------
+        高斯滤波。利用高斯核对数组进行滤波处理。
+
+        参数
+        ----------
+        Data: 所有数据类型。需要计算的数据。
+
+        **可选参数
+        ----------
+        KernelSize = int。滤波核大小。默认为 3 。
+        
+        NoData = float。输入数组中的无效值。此值不会参与滤波计算，默认自动设置（None）。
+        
+        Axis = int 或 list。计算轴。默认自动扩展到所有轴（None）。
+        
+        EdgeEXPMode = str 或 float。边缘数据扩展方法。默认使用边缘值扩展（'Edge'）。
+        
+            *此外还支持：'Edge'，'Linear_Ramp'，'Maximum'，'Mean'，'Median'，'Minimum'，            
+            'Reflect'，'Symmetric'，'Wrap'，'Empty'。
+            
+            *若配置为常数，则用此常数扩展。
+        
+        Sigma = float。生成高斯滤波核的标准差。默认为 1。
+        
+        NSRange = float。生成高斯滤波核的范围。默认为高斯分布 ± 1 个标准差内。
+            
+        **返回
+        ----------
+        类型：array。
+               
+        '''
+        
+        return _fl.FOperation(Data, KernelSize, NoData, Axis, EdgeEXPMode).GaussFilter(Sigma, NSRange)

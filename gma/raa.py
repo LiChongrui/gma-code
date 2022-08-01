@@ -227,7 +227,7 @@ class Kernel:
         _comp.COMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
     
     
-    def GeneralFiltering(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):
+    def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):
         '''
         简介
         ----------
@@ -245,9 +245,13 @@ class Kernel:
         
         Method = str。滤波方法。默认中值滤波（Median）。
         
-            *此外还支持：Mean（均值滤波），Min（最小值滤波），Sum（求和滤波），Max（最大值滤波），Prod（乘积滤波）。
+            *此外还支持：Mean（均值滤波），Min（最小值滤波），Sum（求和滤波），Max（最大值滤波）。
         
         OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        
+        **相关函数
+        ----------
+        math.Kernel.GeneralFilter
 
         '''
         _eh.IMCalculation(InFile, OutFile, OutFormat).GeneralFilter(KernelSize, Method)    
@@ -269,6 +273,10 @@ class Kernel:
         KernelSize = int。滤波核大小。默认为 3（× 3）。
         
         OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        
+        **相关函数
+        ----------
+        math.Kernel.GaussFilter
 
         '''
         _eh.IMCalculation(InFile, OutFile, OutFormat).GaussFilter(KernelSize) 

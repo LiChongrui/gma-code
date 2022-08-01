@@ -8,7 +8,7 @@ np.seterr(all = 'ignore')
 def OperationFUN(Method = 'Mean'):
     '''确定运算函数'''
     
-    NUMPYM = ['Mean', 'Max', 'Min', 'Sum', 'Median', 'Prod']
+    NUMPYM = ['Mean', 'Max', 'Min', 'Sum', 'Median']
     
     if Method in NUMPYM:
         FUN = eval(f'np.nan{Method.lower()}')
@@ -90,7 +90,7 @@ class KernelOperation:
         else:
             raise ValueError('NoData 必须为数值！')
             
-    def PadData(self, Position = 'Both', PadUse = 'Aggregate', Mode = 'Edge', ConstantValues = 0):
+    def PadData(self, Position = 'Both', PadUse = 'Aggregate', Mode = 'Edge'):
         '''填充数据'''
         if PadUse == 'Aggregate':
             L = self.KernelSize - 1
@@ -110,13 +110,10 @@ class KernelOperation:
         # 填充方法
         if Mode in ['Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum', 'Reflect', 'Symmetric', 'Wrap','Empty']:
             Mode = {'mode': Mode.lower()}
-        elif Mode == 'Constant':
-            if isinstance(ConstantValues, (int, float)):
-                Mode = {'mode': Mode.lower(), 'constant_values': ConstantValues}
-            else:
-                raise ValueError('填充值必须为实数！')
+        elif isinstance(ConstantValues, (int, float)):
+            Mode = {'mode':'constant', 'constant_values': ConstantValues}
         else:
-            raise ValueError(f'不支持的填充方法 {Mode}！')
+            raise ValueError(f'不支持的填充方法或值 {Mode}！')
             
         # 确定填充数量
         PW = np.array([(0,0)] * self.NDim)
@@ -135,7 +132,7 @@ class KernelOperation:
         if np.isnan(self.NoData):
             MA = partial(np.ma.masked_invalid)
         else:
-            MA = partial(np.ma.masked_values(value = self.NoData))
+            MA = partial(np.ma.masked_values, value = self.NoData)
 
         L = np.ceil(1e8 / np.prod(CD.shape[1:])).astype(np.int32)
         Out = np.zeros(CD.shape[:self.NDim], dtype = self.DT)
@@ -143,13 +140,14 @@ class KernelOperation:
         for i in np.arange(0, CD.shape[0], L):
             MaskArray = MA(CD[i:i+L] * GK, copy = False)
             AX = tuple(np.arange(-len(self.Axis), 0))
-            
-            Slice = np.array([':'] * self.NDim, dtype = np.object0)
-            Slice = np.append(Slice, [f'{self.KernelSize // 2}'] * self.Axis.size)
-            LOC = eval(f'MaskArray.mask[{",".join(Slice)}]')
-            
             RA = FUN(MaskArray, axis = AX)
-            Out[i:i+L] = np.where(LOC, self.NoData, RA)
+            if MaskArray.mask.ndim != False:
+                Slice = np.array([':'] * self.NDim, dtype = np.object0)
+                Slice = np.append(Slice, [f'{self.KernelSize // 2}'] * self.Axis.size)
+                LOC = eval(f'MaskArray.mask[{",".join(Slice)}]')
+                Out[i:i+L] = np.where(LOC, self.NoData, RA)
+            else:
+                Out[i:i+L] = RA
             
         return Out
     
