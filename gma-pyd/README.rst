@@ -61,6 +61,12 @@ Mathematical Calculations (math)
 
 * Evaluation.Methods: Record all evaluation methods in the evaluation class.
 
+* Kernel.Aggregate: Array aggregation.
+
+* Kernel.GeneralFilter: Perform general filtering on the array.
+
+* Kernel.GaussFilter: Perform gaussian filtering on the array.
+
 System interaction (osf)
 ---------------------------
 
@@ -101,6 +107,12 @@ Raster analysis (raa)
 * DEM.TRI: Calculate terrain ruggedness index from any supported DEM raster file.
 
 * DEM.TPI: Calculate topographic position index from any supported DEM raster file.
+
+* Kernel.Aggregate: Raster aggregation.
+
+* Kernel.GeneralFilter: Perform general filtering on the image.
+
+* Kernel.GaussFilter: Perform gaussian filtering on the image.
 
 Raster processing (rasp)
 ---------------------------
