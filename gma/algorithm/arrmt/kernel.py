@@ -12,7 +12,7 @@ class KOperation(KernelOperation):
     def _RData(self):
         '''修改数据维度'''
         # 填充数据
-        CD = KOperation.PadData(self, Position = 'Back', Mode = 'Constant', ConstantValues = self.NoData)
+        CD = KOperation.PadData(self, Position = 'Back', Mode = 'Edge')
 
         # 转换数据
         CD = np.lib.stride_tricks.sliding_window_view(CD, window_shape = [self.KernelSize] * self.Axis.size,

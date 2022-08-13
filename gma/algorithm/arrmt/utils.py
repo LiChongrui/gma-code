@@ -110,8 +110,8 @@ class KernelOperation:
         # 填充方法
         if Mode in ['Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum', 'Reflect', 'Symmetric', 'Wrap','Empty']:
             Mode = {'mode': Mode.lower()}
-        elif isinstance(ConstantValues, (int, float)):
-            Mode = {'mode':'constant', 'constant_values': ConstantValues}
+        elif isinstance(Mode, (int, float)):
+            Mode = {'mode':'constant', 'constant_values': Mode}
         else:
             raise ValueError(f'不支持的填充方法或值 {Mode}！')
             
