@@ -6,6 +6,7 @@
 import numpy as np
 from scipy import signal, stats
 from gma.relation import initialize
+from collections import namedtuple
 import pandas as pd
 np.seterr(all = 'ignore')
 
@@ -205,13 +206,10 @@ class Smooth:
                 self.Axis = -1
         elif isinstance(Axis, int):
 
-            if Axis not in list(range(self.Data.ndim)) + list(range(-self.Data.ndim,0)):
-                if self.Data.ndim in [0, 1]:
-                    InfoM = '值 0 或 1'
-                else:
-                    InfoM = f'范围 0 ~ {self.Data.ndim - 1} 或 {-self.Data.ndim} ~ -1'
-                    
-                raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+            if Axis not in list(range(-self.Data.ndim, self.Data.ndim)):
+                InfoM = f'范围 {-self.Data.ndim} ~ {self.Data.ndim - 1}'  
+                raise ValueError(f'平滑轴设置错误。支持设置{InfoM} 。设置值：{Axis}！')
+                
             else:
                 self.Axis = Axis
         else:
@@ -257,25 +255,14 @@ class Smooth:
         return MAData
     
 class Evaluation:
-    '''
-    类简介
-    ----------
-    数据评估。
-
-    初始化
-    ----------
-    Measure: list。实测数据。
-
-    Simulation: list。模拟数据。
-
-    '''
+    '''数据评估。'''
     def __init__(self, Measure, Simulation, Axis = None):
 
         self.M, self.S = ToNumericArray([Measure, Simulation])
         if self.M.ndim == 0:
             self.M, self.S = np.array([self.M]), np.array([self.S])
         Evaluation.__Axis__(self, Axis)
-        self.Shape =  self.M.shape
+        self.Shape = self.M.shape
         
     def __Axis__(self, Axis):
         
@@ -286,11 +273,9 @@ class Evaluation:
                 
         elif isinstance(Axis, int):
 
-            if Axis not in list(range(self.M.ndim)) + list(range(-self.M.ndim, 0)):
-                if self.M.ndim in [0, 1]:
-                    InfoM = '值 0 或 1'
-                else:
-                    InfoM = f'范围 0 ~ {self.M.ndim - 1} 或 {-self.M.ndim} ~ -1'
+            if Axis not in list(range(-self.M.ndim, self.M.ndim)):
+                
+                InfoM = f'范围 {-self.M.ndim} ~ {self.M.ndim - 1}'
                     
                 raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
             else:
@@ -314,21 +299,7 @@ class Evaluation:
         return 1 - DUp / DDown
 
     def CORR(self, Method = 'pearson'):
-        '''
-        【相关系数和显著性水平】
-        -------
-
-        **可选参数
-        -------
-        Method = str。默认计算皮尔逊相关（pearson）。其他支持的方法为：
-        
-            kendall（肯德尔秩相关），spearman（斯皮尔曼相关）。
-            
-        返回
-        -------
-        类型：tuple
-        
-        '''
+        '''相关系数和显著性水平。'''
         if Method == 'pearson':
             Method ='pearsonr'
         elif Method == 'kendall':
@@ -370,25 +341,7 @@ class Evaluation:
         return np.absolute((self.M - self.S).ptp(axis = self.Axis))
 
     def Select(self, Method = 'ALL'):
-        '''
-        【选择方法】。按选择的方法返回结果。
-        -------
-
-        **可选参数
-        -------
-        Method = str, list, tuple 或 set。默认为输出所有方法的结果（'ALL'）。也可为：
-
-            1、list, tuple 或 set: 列表内所有方法（ Evaluation 已经定义过算法）的结果。
-
-            2、str: 单个评价方法（Evaluation 已经定义过算法，例如'RMSE'）的结果。
-        
-            注意：选择的方法只支持默认的可选参数。例如 CORR，其计算相关系数的方法只能为 pearson，不能传入其他方法。
-            
-        返回
-        -------
-        类型：dict。{方法：结果，...}。
-
-        '''
+        '''按选择的方法返回结果。'''
         # 格式化 Method
         if isinstance(Method, str):
             if Method == 'ALL':
@@ -423,6 +376,63 @@ class Evaluation:
         '''【记录方法】。记录 Evaluation 类中所有的评估方法。'''
         return [Method for Method in dir(Evaluation) if
                 '__' not in Method and Method not in ['Methods', 'Select']]
+    
+def _UAxisInit(Data, Axis):
+    '''通用轴初始化'''
+    Data = ToNumericArray(Data)
+    
+    if Axis is None:
+        Axis = 0
+        Data = Data.flatten()
+    elif isinstance(Axis, int):
+        if Axis not in list(range(-Data.ndim, Data.ndim)):
+            InfoM = f'范围 -{Data.ndim} ~ {Data.ndim - 1}'  
+            raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+        else:
+            Axis = Axis
+    else:
+        raise ValueError(f'平滑轴类型错误。设置值：{Axis}！')
+    
+    return Data, Axis
+    
+def MKMutationTest(Data, Axis = None):
+    '''Mann-Kendall突变检验'''
+    
+    Data, Axis = _UAxisInit(Data, Axis)
+    # 交换维度
+    Data = np.swapaxes(Data, 0, Axis)
 
+    SHP = list(Data.shape)          
+    if SHP[0] <= 2:
+        return np.full(SHP, 0)
 
+    EXA = list(range(1, Data.ndim))
+    NUMI = np.arange(2, SHP[0])
+    E = np.expand_dims(NUMI * (NUMI - 1) / 4, EXA)
+    VAR = np.expand_dims(NUMI * (NUMI - 1) * (2 * NUMI + 5) / 72, EXA)
+    
+    # 填充数组
+    SHP[0] = 2
+    Full = np.full(SHP, 0)
 
+    # 正向    
+    Sk = np.cumsum([(Data[i] > Data[1:i]).sum(axis = 0) for i in NUMI], axis = 0)
+    UFk = np.concatenate([Full, (Sk - E) / np.sqrt(VAR)])
+    UFk = np.swapaxes(UFk, 0, Axis)
+
+    # 逆向
+    Bk = np.cumsum([(Data[i] > Data[i:-1]).sum(axis = 0) for i in -(NUMI+1)], axis = 0)
+    UBk = np.concatenate([Full, -(Bk - E) / np.sqrt(VAR)])[::-1]
+    UBk = np.swapaxes(UBk, 0, Axis)
+    
+    # 生成具名元组
+    NT = namedtuple('MKMutationTest', ['UFk', 'UBk'])
+    
+    return NT(UFk, UBk)
+    
+# def MannKendallTrendT(Data):    
+#     '''Mann-Kendall趋势检验'''
+    
+    
+    
+    
