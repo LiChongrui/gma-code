@@ -25,30 +25,6 @@ def ToNumericArray(Data):
     
     return _gmams.ToNumericArray(Data)
 
-
-def MKMutationTest(Data, Axis = None):
-    '''
-    简介
-    ----------
-    【Mann-Kendall 突变检验】。基于 Mann-Kendall 方法对时间序列数据进行突变检验。
-
-    参数
-    ----------
-    Data: 所有数据类型。需要检验的数据。
-    
-    **可选参数
-    ----------
-    Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
-    
-    返回
-    ----------
-    类型: namedtuple。
-
-    '''
-    
-    return _gmams.MKMutationTest(Data, Axis)
-
-
 def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs):
     '''
     简介

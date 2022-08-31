@@ -50,7 +50,23 @@ def GMAToNumpyDT(DT):
         return np.complex64    
 
         
+def UAxisInit(Data, Axis):
+    '''通用轴初始化'''
+    Data = ToNumericArray(Data)
     
+    if Axis is None:
+        Axis = 0
+        Data = Data.flatten()
+    elif isinstance(Axis, int):
+        if Axis not in list(range(-Data.ndim, Data.ndim)):
+            InfoM = f'范围 -{Data.ndim} ~ {Data.ndim - 1}'  
+            raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+        else:
+            Axis = Axis
+    else:
+        raise ValueError(f'平滑轴类型错误。设置值：{Axis}！')
+    
+    return Data, Axis  
     
     
     

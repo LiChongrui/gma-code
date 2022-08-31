@@ -10,6 +10,7 @@ ISBN 97-8-146656-3780
 """
 
 from gma.algorithm.climet import clindex as _CI
+from gma.algorithm.climet import cmana as _CANA
 from gma.algorithm.climet import et0 as _ET0
 
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
@@ -133,7 +134,7 @@ class ET0:
     
         LAT: float 或 array。纬度（°）。
     
-        Day: int 或 array。以日序（儒略日）表示。1-365（平年）或 366（闰年）。
+        Day: int 或 array。日期，以日序（儒略日）表示。1-365（平年）或 366（闰年）。
     
         ELE: float 或 array。海拔高度（m）。
         
@@ -223,5 +224,117 @@ class ET0:
         
         return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, Axis, StartYear, StartDayOfYear).CAL()   
     
+def MKMutationTest(Data, Axis = None):
+    '''
+    简介
+    ----------
+    【Mann-Kendall 突变检验】。基于 Mann-Kendall 方法对时间序列数据进行突变检验。
+
+    参数
+    ----------
+    Data: 所有数据类型。需要检验的数据。
     
+    **可选参数
+    ----------
+    Axis = int。计算轴。如果不设置（None），多维数据会将所有数据展开到一维计算。
     
+    返回
+    ----------
+    类型: namedtuple。
+
+    '''
+    
+    return _CANA.MKMutationTest(Data, Axis)
+
+class Other:
+
+    def Declination(Day):
+        '''
+        简介
+        ----------
+        【赤纬】。基于 FAO-56 推荐的方法计算赤纬（red）。
+
+        参数
+        ----------
+        Day: int 或 array。日期，以日序（儒略日）表示。1-365（平年）或 366（闰年）。
+
+        返回
+        ----------
+        类型: array。
+        '''
+        return _ET0.GeneralDay(Day).Declination()
+
+    def RDBSunAndEarth(Day):
+        '''
+        简介
+        ----------
+        【日地相对距离】。基于 FAO-56 推荐的方法计算日地相对距离（AU）。
+
+        参数
+        ----------
+        Day: int 或 array。日期，以日序（儒略日）表示。1-365（平年）或 366（闰年）。
+
+        返回
+        ----------
+        类型: array。
+        '''
+        return _ET0.GeneralDay(Day).RDBSunAndEarth()
+
+    def HourAngle(Day, LAT):
+        '''
+        简介
+        ----------
+        【时角】。基于 FAO-56 推荐的方法计算时角（t）。
+
+        参数
+        ----------
+        Day: int 或 array。日期，以日序（儒略日）表示。1-365（平年）或 366（闰年）。
+
+        LAT: float 或 array。纬度（°）。
+
+        返回
+        ----------
+        类型: array。
+        '''
+        return _ET0.GeneralLAT(Day, LAT).TimeAngle()
+
+    def SolarRadiationFluxOA(Day, LAT):
+        '''
+        简介
+        ----------
+        【大气层外太阳辐射通量】。基于 FAO-56 推荐的方法计算大气层外太阳辐射通量（MJ/m2）。
+
+        参数
+        ----------
+        Day: int 或 array。日期，以日序（儒略日）表示。1-365（平年）或 366（闰年）。
+
+        LAT: float 或 array。纬度（°）。
+
+        返回
+        ----------
+        类型: array。
+        '''
+        return _ET0.GeneralLAT(Day, LAT).SolarRadiationFluxOA()
+
+    def DaylightHours(Day, LAT):
+        '''
+        简介
+        ----------
+        【白昼时数】。基于 FAO-56 推荐的方法计算白昼时数（h）。
+
+        参数
+        ----------
+        Day: int 或 array。日期，以日序（儒略日）表示。1-365（平年）或 366（闰年）。
+
+        LAT: float 或 array。纬度（°）。
+
+        返回
+        ----------
+        类型: array。
+        '''
+        return _ET0.GeneralLAT(Day, LAT).DaylightHours()
+
+
+
+
+
