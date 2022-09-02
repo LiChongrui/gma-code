@@ -85,9 +85,9 @@ class VEProcessing(VEFORProcessing):
                 OutFilePath = OutFilePath.replace(EXT, "_1" + EXT)
 
             OutData = ogr.GetDriverByName(self.Format).CreateDataSource(OutFilePath)
-            LCOptions = key.GenVLCOptions(self.Format)
+
             OutLayer = OutData.CreateLayer(OutLayerName, srs = Spat, geom_type = VectorType,
-                                           options = LCOptions)
+                                           options = self.VLCOptions)
 
             for FieldIndex in range(FieldCount):
 

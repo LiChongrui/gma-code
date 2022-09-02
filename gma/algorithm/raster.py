@@ -616,9 +616,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
         MaskDataSet = gdal_array.OpenArray(MaskArray, prototype_ds = InDataSet)
         Mask = MaskDataSet.GetRasterBand(1)
 
-    Projection = InDataSet.GetProjection()
-    Proj = osr.SpatialReference()
-    Proj.ImportFromWkt(Projection)
+    Proj = InDataSet.GetSpatialRef()
 
     oDS = ogr.GetDriverByName(OutFormat).CreateDataSource(OutVector)
     oLayer = oDS.CreateLayer(os.path.splitext(OutVector)[0], srs = Proj,

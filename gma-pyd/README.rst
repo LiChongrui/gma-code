@@ -15,6 +15,8 @@ Climate and meteorology (climet)
 
 * PAP: Precipitation anomaly percentage.
 
+* MKMutationTest: Mutation test was performed on time series data based on Mann Kendall method.
+
 * ET0.PenmanMonteith: The daily crop reference evapotranspiration is calculated based on penman Monteith method (FAO-56).
 
 * ET0.Thornthwaite: The monthly potential evapotranspiration is calculated based on Thornthwaite (1948) method.
