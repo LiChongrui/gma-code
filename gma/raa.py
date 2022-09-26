@@ -6,6 +6,7 @@
 import gma.algorithm.dem as _demp
 import gma.algorithm.raan.comprehensive as _comp
 import gma.algorithm.raan.enhancement as _eh
+import gma.algorithm.raan.extraction as _ex
 
 class DEM:
     
@@ -281,5 +282,32 @@ class Kernel:
         '''
         _eh.IMCalculation(InFile, OutFile, OutFormat).GaussFilter(KernelSize) 
     
+class Extraction:  
     
-    
+    def Isopleth(InFile, OutFile, Band = 1, Interval = 50, Base = 0, OutFormat = 'ESRI Shapefile'):
+        '''
+        简介
+        ----------
+        等值线。生成数量指标值相等的各点连成的平滑曲线。
+
+        参数
+        ----------
+        InFile: str 。输入栅格路径。
+
+        OutFile: str。输出栅格路径。
+
+        **可选参数
+        ----------
+        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
+
+        Interval = float。等值线间隔。默认为 50。
+
+        Base = float。相对于间隔起始零点的偏移量。默认为 0。
+        
+        OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 vesp.ToOtherFormat 函数。
+
+        '''
+
+        _ex.EToVProcessing(OutFormat).Isopleth(InFile, OutFile, Band, Interval, Base) 
+
+
