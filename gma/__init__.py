@@ -44,8 +44,8 @@ try:
 except:
       raise ImportError('不支持当前安装的 gdal ，请更新 gdal！')
       
-if __gdalversion__ < '3.3.1':
-    raise ImportError(f'gdal 版本过低，当前版本 {__gdalversion__}, 最低版本 3.3.1，请更新 gdal！')
+if __gdalversion__ < '3.4.1':
+    raise ImportError(f'gdal 版本过低，当前版本 {__gdalversion__}, 最低版本 3.4.1，请更新 gdal！')
 
 
 
