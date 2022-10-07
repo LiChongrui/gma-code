@@ -278,7 +278,7 @@ class Other:
         ----------
         类型: array。
         '''
-        return _ET0.GeneralDay(Day).RDBSunAndEarth()
+        return  _ET0.GeneralDay(Day).RDBSunAndEarth() ** -1
 
     def HourAngle(Day, LAT):
         '''
