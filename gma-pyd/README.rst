@@ -23,6 +23,16 @@ Climate and meteorology (climet)
 
 * ET0.Hargreaves: The daily potential evapotranspiration is calculated based on Hargreaves (1998) method.
 
+* Other.DaylightHours: Calculates daylight hours (h) based on the method recommended by FAO-56.
+
+* Other.Declination: Calculates declination (red) based on the method recommended by FAO-56.
+
+* Other.HourAngle: Calculated based on the method recommended by FAO-56 (t).
+
+* Other.RDBSunAndEarth: Calculates the sun earth relative distance (AU) based on the method recommended by FAO-56.
+
+* Other.SolarRadiationFluxOA: Calculates the extraatmospheric solar radiation flux (MJ/m2) based on the method recommended by FAO-56.
+
 Remote sensing index (rsvi)
 ----------------------------
 
@@ -115,6 +125,8 @@ Raster analysis (raa)
 * Kernel.GeneralFilter: Perform general filtering on the image.
 
 * Kernel.GaussFilter: Perform gaussian filtering on the image.
+
+* Extraction.Isopleth: Generate a smooth curve formed by connecting points with equal quantity index values.
 
 Raster processing (rasp)
 ---------------------------
