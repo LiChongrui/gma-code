@@ -240,7 +240,7 @@ def MKMutationTest(Data, Axis = None):
     
     返回
     ----------
-    类型: namedtuple。
+    类型: namedtuple。包含正向（UFk）和反向（UBk）。
 
     '''
     

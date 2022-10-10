@@ -3,7 +3,8 @@
 空间杂项计算。
 """
 
-from gma.algorithm import miscellaneous as _smc
+from gma.algorithm.spmis import meatran as _mt
+from gma.algorithm.spmis import interpolate as _inp
 
 
 def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
@@ -14,9 +15,9 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
     参数
     ----------
-    Points: list、tuple 或 array。需要转换的点（或多点）的 X（纬度），Y（经度）坐标（如果有，也可包含 Z（高程））。可为嵌套列表或元组。
+    Points: list、tuple 或 array。需要转换的点（或多点）的 X（经度），Y（纬度）坐标（如果有，也可包含 Z（高程））。可为嵌套列表或元组。
 
-        例如： Points = [(45.2, 130.1), (40.2, 131.5)]
+        例如： Points = [(130.1, 45.2), (131.5, 40.2)]
 
     **可选参数
     ----------
@@ -30,7 +31,7 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
     '''
 
-    return _smc.TRANCoordinate(Points, InProjection = InProjection, OutProjection = OutProjection)
+    return _mt.TRANCoordinate(Points, InProjection = InProjection, OutProjection = OutProjection)
 
 def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
     '''
@@ -40,11 +41,9 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
     参数
     ----------
-    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（纬度），Y（经度）坐标（如果有，也可包含 Z（高程））。可为嵌套列表或元组。至少有 2 个坐标点。
+    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（经度），Y（纬度）坐标（如果有，也可包含 Z（高程））。可为嵌套列表或元组。至少有 2 个坐标点。
 
-        例如：Points = [(45.2, 130.1), (40.2, 131.5)]
-        
-        注意：每两点之间最大的经度跨度为 180°；若超过 180°，则计算短距反方向的距离！
+        例如：Points = [(130.1, 45.2), (131.5, 40.2)]
 
     **可选参数
     ----------
@@ -63,7 +62,39 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
     '''
 
-    return _smc.CALDistance(Points, Projection = Projection, Unit = Unit)
+    return _mt.CALDistance(Points, Projection = Projection, Unit = Unit)
 
 
+class Interpolate:
 
+    def IDW(Points, Values, Boundary = None, Resolution = None, Power = 2, SearchRadius = 12):
+        '''
+        简介
+        ----------
+        【反距离权重插值】。使用反距离加权法（IDW）将点插值成二维数组。
+
+        参数
+        ----------
+        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标，且必须为经纬度坐标。可为嵌套列表或元组，至少有 2 个坐标点。
+
+            例如：Points = [(130.1, 45.2), (131.5, 40.2)]
+
+        Values: array。坐标点对应的数据值，与 Points 数量相同。
+
+        **可选参数
+        ----------
+        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入左边点提取范围。
+
+        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
+
+        Power = float。距离指数（幂）。用来控制插值周围点的显著性，默认为 2。
+
+        SearchRadius = int。搜索范围。指定要用于执行插值的最邻近输入采样点数量，默认为 12 个点。
+
+        返回
+        ----------
+        类型：namedtuple。包含数据（Data）和仿射变换（Transform）。
+
+        '''
+
+        return _inp.IDW(Points, Values, Boundary, Resolution, Power, SearchRadius)
