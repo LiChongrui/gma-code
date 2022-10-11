@@ -83,7 +83,7 @@ class Interpolate:
 
         **可选参数
         ----------
-        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入左边点提取范围。
+        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入坐标点提取范围。
 
         Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
 
@@ -97,4 +97,6 @@ class Interpolate:
 
         '''
 
-        return _inp.IDW(Points, Values, Boundary, Resolution, Power, SearchRadius)
+        return _inp.IPolate(Points, Values, Boundary, Resolution).IDW(Power ,SearchRadius)
+    
+    
