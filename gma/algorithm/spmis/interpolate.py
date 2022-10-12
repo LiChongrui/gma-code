@@ -6,6 +6,24 @@ from collections import namedtuple
 from gma.algorithm.spmis.utils import *
 from gma.algorithm.spmis.meatran import *
 
+def OrderPoly(Points):
+    """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
+    MeanX, MeanY = np.mean(Points, axis = 0)
+    def Condition(x):
+        return np.rad2deg(np.arctan2(x[0] - MeanX, x[1] - MeanY))
+    return sorted(Points, key = Condition)
+
+def CreatePolygon(Points):
+    '''创建多边形'''
+    Polygon = ogr.Geometry(ogr.wkbPolygon)
+    
+    LR = ogr.Geometry(ogr.wkbLinearRing)
+    for XY in Points: 
+        LR.AddPoint(*XY)
+    LR.CloseRings()
+    
+    Polygon.AddGeometry(LR)
+    return Polygon
 
 class SPINT:
     
@@ -46,10 +64,9 @@ class IPolate(SPINT):
     def __init__(self, Points, Values, Boundary = None, Resolution = None):
         
         SPINT.__init__(self, Points, Values, Boundary, Resolution)
+        self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
 
     def IDW(self, Power = 2, SearchRadius = 12):
-        
-        Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
         
         P = ToNumericArray(Power)
         initialize.ValueType(SearchRadius, 'pint')
@@ -71,5 +88,60 @@ class IPolate(SPINT):
         
         NT = namedtuple('IDW', ['Data', 'Transform'])
     
-        return NT(IDWResult.reshape(self.YLAT, self.XLON), Transform)
+        return NT(IDWResult.reshape(self.YLAT, self.XLON), self.Transform)
+        
+    def _VertexPolyMap(self):
+        '''生成顶点多边形'''
+        PointRegion = self.VOR.point_region
+        Regions = self.VOR.regions
+        
+        VertexPolyMap = []
+        NumLOC = []
 
+        for i, ar in enumerate(self.Points):
+            Index = np.where(PointRegion == i)[0][0]
+            Region = Regions[i]
+            if -1 not in Region and Region != []:
+                VertexPolyMap.append(CreatePolygon(OrderPoly(self.Vertices[Region])))
+                NumLOC.append(Index)
+                
+        return NumLOC, VertexPolyMap       
+
+    def NaturalNeighbor(self, Weights = "sibson", CoordinateType = "Eucledian"):
+        """自然邻域法插值。"""
+        
+        # 生成泰森多边形
+        self.VOR = Voronoi(self.Points, incremental = True)
+        # 顶点
+        self.Vertices = self.VOR.vertices
+        
+        # 生成顶点多边形
+        NumLOC, VertexPolyMap = IPolate._VertexPolyMap(self) 
+        
+        # 生成插值数组
+        NNResult = np.zeros(len(self.XYs))
+        
+        for i, ar in enumerate(self.XYs):
+            vor = Voronoi(self.Points, incremental = True)
+            vor.add_points(np.array([ar]))
+
+            # 去除重复顶点
+            NewVertices = vor.vertices # 新顶点
+            New = np.array([NV for NV in NewVertices if NV not in self.Vertices])
+
+            if len(New) < 3:
+                NNResult[i] = np.nan
+                continue
+
+            # 计算新面积
+            NewPolygon = CreatePolygon(OrderPoly(New))
+            NewPolygonArea = NewPolygon.Area()
+            
+            # 计算权重
+            Weights = np.array([NewPolygon.Intersection(VPM).Area() for VPM in VertexPolyMap])
+
+            NNResult[i] = (self.Values[NumLOC] * Weights).sum() / NewPolygonArea
+            
+        NT = namedtuple('NaturalNeighbor', ['Data', 'Transform'])
+    
+        return NT(NNResult.reshape(self.YLAT, self.XLON), self.Transform)
