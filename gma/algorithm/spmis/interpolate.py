@@ -5,6 +5,7 @@
 from collections import namedtuple
 from gma.algorithm.spmis.utils import *
 from gma.algorithm.spmis.meatran import *
+from scipy.spatial.distance import cdist
 
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
@@ -74,7 +75,7 @@ class IPolate(SPINT):
         LDs = np.zeros((len(self.XYs), len(self.Values)))
         
         for i in range(len(self.Points)):
-            LDs[:, i] = Haversine(self.XYs, self.Points[i])
+            LDs[:, i] = Haversine(self.XYs, self.Points[i]).squeeze()
     
         Args = LDs.argsort(axis = 1)[:,:SearchRadius]
         LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
@@ -107,7 +108,7 @@ class IPolate(SPINT):
                 
         return NumLOC, VertexPolyMap       
 
-    def NaturalNeighbor(self, Weights = "sibson", CoordinateType = "Eucledian"):
+    def NaturalNeighbor(self):
         """自然邻域法插值。"""
         
         # 生成泰森多边形
@@ -124,13 +125,14 @@ class IPolate(SPINT):
         for i, ar in enumerate(self.XYs):
             vor = Voronoi(self.Points, incremental = True)
             vor.add_points(np.array([ar]))
+            vor.close()
 
             # 去除重复顶点
             NewVertices = vor.vertices # 新顶点
             New = np.array([NV for NV in NewVertices if NV not in self.Vertices])
 
             if len(New) < 3:
-                NNResult[i] = np.nan
+                NNResult[i] = self.Values[cdist([ar], self.Points).argmin()]
                 continue
 
             # 计算新面积
@@ -138,9 +140,12 @@ class IPolate(SPINT):
             NewPolygonArea = NewPolygon.Area()
             
             # 计算权重
-            Weights = np.array([NewPolygon.Intersection(VPM).Area() for VPM in VertexPolyMap])
-
-            NNResult[i] = (self.Values[NumLOC] * Weights).sum() / NewPolygonArea
+            WeightsArea = np.array([NewPolygon.Intersection(VPM).Area() for VPM in VertexPolyMap])
+            
+            # 重置面积
+            NewPolygonArea = np.min([WeightsArea.sum(), NewPolygonArea])
+            
+            NNResult[i] = (self.Values[NumLOC] * WeightsArea).sum() / NewPolygonArea
             
         NT = namedtuple('NaturalNeighbor', ['Data', 'Transform'])
     

@@ -24,17 +24,17 @@ def Haversine(Point1, Point2, R = 6367444.657):
     if Point2.ndim != 2:
         Point2 = np.expand_dims(Point2, 0)
 
-    DLONs = np.radians(Point2[:,[0]] - Point1[:,[0]].T)
-    DLATs = np.radians(Point2[:,[1]] - Point1[:,[1]].T)
-    
-    LAT1 = np.radians([Point1[:, 1]]).repeat(len(Point2), axis = 0)
-    LAT2 = np.radians([Point2[:, 1]]).T.repeat(len(Point1), axis = 1)
+    DLONs = np.radians(Point1[:,[0]] - Point2[:,[0]].T)
+    DLATs = np.radians(Point1[:,[1]] - Point2[:,[1]].T)
+
+    LAT1 = np.radians(Point1[:, [1]])
+    LAT2 = np.radians(Point2[:, [1]]).T
 
     a = np.sin(DLATs * 0.5) ** 2 + np.cos(LAT1) * np.cos(LAT2) * np.sin(DLONs * 0.5) ** 2
 
     d = 2 * R * np.arcsin(np.sqrt(a))
     
-    return d.squeeze()
+    return d
 
 def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
     '''
