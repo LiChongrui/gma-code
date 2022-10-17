@@ -6,6 +6,8 @@
 from osgeo import osr, ogr
 from gma.relation import initialize
 from gma.algorithm.core.arraypro import *
+from gma.algorithm.spmis.utils import *
+from scipy.spatial.distance import cdist
 import numpy as np
 np.seterr(all = 'ignore')
 
@@ -15,26 +17,23 @@ def Haversine(Point1, Point2, R = 6367444.657):
     '''
     R = ToNumericArray(R)
     
-    Point1 = initialize.INITCoordinatePoint(Point1, Type = 'Transformation')
-    Point2 = initialize.INITCoordinatePoint(Point2, Type = 'Transformation')
+    Point1, Point2 = INIT2Point(Point1, Point2)
     
-    # 初始化数据
-    if Point1.ndim != 2:
-        Point1 = np.expand_dims(Point1, 0)
-    if Point2.ndim != 2:
-        Point2 = np.expand_dims(Point2, 0)
+    LON1, LON2, LAT1, LAT2 = map(np.radians, [Point1[:,[0]], Point2[:,[0]], Point1[:,[1]], Point2[:,[1]]])
 
-    DLONs = np.radians(Point1[:,[0]] - Point2[:,[0]].T)
-    DLATs = np.radians(Point1[:,[1]] - Point2[:,[1]].T)
+    DLONs = LON2.T - LON1
+    DLATs = LAT2.T - LAT1
 
-    LAT1 = np.radians(Point1[:, [1]])
-    LAT2 = np.radians(Point2[:, [1]]).T
-
-    a = np.sin(DLATs * 0.5) ** 2 + np.cos(LAT1) * np.cos(LAT2) * np.sin(DLONs * 0.5) ** 2
+    a = np.sin(DLATs * 0.5) ** 2 + np.cos(LAT1) * np.cos(LAT2.T) * np.sin(DLONs * 0.5) ** 2
 
     d = 2 * R * np.arcsin(np.sqrt(a))
     
     return d
+
+def Euclidean(Point1, Point2):
+    '''欧式距离'''
+    Point1, Point2 = INIT2Point(Point1, Point2)
+    return cdist(Point1, Point2) 
 
 def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
     '''

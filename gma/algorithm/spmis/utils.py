@@ -26,3 +26,16 @@ def INITInput(Points, Values):
     if len(Points) != len(Values):
         raise ValueError(f'坐标点个数({len(Points)})与值数量不一致({len(Values)})!')
     return Points, Values 
+
+def INIT2Point(Point1, Point2):
+    '''初始化坐标点'''
+    Point1 = initialize.INITCoordinatePoint(Point1, Type = 'Transformation')
+    Point2 = initialize.INITCoordinatePoint(Point2, Type = 'Transformation')
+    
+    # 初始化数据
+    if Point1.ndim != 2:
+        Point1 = np.expand_dims(Point1, 0)
+    if Point2.ndim != 2:
+        Point2 = np.expand_dims(Point2, 0)
+    return Point1, Point2
+
