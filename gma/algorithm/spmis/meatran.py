@@ -40,28 +40,29 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
     【坐标转换】。将输入单点或多点的坐标转换为目标坐标系下的坐标。
     '''
     Points = initialize.INITCoordinatePoint(Points, Type = 'Transformation')
-    
-    # 符合习惯改为 Y, X 的形式
-    Points[:,:2] = Points[:, [1, 0]]
-    
+
     initialize.Check.Projection(InProjection)
     initialize.Check.Projection(OutProjection)
 
     InSpatWKT = osr.GetUserInputAsWKT(InProjection)
     InSpat = osr.SpatialReference(InSpatWKT)
+    
     OutSpatWKT = osr.GetUserInputAsWKT(OutProjection)
     OutSpat = osr.SpatialReference(OutSpatWKT)
-
+    
+    # 更新坐标策略
+    InSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    
+    # 创建坐标变换
     Tran = osr.CreateCoordinateTransformation(InSpat, OutSpat)
-
+    
     if Points.ndim == 1:
-        Points = [Points]
-
-    i = np.array(Points).shape[-1]
-
-    XYs = np.array([Tran.TransformPoint(*P)[:i] for P in Points])
-
-    return XYs[:, [1, 0]]
+        Points = np.expand_dims(Points, 0)
+    
+    XYs = np.array(Tran.TransformPoints(Points))[:, :Points.shape[1]]
+    
+    return XYs
 
 def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
     '''

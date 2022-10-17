@@ -6,6 +6,7 @@ from collections import namedtuple
 from gma.algorithm.spmis.utils import *
 from gma.algorithm.spmis.meatran import *
 from scipy.spatial.distance import cdist
+from scipy.spatial import Voronoi
 
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
@@ -33,9 +34,16 @@ class SPINT:
         self.Points, self.Values = INITInput(Points, Values)
         SPINT._GetBoundary(self, Boundary)  
         SPINT._GetResolution(self, Resolution)
+        
+        self.HR = self.Resolution * 0.5
+        if Boundary is None:
+            self.Transform = (self.Left - self.HR, self.Resolution, 0, self.Top + self.HR, 0, -self.Resolution)
+        else:
+            self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
+  
         SPINT._GetRangeArray(self)
     
-    def _GetBoundary(self, Boundary = None):
+    def _GetBoundary(self, Boundary):
         '''获取边界！'''
         if Boundary is None:
             self.Left, self.Bottom = self.Points.min(axis = 0)
@@ -43,7 +51,7 @@ class SPINT:
         else:
             self.Left, self.Bottom, self.Right, self.Top = INITBoundary(Boundary)
             
-    def _GetResolution(self, Resolution = None):
+    def _GetResolution(self, Resolution):
         '''获取分辨率！'''
         if Resolution is None:
             self.Resolution = np.min([self.Right - self.Left, self.Top - self.Bottom]) * 0.1
@@ -53,8 +61,9 @@ class SPINT:
             
     def _GetRangeArray(self):
         '''生成目标经纬度数组及长宽！'''
-        LON = np.arange(self.Left, self.Right + self.Resolution, self.Resolution)
-        LAT = np.arange(self.Top, self.Bottom - self.Resolution, -self.Resolution)
+        
+        LON = np.arange(self.Left, self.Right + self.HR, self.Resolution)
+        LAT = np.arange(self.Top, self.Bottom - self.HR, -self.Resolution)
         
         self.XLON, self.YLAT = len(LON), len(LAT)
 
@@ -62,25 +71,48 @@ class SPINT:
 
 class IPolate(SPINT):
     '''反距离权重插值'''
-    def __init__(self, Points, Values, Boundary = None, Resolution = None):
+    def __init__(self, Points, Values, Boundary = None, Resolution = None, InProjection = 'WGS84'):
         
         SPINT.__init__(self, Points, Values, Boundary, Resolution)
-        self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
-
+        IPolate._INITData(self, InProjection)
+ 
+    def _INITData(self, InProjection):
+        '''根据坐标系确定距离矫正方式'''
+        InWKT = osr.GetUserInputAsWKT(InProjection)
+        
+        if InWKT in [5, 6]:
+            raise ValueError(f'不支持的坐标系 {InProjection}!')
+        
+        InSpat = osr.SpatialReference(InWKT)
+        
+        if InSpat.IsProjected() == 0:
+            # 非投影坐标系
+            if InSpat.IsGeographic() == 1 and InSpat.GetAuthorityCode('GEOGCS') == '4326':
+                pass
+            else:
+                self.Points = TRANCoordinate(self.Points, InProjection = InProjection, OutProjection = 'EPSG:4326')
+                self.XYs = TRANCoordinate(self.XYs, InProjection = InProjection, OutProjection = 'EPSG:4326')
+            self.GType = 'GEOGCS'
+        else:
+            # 投影坐标系
+            self.GType = 'PROJCS'  
+  
     def IDW(self, Power = 2, SearchRadius = 12):
         
         P = ToNumericArray(Power)
         initialize.ValueType(SearchRadius, 'pint')
         
+        DistanceMethod = Euclidean if self.GType == 'PROJCS' else Haversine 
+
         LDs = np.zeros((len(self.XYs), len(self.Values)))
         
         for i in range(len(self.Points)):
-            LDs[:, i] = Haversine(self.XYs, self.Points[i]).squeeze()
+            LDs[:, i] = DistanceMethod(self.XYs, self.Points[i]).squeeze()
     
         Args = LDs.argsort(axis = 1)[:,:SearchRadius]
         LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
         Values = self.Values[Args.T].T
-        
+
         # 开始插值
         SumLD = LDs ** -P
         SumVal = SumLD * Values

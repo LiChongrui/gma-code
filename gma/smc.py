@@ -67,7 +67,7 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
 class Interpolate:
 
-    def IDW(Points, Values, Boundary = None, Resolution = None, Power = 2, SearchRadius = 12):
+    def IDW(Points, Values, Boundary = None, Resolution = None, Power = 2, SearchRadius = 12, InProjection = 'WGS84'):
         '''
         简介
         ----------
@@ -90,6 +90,8 @@ class Interpolate:
         Power = float。距离指数（幂）。用来控制插值周围点的显著性，默认为 2。
 
         SearchRadius = int。搜索范围。指定要用于执行插值的最邻近输入采样点数量，默认为 12 个点。
+        
+        InProjection = str。输入坐标点的坐标系。默认为 'WGS84'（EPSG:4326）。
 
         返回
         ----------
@@ -97,6 +99,6 @@ class Interpolate:
 
         '''
 
-        return _inp.IPolate(Points, Values, Boundary, Resolution).IDW(Power ,SearchRadius)
+        return _inp.IPolate(Points, Values, Boundary, Resolution, InProjection).IDW(Power, SearchRadius)
     
     
