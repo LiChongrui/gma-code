@@ -14,14 +14,13 @@ np.seterr(all = 'ignore')
 
 def AutoEarthRadius(LAT):
     '''自动半径'''
-    LAT = ToNumericArray(LAT)
+    LAT = initialize.INITDataArray(LAT)
     LAT[(LAT > 90)] = 90
     LAT[(LAT < -90)] = -90
     LAT = np.radians(LAT)
     R = ((EarthSemiMajor * np.cos(LAT)) ** 2 + (EarthSemiMinor * np.sin(LAT)) ** 2 ) ** 0.5
     
     return R
-
 
 def Haversine(Point1, Point2, R = None):
     '''
@@ -45,7 +44,6 @@ def Haversine(Point1, Point2, R = None):
     DLATs = LAT2.T - LAT1
 
     a = np.sin(DLATs * 0.5) ** 2 + np.cos(LAT1) * np.cos(LAT2.T) * np.sin(DLONs * 0.5) ** 2
-
     d = 2 * R * np.arcsin(np.sqrt(a))
     
     return d
@@ -99,7 +97,7 @@ def Shoelace(Points):
     
     return Area
 
-def SPArea(Points, R = None):
+def SPArea(Points, R = MeanEarthSemi):
     '''根据经纬度计算面积'''
  
     Points = INITPoint(Points)

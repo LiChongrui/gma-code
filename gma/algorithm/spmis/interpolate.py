@@ -9,6 +9,7 @@ from scipy.spatial import Voronoi
 
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
+    Points = INITPoint(Points)
     MeanX, MeanY = np.mean(Points, axis = 0)
     def Condition(x):
         return np.rad2deg(np.arctan2(x[0] - MeanX, x[1] - MeanY))
@@ -16,6 +17,7 @@ def OrderPoly(Points):
 
 def CreatePolygon(Points):
     '''创建多边形'''
+    Points = INITPoint(Points)
     Polygon = ogr.Geometry(ogr.wkbPolygon)
     
     LR = ogr.Geometry(ogr.wkbLinearRing)

@@ -3,7 +3,6 @@
 空间杂项计算。
 """
 
-from gma.relation import initialize
 from gma.algorithm.mathematics import ToNumericArray
 
 import numpy as np
@@ -22,17 +21,20 @@ def INITBoundary(Boundary):
 
 def INITInput(Points, Values):
     '''初始化坐标点和数据'''
-    Points = initialize.INITCoordinatePoint(Points)
-    Values = ToNumericArray(Values)
-    if len(Points) != len(Values):
-        raise ValueError(f'坐标点个数({len(Points)})与值数量不一致({len(Values)})!')
+    Points = INITPoint(Points)
+    Values = ToNumericArray(Values).flatten()
+    if len(Points) != Values.size:
+        raise ValueError(f'坐标点个数({len(Points)})与值数量({len(Values)})不一致！')
+    if len(Points) < 2:
+        raise ValueError('至少需要 2 个坐标点！')
+    
     return Points, Values 
 
 def INITPoint(*Points):
     '''初始化坐标点'''
     Ps = []
     for Point in Points:
-        P = initialize.INITCoordinatePoint(Point)
+        P = INITCoordinatePoint(Point)
         if P.ndim != 2:
             P = np.expand_dims(P, 0)      
         Ps.append(P)
@@ -40,6 +42,31 @@ def INITPoint(*Points):
         Ps = Ps[0]
     
     return Ps
+
+def INITCoordinatePoint(Points):
+    '''初始化坐标点数据。正确的坐标定义将返回数组'''
+    try:
+        Points = ToNumericArray(Points).squeeze()
+    except:
+        raise ValueError("输入点坐标格式错误！") from None
+
+    NDIM = Points.ndim
+
+    # 维度检查
+    if NDIM == 2:
+        if Points.shape[1] > 3:
+            raise ValueError("每个点至多支持 3 个坐标参数！")
+        elif Points.shape[1] < 2:
+            raise ValueError("每个点至少 2 个坐标参数！")
+            
+    elif NDIM > 2:
+        raise ValueError("不支持大于 2 层的坐标嵌套！")
+
+    else:
+        if Points.size not in [2, 3]:
+            raise ValueError("输入坐标点的坐标异常！")
+            
+    return Points
     
     
     

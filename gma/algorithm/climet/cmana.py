@@ -3,7 +3,6 @@
 """
 import numpy as np
 from gma.algorithm.core.arraypro import UAxisInit
-from gma.algorithm.climet.utils import *
 from collections import namedtuple
 np.seterr(all = 'ignore')
 

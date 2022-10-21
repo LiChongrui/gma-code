@@ -105,7 +105,7 @@ class Interpolate:
 
         参数
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标，且必须为经纬度坐标。可为嵌套列表或元组，至少有 2 个坐标点。
+        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。可为嵌套列表或元组，至少有 2 个坐标点。
 
             例如：Points = [(130.1, 45.2), (131.5, 40.2)]
 
