@@ -5,7 +5,6 @@
 from collections import namedtuple
 from gma.algorithm.spmis.utils import *
 from gma.algorithm.spmis.meatran import *
-from scipy.spatial.distance import cdist
 from scipy.spatial import Voronoi
 
 def OrderPoly(Points):
@@ -164,20 +163,20 @@ class IPolate(SPINT):
             New = np.array([NV for NV in NewVertices if NV not in self.Vertices])
 
             if len(New) < 3:
-                NNResult[i] = self.Values[cdist([ar], self.Points).argmin()]
+                NNResult[i] = self.Values[Euclidean([ar], self.Points).ravel().argsort() <= 2].mean()
                 continue
 
             # 计算新面积
             NewPolygon = CreatePolygon(OrderPoly(New))
-            NewPolygonArea = NewPolygon.Area()
+            # NewPolygonArea = NewPolygon.Area()
             
             # 计算权重
             WeightsArea = np.array([NewPolygon.Intersection(VPM).Area() for VPM in VertexPolyMap])
             
             # 重置面积
-            NewPolygonArea = np.min([WeightsArea.sum(), NewPolygonArea])
+            # NewPolygonArea = np.min([WeightsArea.sum(), NewPolygonArea])
             
-            NNResult[i] = (self.Values[NumLOC] * WeightsArea).sum() / NewPolygonArea
+            NNResult[i] = (self.Values[NumLOC] * WeightsArea).sum() / WeightsArea.sum()
             
         NT = namedtuple('NaturalNeighbor', ['Data', 'Transform'])
     

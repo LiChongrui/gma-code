@@ -31,7 +31,7 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
     '''
 
-    return _mt.TRANCoordinate(Points, InProjection = InProjection, OutProjection = OutProjection)
+    return _mt.Miscellaneous(Points, InProjection).TRANCoordinate(OutProjection)
 
 def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
     '''
@@ -41,7 +41,7 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
     参数
     ----------
-    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（经度），Y（纬度）坐标（如果有，也可包含 Z（高程））。可为嵌套列表或元组。至少有 2 个坐标点。
+    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（经度），Y（纬度）坐标。可为嵌套列表或元组。至少有 2 个坐标点。
 
         例如：Points = [(130.1, 45.2), (131.5, 40.2)]
 
@@ -62,7 +62,37 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
     '''
 
-    return _mt.CALDistance(Points, Projection = Projection, Unit = Unit)
+    return _mt.Miscellaneous(Points, Projection).CALDistance(Unit = Unit)
+
+
+def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
+    '''
+    简介
+    ----------
+    【计算面积】。计算输入多点组成多边形的面积。
+
+    参数
+    ----------
+    Points: list、tuple 或 array。需要计算面积多边形的顶点的 X（经度），Y（纬度）坐标。可为嵌套列表或元组。
+
+        例如：Points = [(130.1, 45.2), (131.5, 40.2), (131.5, 45.2)]
+
+    **可选参数
+    ----------
+    Projection = str。输入坐标点的坐标系。默认为 'WGS84'（EPSG:4326）。
+
+    Unit = str。计算面积结果的单位。默认为 'square meter'（平方米）。
+
+        支持的单位还有：'square meter'（平方米），'square millimeter'（平方毫米），'square centimeter'（平方厘米），'square decimeter'（平方分米），
+        'square kilometers'（平方千米），'hectare'（公顷），'acre'（英亩），'mu'（亩）。
+
+    返回
+    ----------
+    类型：float。
+
+    '''
+
+    return _mt.Miscellaneous(Points, Projection).CALArea(Unit = Unit)
 
 
 class Interpolate:

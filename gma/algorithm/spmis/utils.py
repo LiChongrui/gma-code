@@ -5,6 +5,7 @@
 
 from gma.relation import initialize
 from gma.algorithm.mathematics import ToNumericArray
+
 import numpy as np
 np.seterr(all = 'ignore')
 
@@ -27,15 +28,20 @@ def INITInput(Points, Values):
         raise ValueError(f'坐标点个数({len(Points)})与值数量不一致({len(Values)})!')
     return Points, Values 
 
-def INIT2Point(Point1, Point2):
+def INITPoint(*Points):
     '''初始化坐标点'''
-    Point1 = initialize.INITCoordinatePoint(Point1, Type = 'Transformation')
-    Point2 = initialize.INITCoordinatePoint(Point2, Type = 'Transformation')
+    Ps = []
+    for Point in Points:
+        P = initialize.INITCoordinatePoint(Point)
+        if P.ndim != 2:
+            P = np.expand_dims(P, 0)      
+        Ps.append(P)
+    if len(Points) == 1:
+        Ps = Ps[0]
     
-    # 初始化数据
-    if Point1.ndim != 2:
-        Point1 = np.expand_dims(Point1, 0)
-    if Point2.ndim != 2:
-        Point2 = np.expand_dims(Point2, 0)
-    return Point1, Point2
-
+    return Ps
+    
+    
+    
+    
+    

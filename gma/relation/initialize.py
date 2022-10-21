@@ -40,11 +40,11 @@ def INITUint(UnitName, Type = 'Mass'):
     '''检查单位名，并返标准单位到输入单位的换算值'''
     DefinedUint = getattr(constants, Type)
     if UnitName not in DefinedUint.keys() :
-        raise ValueError(f"单位 {UnitName} 不支持或未定义！")
+        raise ValueError(f"单位 {UnitName} 未定义！支持的单位 {', '.join(list(DefinedUint.keys()))}！")
     else:
         return DefinedUint[UnitName]
 
-def INITCoordinatePoint(Points, Type = 'Distance'):
+def INITCoordinatePoint(Points):# , Type = 'Distance'):
     '''初始化坐标点数据。正确的坐标定义将返回数组'''
     try:
         Points = np.array(Points, dtype = float).squeeze()
@@ -63,14 +63,22 @@ def INITCoordinatePoint(Points, Type = 'Distance'):
     elif NDIM > 2:
         raise ValueError("不支持大于 2 层的坐标嵌套！")
 
+    else:
+        if Points.size not in [2, 3]:
+            raise ValueError("输入坐标点的坐标异常！")
+
     # 分类型进行检查
-    if Type == 'Distance':
-        if NDIM == 1:
-            raise ValueError("输入点坐标数量至少为 2 ！")
-    elif Type == 'Transformation':
-        if NDIM == 1:
-            if len(Points) not in [2, 3]:
-                raise ValueError("输入坐标点的坐标异常！")
+    # if Type == 'Distance':
+    #     if NDIM == 1:
+    #         raise ValueError("输入点坐标数量至少为 2 ！")
+    # elif Type == 'Transformation':
+    #     if NDIM == 1:
+    #         if len(Points) not in [2, 3]:
+    #             raise ValueError("输入坐标点的坐标异常！")
+    # else:
+    #     if NDIM <= 2:
+    #         raise ValueError("输入点坐标数量至少为 3 ！")
+    
 
     return Points
 
