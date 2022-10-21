@@ -151,7 +151,7 @@ Area = {
     'square millimeter': 1e-6,
     'square centimeter': 0.0001,
     'square decimeter': 0.01,
-    'square kilometers': 1000000.0, 
+    'square kilometer': 1000000.0, 
     'hectare': 1e4, # 公顷
     'acre': 4046.8564223999992, # 英亩
     'mu': 666.6666667, # 亩
