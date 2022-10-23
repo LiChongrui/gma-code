@@ -3,75 +3,11 @@
 空间插值！
 """
 from collections import namedtuple
-from gma.algorithm.spmis.utils import *
+from gma.algorithm.spmis.poly import *
 from gma.algorithm.spmis.meatran import *
-from scipy.spatial import Voronoi
-
-def OrderPoly(Points):
-    """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
-    Points = INITPoint(Points)
-    MeanX, MeanY = np.mean(Points, axis = 0)
-    def Condition(x):
-        return np.rad2deg(np.arctan2(x[0] - MeanX, x[1] - MeanY))
-    return sorted(Points, key = Condition)
-
-def CreatePolygon(Points):
-    '''创建多边形'''
-    Points = INITPoint(Points)
-    Polygon = ogr.Geometry(ogr.wkbPolygon)
-    
-    LR = ogr.Geometry(ogr.wkbLinearRing)
-    for XY in Points: 
-        LR.AddPoint(*XY)
-    LR.CloseRings()
-    
-    Polygon.AddGeometry(LR)
-    return Polygon
-
-class SPINT:
-    
-    def __init__(self, Points, Values, Boundary = None, Resolution = None):
-        
-        self.Points, self.Values = INITInput(Points, Values)
-        SPINT._GetBoundary(self, Boundary)  
-        SPINT._GetResolution(self, Resolution)
-        
-        self.HR = self.Resolution * 0.5
-        if Boundary is None:
-            self.Transform = (self.Left - self.HR, self.Resolution, 0, self.Top + self.HR, 0, -self.Resolution)
-        else:
-            self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
-  
-        SPINT._GetRangeArray(self)
-    
-    def _GetBoundary(self, Boundary):
-        '''获取边界！'''
-        if Boundary is None:
-            self.Left, self.Bottom = self.Points.min(axis = 0)
-            self.Right, self.Top = self.Points.max(axis = 0)
-        else:
-            self.Left, self.Bottom, self.Right, self.Top = INITBoundary(Boundary)
-            
-    def _GetResolution(self, Resolution):
-        '''获取分辨率！'''
-        if Resolution is None:
-            self.Resolution = np.min([self.Right - self.Left, self.Top - self.Bottom]) * 0.1
-        else:
-            initialize.CheckGEOPAR(Resolution = Resolution)     
-            self.Resolution = Resolution
-            
-    def _GetRangeArray(self):
-        '''生成目标经纬度数组及长宽！'''
-        
-        LON = np.arange(self.Left, self.Right + self.HR, self.Resolution)
-        LAT = np.arange(self.Top, self.Bottom - self.HR, -self.Resolution)
-        
-        self.XLON, self.YLAT = len(LON), len(LAT)
-
-        self.XYs = ToNumericArray(np.meshgrid(LON, LAT)).reshape(2, self.XLON * self.YLAT).T
 
 class IPolate(SPINT):
-    '''反距离权重插值'''
+    '''空间插值'''
     def __init__(self, Points, Values, Boundary = None, Resolution = None, InProjection = 'WGS84'):
         
         SPINT.__init__(self, Points, Values, Boundary, Resolution)
@@ -79,16 +15,16 @@ class IPolate(SPINT):
  
     def _INITData(self, InProjection):
         '''根据坐标系确定距离矫正方式'''
-        InWKT = osr.GetUserInputAsWKT(InProjection)
+        self.InWKT = osr.GetUserInputAsWKT(InProjection)
         
-        if InWKT in [5, 6]:
+        if self.InWKT in [5, 6]:
             raise ValueError(f'不支持的坐标系 {InProjection}!')
         
-        InSpat = osr.SpatialReference(InWKT)
+        self.InSpat = osr.SpatialReference(self.InWKT)
         
-        if InSpat.IsProjected() == 0:
+        if self.InSpat.IsProjected() == 0:
             # 非投影坐标系
-            if InSpat.IsGeographic() == 1 and InSpat.GetAuthorityCode('GEOGCS') == '4326':
+            if self.InSpat.IsGeographic() == 1 and self.InSpat.GetAuthorityCode('GEOGCS') == '4326':
                 pass
             else:
                 self.Points = TRANCoordinate(self.Points, InProjection = InProjection, OutProjection = 'EPSG:4326')
@@ -126,38 +62,74 @@ class IPolate(SPINT):
         
     def _VertexPolyMap(self):
         '''生成顶点多边形'''
-        PointRegion = self.VOR.point_region
-        Regions = self.VOR.regions
-        
         VertexPolyMap = []
         NumLOC = []
-
+        
         for i, ar in enumerate(self.Points):
-            Index = np.where(PointRegion == i)[0][0]
-            Region = Regions[i]
-            if -1 not in Region and Region != []:
-                VertexPolyMap.append(CreatePolygon(OrderPoly(self.Vertices[Region])))
-                NumLOC.append(Index)
+            Index = np.where(self.PointRegion == i)[0][0]
+            Region = self.Regions[i]
+
+            VertexPolyMap.append(CreatePolygon(OrderPoly(self.Vertices[Region])))
+            NumLOC.append(Index)
                 
-        return NumLOC, VertexPolyMap       
+        return NumLOC, VertexPolyMap  
+    
+    def _CreatMaskArray(self, BPoints):
+        '''根据输入点组成的多边形生成掩膜数组'''
+        
+        # 创建要素
+        NewPolygon = CreatePolygon(OrderPoly(BPoints))
+        
+        # 创建图层
+        Driver = ogr.GetDriverByName('Memory')
+        DS = Driver.CreateDataSource('')
+        LY = DS.CreateLayer('', srs = self.InSpat, geom_type = ogr.wkbMultiPolygon)
+        
+        # 定义要素
+        FeatureDefn = ogr.FeatureDefn()
+        FeatureDefn.SetGeomType(ogr.wkbMultiPolygon)
+        
+        # 写入要素    
+        FU = ogr.Feature(FeatureDefn)
+        FU.SetGeometry(NewPolygon)
+        LY.CreateFeature(FU)
+        
+        # 创建栅格数据集
+        DataSet = gdal.GetDriverByName('MEM').Create('', self.XLON, self.YLAT, 1, 1)
+        DataSet.SetProjection(self.InWKT)
+        DataSet.SetGeoTransform(self.Transform)   
+        
+        # 转换
+        gdal.RasterizeLayer(DataSet, [1], LY, burn_values = [1]) 
+        
+        # 获取掩膜数组
+        MaskArray = DataSet.ReadAsArray().astype(np.bool8)
+        
+        return MaskArray
 
     def NaturalNeighbor(self):
         """自然邻域法插值。"""
         
-        # 生成泰森多边形
-        self.VOR = Voronoi(self.Points, incremental = True)
-        # 顶点
-        self.Vertices = self.VOR.vertices
+        DistanceMethod = Euclidean if self.GType == 'PROJCS' else Haversine 
+                   
+        # 生成泰森多边形    
+        self.PointRegion, self.Regions, self.Vertices, InfiniteRegion = VoronoiVertices(self.Points)
+        
+        # 生成掩膜数组
+        BPoints = self.Points[InfiniteRegion]
+        MaskArray = IPolate._CreatMaskArray(self, BPoints).flatten()
         
         # 生成顶点多边形
         NumLOC, VertexPolyMap = IPolate._VertexPolyMap(self) 
         
         # 生成插值数组
-        NNResult = np.zeros(len(self.XYs))
+        NNResult = np.full(len(self.XYs), np.nan, dtype = np.float32)
         
-        for i, ar in enumerate(self.XYs):
+        for i in np.where(MaskArray == 1)[0]:
+            ar = self.XYs[[i]]
+        
             vor = Voronoi(self.Points, incremental = True)
-            vor.add_points(np.array([ar]))
+            vor.add_points(ar)
             vor.close()
 
             # 去除重复顶点
@@ -165,19 +137,20 @@ class IPolate(SPINT):
             New = np.array([NV for NV in NewVertices if NV not in self.Vertices])
 
             if len(New) < 3:
-                NNResult[i] = self.Values[Euclidean([ar], self.Points).ravel().argsort() <= 2].mean()
+                DIS = DistanceMethod(ar, self.Points).ravel()
+                LOC = DIS.argsort()[:12]
+                D = DIS[LOC]
+                W = D / D.sum()
+                R = (self.Values[LOC] * W).sum()
+                NNResult[i] = R
                 continue
 
             # 计算新面积
             NewPolygon = CreatePolygon(OrderPoly(New))
-            # NewPolygonArea = NewPolygon.Area()
             
             # 计算权重
             WeightsArea = np.array([NewPolygon.Intersection(VPM).Area() for VPM in VertexPolyMap])
-            
-            # 重置面积
-            # NewPolygonArea = np.min([WeightsArea.sum(), NewPolygonArea])
-            
+       
             NNResult[i] = (self.Values[NumLOC] * WeightsArea).sum() / WeightsArea.sum()
             
         NT = namedtuple('NaturalNeighbor', ['Data', 'Transform'])
