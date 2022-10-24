@@ -101,9 +101,15 @@ System interaction (osf)
 Space miscellaneous calculation (smc)
 -------------------------------------
 
+* CALArea: Calculates the area of the polygon formed by the input multipoint.
+
 * CALDistance: Calculate the distance between two or more input points.
 
 * TRANCoordinate: Transform the coordinates of the input point to the coordinates of the target coordinate system.
+
+* Interpolate.IDW: Spatial interpolation of point data based on inverse distance weight method.
+
+* Interpolate.NaturalNeighbor: Spatial interpolation of point data based on natural neighbor method.
 
 Raster analysis (raa)
 ---------------------------

@@ -3,10 +3,10 @@
 栅格分析函数包。
 """
 
-import gma.algorithm.dem as _demp
-import gma.algorithm.raan.comprehensive as _comp
-import gma.algorithm.raan.enhancement as _eh
-import gma.algorithm.raan.extraction as _ex
+import gma.algorithm.raan.dem as _demp
+import gma.algorithm.raan.generalization as _gen
+import gma.algorithm.raan.enhance as _eh
+import gma.algorithm.raan.extract as _ex
 
 class DEM:
     
@@ -225,7 +225,7 @@ class Kernel:
         rasp.Resample
         
         '''
-        _comp.COMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
+        _gen.COMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
     
     
     def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):

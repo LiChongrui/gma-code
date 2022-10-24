@@ -15,7 +15,7 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
     参数
     ----------
-    Points: list、tuple 或 array。需要转换的点（或多点）的 X（经度），Y（纬度）坐标（如果有，也可包含 Z（高程））。可为嵌套列表或元组。
+    Points: list、tuple 或 array。需要转换的点（或多点）的 X（经度），Y（纬度）坐标（如果有，也可包含 Z（高程））。
 
         例如： Points = [(130.1, 45.2), (131.5, 40.2)]
 
@@ -41,7 +41,7 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
     参数
     ----------
-    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（经度），Y（纬度）坐标。可为嵌套列表或元组。至少有 2 个坐标点。
+    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（经度），Y（纬度）坐标。至少有 2 个坐标点。
 
         例如：Points = [(130.1, 45.2), (131.5, 40.2)]
 
@@ -73,7 +73,7 @@ def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
 
     参数
     ----------
-    Points: list、tuple 或 array。需要计算面积多边形的顶点的 X（经度），Y（纬度）坐标。可为嵌套列表或元组。
+    Points: list、tuple 或 array。需要计算面积多边形的顶点的 X（经度），Y（纬度）坐标。
 
         例如：Points = [(130.1, 45.2), (131.5, 40.2), (131.5, 45.2)]
 
@@ -105,9 +105,9 @@ class Interpolate:
 
         参数
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。可为嵌套列表或元组，至少有 2 个坐标点。
+        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 2 个坐标点。
 
-            例如：Points = [(130.1, 45.2), (131.5, 40.2)]
+            例如：Points = [(122.52,  52.97), (124.72,  52.35)]
 
         Values: array。坐标点对应的数据值，与 Points 数量相同。
 
@@ -131,4 +131,28 @@ class Interpolate:
 
         return _inp.IPolate(Points, Values, Boundary, Resolution, InProjection).IDW(Power, SearchRadius)
     
-    
+    def NaturalNeighbor(Points, Values, Resolution = None):
+        '''
+        简介
+        ----------
+        【自然邻域法插值】。使用自然邻域法（NaturalNeighbor）将点插值成二维数组。
+
+        参数
+        ----------
+        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
+
+            例如：Points = [(122.52,  52.97), (124.72,  52.35), (124.4 ,  51.67), (126.63,  51.73)]
+
+        Values: array。坐标点对应的数据值，与 Points 数量相同。
+
+        **可选参数
+        ----------
+        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
+
+        返回
+        ----------
+        类型：namedtuple。包含数据（Data）和仿射变换（Transform）。
+
+        '''
+
+        return _inp.IPolate(Points, Values, Resolution = Resolution).NaturalNeighbor()    

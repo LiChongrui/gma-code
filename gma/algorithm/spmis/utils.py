@@ -25,8 +25,8 @@ def INITInput(Points, Values):
     Values = ToNumericArray(Values).flatten()
     if len(Points) != Values.size:
         raise ValueError(f'坐标点个数({len(Points)})与值数量({len(Values)})不一致！')
-    if len(Points) < 2:
-        raise ValueError('至少需要 2 个坐标点！')
+    if len(Points) < 4:
+        raise ValueError('至少需要 4 个坐标点！')
     
     return Points, Values 
 
