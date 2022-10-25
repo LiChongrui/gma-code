@@ -6,6 +6,7 @@ from collections import namedtuple
 from gma.algorithm.spmis.poly import *
 from gma.algorithm.spmis.meatran import *
 from scipy.optimize import curve_fit
+from scipy.interpolate import bisplrep, bisplev
 
 class IPolate(SPINT):
     '''空间插值'''
@@ -159,7 +160,7 @@ class IPolate(SPINT):
         return NT(NNResult.reshape(self.YLAT, self.XLON), self.Transform)
 
     def Trend(self, Order = 1):    
-        '''趋势面差值'''        
+        '''趋势面插值'''        
         ContS, Equation = CreatePolynomial(Order)
         if len(ContS) > len(self.Points):
             NNResult = np.full(len(self.XYs), np.inf)
@@ -170,6 +171,22 @@ class IPolate(SPINT):
 
             NNResult = FunC(self.XYs.T, *popt)
             
-        NT = namedtuple('NaturalNeighbor', ['Data', 'Transform', 'PCOV'])
+        NT = namedtuple('Trend', ['Data', 'Transform', 'PCOV'])
     
         return NT(NNResult.reshape(self.YLAT, self.XLON), self.Transform, pcov)
+    
+    
+    def Spline(self, Weights = 0.1):
+        '''B-样条函数插值'''
+        Weights = [Weights] * len(self.Values)
+        
+        tck = bisplrep(*self.Points.T, self.Values, w = Weights)
+        
+        NewLON = np.unique(self.XYs[:,0])
+        NewLAT = np.unique(self.XYs[:,1])
+    
+        NNResult = bisplev(NewLON, NewLAT, tck)[:, ::-1].T
+        
+        NT = namedtuple('Spline', ['Data', 'Transform'])
+    
+        return NT(NNResult, self.Transform)
