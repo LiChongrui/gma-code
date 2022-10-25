@@ -156,3 +156,19 @@ class IPolate(SPINT):
         NT = namedtuple('NaturalNeighbor', ['Data', 'Transform'])
     
         return NT(NNResult.reshape(self.YLAT, self.XLON), self.Transform)
+
+    def Trend(self, Order = 1):    
+        '''趋势面差值'''        
+        ContS, Equation = CreatePolynomial(Order)
+        if len(ContS) > len(self.Points):
+            NNResult = np.full(len(self.XYs), np.inf)
+            pcov = np.full([len(ContS)] * 2, np.nan)
+        else:
+            FunC = eval(f'lambda X, {", ".join(ContS)}: {Equation}')
+            popt, pcov = curve_fit(FunC, self.Points.T, self.Values)
+
+            NNResult = FunC(self.XYs.T, *popt)
+            
+        NT = namedtuple('NaturalNeighbor', ['Data', 'Transform', 'PCOV'])
+    
+        return NT(NNResult.reshape(self.YLAT, self.XLON), self.Transform, pcov)

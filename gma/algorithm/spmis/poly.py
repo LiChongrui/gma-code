@@ -5,7 +5,9 @@
 from osgeo import ogr, gdal
 from gma.relation import initialize
 from gma.algorithm.spmis.utils import *
+from gma.algorithm.spmis.static import *
 from scipy.spatial import Voronoi
+from itertools import combinations
 
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
@@ -137,8 +139,28 @@ def VoronoiVertices(Points):
 
     return PointRegion, Regions, NewVertices, InfiniteRegion
 
+def CreatePolynomial(Order):
+    '''生成多项式插值函数（公式）'''
+    initialize.ValueType(Order, 'pint')
+    if Order > 52:
+        Order = 52
+        
+    L = Letters[:Order]
+    ContS = ['ct']
+    
+    Equation = 'ct'
+    for i in range(1, Order +1):
+        
+        X = list(set([x for x in combinations(['X[0]'] * i + ['X[1]'] * i, i)]))
 
-
+        n = 0
+        for n in range(len(X)):
+            C = L[i-1] + str(n)
+            Equation = f"{Equation} + {C} * {' * '.join(X[n])}"
+            ContS.append(C)
+            n = n + 1
+    
+    return ContS, Equation   
 
 
 
