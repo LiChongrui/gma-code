@@ -8,13 +8,6 @@ from gma.algorithm.mathematics import ToNumericArray
 from gma.relation import initialize
 np.seterr(all = 'ignore')
 
-def CALIndex(*args):
-    '''初始化指数。【波长由短到长】'''
-    if len(args) in [2,3,6]:
-        return eval(f'CAL{len(args)}I')(*args)
-    else:
-        raise TypeError(f'暂不支持 {len(args)} 个数要素的指数！')
-
 def INITArray(*args):    
     '''初始化数据'''
     Data = [initialize.INITDataArray(a) if isinstance(a, np.ndarray) is False else a for a in args]
