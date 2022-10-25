@@ -5,6 +5,7 @@
 from collections import namedtuple
 from gma.algorithm.spmis.poly import *
 from gma.algorithm.spmis.meatran import *
+from scipy.optimize import curve_fit
 
 class IPolate(SPINT):
     '''空间插值'''
