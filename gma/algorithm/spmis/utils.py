@@ -68,7 +68,13 @@ def INITCoordinatePoint(Points):
             
     return Points
     
+def INITWeights(Weights):
+    '''初始化坐标点数据。正确的坐标定义将返回数组'''
+    Weights = ToNumericArray(Weights).flatten()
+    if np.isnan(Weights).any() or np.isinf(Weights).any() or (Weights <= 0).any():
+        raise ValueError("权重值必须为正实数！")
     
+    return Weights      
     
     
     

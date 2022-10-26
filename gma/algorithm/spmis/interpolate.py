@@ -163,30 +163,40 @@ class IPolate(SPINT):
         '''趋势面插值'''        
         ContS, Equation = CreatePolynomial(Order)
         if len(ContS) > len(self.Points):
-            NNResult = np.full(len(self.XYs), np.inf)
+            TResult = np.full(len(self.XYs), np.inf)
             pcov = np.full([len(ContS)] * 2, np.nan)
         else:
             FunC = eval(f'lambda X, {", ".join(ContS)}: {Equation}')
             popt, pcov = curve_fit(FunC, self.Points.T, self.Values)
 
-            NNResult = FunC(self.XYs.T, *popt)
+            TResult = FunC(self.XYs.T, *popt)
             
         NT = namedtuple('Trend', ['Data', 'Transform', 'PCOV'])
     
-        return NT(NNResult.reshape(self.YLAT, self.XLON), self.Transform, pcov)
+        return NT(TResult.reshape(self.YLAT, self.XLON), self.Transform, pcov)
     
     
-    def Spline(self, Weights = 0.1):
-        '''B-样条函数插值'''
-        Weights = [Weights] * len(self.Values)
+    def BSpline(self, Weights = 0.1):
+        '''全局 B-样条函数插值'''
         
-        tck = bisplrep(*self.Points.T, self.Values, w = Weights)
+        Weight = INITWeights(Weights)
+
+        W = np.pad(Weight, (0, np.max([0, len(self.Values) - Weight.size])), mode = 'edge')
+        
+        if (9 < W.size <= 16):
+            K = 2
+        elif W.size < 9:
+            K = 1
+        else:
+            K = 3
+        
+        tck = bisplrep(*self.Points.T, self.Values, w = W, kx = K, ky = K)
         
         NewLON = np.unique(self.XYs[:,0])
         NewLAT = np.unique(self.XYs[:,1])
     
-        NNResult = bisplev(NewLON, NewLAT, tck)[:, ::-1].T
+        BSResult = bisplev(NewLON, NewLAT, tck)[:, ::-1].T
         
-        NT = namedtuple('Spline', ['Data', 'Transform'])
+        NT = namedtuple('BSpline', ['Data', 'Transform'])
     
-        return NT(NNResult, self.Transform)
+        return NT(BSResult, self.Transform)
