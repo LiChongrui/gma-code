@@ -183,7 +183,7 @@ class IPolate(SPINT):
 
         W = np.pad(Weight, (0, np.max([0, len(self.Values) - Weight.size])), mode = 'edge')
         
-        if (9 < W.size <= 16):
+        if (9 <= W.size < 16):
             K = 2
         elif W.size < 9:
             K = 1

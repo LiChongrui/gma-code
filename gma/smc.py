@@ -127,6 +127,14 @@ class Interpolate:
         ----------
         类型：namedtuple。包含数据（Data）和仿射变换（Transform）。
 
+        参考文献
+        ----------
+        [1] Philip, G. M., and D. F. Watson. A Precise Method for Determining Contoured Surfaces.
+        Australian Petroleum Exploration Association Journal 22: 205–212. 1982.
+
+        [2] Watson, D. F., and G. M. Philip. A Refinement of Inverse Distance Weighted Interpolation.
+        Geoprocessing 2:315–327. 1985.
+
         '''
 
         return _inp.IPolate(Points, Values, Boundary, Resolution, InProjection).IDW(Power, SearchRadius)
@@ -155,21 +163,19 @@ class Interpolate:
         
         参考文献
         ----------
-        [1] Sibson, R. (1981). “A brief description of natural neighbor interpolation (Chapter 2)”. 
+        [1] Sibson, R. (1981). A brief description of natural neighbor interpolation (Chapter 2). 
         In V. Barnett (ed.). Interpolating Multivariate Data. Chichester: John Wiley. pp. 21–36.
         
         [2] V.V. Belikov; V.D. Ivanov; V.K. Kontorovich; S.A. Korytnik; A.Y. Semenov (1997). 
-        “The non-Sibsonian interpolation: A new method of interpolation of the values of a 
-        function on an arbitrary set of points”. Computational mathematics and mathematical physics. 37 (1): 9–15.
+        The non-Sibsonian interpolation: A new method of interpolation of the values of a 
+        function on an arbitrary set of points. Computational mathematics and mathematical physics. 37 (1): 9–15.
         
-        
-        [3] N.H. Christ; R. Friedberg, R.; T.D. Lee (1982). “Weights of links and plaquettes 
-        in a random lattice”. Nuclear Physics B. 210 (3): 337–346.
-
+        [3] N.H. Christ; R. Friedberg, R.; T.D. Lee (1982). Weights of links and plaquettes 
+        in a random lattice. Nuclear Physics B. 210 (3): 337–346.
 
         '''
 
-        return _inp.IPolate(Points, Values, Resolution).NaturalNeighbor()    
+        return _inp.IPolate(Points, Values, Resolution = Resolution).NaturalNeighbor()    
     
     def Trend(Points, Values, Boundary = None, Resolution = None, Order = 1):
         '''
@@ -201,6 +207,42 @@ class Interpolate:
 
         return _inp.IPolate(Points, Values, Boundary, Resolution).Trend(Order) 
     
-    
+    def BSpline(Points, Values, Boundary = None, Resolution = None, Weights = 0.1):
+        '''
+        简介
+        ----------
+        【B-样条函数法插值】。使用B-样条函数法（BSpline）将点插值成二维数组。
+
+        参数
+        ----------
+        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
+
+            例如：Points = [(122.52,  52.97), (124.72,  52.35), (124.4 ,  51.67), (126.63,  51.73)]
+
+        Values: array。坐标点对应的数据值，与 Points 数量相同。
+
+        **可选参数
+        ----------
+        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入坐标点提取范围。
+
+        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
+        
+        Weights = float 或 list。权重。默认为 0.1 。
+
+        返回
+        ----------
+        类型：namedtuple。包含数据（Data）、仿射变换（Transform）。
+
+        参考文献
+        ----------
+        [1] Dierckx P. An algorithm for surface fitting with spline functions Ima J. Numer. Anal. 1 (1981) 267-283.
+
+        [2] Dierckx P. An algorithm for surface fitting with spline functions report tw50, Dept. Computer Science,K.U.Leuven, 1980.
+
+        [3] Dierckx P. Curve and surface fitting with splines, Monographs on Numerical Analysis, Oxford University Press, 1993.
+
+        '''
+
+        return _inp.IPolate(Points, Values, Boundary, Resolution).BSpline(Weights)     
     
     
