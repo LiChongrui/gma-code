@@ -32,7 +32,7 @@ def ToNumericArray(Data):
         
     Data = Data.values.reshape(Shape)
     
-    return Data
+    return np.atleast_1d(Data)
 
 def _ChangeAxis(Data, Axis):
     '''数据和维度转换'''
