@@ -219,15 +219,9 @@ class OKriging(IPolate):
         
         self.eps = eps
         
-        # 制定半变异函数
-        self.VariogramModel = VariogramModel
-        if self.VariogramModel in DefaultParameters:
-            self.VariogramFUN = getattr(variogram, self.VariogramModel)
-        else:
-            raise ValueError(f'请从支持的 {", ".join(DefaultParameters)} 中选择模型！')
-        
-        # 生成协方差函数列列表
-        self.VParametersList = GetVariogramParameters(VariogramModel, VariogramParameters)     
+        # 初始化半变异函数及参数
+        self.VariogramModel, self.VParametersList = GetVariogramParameters(VariogramModel, VariogramParameters)
+        self.VariogramFUN = getattr(variogram, self.VariogramModel)
         if self.VParametersList is None:
             self.VParametersList = self._INITVariogramModel(**kwargs)
         
@@ -237,6 +231,7 @@ class OKriging(IPolate):
             self.AnisotropyScaling = AnisotropyScaling
             self.AnisotropyAngle = AnisotropyAngle
         else:
+            # 方便后期优化
             self.Center = np.array([0,0])
             self.AnisotropyScaling = 1.0
             self.AnisotropyAngle = 0.0

@@ -54,8 +54,11 @@ def AdjustAnisotropy(Points, Center, Scale, Angle):
 
 def GetVariogramParameters(VariogramModel, VariogramParameters):
     """获取半变异函数参数"""
-   
-    if VariogramModel not in DefaultParameters.keys() or VariogramParameters is None:
+    
+    if VariogramModel not in DefaultParameters:
+        raise ValueError(f'请从支持的 {", ".join(DefaultParameters)} 中选择模型！')
+    
+    if VariogramParameters is None:
         
         Parameters = None
 
@@ -71,7 +74,7 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
 
         raise TypeError("半变异函数参数必须为 None 或 字典！")
 
-    return Parameters
+    return VariogramModel, Parameters
 
 def GreatCircleDistance(Point1, Point2, Mode = 0):
     """计算 Point1, Point2 之间的大圆距离"""
