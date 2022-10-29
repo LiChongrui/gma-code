@@ -5,8 +5,13 @@
 from collections import namedtuple
 from gma.algorithm.spmis.poly import *
 from gma.algorithm.spmis.meatran import *
-from scipy.optimize import curve_fit
+from gma.algorithm.spmis.krige import variogram
+from gma.algorithm.spmis.krige.core import *
+from scipy.optimize import curve_fit,least_squares
 from scipy.interpolate import bisplrep, bisplev
+from scipy.spatial import cKDTree
+from scipy.linalg import solve
+
 
 class IPolate(SPINT):
     '''空间插值'''
@@ -200,3 +205,166 @@ class IPolate(SPINT):
         NT = namedtuple('BSpline', ['Data', 'Transform'])
     
         return NT(BSResult, self.Transform)
+    
+class OKriging(IPolate):
+    '''普通克里金法'''
+
+    def __init__(self, Points, Values, Boundary = None, Resolution = None, 
+                 InProjection = 'WGS84', 
+                 VariogramModel = 'Linear',
+                 VariogramParameters = None,
+                 **kwargs):
+        
+        IPolate.__init__(self, Points, Values, Boundary, Resolution, InProjection)
+        
+        self.eps = eps
+        
+        # 制定半变异函数
+        self.VariogramModel = VariogramModel
+        if self.VariogramModel in DefaultParameters:
+            self.VariogramFUN = getattr(variogram, self.VariogramModel)
+        else:
+            raise ValueError(f'请从支持的 {", ".join(DefaultParameters)} 中选择模型！')
+        
+        # 生成协方差函数列列表
+        self.VParametersList = GetVariogramParameters(VariogramModel, VariogramParameters)     
+        if self.VParametersList is None:
+            self.VParametersList = self._INITVariogramModel(**kwargs)
+        
+        # 调整输入数据
+        if self.GType == 'PROGCS':
+            self.Center = (self.Points.min(axis = 0) + self.Points.max(axis = 0)) * 0.5
+            self.AnisotropyScaling = AnisotropyScaling
+            self.AnisotropyAngle = AnisotropyAngle
+        else:
+            self.Center = np.array([0,0])
+            self.AnisotropyScaling = 1.0
+            self.AnisotropyAngle = 0.0
+        self.AdjustPoints = AdjustAnisotropy(self.Points, self.Center, 
+                                             [self.AnisotropyScaling], 
+                                             [self.AnisotropyAngle])
+        
+    def _INITVariogramModel(self, **kwargs):
+        '''初始化参数'''
+        
+        if 'NLags' in kwargs:
+            NLags = ToNumericArray(kwargs['NLags']).flatten()[0]
+        else:
+            NLags = 6
+            
+        if 'Weight' in kwargs:
+            Weight = ToNumericArray(kwargs['Weight']).flatten().astype(bool)[0]
+        else:
+            Weight = False
+
+        Lags, SEMI = INITVariogramModel(self.Points, self.Values, NLags, self.GType)
+        
+        # 为求解自动参数准备
+        if self.VariogramModel == "Linear":
+            X0 = [np.ptp(SEMI) / np.ptp(Lags), np.min(SEMI)]
+            BNDS = ([0.0, 0.0], [np.inf, np.max(SEMI)])
+        elif self.VariogramModel == "Power":
+            X0 = [np.ptp(SEMI) / np.ptp(Lags), 1.1, np.min(SEMI)]
+            BNDS = ([0.0, 0.001, 0.0], [np.inf, 1.999, np.max(SEMI)])
+        else:
+            X0 = [np.ptp(SEMI), 0.25 * np.max(Lags),  np.min(SEMI)]
+            BNDS = ([0.0, 0.0, 0.0], [10.0 * np.max(SEMI), np.max(Lags), np.max(SEMI)])
+        
+        # 最小二乘法求解默认参数
+        def _VariogramResiduals(Params, X, Y, Weight):
+            if Weight:
+                Weight = 1.0 / (1.0 + np.exp(-2.1972 / (0.1 * np.ptp(X)) * (0.7 * np.ptp(X) + np.min(X) - x))) + 1 
+            else:
+                Weight = 1
+            return (self.VariogramFUN(X, *Params) - Y) * Weight
+
+        RES = least_squares(_VariogramResiduals, X0, bounds = BNDS, loss = "soft_l1",
+                            args = (Lags, SEMI, Weight))
+                            
+        return RES.x
+        
+    def _ExecLoop(self, A, BD, BDIdx):
+        """通过遍历所有指定点来求解克里金插值结果。"""
+        
+        n = BD.shape[1]
+        OKResults = np.zeros([2, len(BD)])
+
+        for i,bd in enumerate(BD):
+            BSelector = BDIdx[i] 
+
+            ASelector = np.concatenate((BSelector, np.array([A.shape[0] - 1])))
+            a = A[ASelector[:, None], ASelector]
+
+            if np.any(np.abs(bd) <= self.eps):
+                ZeroValue = True
+                ZeroIndex = np.where(np.abs(bd) <= self.eps)
+            else:
+                ZeroIndex = None
+                ZeroValue = False
+            b = np.zeros((n + 1, 1))
+            b[:n, 0] = -self.VariogramFUN(bd, *self.VParametersList)
+            if ZeroValue:
+                b[ZeroIndex[0], 0] = 0.0
+            b[n, 0] = 1.0
+
+            x = solve(a, b)
+
+            OKResults[:, i] = x[:n, 0].dot(self.Values[BSelector]), -x[:, 0].dot(b[:, 0])
+
+        return OKResults
+
+    def Execute(self, SearchRadius = 12):
+        """计算克里金插值结果和相关方差"""
+        initialize.ValueType(SearchRadius, 'pint')
+        
+        if SearchRadius > len(self.AdjustPoints):
+            SearchRadius = len(self.AdjustPoints)
+        
+        if self.GType == 'PROJCS':
+            XYs = AdjustAnisotropy(self.XYs, self.Center, 
+                                   [self.AnisotropyScaling], 
+                                   [self.AnisotropyAngle])
+            AdjustPoints = self.AdjustPoints
+            LDs = cdist(AdjustPoints, AdjustPoints)
+        else:
+            AP = np.radians(self.AdjustPoints)
+            AdjustPoints = AP.copy()
+            AdjustPoints[:, 0] = np.cos(AP[:, 0]) * np.cos(AP[:, 1])
+            AdjustPoints[:, 1] = np.sin(AP[:, 0]) * np.cos(AP[:, 1])
+            AdjustPoints = np.concatenate([AdjustPoints, np.sin(AP[:, [1]])], axis = 1)
+ 
+            RXYs = np.radians(self.XYs)
+            XYs = RXYs.copy()
+            XYs[:, 0] = np.cos(RXYs[:, 0]) * np.cos(RXYs[:, 1])
+            XYs[:, 1] = np.sin(RXYs[:, 0]) * np.cos(RXYs[:, 1])
+            XYs = np.concatenate([XYs, np.sin(RXYs[:, [1]])], axis = 1)
+            
+            LDs = GreatCircleDistance(self.AdjustPoints, self.AdjustPoints)
+
+        # 查找最邻近的点
+        Tree = cKDTree(AdjustPoints)
+        BD, BDIdx = Tree.query(XYs, k = SearchRadius, eps = self.eps)
+
+        if self.GType == 'GEOGCS':
+            XY0 = np.repeat(self.XYs[:,[0]], BD.shape[1], axis = 1).flatten()
+            XY1 = np.repeat(self.XYs[:,[1]], BD.shape[1], axis = 1).flatten()
+            AD = np.array([self.AdjustPoints[:, 0][BDIdx].flatten(), self.AdjustPoints[:, 1][BDIdx].flatten()]).T
+            BD = GreatCircleDistance(np.array([XY0, XY1]).T, AD, Mode = 1).reshape(BD.shape)
+            
+        n = len(AdjustPoints)
+        A = np.zeros((n + 1, n + 1))
+        
+        A[:n, :n] = -self.VariogramFUN(LDs, *self.VParametersList)
+        # 填充主对角线
+        np.fill_diagonal(A, 0.0)
+        # 对 n 以外的点进行修正
+        A[n, :] = 1.0
+        A[:, n] = 1.0
+        A[n, n] = 0.0
+
+        OKResults = self._ExecLoop(A, BD, BDIdx)
+        
+        NT = namedtuple('OrdinaryKrige', ['Data', 'SigmaSQ', 'Transform'])
+    
+        return NT(OKResults[0].reshape(self.YLAT, self.XLON), 
+                   OKResults[1].reshape(self.YLAT, self.XLON), self.Transform)

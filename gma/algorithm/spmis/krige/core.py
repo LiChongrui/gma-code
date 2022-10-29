@@ -63,7 +63,7 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
         ParNames = DefaultParameters[VariogramModel]
         SetNames = list(VariogramParameters.keys())
         
-        if list(set(ParNames + SetNames)) != ParNames:
+        if set(ParNames + SetNames) != set(ParNames):
             raise KeyError(f"{VariogramModel} 模型需要 {'，'.join(ParNames)} 参数！")
         else:
             Parameters = ToNumericArray([VariogramParameters[P] for P in ParNames])
@@ -73,13 +73,24 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
 
     return Parameters
 
-def GreatCircleDistance(Point1, Point2):
+def GreatCircleDistance(Point1, Point2, Mode = 0):
     """计算 Point1, Point2 之间的大圆距离"""
     Point1, Point2 = INITPoint(Point1, Point2)
-    
-    LAT1, LAT2 = map(np.radians, [Point1[:,[1]], Point2[:,[1]].T])
-    
-    DLON = np.radians(Point2[:,[0]].T - Point1[:,[0]])
+
+    if Mode == 0:
+        X2 = Point2[:,[0]].T
+        Y2 = Point2[:,[1]].T
+    else:
+        X2 = Point2[:,[0]]
+        Y2 = Point2[:,[1]]
+  
+    if len(X2) == len(Point1) or len(X2) == 1 or len(Point1) == 1:
+        pass
+    else:
+        raise ValueError("对应模式下两组坐标点数量不一致！")
+        
+    LAT1, LAT2 = map(np.radians, [Point1[:,[1]], Y2])
+    DLON = np.radians(X2 - Point1[:,[0]])        
     
     C1 = np.cos(LAT1)
     S1 = np.sin(LAT1)
@@ -88,7 +99,6 @@ def GreatCircleDistance(Point1, Point2):
     CD = np.cos(DLON)
     
     return 180.0 / np.pi * np.arctan2(np.sqrt((C2 * np.sin(DLON)) ** 2 + (C1 * S2 - S1 * C2 * CD) ** 2), S1 * S2 + C1 * C2 * CD)
-
 
 def INITVariogramModel(Points, Values, NLags, GType):
     """初始化半变异模型其他参数"""
@@ -99,12 +109,13 @@ def INITVariogramModel(Points, Values, NLags, GType):
         indices = np.indices(d.shape)
         d = d[(indices[0, :, :] > indices[1, :, :])]
         g = g[(indices[0, :, :] > indices[1, :, :])]
-    else:
-        print('自动修正 GType 为 PROJCS ！')
+    elif GType == 'PROJCS':
         Points = INITPoint(Points)
         d = pdist(Points, metric = "euclidean")
         g = 0.5 * pdist(Values[:, None], metric = "sqeuclidean")
-
+    else:
+        raise TypeError("不支持此类型 {GType}！")
+        
     DMax = np.max(d)
     DMin = np.min(d)
     DD = (DMax - DMin) / NLags

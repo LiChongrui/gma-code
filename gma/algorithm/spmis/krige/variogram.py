@@ -8,7 +8,7 @@ def Linear(X, s, n):
     return s * X + n
 
 def Power(X, s, e, n):
-    """指数模型, s: 尺度（scale）, e: 幂（exponent）, n: 块金值（nugget）"""
+    """乘方模型, s: 尺度（scale）, e: 幂（exponent）, n: 块金值（nugget）"""
     return s * X ** e + n
 
 def Gaussian(X, p, r, n):
