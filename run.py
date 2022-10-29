@@ -33,10 +33,10 @@ for env in Tenv:
     BuildPYD = [f"conda activate {env};",
                 "python build_ext.py build_ext --inplace"]
 
-    EXT = subprocess.call(APP + BuildPYD,
+    EXT = subprocess.run(APP + BuildPYD,
                           shell = True,
                           cwd = os.getcwd(),
-                          stderr = subprocess.PIPE
+                          stdout = subprocess.DEVNULL #subprocess.PIPE
                           )
     
     Tenv.set_description(f"当前环境 {env}：打包")
@@ -52,6 +52,6 @@ for env in Tenv:
         WHL = subprocess.run(APP + BuildWHL,
                               shell = True,
                               cwd = os.path.dirname(WHLS),
-                              stdout = subprocess.PIPE)
+                              stdout = subprocess.DEVNULL)
 
 

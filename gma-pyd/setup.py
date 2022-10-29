@@ -2,9 +2,11 @@
 from setuptools import setup, find_packages
 import os, shutil
 import platform
+import warnings
+warnings.filterwarnings("ignore")
 
 name = 'gma'
-version = '1.0.13'
+version = '1.1.0'
 
 if platform.system() == 'Windows':
     platforms = 'win_' + platform.machine().lower()

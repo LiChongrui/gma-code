@@ -86,7 +86,7 @@ def VoronoiVertices(Points):
     
     # 几何中心和半径
     Center = Points.mean(axis=0)
-    Radius = Points.ptp().max() * 2
+    Radius = Points.ptp(axis = 0).max() * 2
     
     # 构建包含给定点的所有脊    
     AllRidges = {}

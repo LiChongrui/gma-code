@@ -243,7 +243,8 @@ class OKriging(IPolate):
         '''初始化参数'''
         
         if 'NLags' in kwargs:
-            NLags = ToNumericArray(kwargs['NLags']).flatten()[0]
+            NLags = kwargs['NLags']
+            initialize.ValueType(NLags, 'pint')
         else:
             NLags = 6
             

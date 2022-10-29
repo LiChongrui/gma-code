@@ -111,6 +111,12 @@ Space miscellaneous calculation (smc)
 
 * Interpolate.NaturalNeighbor: Spatial interpolation of point data based on natural neighbor method.
 
+* Interpolate.BSpline: Spatial interpolation of point data based on B-spline method.
+
+* Interpolate.OKriging: Spatial interpolation of point data based on ordinary kriging method.
+
+* Interpolate.Trend: Spatial interpolation of point data based on trend method.
+
 Raster analysis (raa)
 ---------------------------
 
