@@ -238,6 +238,9 @@ class Kriging(IPolate):
         self.AdjustPoints = AdjustAnisotropy(self.Points, self.Center, 
                                              [self.AnisotropyScaling], 
                                              [self.AnisotropyAngle])
+        self.XYs = AdjustAnisotropy(self.XYs, self.Center,
+                                    [self.AnisotropyScaling], 
+                                    [self.AnisotropyAngle])
         
     def _INITVariogramModel(self, **kwargs):
         '''初始化参数'''
@@ -293,7 +296,6 @@ class Kriging(IPolate):
     
     def _UKExec(self, A, LDs, SearchRadius):
         """泛克里金求解"""
-        n = LDs.shape[1]
         Args = LDs.argsort(axis = 1)[:,:SearchRadius]
         Values = self.Values[Args.T].T
         
@@ -315,7 +317,6 @@ class Kriging(IPolate):
     
     def _OKExec(self, A, LDs, SearchRadius):
         """普通克里金求解"""
-        
         Args = LDs.argsort(axis = 1)[:,:SearchRadius]
         LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
 
