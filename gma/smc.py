@@ -101,7 +101,7 @@ class Interpolate:
         '''
         简介
         ----------
-        【反距离权重插值】。使用反距离加权法（IDW）将点插值成二维数组。
+        【反距离权重法插值】。使用反距离加权法（IDW）将点插值成二维数组。
 
         参数
         ----------
@@ -211,7 +211,7 @@ class Interpolate:
         '''
         简介
         ----------
-        【B-样条函数法插值】。使用B-样条函数法（BSpline）将点插值成二维数组。
+        【B-样条函数法插值】。使用 B-样条函数法（B-Spline）将点插值成二维数组。
 
         参数
         ----------
@@ -245,14 +245,12 @@ class Interpolate:
 
         return _inp.IPolate(Points, Values, Boundary, Resolution).BSpline(Weights)     
     
-    def OKriging(Points, Values, Boundary = None, Resolution = None, SearchRadius = 12, InProjection = 'WGS84',
-                 VariogramModel = 'Linear',
-                 VariogramParameters = None,
-                 **kwargs):
+    def Kriging(Points, Values, Boundary = None, Resolution = None, SearchRadius = 12, InProjection = 'WGS84',
+                VariogramModel = 'Linear', VariogramParameters = None, KMethod = 'Ordinary', **kwargs):
         '''
         简介
         ----------
-        【普通克里金法插值】。使用普通克里金法（Ordinary Kriging）将点插值成二维数组。
+        【克里金法插值】。使用普通克里金法（Ordinary Kriging）或泛克里金法（Universal Kriging）将点插值成二维数组。
 
         参数
         ----------
@@ -289,6 +287,8 @@ class Interpolate:
                 指数模型：Exponential，可配置参数：PSill, Range, Nugget
                      
                 空穴效应模型：HoleEffect，可配置参数：PSill, Range, Nugget
+                
+        KMethod = str。克里金方法。包括 Ordinary（普通克里金）或 Universal（泛克里金），默认（或配置错误修正）为 Ordinary。
         
         ** 其他参数（kwargs）（当 VariogramParameters = None 时生效）
         ----------        
@@ -308,8 +308,8 @@ class Interpolate:
 
         '''
 
-        return _inp.OKriging(Points, Values, Boundary, Resolution, InProjection, VariogramModel, VariogramParameters,
-                             **kwargs).Execute(SearchRadius)
+        return _inp.Kriging(Points, Values, Boundary, Resolution, InProjection, VariogramModel, VariogramParameters,
+                            **kwargs).Execute(SearchRadius, KMethod)
     
     
     

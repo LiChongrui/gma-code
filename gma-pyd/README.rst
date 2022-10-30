@@ -113,7 +113,7 @@ Space miscellaneous calculation (smc)
 
 * Interpolate.BSpline: Spatial interpolation of point data based on B-spline method.
 
-* Interpolate.OKriging: Spatial interpolation of point data based on ordinary kriging method.
+* Interpolate.Kriging: Spatial interpolation of point data based on ordinary or universal kriging method.
 
 * Interpolate.Trend: Spatial interpolation of point data based on trend method.
 

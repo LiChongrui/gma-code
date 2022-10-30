@@ -10,7 +10,7 @@ from gma.algorithm.spmis.krige.core import *
 from scipy.optimize import curve_fit,least_squares
 from scipy.interpolate import bisplrep, bisplev
 from scipy.spatial import cKDTree
-from scipy.linalg import solve
+from scipy.linalg import solve, inv
 
 
 class IPolate(SPINT):
@@ -48,11 +48,8 @@ class IPolate(SPINT):
         
         DistanceMethod = Euclidean if self.GType == 'PROJCS' else Haversine 
 
-        LDs = np.zeros((len(self.XYs), len(self.Values)))
+        LDs = DistanceMethod(self.XYs, self.Points)
         
-        for i in range(len(self.Points)):
-            LDs[:, i] = DistanceMethod(self.XYs, self.Points[i]).squeeze()
-    
         Args = LDs.argsort(axis = 1)[:,:SearchRadius]
         LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
         Values = self.Values[Args.T].T
@@ -206,8 +203,8 @@ class IPolate(SPINT):
     
         return NT(BSResult, self.Transform)
     
-class OKriging(IPolate):
-    '''普通克里金法'''
+class Kriging(IPolate):
+    '''克里金法插值'''
 
     def __init__(self, Points, Values, Boundary = None, Resolution = None, 
                  InProjection = 'WGS84', 
@@ -226,15 +223,18 @@ class OKriging(IPolate):
             self.VParametersList = self._INITVariogramModel(**kwargs)
         
         # 调整输入数据
-        if self.GType == 'PROGCS':
+        if self.GType == 'PROJCS':
             self.Center = (self.Points.min(axis = 0) + self.Points.max(axis = 0)) * 0.5
             self.AnisotropyScaling = AnisotropyScaling
             self.AnisotropyAngle = AnisotropyAngle
+            self.DistanceMethod = cdist
         else:
             # 方便后期优化
             self.Center = np.array([0,0])
             self.AnisotropyScaling = 1.0
             self.AnisotropyAngle = 0.0
+            self.DistanceMethod = GreatCircleDistance
+        
         self.AdjustPoints = AdjustAnisotropy(self.Points, self.Center, 
                                              [self.AnisotropyScaling], 
                                              [self.AnisotropyAngle])
@@ -278,89 +278,80 @@ class OKriging(IPolate):
                             args = (Lags, SEMI, Weight))
                             
         return RES.x
-        
-    def _ExecLoop(self, A, BD, BDIdx):
-        """通过遍历所有指定点来求解克里金插值结果。"""
-        
-        n = BD.shape[1]
-        OKResults = np.zeros([2, len(BD)])
-
-        for i,bd in enumerate(BD):
-            BSelector = BDIdx[i] 
-
-            ASelector = np.concatenate((BSelector, np.array([A.shape[0] - 1])))
-            a = A[ASelector[:, None], ASelector]
-
-            if np.any(np.abs(bd) <= self.eps):
-                ZeroValue = True
-                ZeroIndex = np.where(np.abs(bd) <= self.eps)
-            else:
-                ZeroIndex = None
-                ZeroValue = False
-            b = np.zeros((n + 1, 1))
-            b[:n, 0] = -self.VariogramFUN(bd, *self.VParametersList)
-            if ZeroValue:
-                b[ZeroIndex[0], 0] = 0.0
-            b[n, 0] = 1.0
-
-            x = solve(a, b)
-
-            OKResults[:, i] = x[:n, 0].dot(self.Values[BSelector]), -x[:, 0].dot(b[:, 0])
-
-        return OKResults
-
-    def Execute(self, SearchRadius = 12):
-        """计算克里金插值结果和相关方差"""
-        initialize.ValueType(SearchRadius, 'pint')
-        
-        if SearchRadius > len(self.AdjustPoints):
-            SearchRadius = len(self.AdjustPoints)
-        
-        if self.GType == 'PROJCS':
-            XYs = AdjustAnisotropy(self.XYs, self.Center, 
-                                   [self.AnisotropyScaling], 
-                                   [self.AnisotropyAngle])
-            AdjustPoints = self.AdjustPoints
-            LDs = cdist(AdjustPoints, AdjustPoints)
-        else:
-            AP = np.radians(self.AdjustPoints)
-            AdjustPoints = AP.copy()
-            AdjustPoints[:, 0] = np.cos(AP[:, 0]) * np.cos(AP[:, 1])
-            AdjustPoints[:, 1] = np.sin(AP[:, 0]) * np.cos(AP[:, 1])
-            AdjustPoints = np.concatenate([AdjustPoints, np.sin(AP[:, [1]])], axis = 1)
- 
-            RXYs = np.radians(self.XYs)
-            XYs = RXYs.copy()
-            XYs[:, 0] = np.cos(RXYs[:, 0]) * np.cos(RXYs[:, 1])
-            XYs[:, 1] = np.sin(RXYs[:, 0]) * np.cos(RXYs[:, 1])
-            XYs = np.concatenate([XYs, np.sin(RXYs[:, [1]])], axis = 1)
+    
+    def _GetKrigingMatrix(self):
+        """获取克里金矩阵"""
             
-            LDs = GreatCircleDistance(self.AdjustPoints, self.AdjustPoints)
-
-        # 查找最邻近的点
-        Tree = cKDTree(AdjustPoints)
-        BD, BDIdx = Tree.query(XYs, k = SearchRadius, eps = self.eps)
-
-        if self.GType == 'GEOGCS':
-            XY0 = np.repeat(self.XYs[:,[0]], BD.shape[1], axis = 1).flatten()
-            XY1 = np.repeat(self.XYs[:,[1]], BD.shape[1], axis = 1).flatten()
-            AD = np.array([self.AdjustPoints[:, 0][BDIdx].flatten(), self.AdjustPoints[:, 1][BDIdx].flatten()]).T
-            BD = GreatCircleDistance(np.array([XY0, XY1]).T, AD, Mode = 1).reshape(BD.shape)
-            
-        n = len(AdjustPoints)
-        A = np.zeros((n + 1, n + 1))
+        LDs = self.DistanceMethod(self.AdjustPoints, self.AdjustPoints)
         
-        A[:n, :n] = -self.VariogramFUN(LDs, *self.VParametersList)
+        A = -self.VariogramFUN(LDs, *self.VParametersList)
+        A = np.pad(A, (0, 1), constant_values = 1)
         # 填充主对角线
         np.fill_diagonal(A, 0.0)
-        # 对 n 以外的点进行修正
-        A[n, :] = 1.0
-        A[:, n] = 1.0
-        A[n, n] = 0.0
-
-        OKResults = self._ExecLoop(A, BD, BDIdx)
-        
-        NT = namedtuple('OrdinaryKrige', ['Data', 'SigmaSQ', 'Transform'])
+ 
+        return  A
     
-        return NT(OKResults[0].reshape(self.YLAT, self.XLON), 
-                   OKResults[1].reshape(self.YLAT, self.XLON), self.Transform)
+    def _UKExec(self, A, LDs, SearchRadius):
+        """泛克里金求解"""
+        n = LDs.shape[1]
+        Args = LDs.argsort(axis = 1)[:,:SearchRadius]
+        Values = self.Values[Args.T].T
+        
+        # A 的逆矩阵
+        AInv = inv(A)
+        B = -self.VariogramFUN(LDs, *self.VParametersList)
+        B[np.abs(LDs) <= self.eps] = 0.0
+        B = np.pad(B, ((0,0),(0,1)), constant_values = 1)
+
+        X = np.dot(B, AInv)
+        
+        B = B[np.ogrid[:len(B)], Args.T].T
+        X = X[np.ogrid[:len(X)], Args.T].T
+        X = X / X.sum(axis = 1, keepdims = True)
+
+        UKResults = np.sum(X * Values, axis = 1), np.sum((X * -B), axis = 1)
+
+        return UKResults
+    
+    def _OKExec(self, A, LDs, SearchRadius):
+        """普通克里金求解"""
+        
+        Args = LDs.argsort(axis = 1)[:,:SearchRadius]
+        LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
+
+        B = -self.VariogramFUN(LDs, *self.VParametersList)
+        B[np.abs(LDs) <= self.eps] = 0.0
+        B = np.pad(B, ((0,0),(0,1)), constant_values = 1)
+ 
+        OKResults = np.zeros([2, len(LDs)])
+
+        for i, b in enumerate(B):
+            
+            BSelector = Args[i] 
+            ASelector = np.append(BSelector, len(self.AdjustPoints))
+            a = A[ASelector[:, None], ASelector]  
+            x = solve(a, b)
+            
+            OKResults[:, i] = x[:SearchRadius].dot(self.Values[BSelector]), -x.dot(b)
+
+        return OKResults
+    
+
+    def Execute(self, SearchRadius = 12, KMethod = 'Ordinary'):
+        '''克里金插值'''
+        initialize.ValueType(SearchRadius, 'pint')
+        SearchRadius = np.min([SearchRadius, len(self.AdjustPoints)])
+        
+        A = self._GetKrigingMatrix()
+
+        LDs = self.DistanceMethod(self.XYs, self.AdjustPoints)
+        
+        if KMethod == 'Universal':
+            KResults = self._UKExec(A, LDs, SearchRadius)
+        else:
+            KResults = self._OKExec(A, LDs, SearchRadius)
+
+        NT = namedtuple('Kriging', ['Data', 'SigmaSQ', 'Transform'])
+    
+        return NT(KResults[0].reshape(self.YLAT, self.XLON),
+                  KResults[1].reshape(self.YLAT, self.XLON), self.Transform)
