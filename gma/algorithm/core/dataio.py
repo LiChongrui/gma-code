@@ -392,27 +392,27 @@ class Layer:
         
         return AT
     
-    def GetFuture(self, ID):
-        '''【打开要素】。获取某一要素。'''
-        return Future(self._Layer, ID)    
+    def GetFuture(self, FID):
+        '''【获取要素】。获取某一要素。'''
+        return Future(self._Layer, FID)    
     
     
 class Future:
     
-    def __init__(self, Layer, ID):
+    def __init__(self, Layer, FID):
         try:
-            self._Future = Layer.GetFeature(ID)
+            self._Future = Layer.GetFeature(FID)
             self._Geometry = self._Future.GetGeometryRef()
             
         except:
-            raise RuntimeError(f'无法读取 {ID} 要素！') from None
+            raise RuntimeError(f'无法读取 {FID} 要素！') from None
         
         if self._Future is None:
-            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！')
+            raise RuntimeError(f'无法读取 {FID} 图层！图层为空！')
     
     @property
     def GeometryCount(self):
-        '''几何数量'''
+        '''【几何数量】。类属性，获取构成要素几何的数量。'''
         return self._Geometry.GetGeometryCount()
                   
     @property
@@ -441,7 +441,7 @@ class Future:
     
     @property
     def Points(self):
-        '''【长度】。类属性，获取要素（当前坐标系单位）的长度。'''
+        '''【折点坐标】。类属性，获取组成要素所有折点的坐标。'''
         if self.GeometryCount == 0:
             P = self._Geometry.GetPoints() 
         elif self.GeometryCount == 1:
@@ -454,7 +454,7 @@ class Future:
     
     @property
     def Fields(self):
-        '''【字段】。类属性，获取要素（当前坐标系单位）的属性表字段。'''
+        '''【字段】。类属性，获取要素的属性表字段。'''
         return self._Future.items()
      
 
