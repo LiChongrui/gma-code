@@ -50,8 +50,8 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
         raise RuntimeError(f'输入文件 {InFile} 不存在！') from None
     try:     
         INITDataSet = RasterOpen(InFile, Mode)
-        SubDS = INITDataSet.RasterTran.GetSubDatasets()
-
+        SubDS = INITDataSet._RasterTran.GetSubDatasets()
+        
         if SubDS == []:
             return INITDataSet
         else:
@@ -87,16 +87,16 @@ class RasterOpen:
             Mode = 0
 
         try:          
-            self.RasterTran = gdal.Open(self._RasterPath, Mode)
+            self._RasterTran = gdal.Open(self._RasterPath, Mode)
         except:
             raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
 
     def GetGDALDataset(self):
         '''【获取 GDALDataset】。转到 gdal.GDALDataset。'''
-        if self.RasterTran.GetSubDatasets() != []:
+        if self._RasterTran.GetSubDatasets() != []:
             raise RuntimeError(f'暂不支持具有子数据集的多维数据 ({self._RasterPath})！请先将子数据集分离！') from None
 
-        return self.RasterTran
+        return self._RasterTran
     
     @property
     def Info(self):
@@ -106,36 +106,36 @@ class RasterOpen:
     @property
     def Metadata(self):
         '''【元数据】。类属性，获取栅格元数据。'''
-        return self.RasterTran.GetMetadata_Dict()
+        return self._RasterTran.GetMetadata_Dict()
     
     def GetBandMetadata(self, Band):
         '''【波段元数据】。类属性，获取某一波段的元数据。'''
-        return RasterOpen.GetBand(self, Band).GetMetadata_Dict()
+        return self.GetBand(Band).GetMetadata_Dict()
 
     @property
     def Bands(self):
         '''【波段数】。类属性，获取栅格波段数。'''
-        return self.RasterTran.RasterCount
+        return self._RasterTran.RasterCount
 
     @property
     def Rows(self):
         '''【行数】。类属性，获取栅格行数（Y）。'''
-        return self.RasterTran.RasterYSize
+        return self._RasterTran.RasterYSize
 
     @property
     def Columns(self):
         '''【列数】。类属性，获取栅格列数（X）。'''
-        return self.RasterTran.RasterXSize
+        return self._RasterTran.RasterXSize
 
     @property
     def Projection(self):
         '''【坐标系/投影】。类属性，获取栅格坐标系/投影。'''
-        return self.RasterTran.GetProjection()
+        return self._RasterTran.GetProjection()
 
     @property
     def GeoTransform(self):
         '''【仿射变换】。类属性，获取栅格仿射变换。'''
-        return self.RasterTran.GetGeoTransform()
+        return self._RasterTran.GetGeoTransform()
 
     def ToArray(self, LeftRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
         '''【转为数组】。将栅格数据读取为 Numpy 数组。
@@ -157,8 +157,8 @@ class RasterOpen:
         类型：array。
         
         '''
-        Rows = self.RasterTran.RasterYSize
-        Columns = self.RasterTran.RasterXSize
+        Rows = self.Rows
+        Columns = self.Columns
 
         def TestStart(Start, RC):
             '''初始值测试'''
@@ -214,21 +214,21 @@ class RasterOpen:
             if WrongBandList != []:
                 raise ValueError(f'波段设置 {WrongBandList} 超过了最大允许的波段数（{Bands}）！')
 
-        return self.RasterTran.ReadAsArray(xoff = LeftColumn, 
-                                           yoff = LeftRow, 
-                                           xsize = ColumnSize, 
-                                           ysize= RowSize, 
-                                           band_list = BandList)
+        return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
+                                            yoff = LeftRow, 
+                                            xsize = ColumnSize, 
+                                            ysize= RowSize, 
+                                            band_list = BandList)
     def GetBand(self, Band):
         '''【获取 Band】。将某一波段转到 gdal.Band。'''   
         try:
-            return self.RasterTran.GetRasterBand(Band)
+            return self._RasterTran.GetRasterBand(Band)
         except:
-            raise ValueError(f'波段 {Band} 设置错误！波段数应在 [1, {self.RasterTran.RasterCount}] 之间！') from None
+            raise ValueError(f'波段 {Band} 设置错误！波段数应在 [1, {self._RasterTran.RasterCount}] 之间！') from None
     
     def GetBandToArray(self, Band):
         '''【转换波段为数组】。将某一波段读取为 Numpy 数组。'''
-        return self.RasterTran.GetRasterBand(Band).ReadAsArray()
+        return self.GetBand(Band).ReadAsArray()
 
     @property
     def DataType(self):
@@ -246,7 +246,7 @@ class RasterOpen:
     @property
     def Driver(self):
         '''【栅格驱动】。获取栅格数据驱动。'''
-        Driver = self.RasterTran.GetDriver().ShortName
+        Driver = self._RasterTran.GetDriver().ShortName
         return Driver
 
 
@@ -255,7 +255,7 @@ class VectorOpen:
     def __init__(self, VectorPath, Mode = 0):
         VectorPath = str(VectorPath)
         if os.path.exists(VectorPath):
-            self.VectorPath = VectorPath
+            pass
         else:
             raise RuntimeError(f'矢量文件 {VectorPath} 不存在！') from None  
             
@@ -263,11 +263,11 @@ class VectorOpen:
             Mode = 0
         
         try:      
-            self.VectorTran = ogr.Open(VectorPath, Mode)
+            self._VectorTran = ogr.Open(VectorPath, Mode)
         except:
             raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
         
-        if self.VectorTran is None:
+        if self._VectorTran is None:
             if Mode == 1: 
                 VDS = ogr.Open(VectorPath)
                 if VDS is not None:
@@ -277,55 +277,70 @@ class VectorOpen:
                     raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
             else:
                 raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
+
+    @property
+    def Metadata(self):
+        '''【元数据】。类属性，获取矢量数据的元数据。'''
+        return self._VectorTran.GetMetadata_Dict()
             
     @property
     def Driver(self):
         '''【矢量驱动】。类属性，获取矢量数据驱动。'''
-        Driver = self.VectorTran.GetDriver().GetName()
-        return Driver
+        return self._VectorTran.GetDriver().GetName()
     
     @property
     def LayerCount(self):
         '''【图层数】。类属性，获取矢量数据的图层数量。'''
-        LayerCount = self.VectorTran.GetLayerCount()
-        return LayerCount
+        return self._VectorTran.GetLayerCount()
     
     @property
     def LayerNames(self):
         '''【图层名】。类属性，获取矢量数据每个图层的名称。''' 
-        LayerCount = self.VectorTran.GetLayerCount()
-        LayersName = [self.VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
+        LayerCount = self._VectorTran.GetLayerCount()
+        LayersName = [self._VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
         return LayersName
     
     def GetLayer(self, ID):
         '''【打开图层】。打开某一图层。'''
-        return Layer(self.VectorTran, ID)  
+        return Layer(self._VectorTran, ID)  
     
     def GetOGRDataSource(self):
         '''【获取 DataSource】。转到 ogr.DataSource。'''
-        return self.VectorTran
+        return self._VectorTran
         
 class Layer:
     
     def __init__(self, VectorTran, ID):
         try:
-            self.Layer = VectorTran.GetLayer(ID)
+            self._Layer = VectorTran.GetLayer(ID)
         except:
             raise RuntimeError(f'无法读取 {ID} 图层！') from None
         
-        if self.Layer is None:
-            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！') from None
+        if self._Layer is None:
+            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！')
+            
+    @property
+    def Metadata(self):
+        '''【元数据】。类属性，获取图层的元数据。'''
+        return self._Layer.GetMetadata_Dict()
+    
+    
+    @property
+    def GeomType(self):
+        '''【几何类型】。类属性，获取图层的几何类型。'''
+        GT = self._Layer.GetGeomType()
+        return ogr.GeometryTypeToName(GT)
         
     @property
     def FeatureCount(self):
         '''【要素数】。类属性，获取图层要素的数量。'''
-        FutureCount = self.Layer.GetFeatureCount()
+        FutureCount = self._Layer.GetFeatureCount()
         return FutureCount 
     
     @property
     def Projection(self):
         '''【坐标系/投影】。类属性，获取图层坐标系/投影。'''
-        Project = self.Layer.GetSpatialRef()
+        Project = self._Layer.GetSpatialRef()
         if Project is None:
             return ''
         else:
@@ -334,12 +349,12 @@ class Layer:
     @property
     def Boundary(self):
         '''【四至边界】。类属性，获取图层的左、右、下、上边界。'''
-        Boundary = self.Layer.GetExtent()
+        Boundary = self._Layer.GetExtent()
         return Boundary
     
     def _GetFirstFeature(self):
         '''获取第一个图层和对应的 ID'''
-        FU = self.Layer.GetFeature(0)
+        FU = self._Layer.GetFeature(0)
         FFID = 0
         if FU is None:
             FU = self.Layer.GetFeature(1)
@@ -347,47 +362,115 @@ class Layer:
         return FU, FFID
     
     @property
-    def FieldNames(self):
-        '''【字段名】。类属性，获取属性表字段名列表。'''
-        FU = Layer._GetFirstFeature(self)[0]
-        return FU.keys()
-    
-    @property
-    def FieldDataTypes(self):
-        '''【字段数据类型】。类属性，获取属性表字段名数据类型。'''
-        FU = Layer._GetFirstFeature(self)[0]
-        DataType = [FU.GetFieldType(f) for f in FU.keys()]
-        return dict(zip(FU.keys(), DataType))
+    def FieldsInfo(self):
+        '''【字段信息】。类属性，获取属性表字段信息。'''
+        FU = self._GetFirstFeature()[0]
+        FI = pd.DataFrame()
+
+        for f in range(FU.GetFieldCount()):
+            FDR = FU.GetFieldDefnRef(f)
+            FI.loc[f, 'Field Name'] = FDR.GetName()
+            FI.loc[f, 'Data Type'] = FDR.GetTypeName()
+            FI.loc[f, 'Precision'] = FDR.GetPrecision()
+            FI.loc[f, 'Width'] = FDR.GetWidth()    
+            
+        FI = FI.astype(dict(zip(FI.columns, ['object', 'object', 'int64', 'int64'])))
+
+        return FI
     
     def GetAttributeTable(self):
         '''【获取属性表】。获取图层属性表。'''
-        FutureCount = self.Layer.GetFeatureCount()
+        FutureCount =self._Layer.GetFeatureCount()
         AT = pd.DataFrame()
-        FU, FFID = Layer._GetFirstFeature(self)
+        FU, FFID = self._GetFirstFeature()
         FieldNames = FU.keys()
-        FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames]
+
         AT.at[0, FieldNames] = FU.items().values()
         for F in range(1 + FFID, FutureCount + FFID):
-            FU = self.Layer.GetFeature(F)
+            FU = self._Layer.GetFeature(F)
             AT.at[F - FFID, FieldNames] = FU.items().values()
-            
-        AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
         
         return AT
-
-def _ToDFType(DataType):
     
-    if DataType in ['Int',0]:
-        DT = 'Int32'
-    elif DataType in ['Int64', 12]:
-        DT = 'Int64'
-    elif DataType in ['DateTime', 11]: 
-        DT = 'datetime64[ns]'
-    elif DataType in ['Real', 2]: 
-        DT = 'float64'
-    elif DataType in [3, 7, 13]:
-        DT = 'category'
-    else:
-        DT = 'object'
+    def GetFuture(self, ID):
+        '''【打开要素】。获取某一要素。'''
+        return Future(self._Layer, ID)    
+    
+    
+class Future:
+    
+    def __init__(self, Layer, ID):
+        try:
+            self._Future = Layer.GetFeature(ID)
+            self._Geometry = self._Future.GetGeometryRef()
+            
+        except:
+            raise RuntimeError(f'无法读取 {ID} 要素！') from None
         
-    return DT
+        if self._Future is None:
+            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！')
+    
+    @property
+    def GeometryCount(self):
+        '''几何数量'''
+        return self._Geometry.GetGeometryCount()
+                  
+    @property
+    def Area(self):
+        '''【面积】。类属性，获取要素（当前坐标系单位）的面积。'''
+        if self.GeometryCount == 0:
+            A = self._Geometry.Area()
+        elif self.GeometryCount == 1:
+            A = self._Geometry.Boundary().Area()
+        else: 
+            A = sum([self._Geometry.GetGeometryRef(i).Area()
+                     for i in range(self.GeometryCount)])       
+        return A
+    
+    @property
+    def Length(self):
+        '''【长度】。类属性，获取要素（当前坐标系单位）的长度。'''
+        if self.GeometryCount == 0:
+            L = self._Geometry.Length()
+        elif self.GeometryCount == 1:
+            L = self._Geometry.Boundary().Length()
+        else:
+            L = sum([self._Geometry.GetGeometryRef(i).Boundary().Length()
+                     for i in range(self.GeometryCount)])      
+        return L
+    
+    @property
+    def Points(self):
+        '''【长度】。类属性，获取要素（当前坐标系单位）的长度。'''
+        if self.GeometryCount == 0:
+            P = self._Geometry.GetPoints() 
+        elif self.GeometryCount == 1:
+            P = [self._Geometry.Boundary().GetPoints()]
+        else:          
+            P = [self._Geometry.GetGeometryRef(i).Boundary().GetPoints()
+                 for i in range(self.GeometryCount)]
+            
+        return P
+    
+    @property
+    def Fields(self):
+        '''【字段】。类属性，获取要素（当前坐标系单位）的属性表字段。'''
+        return self._Future.items()
+     
+
+# def _ToDFType(DataType):
+    
+#     if DataType in ['Int',0]:
+#         DT = 'Int32'
+#     elif DataType in ['Int64', 12]:
+#         DT = 'Int64'
+#     elif DataType in ['DateTime', 11]: 
+#         DT = 'datetime64[ns]'
+#     elif DataType in ['Real', 2]: 
+#         DT = 'float64'
+#     elif DataType in [3, 7, 13]:
+#         DT = 'category'
+#     else:
+#         DT = 'object'
+        
+#     return DT

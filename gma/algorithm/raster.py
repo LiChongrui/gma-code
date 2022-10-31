@@ -574,7 +574,7 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     else:
         Projection = osr.GetUserInputAsWKT(Projection)    
 
-    SDSDataset = Dataset.RasterTran
+    SDSDataset = Dataset.GetGDALDataset()
 
     Subsets = SDSDataset.GetSubDatasets()
 
