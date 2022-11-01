@@ -195,7 +195,7 @@ class VectorFormatInfo:
         try:
             VEConfig = _pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
-            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('矢量配置文件异常，请重新安装 gma !') from None
             
         NeedColumns = ['Short Name', 'Coordinate Epoch', 'Creation', 'Copy',
                        'Create Multi Dimensional', 'Default Fields', 'Feature Styles',

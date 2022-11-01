@@ -44,43 +44,6 @@ def INITUint(UnitName, Type = 'Mass'):
     else:
         return DefinedUint[UnitName]
 
-# def INITCoordinatePoint(Points):# , Type = 'Distance'):
-#     '''初始化坐标点数据。正确的坐标定义将返回数组'''
-#     try:
-#         Points = np.array(Points, dtype = float).squeeze()
-#     except:
-#         raise ValueError("输入点坐标格式错误！") from None
-
-#     NDIM = Points.ndim
-
-#     # 维度检查
-#     if NDIM == 2:
-#         if Points.shape[1] > 3:
-#             raise ValueError("每个点至多支持 3 个坐标参数！")
-#         elif Points.shape[1] < 2:
-#             raise ValueError("每个点至少 2 个坐标参数！")
-            
-#     elif NDIM > 2:
-#         raise ValueError("不支持大于 2 层的坐标嵌套！")
-
-#     else:
-#         if Points.size not in [2, 3]:
-#             raise ValueError("输入坐标点的坐标异常！")
-
-    # 分类型进行检查
-    # if Type == 'Distance':
-    #     if NDIM == 1:
-    #         raise ValueError("输入点坐标数量至少为 2 ！")
-    # elif Type == 'Transformation':
-    #     if NDIM == 1:
-    #         if len(Points) not in [2, 3]:
-    #             raise ValueError("输入坐标点的坐标异常！")
-    # else:
-    #     if NDIM <= 2:
-    #         raise ValueError("输入点坐标数量至少为 3 ！")
-    
-
-    # return Points
 
 def INITDataType(DataType):
     '''初始化数据类型。并返回数据类型代码。'''
@@ -279,7 +242,7 @@ class Check:
     ## 下版废弃
     def VectorFormat(VectorFormat):
         '''矢量文件格式'''
-        if VectorFormat not in key.VectorFormat:
+        if VectorFormat not in key.driver.VectorFormatInfo().CreatableFormats:
             raise InTypeError(VectorFormat, 'format')
 
     def Force(Force):

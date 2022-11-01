@@ -46,27 +46,8 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     
     # 尝试以栅格的方式打开
     try:
-        if Mode == 1:
-            UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
-            try:
-                Driver = gdal.Info(InFile, format = 'json')['driverShortName']
-            except:
-                raise RuntimeError('Read') from None
-            if Driver not in UpdateFormat:
-                raise RuntimeError('Update') from None
-
-        try:          
-            RasterTran = gdal.Open(InFile, Mode)
-        except:
-            raise RuntimeError('Read') from None
-
-        SubDS = RasterTran.GetSubDatasets()
-        
-        if SubDS == []:
-            return DataSet(RasterTran)
-        else:
-            return SubDS
-        
+        return RasterOpen(InFile, Mode)
+  
     except Exception as E:
         if str(E) == 'Update':
             raise RuntimeError(f'栅格文件 {InFile} 不支持更新！') from None
@@ -75,26 +56,56 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     
     # 尝试以矢量的方式打开
     try: 
-        VectorTran = ogr.Open(InFile, Mode)
-        
-        if VectorTran is None:
-            if Mode == 1: 
-                VDS = ogr.Open(InFile)
-                if VDS is not None:
-                    Driver = VDS.GetDriver().GetName()
-                    raise RuntimeError('Update') from None
-                else:
-                    raise RuntimeError('Read') from None
-            else:
-                raise RuntimeError('Read') from None    
-        else:
-            return DataSource(VectorTran)
+        return VectorOpen(InFile, Mode)
         
     except Exception as E:
         if str(E) == 'Update':
             raise RuntimeError(f'矢量文件 {InFile} 不支持更新！') from None
         else:
             raise RuntimeError(f'无法读取 {InFile} ！不支持的 栅格/矢量 数据格式！') from None
+            
+def RasterOpen(InFile, Mode = 0):
+    
+    # 尝试以矢量的方式打开
+    if Mode == 1:
+        UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
+        try:
+            Driver = gdal.Info(InFile, format = 'json')['driverShortName']
+        except:
+            raise RuntimeError('Read') from None
+        if Driver not in UpdateFormat:
+            raise RuntimeError('Update') from None
+
+    try:          
+        RasterTran = gdal.Open(InFile, Mode)
+    except:
+        raise RuntimeError('Read') from None
+
+    SubDS = RasterTran.GetSubDatasets()
+    
+    if SubDS == []:
+        return DataSet(RasterTran)
+    else:
+        return SubDS
+
+
+def VectorOpen(InFile, Mode = 0):
+    
+    # 尝试以矢量的方式打开
+    VectorTran = ogr.Open(InFile, Mode)
+    
+    if VectorTran is None:
+        if Mode == 1: 
+            VDS = ogr.Open(InFile)
+            if VDS is not None:
+                raise RuntimeError('Update') from None
+            else:
+                raise RuntimeError('Read') from None
+        else:
+            raise RuntimeError('Read') from None    
+    else:
+        return DataSource(VectorTran)
+
     
 class DataSet:
     '''栅格操作。'''

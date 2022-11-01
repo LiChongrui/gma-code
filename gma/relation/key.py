@@ -70,8 +70,3 @@ def GetRasterEXTFromDriver(Driver):
 def GetVectorEXTFromDriver(Driver):
     '''根据矢量驱动名称输出扩展名。--> str'''
     return driver.GetVectorFormat(Driver).Extension
-
-
-VectorFormat = driver.VectorFormatInfo().CreatableFormats
-
-RasterFormat = driver.RasterFormatInfo().TransformableFormats

@@ -98,7 +98,7 @@ class RAProcessing(RAFORProcessing):
         if VLayer.Projection == '':
             raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')
             
-        LayerName = VLayer.Layer.GetName()
+        LayerName = VLayer._Layer.GetName()
         
         # 要素配置
         if FeatureID is None:
