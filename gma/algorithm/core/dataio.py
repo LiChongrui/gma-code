@@ -2,7 +2,6 @@
 
 from osgeo import gdal, ogr
 import pandas as pd
-import numpy as np
 from gma.relation import driver
 import os
 
@@ -33,75 +32,86 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
         Mode = 0
     
     InFile = str(InFile)
+    
+    # 以 osgeo 的模式打开
     if Methed.lower() == 'osgeo':
         try:
             return gdal.Open(InFile, Mode)
         except:
-            pass
-        OGRDS = ogr.Open(InFile, Mode)
+            return ogr.Open(InFile, Mode)
         
-        if OGRDS is None:
-            INFO = '不能以 osgeo 的方式打开文件！请检查：1、文件路径是否正确。2、osgeo 是否支持此类型的数据！'
-            raise RuntimeError(INFO) from None
-        else:
-            return OGRDS
-
+    # 按照 gma 的思路打开
     if os.path.exists(InFile) is False:
         raise RuntimeError(f'输入文件 {InFile} 不存在！') from None
-    try:     
-        INITDataSet = RasterOpen(InFile, Mode)
-        SubDS = INITDataSet._RasterTran.GetSubDatasets()
-        
-        if SubDS == []:
-            return INITDataSet
-        else:
-            return SubDS
-    except:
-        pass
     
+    # 尝试以栅格的方式打开
     try:
-        INITDataSet = VectorOpen(InFile, Mode)
-        return INITDataSet
-    except:
-        raise RuntimeError(f'无法读取 {InFile} ！不支持的 栅格/矢量 数据格式！') from None
-    
-class RasterOpen:
-    '''栅格操作。'''
-    def __init__(self, RasterPath, Mode = 0):
-        RasterPath = str(RasterPath)
-        if os.path.exists(RasterPath):
-            self._RasterPath = RasterPath
-        else:
-            raise RuntimeError(f'栅格文件 {RasterPath} 不存在！') from None
-
         if Mode == 1:
             UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
             try:
-                Driver = gdal.Info(self._RasterPath, format='json')['driverShortName']
+                Driver = gdal.Info(InFile, format = 'json')['driverShortName']
             except:
-                raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
-                
+                raise RuntimeError('Read') from None
             if Driver not in UpdateFormat:
-                raise RuntimeError(f'栅格驱动格式 {Driver} 不支持更新！') from None
-        elif Mode != 0:
-            Mode = 0
+                raise RuntimeError('Update') from None
 
         try:          
-            self._RasterTran = gdal.Open(self._RasterPath, Mode)
+            RasterTran = gdal.Open(InFile, Mode)
         except:
-            raise RuntimeError(f'无法读取 {RasterPath} ！不支持的栅格数据格式！') from None
+            raise RuntimeError('Read') from None
+
+        SubDS = RasterTran.GetSubDatasets()
+        
+        if SubDS == []:
+            return DataSet(RasterTran)
+        else:
+            return SubDS
+        
+    except Exception as E:
+        if str(E) == 'Update':
+            raise RuntimeError(f'栅格文件 {InFile} 不支持更新！') from None
+        else:
+            pass
+    
+    # 尝试以矢量的方式打开
+    try: 
+        VectorTran = ogr.Open(InFile, Mode)
+        
+        if VectorTran is None:
+            if Mode == 1: 
+                VDS = ogr.Open(InFile)
+                if VDS is not None:
+                    Driver = VDS.GetDriver().GetName()
+                    raise RuntimeError('Update') from None
+                else:
+                    raise RuntimeError('Read') from None
+            else:
+                raise RuntimeError('Read') from None    
+        else:
+            return DataSource(VectorTran)
+        
+    except Exception as E:
+        if str(E) == 'Update':
+            raise RuntimeError(f'矢量文件 {InFile} 不支持更新！') from None
+        else:
+            raise RuntimeError(f'无法读取 {InFile} ！不支持的 栅格/矢量 数据格式！') from None
+    
+class DataSet:
+    '''栅格操作。'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+        else:
+            raise RuntimeError(f'不持支 {RasterTran} 转到 DataSet!')
 
     def GetGDALDataset(self):
         '''【获取 GDALDataset】。转到 gdal.GDALDataset。'''
-        if self._RasterTran.GetSubDatasets() != []:
-            raise RuntimeError(f'暂不支持具有子数据集的多维数据 ({self._RasterPath})！请先将子数据集分离！') from None
-
         return self._RasterTran
     
     @property
     def Info(self):
         '''【栅格信息】。类属性，获取栅格信息。'''
-        return gdal.Info(self._RasterPath, format = 'json')
+        return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
     
     @property
     def Metadata(self):
@@ -224,8 +234,7 @@ class RasterOpen:
     @property
     def NoData(self):
         '''【无效值】。类属性，获取栅格无效值。'''
-        NoDataValue = self._RasterTran.GetRasterBand(1).GetNoDataValue()
-        return NoDataValue
+        return self._RasterTran.GetRasterBand(1).GetNoDataValue()
 
     @property
     def Driver(self):
@@ -234,34 +243,15 @@ class RasterOpen:
         return Driver
 
 
-class VectorOpen:
+class DataSource:
     
-    def __init__(self, VectorPath, Mode = 0):
-        VectorPath = str(VectorPath)
-        if os.path.exists(VectorPath):
-            pass
+    def __init__(self, VectorTran):
+        
+        if isinstance(VectorTran, ogr.DataSource):
+            self._VectorTran = VectorTran
         else:
-            raise RuntimeError(f'矢量文件 {VectorPath} 不存在！') from None  
-            
-        if Mode != 1:
-            Mode = 0
+            raise RuntimeError(f'不持支 {VectorTran} 转到 DataSource!')
         
-        try:      
-            self._VectorTran = ogr.Open(VectorPath, Mode)
-        except:
-            raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
-        
-        if self._VectorTran is None:
-            if Mode == 1: 
-                VDS = ogr.Open(VectorPath)
-                if VDS is not None:
-                    Driver = VDS.GetDriver().GetName()
-                    raise RuntimeError(f'矢量驱动格式 {Driver} 不支持更新！') from None
-                else:
-                    raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
-            else:
-                raise RuntimeError(f'无法读取 {VectorPath} ！不支持的矢量数据格式!') from None
-
     @property
     def Metadata(self):
         '''【元数据】。类属性，获取矢量数据的元数据。'''
@@ -286,7 +276,15 @@ class VectorOpen:
     
     def GetLayer(self, ID):
         '''【打开图层】。打开某一图层。'''
-        return Layer(self._VectorTran, ID)  
+        try:
+            LY = self._VectorTran.GetLayer(ID)
+        except:
+            raise RuntimeError(f'无法读取 {ID} 图层！') from None
+        
+        if LY is None:
+            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！')
+        
+        return Layer(LY)  
     
     def GetOGRDataSource(self):
         '''【获取 DataSource】。转到 ogr.DataSource。'''
@@ -294,14 +292,12 @@ class VectorOpen:
         
 class Layer:
     
-    def __init__(self, VectorTran, ID):
-        try:
-            self._Layer = VectorTran.GetLayer(ID)
-        except:
-            raise RuntimeError(f'无法读取 {ID} 图层！') from None
+    def __init__(self, GMALayer):
         
-        if self._Layer is None:
-            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！')
+        if isinstance(GMALayer, ogr.Layer):
+            self._Layer = GMALayer
+        else:
+            raise RuntimeError(f'不持支 {GMALayer} 转到 Layer!')
             
     @property
     def Metadata(self):
@@ -318,8 +314,7 @@ class Layer:
     @property
     def FeatureCount(self):
         '''【要素数】。类属性，获取图层要素的数量。'''
-        FutureCount = self._Layer.GetFeatureCount()
-        return FutureCount 
+        return self._Layer.GetFeatureCount()
     
     @property
     def Projection(self):
@@ -341,7 +336,7 @@ class Layer:
         FU = self._Layer.GetFeature(0)
         FFID = 0
         if FU is None:
-            FU = self.Layer.GetFeature(1)
+            FU = self._Layer.GetFeature(1)
             FFID = 1
         return FU, FFID
     
@@ -350,6 +345,8 @@ class Layer:
         '''【字段信息】。类属性，获取属性表字段信息。'''
         FU = self._GetFirstFeature()[0]
         FI = pd.DataFrame()
+        if FU is None:
+            return FI
 
         for f in range(FU.GetFieldCount()):
             FDR = FU.GetFieldDefnRef(f)
@@ -364,13 +361,17 @@ class Layer:
     
     def GetAttributeTable(self):
         '''【获取属性表】。获取图层属性表。'''
-        FutureCount =self._Layer.GetFeatureCount()
+        FeatureCount = self._Layer.GetFeatureCount()
         AT = pd.DataFrame()
         FU, FFID = self._GetFirstFeature()
+        
+        if FU is None:
+            return AT
+        
         FieldNames = FU.keys()
 
         AT.at[0, FieldNames] = FU.items().values()
-        for F in range(1 + FFID, FutureCount + FFID):
+        for F in range(1 + FFID, FeatureCount + FFID):
             FU = self._Layer.GetFeature(F)
             AT.at[F - FFID, FieldNames] = FU.items().values()
 
@@ -378,24 +379,29 @@ class Layer:
         AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
         return AT
     
-    def GetFuture(self, FID):
+    def GetFeature(self, FID):
         '''【获取要素】。获取某一要素。'''
-        return Future(self._Layer, FID)    
-    
-    
-class Future:
-    
-    def __init__(self, Layer, FID):
         try:
-            self._Future = Layer.GetFeature(FID)
-            self._Geometry = self._Future.GetGeometryRef()
-            
+            FT = self._Layer.GetFeature(FID)
         except:
             raise RuntimeError(f'无法读取 {FID} 要素！') from None
         
-        if self._Future is None:
-            raise RuntimeError(f'无法读取 {FID} 图层！图层为空！')
+        if FT is None:
+            raise RuntimeError(f'无法读取 {FID} 要素！')
+        
+        return Feature(FT)    
     
+    
+class Feature:
+    
+    def __init__(self, GMAFeature):
+        
+        if isinstance(GMAFeature, ogr.Feature):
+            self._Feature = GMAFeature
+            self._Geometry = self._Feature.GetGeometryRef()
+        else:
+            raise RuntimeError(f'不持支 {GMAFeature} 转到 Feature!')
+
     @property
     def GeometryCount(self):
         '''【几何数量】。类属性，获取构成要素几何的数量。'''
@@ -441,7 +447,7 @@ class Future:
     @property
     def Fields(self):
         '''【字段】。类属性，获取要素的属性表字段。'''
-        return self._Future.items()
+        return self._Feature.items()
      
 
 def _ToDFType(DataType):
