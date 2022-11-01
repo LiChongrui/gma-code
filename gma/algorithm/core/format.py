@@ -7,7 +7,7 @@ from gma.algorithm.core import dataio
 def _Open(InFile, Mode = 0):
     '''打开栅格'''
     DataSet = dataio.RasterOpen(InFile, Mode)
-    Subsets = DataSet.RasterTran.GetSubDatasets()
+    Subsets = DataSet.GetGDALDataset().GetSubDatasets()
     if Subsets: 
         raise TypeError('不支持对含有子数据集的多维数据的直接处理！请先将子数据集转出！')
     else:

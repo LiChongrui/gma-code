@@ -107,10 +107,6 @@ class RasterOpen:
     def Metadata(self):
         '''【元数据】。类属性，获取栅格元数据。'''
         return self._RasterTran.GetMetadata_Dict()
-    
-    def GetBandMetadata(self, Band):
-        '''【波段元数据】。类属性，获取某一波段的元数据。'''
-        return self.GetBand(Band).GetMetadata_Dict()
 
     @property
     def Bands(self):
@@ -219,28 +215,16 @@ class RasterOpen:
                                             xsize = ColumnSize, 
                                             ysize= RowSize, 
                                             band_list = BandList)
-    def GetBand(self, Band):
-        '''【获取 Band】。将某一波段转到 gdal.Band。'''   
-        try:
-            return self._RasterTran.GetRasterBand(Band)
-        except:
-            raise ValueError(f'波段 {Band} 设置错误！波段数应在 [1, {self._RasterTran.RasterCount}] 之间！') from None
-    
-    def GetBandToArray(self, Band):
-        '''【转换波段为数组】。将某一波段读取为 Numpy 数组。'''
-        return self.GetBand(Band).ReadAsArray()
 
     @property
     def DataType(self):
-        '''【数据类型】。类属性，获取栅格数据的数据类型。如果为多波段数据，则取所有波段数据类型的众数。'''
-        DataTypeList = [self.GetBand(int(b + 1)).DataType for b in np.arange(self.Bands)]
-        DataType = int(np.argmax(np.bincount(DataTypeList)))
-        return DataType
+        '''【数据类型】。类属性，获取栅格数据的数据类型。'''
+        return self._RasterTran.GetRasterBand(1).DataType
 
     @property
     def NoData(self):
         '''【无效值】。类属性，获取栅格无效值。'''
-        NoDataValue = self.GetBand(1).GetNoDataValue()
+        NoDataValue = self._RasterTran.GetRasterBand(1).GetNoDataValue()
         return NoDataValue
 
     @property
