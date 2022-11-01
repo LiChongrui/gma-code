@@ -389,7 +389,9 @@ class Layer:
         for F in range(1 + FFID, FutureCount + FFID):
             FU = self._Layer.GetFeature(F)
             AT.at[F - FFID, FieldNames] = FU.items().values()
-        
+
+        FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames] 
+        AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
         return AT
     
     def GetFuture(self, FID):
@@ -458,19 +460,19 @@ class Future:
         return self._Future.items()
      
 
-# def _ToDFType(DataType):
+def _ToDFType(DataType):
     
-#     if DataType in ['Int',0]:
-#         DT = 'Int32'
-#     elif DataType in ['Int64', 12]:
-#         DT = 'Int64'
-#     elif DataType in ['DateTime', 11]: 
-#         DT = 'datetime64[ns]'
-#     elif DataType in ['Real', 2]: 
-#         DT = 'float64'
-#     elif DataType in [3, 7, 13]:
-#         DT = 'category'
-#     else:
-#         DT = 'object'
+    if DataType in ['Int',0]:
+        DT = 'Int32'
+    elif DataType in ['Int64', 12]:
+        DT = 'Int64'
+    elif DataType in ['DateTime', 11]: 
+        DT = 'datetime64[ns]'
+    elif DataType in ['Real', 2]: 
+        DT = 'float64'
+    elif DataType in [3, 7, 13]:
+        DT = 'category'
+    else:
+        DT = 'object'
         
-#     return DT
+    return DT
