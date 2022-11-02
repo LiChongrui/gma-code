@@ -3,7 +3,7 @@
 系统交互操作。
 """
 
-import gma.algorithm.interact as _osf
+from .algorithm import interact as _osf
 
 def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
 

@@ -3,8 +3,8 @@
 空间杂项计算。
 """
 
-from gma.algorithm.spmis import meatran as _mt
-from gma.algorithm.spmis import interpolate as _inp
+from .algorithm.spmis import meatran as _mt
+from .algorithm.spmis import interpolate as _inp
 
 
 def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):

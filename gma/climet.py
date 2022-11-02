@@ -9,9 +9,9 @@ ISBN 97-8-146656-3780
 
 """
 
-from gma.algorithm.climet import clindex as _CI
-from gma.algorithm.climet import cmana as _CANA
-from gma.algorithm.climet import et0 as _ET0
+from .algorithm.climet import clindex as _CI
+from .algorithm.climet import cmana as _CANA
+from .algorithm.climet import et0 as _ET0
 
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     '''

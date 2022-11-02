@@ -11,8 +11,8 @@ finally:
     del os, warnings, Here
 
 try:
-    from gma import rsvi, climet, math, osf, rasp, vesp, smc, raa, config
-    from gma.algorithm.core.dataio import Open
+    from . import rsvi, climet, math, osf, rasp, vesp, smc, raa, config
+    from .algorithm.core.dataio import Open
  
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]
@@ -35,9 +35,11 @@ except ImportError as I:
 try:
     from importlib.metadata import version
     __version__ = version(__name__)
-    del version
 except: 
     __version__ = "unknown"
+finally:
+    del version
+    
     
 try:
     __gdalversion__ = rasp._rasp.gdal.__version__

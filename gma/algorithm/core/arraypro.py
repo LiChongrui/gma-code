@@ -4,8 +4,8 @@
 """
 
 import numpy as np
-from gma.algorithm.mathematics import ToNumericArray
-from gma.relation import initialize
+from ..mathematics import ToNumericArray
+from ...relation import initialize
 np.seterr(all = 'ignore')
 
 def INITArray(*args):    

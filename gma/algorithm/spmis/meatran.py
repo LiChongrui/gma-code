@@ -4,10 +4,10 @@
 """
 
 from osgeo import osr, ogr
-from gma.relation import initialize
-from gma.algorithm.core.arraypro import *
-from gma.algorithm.spmis.utils import *
-from gma.algorithm.spmis.static import *
+from ...relation import initialize
+from ..core.arraypro import *
+from .utils import *
+from .static import *
 from scipy.spatial.distance import cdist
 import numpy as np
 np.seterr(all = 'ignore')

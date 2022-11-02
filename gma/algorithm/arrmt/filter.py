@@ -3,7 +3,7 @@
 一些数学运算的相关算法。
 """
 
-from gma.algorithm.arrmt.utils import *
+from .utils import *
 
 class FOperation(KernelOperation):
     

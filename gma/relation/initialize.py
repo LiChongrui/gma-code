@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import os
-from gma.relation import key, constants
+from . import key, constants
 from osgeo import osr
 import numpy as np
 

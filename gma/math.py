@@ -3,9 +3,9 @@
 一些数学运算的相关算法。
 """
 
-import gma.algorithm.mathematics as _gmams
-import gma.algorithm.arrmt.kernel as _kn
-import gma.algorithm.arrmt.filter as _fl
+from .algorithm import mathematics as _gmams
+from .algorithm.arrmt import kernel as _kn
+from .algorithm.arrmt import filter as _fl
 
 def ToNumericArray(Data):
     '''

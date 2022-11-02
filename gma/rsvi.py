@@ -3,7 +3,7 @@
 遥感、气象的指数运算的相关算法。
 """
 
-from gma.algorithm.calrsvi import CALIndex as _CALI
+from .algorithm.calrsvi import CALIndex as _CALI
 
 def EVI(Blue, Red, Nir):
     '''

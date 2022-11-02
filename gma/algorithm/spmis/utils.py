@@ -3,7 +3,7 @@
 空间杂项计算。
 """
 
-from gma.algorithm.mathematics import ToNumericArray
+from ..mathematics import ToNumericArray
 
 import numpy as np
 np.seterr(all = 'ignore')

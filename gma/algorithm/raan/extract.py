@@ -1,7 +1,7 @@
 from osgeo import gdal, ogr
 import os
-from gma.algorithm.core.format import VEFORProcessing, _Open
-from gma.relation import initialize
+from ..core.format import VEFORProcessing, _Open
+from ...relation import initialize
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()

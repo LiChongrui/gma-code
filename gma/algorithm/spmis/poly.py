@@ -3,9 +3,9 @@
 空间插值！
 """
 from osgeo import ogr, gdal
-from gma.relation import initialize
-from gma.algorithm.spmis.utils import *
-from gma.algorithm.spmis.static import *
+from ...relation import initialize
+from .utils import *
+from .static import *
 from scipy.spatial import Voronoi
 from itertools import combinations
 

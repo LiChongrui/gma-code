@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from gma.algorithm.arrmt.utils import *
+from .utils import *
 
 class KOperation(KernelOperation):
     

@@ -3,10 +3,9 @@
 """
 import numpy as np
 import pandas as pd
-from gma.algorithm.core.arraypro import INITArray
-from gma.algorithm.climet.utils import *
-from gma.algorithm.mathematics import ToNumericArray
-from gma.algorithm.climet import static
+from ..core.arraypro import INITArray
+from .utils import *
+from . import static
 np.seterr(all = 'ignore')
 
 Slice = static._Slice

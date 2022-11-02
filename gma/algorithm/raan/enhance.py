@@ -2,9 +2,9 @@
 
 '''栅格综合'''
 
-from gma.algorithm.raster import RAProcessing
-from gma.algorithm.core.format import _Open
-from gma.algorithm.arrmt.filter import *
+from ..raster import RAProcessing
+from ..core.format import _Open
+from ..arrmt.filter import *
 
 class IMCalculation(RAProcessing):
     

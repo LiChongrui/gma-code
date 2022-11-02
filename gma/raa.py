@@ -3,10 +3,10 @@
 栅格分析函数包。
 """
 
-import gma.algorithm.raan.dem as _demp
-import gma.algorithm.raan.generalization as _gen
-import gma.algorithm.raan.enhance as _eh
-import gma.algorithm.raan.extract as _ex
+from .algorithm.raan import dem as _demp
+from .algorithm.raan import generalization as _gen
+from .algorithm.raan import enhance as _eh
+from .algorithm.raan import extract as _ex
 
 class DEM:
     

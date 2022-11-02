@@ -3,7 +3,7 @@
 栅格处理函数包。
 """
 
-import gma.algorithm.raster as _rasp
+from .algorithm import raster as _rasp
 
 def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
     '''

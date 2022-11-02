@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
-from gma.algorithm.mathematics import ToNumericArray
+from ..algorithm.mathematics import ToNumericArray
 np.seterr(all = 'ignore')
 
 class Stretch:

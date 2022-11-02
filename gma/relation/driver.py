@@ -2,8 +2,7 @@
 
 import pandas as _pd
 import os as _os
-# import gma.relation.key as _key
-from gma.relation import dtype as _dt
+from . import dtype as _dt
 
 _ConfigPath = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 

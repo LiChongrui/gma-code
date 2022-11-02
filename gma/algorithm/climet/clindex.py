@@ -2,8 +2,8 @@
 """
 """
 import numpy as np
-from gma.algorithm.core.arraypro import INITArray
-from gma.algorithm.climet.utils import *
+from ..core.arraypro import INITArray
+from .utils import *
 from scipy import stats
 np.seterr(all = 'ignore')
 

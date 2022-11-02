@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 import psutil
-from gma.relation import driver
-from gma.relation.dtype import *
+from . import driver
+from .dtype import *
 
 def GenRCOptions(Format):
     '''根据栅格格式生成创建选项。--> list''' 

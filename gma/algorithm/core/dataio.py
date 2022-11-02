@@ -2,7 +2,7 @@
 
 from osgeo import gdal, ogr
 import pandas as pd
-from gma.relation import driver
+from ...relation import driver
 import os
 
 gdal.UseExceptions()

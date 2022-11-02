@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
-from gma.algorithm.core.arraypro import *
+from ..core.arraypro import *
 from functools import partial
 np.seterr(all = 'ignore')
 

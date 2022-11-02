@@ -2,7 +2,7 @@
 """
 """
 import numpy as np
-from gma.algorithm.core.arraypro import UAxisInit
+from ..core.arraypro import UAxisInit
 from collections import namedtuple
 np.seterr(all = 'ignore')
 

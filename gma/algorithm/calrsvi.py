@@ -4,8 +4,8 @@
 """
 
 import numpy as np
-from gma.algorithm.mathematics import ToNumericArray
-from gma.algorithm.core.arraypro import *
+from .mathematics import ToNumericArray
+from .core.arraypro import *
 np.seterr(all = 'ignore')
 
 class CAL2I:

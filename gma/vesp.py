@@ -3,7 +3,7 @@
 矢量处理函数包。
 """
 
-import gma.algorithm.vector as _vesp
+from .algorithm import vector as _vesp
 
 def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'ESRI Shapefile'):
     '''

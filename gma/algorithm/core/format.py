@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from gma.relation import key
-import gma.relation.driver as config
-from gma.algorithm.core import dataio
+from ...relation import key
+from ...relation import driver as config
+from . import dataio
 
 def _Open(InFile, Mode = 0):
     '''打开栅格'''

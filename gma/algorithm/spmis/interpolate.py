@@ -3,10 +3,10 @@
 空间插值！
 """
 from collections import namedtuple
-from gma.algorithm.spmis.poly import *
-from gma.algorithm.spmis.meatran import *
-from gma.algorithm.spmis.krige import variogram
-from gma.algorithm.spmis.krige.core import *
+from .poly import *
+from .meatran import *
+from .krige import variogram
+from .krige.core import *
 from scipy.optimize import curve_fit,least_squares
 from scipy.interpolate import bisplrep, bisplev
 from scipy.spatial import cKDTree

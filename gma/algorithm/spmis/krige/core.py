@@ -3,7 +3,7 @@
 空间插值！
 """
 
-from gma.algorithm.spmis.utils import *
+from ..utils import *
 from scipy.spatial.distance import pdist
 
 DefaultParameters = {'Linear': ['Slope', 'Nugget'],
