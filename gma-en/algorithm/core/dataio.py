@@ -1,0 +1,479 @@
+# -*- coding: utf-8 -*-
+
+from osgeo import gdal, ogr
+import pandas as pd
+from ...relation import driver
+import os
+
+gdal.UseExceptions()
+
+def Open(InFile, Mode = 0, Methed = 'gma'):
+    '''
+    简介
+    ----------
+    打开文件。打开栅格或矢量数据文件。
+    
+    参数
+    ----------
+    InFile: str。输入文件路径。
+
+    **可选参数
+    ----------
+    Mode = int。读取模式，默认为只读（0）。也可为 1（可写模式）。参数设置错误则返回只读模式。
+    
+    Methed = str。打开方式（gma 或 osgeo）。默认以 gma 定义的方式打开。参数设置错误则以 gma 的方式打开。
+    
+    返回
+    ----------    
+    多维数据：返回子数据集列表；其他栅格：返回 RasterOpen。矢量数据：返回 VectorOpen。
+    
+    '''
+    if Mode not in [0, 1]:
+        Mode = 0
+    
+    InFile = str(InFile)
+    
+    # 以 osgeo 的模式打开
+    if Methed.lower() == 'osgeo':
+        try:
+            return gdal.Open(InFile, Mode)
+        except:
+            return ogr.Open(InFile, Mode)
+        
+    # 按照 gma 的思路打开
+    if os.path.exists(InFile) is False:
+        raise RuntimeError(f'输入文件 {InFile} 不存在！') from None
+    
+    # 尝试以栅格的方式打开
+    try:
+        return RasterOpen(InFile, Mode)
+  
+    except Exception as E:
+        if str(E) == 'Update':
+            raise RuntimeError(f'栅格文件 {InFile} 不支持更新！') from None
+        else:
+            pass
+    
+    # 尝试以矢量的方式打开
+    try: 
+        return VectorOpen(InFile, Mode)
+        
+    except Exception as E:
+        if str(E) == 'Update':
+            raise RuntimeError(f'矢量文件 {InFile} 不支持更新！') from None
+        else:
+            raise RuntimeError(f'无法读取 {InFile} ！不支持的 栅格/矢量 数据格式！') from None
+            
+def RasterOpen(InFile, Mode = 0):
+    
+    # 尝试以矢量的方式打开
+    if Mode == 1:
+        UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
+        try:
+            Driver = gdal.Info(InFile, format = 'json')['driverShortName']
+        except:
+            raise RuntimeError('Read') from None
+        if Driver not in UpdateFormat:
+            raise RuntimeError('Update') from None
+
+    try:          
+        RasterTran = gdal.Open(InFile, Mode)
+    except:
+        raise RuntimeError('Read') from None
+
+    SubDS = RasterTran.GetSubDatasets()
+    
+    if SubDS == []:
+        return DataSet(RasterTran)
+    else:
+        return SubDS
+
+
+def VectorOpen(InFile, Mode = 0):
+    
+    # 尝试以矢量的方式打开
+    VectorTran = ogr.Open(InFile, Mode)
+    
+    if VectorTran is None:
+        if Mode == 1: 
+            VDS = ogr.Open(InFile)
+            if VDS is not None:
+                raise RuntimeError('Update') from None
+            else:
+                raise RuntimeError('Read') from None
+        else:
+            raise RuntimeError('Read') from None    
+    else:
+        return DataSource(VectorTran)
+
+    
+class DataSet:
+    '''栅格操作。'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+        else:
+            raise RuntimeError(f'不持支 {RasterTran} 转到 DataSet!')
+
+    def GetGDALDataset(self):
+        '''【获取 GDALDataset】。转到 gdal.GDALDataset。'''
+        return self._RasterTran
+    
+    @property
+    def Info(self):
+        '''【栅格信息】。类属性，获取栅格信息。'''
+        return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
+    
+    @property
+    def Metadata(self):
+        '''【元数据】。类属性，获取栅格元数据。'''
+        return self._RasterTran.GetMetadata_Dict()
+
+    @property
+    def Bands(self):
+        '''【波段数】。类属性，获取栅格波段数。'''
+        return self._RasterTran.RasterCount
+
+    @property
+    def Rows(self):
+        '''【行数】。类属性，获取栅格行数（Y）。'''
+        return self._RasterTran.RasterYSize
+
+    @property
+    def Columns(self):
+        '''【列数】。类属性，获取栅格列数（X）。'''
+        return self._RasterTran.RasterXSize
+
+    @property
+    def Projection(self):
+        '''【坐标系/投影】。类属性，获取栅格坐标系/投影。'''
+        return self._RasterTran.GetProjection()
+
+    @property
+    def GeoTransform(self):
+        '''【仿射变换】。类属性，获取栅格仿射变换。'''
+        return self._RasterTran.GetGeoTransform()
+
+    def ToArray(self, LeftRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
+        '''【转为数组】。将栅格数据读取为 Numpy 数组。
+        
+        **可选参数
+        ----------
+        LeftRow = int。需要读取数据的起始行。默认（0）为第一行。
+        
+        LeftColumn = int。需要读取数据的起始列。默认（0）为第一列。
+        
+        RowSize = int。从起始行开始读取的行数（数据窗口的行宽度）。默认（None）从起始行开始的全部行。
+        
+        ColumnSize = int。从起始列开始读取的列数（数据窗口的列宽度）。默认（None）从起始列开始的全部列。
+        
+        BandList = int 或 list。读取数据的波段编号或波段编号列表。默认（None）全部波段（编号从 1 开始）。
+        
+        返回
+        ----------
+        类型：array。
+        
+        '''
+        Rows = self.Rows
+        Columns = self.Columns
+
+        def TestStart(Start, RC):
+            '''初始值测试'''
+            try:
+                Start = round(Start)
+                if Start < 0:
+                    raise ValueError(f'起始值 {Start} 必须为非负数！') from None
+                else:
+                    Start = min([Start, RC])
+                    return Start
+            except:
+                raise ValueError(f'起始值 {Start} 必须为非负数！') from None
+                    
+        def TestSize(Size, RC):
+            '''初始值宽度'''
+            try:
+                Size = round(Size)
+                if Size < 0:
+                    raise ValueError(f'宽度({Size}) 必须为非负数！') from None
+                else:
+                    if Size > RC:
+                        Size = RC
+                    return Size
+            except:
+                raise ValueError(f'宽度({Size}) 必须为非负数！') from None            
+                          
+        LeftRow = TestStart(LeftRow, Rows)
+        LeftColumn = TestStart(LeftColumn, Columns)
+        if RowSize is None:
+            RowSize = Rows - LeftRow
+        else:
+            RowSize = TestSize(RowSize, Rows)
+        if ColumnSize is None:
+            ColumnSize = Columns - LeftColumn
+        else:
+            ColumnSize = TestSize(ColumnSize, Columns)
+
+        ColumnSize = min([ColumnSize, Columns - LeftColumn])
+        RowSize = min([RowSize, Rows - LeftRow])        
+    
+        if BandList is None:
+            pass
+        else:
+            if isinstance(BandList, list) is False:
+                BandList = [BandList]
+            for BL in BandList:
+                if isinstance(BL, int) is False:
+                    raise ValueError(f'波段设置 ({BandList}) 必须为正整数或正整数列表！') 
+                elif BL < 1:
+                    raise ValueError(f'波段设置 ({BandList}) 必须为正整数或正整数列表！')
+            Bands = self.RasterTran.RasterCount
+            WrongBandList = [B for B in BandList if B > Bands]
+            if WrongBandList != []:
+                raise ValueError(f'波段设置 {WrongBandList} 超过了最大允许的波段数（{Bands}）！')
+
+        return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
+                                            yoff = LeftRow, 
+                                            xsize = ColumnSize, 
+                                            ysize= RowSize, 
+                                            band_list = BandList)
+
+    @property
+    def DataType(self):
+        '''【数据类型】。类属性，获取栅格数据的数据类型。'''
+        return self._RasterTran.GetRasterBand(1).DataType
+
+    @property
+    def NoData(self):
+        '''【无效值】。类属性，获取栅格无效值。'''
+        return self._RasterTran.GetRasterBand(1).GetNoDataValue()
+
+    @property
+    def Driver(self):
+        '''【栅格驱动】。获取栅格数据驱动。'''
+        Driver = self._RasterTran.GetDriver().ShortName
+        return Driver
+
+
+class DataSource:
+    
+    def __init__(self, VectorTran):
+        
+        if isinstance(VectorTran, ogr.DataSource):
+            self._VectorTran = VectorTran
+        else:
+            raise RuntimeError(f'不持支 {VectorTran} 转到 DataSource!')
+        
+    @property
+    def Metadata(self):
+        '''【元数据】。类属性，获取矢量数据的元数据。'''
+        return self._VectorTran.GetMetadata_Dict()
+            
+    @property
+    def Driver(self):
+        '''【矢量驱动】。类属性，获取矢量数据驱动。'''
+        return self._VectorTran.GetDriver().GetName()
+    
+    @property
+    def LayerCount(self):
+        '''【图层数】。类属性，获取矢量数据的图层数量。'''
+        return self._VectorTran.GetLayerCount()
+    
+    @property
+    def LayerNames(self):
+        '''【图层名】。类属性，获取矢量数据每个图层的名称。''' 
+        LayerCount = self._VectorTran.GetLayerCount()
+        LayersName = [self._VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
+        return LayersName
+    
+    def GetLayer(self, ID):
+        '''【打开图层】。打开某一图层。'''
+        try:
+            LY = self._VectorTran.GetLayer(ID)
+        except:
+            raise RuntimeError(f'无法读取 {ID} 图层！') from None
+        
+        if LY is None:
+            raise RuntimeError(f'无法读取 {ID} 图层！图层为空！')
+        
+        return Layer(LY)  
+    
+    def GetOGRDataSource(self):
+        '''【获取 DataSource】。转到 ogr.DataSource。'''
+        return self._VectorTran
+        
+class Layer:
+    
+    def __init__(self, GMALayer):
+        
+        if isinstance(GMALayer, ogr.Layer):
+            self._Layer = GMALayer
+        else:
+            raise RuntimeError(f'不持支 {GMALayer} 转到 Layer!')
+            
+    @property
+    def Metadata(self):
+        '''【元数据】。类属性，获取图层的元数据。'''
+        return self._Layer.GetMetadata_Dict()
+    
+    
+    @property
+    def GeomType(self):
+        '''【几何类型】。类属性，获取图层的几何类型。'''
+        GT = self._Layer.GetGeomType()
+        return ogr.GeometryTypeToName(GT)
+        
+    @property
+    def FeatureCount(self):
+        '''【要素数】。类属性，获取图层要素的数量。'''
+        return self._Layer.GetFeatureCount()
+    
+    @property
+    def Projection(self):
+        '''【坐标系/投影】。类属性，获取图层坐标系/投影。'''
+        Project = self._Layer.GetSpatialRef()
+        if Project is None:
+            return ''
+        else:
+            return Project.ExportToWkt()
+    
+    @property
+    def Boundary(self):
+        '''【四至边界】。类属性，获取图层的左、右、下、上边界。'''
+        Boundary = self._Layer.GetExtent()
+        return Boundary
+    
+    def _GetFirstFeature(self):
+        '''获取第一个图层和对应的 ID'''
+        FU = self._Layer.GetFeature(0)
+        FFID = 0
+        if FU is None:
+            FU = self._Layer.GetFeature(1)
+            FFID = 1
+        return FU, FFID
+    
+    @property
+    def FieldsInfo(self):
+        '''【字段信息】。类属性，获取属性表字段信息。'''
+        FU = self._GetFirstFeature()[0]
+        FI = pd.DataFrame()
+        if FU is None:
+            return FI
+
+        for f in range(FU.GetFieldCount()):
+            FDR = FU.GetFieldDefnRef(f)
+            FI.loc[f, 'Field Name'] = FDR.GetName()
+            FI.loc[f, 'Data Type'] = FDR.GetTypeName()
+            FI.loc[f, 'Precision'] = FDR.GetPrecision()
+            FI.loc[f, 'Width'] = FDR.GetWidth()    
+            
+        FI = FI.astype(dict(zip(FI.columns, ['object', 'object', 'int64', 'int64'])))
+
+        return FI
+    
+    def GetAttributeTable(self):
+        '''【获取属性表】。获取图层属性表。'''
+        FeatureCount = self._Layer.GetFeatureCount()
+        AT = pd.DataFrame()
+        FU, FFID = self._GetFirstFeature()
+        
+        if FU is None:
+            return AT
+        
+        FieldNames = FU.keys()
+
+        AT.at[0, FieldNames] = FU.items().values()
+        for F in range(1 + FFID, FeatureCount + FFID):
+            FU = self._Layer.GetFeature(F)
+            AT.at[F - FFID, FieldNames] = FU.items().values()
+
+        FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames] 
+        AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
+        return AT
+    
+    def GetFeature(self, FID):
+        '''【获取要素】。获取某一要素。'''
+        try:
+            FT = self._Layer.GetFeature(FID)
+        except:
+            raise RuntimeError(f'无法读取 {FID} 要素！') from None
+        
+        if FT is None:
+            raise RuntimeError(f'无法读取 {FID} 要素！')
+        
+        return Feature(FT)    
+    
+    
+class Feature:
+    
+    def __init__(self, GMAFeature):
+        
+        if isinstance(GMAFeature, ogr.Feature):
+            self._Feature = GMAFeature
+            self._Geometry = self._Feature.GetGeometryRef()
+        else:
+            raise RuntimeError(f'不持支 {GMAFeature} 转到 Feature!')
+
+    @property
+    def GeometryCount(self):
+        '''【几何数量】。类属性，获取构成要素几何的数量。'''
+        return self._Geometry.GetGeometryCount()
+                  
+    @property
+    def Area(self):
+        '''【面积】。类属性，获取要素（当前坐标系单位）的面积。'''
+        if self.GeometryCount == 0:
+            A = self._Geometry.Area()
+        elif self.GeometryCount == 1:
+            A = self._Geometry.Boundary().Area()
+        else: 
+            A = sum([self._Geometry.GetGeometryRef(i).Area()
+                     for i in range(self.GeometryCount)])       
+        return A
+    
+    @property
+    def Length(self):
+        '''【长度】。类属性，获取要素（当前坐标系单位）的长度。'''
+        if self.GeometryCount == 0:
+            L = self._Geometry.Length()
+        elif self.GeometryCount == 1:
+            L = self._Geometry.Boundary().Length()
+        else:
+            L = sum([self._Geometry.GetGeometryRef(i).Boundary().Length()
+                     for i in range(self.GeometryCount)])      
+        return L
+    
+    @property
+    def Points(self):
+        '''【折点坐标】。类属性，获取组成要素所有折点的坐标。'''
+        if self.GeometryCount == 0:
+            P = self._Geometry.GetPoints() 
+        elif self.GeometryCount == 1:
+            P = [self._Geometry.Boundary().GetPoints()]
+        else:          
+            P = [self._Geometry.GetGeometryRef(i).Boundary().GetPoints()
+                 for i in range(self.GeometryCount)]
+            
+        return P
+    
+    @property
+    def Fields(self):
+        '''【字段】。类属性，获取要素的属性表字段。'''
+        return self._Feature.items()
+     
+
+def _ToDFType(DataType):
+    
+    if DataType in ['Int',0]:
+        DT = 'Int32'
+    elif DataType in ['Int64', 12]:
+        DT = 'Int64'
+    elif DataType in ['DateTime', 11]: 
+        DT = 'datetime64[ns]'
+    elif DataType in ['Real', 2]: 
+        DT = 'float64'
+    elif DataType in [3, 7, 13]:
+        DT = 'category'
+    else:
+        DT = 'object'
+        
+    return DT

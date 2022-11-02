@@ -1,0 +1,134 @@
+# -*- coding: utf-8 -*-
+"""
+遥感、气象的指数运算的相关算法。
+"""
+
+from .algorithm.calrsvi import CALIndex as _CALI
+
+def EVI(Blue, Red, Nir):
+    '''
+    简介
+    ----------
+    【EVI】。计算增强植被指数。
+
+    参数
+    ----------
+    Blue: float 或 array。蓝光波段数据。
+    
+    Red: float 或 array。近红外波段数据。
+    
+	Nir: float 或 array。近红外波段数据。
+    
+    返回
+    ----------
+    类型：float 或 array。
+    
+	'''
+    return _CALI(Blue, Red, Nir).EVI()
+
+def NDBI(Nir, Swir):
+    '''
+    简介
+	----------
+	【NDBI】。计算归一化建筑指数。
+
+	参数
+	----------
+	Nir: float 或 array。近红外波段数据。
+
+	Swir: float 或 array。短波红光波段数据。
+
+    返回
+    ----------
+    类型：float 或 array。
+    
+	'''
+    return _CALI(Nir, Swir).NDBI()
+
+def NDVI(Red, Nir):
+    '''
+    简介
+    ----------
+    【NDVI】。计算归一化植被指数。
+
+    参数
+    ----------
+    Red: float 或 array。近红外波段数据。
+    
+    Nir: float 或 array。近红外波段数据。
+
+    返回
+    ----------
+    类型：float 或 array。
+
+    '''
+
+    return _CALI(Red, Nir).NDVI()
+
+def NDWI(Green, Nir):
+    '''
+    简介
+    ----------
+    【NDWI】。计算归一化水指数。
+
+    参数
+    ----------
+    Green: float 或 array。绿光波段数据。
+    
+    Nir: float 或 array。近红外波段数据。
+
+    
+    返回
+    ----------
+    类型：float 或 array。
+
+    '''
+    return _CALI(Green, Nir).NDWI()
+
+
+def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta = 0.01,
+         VINoData = None, LSTNoData = None, OutNoData = -1):
+
+    '''
+    简介
+    ----------
+    【TVDI】。计算温度植被干旱指数。
+
+    参数
+    ----------
+    VI: array。植被指数。
+
+    LST: array。陆表温度（K）。
+
+    **可选参数
+    ----------
+    ValidVIRange = list。参与干湿边拟合植被指数的有效值范围，默认 0.2 ~ 0.8。
+
+    ValidLSTRange = list。参与干湿边拟合陆表温度的有效值范围，默认 200 ~ 350（K）。
+
+    Delta = float。干湿边拟合过程中植被指数采样的样本间距。默认为 0.01。
+
+    VINoData = float。植被指数数据中的无效值。默认不设置（None）。
+
+    LSTNoData = float。陆表温度数据中的无效值。默认不设置（None）。
+
+    OutNoData = float。TVDI结果中的无效值，默认 VINoData， LSTNoData 的区域都将被改为 OutNoData。默认值为 -1。
+
+    返回
+    ----------
+    返回值（类型）: TVDI（array）, 参与拟合的VI（array）, 参与拟合的湿边LST（array）, 参与拟合的干边LST（array）,
+
+                    [湿边方程系数, 湿边方程常数]（list）, [干边方程系数, 干边方程常数]（list）。
+
+    '''
+
+    return _CALI(VI, LST).TVDI(ValidVIRange = ValidVIRange, ValidLSTRange = ValidLSTRange,
+                               Delta = Delta,
+                               VINoData = VINoData,
+                               LSTNoData = LSTNoData,
+                               OutNoData = OutNoData)
+
+    
+    
+    
+    
