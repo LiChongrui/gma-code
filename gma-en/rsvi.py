@@ -7,36 +7,37 @@ from .algorithm.calrsvi import CALIndex as _CALI
 
 def EVI(Blue, Red, Nir):
     '''
-    简介
-    ----------
-    【EVI】。计算增强植被指数。
-
-    参数
-    ----------
-    Blue: float 或 array。蓝光波段数据。
+    Calculate the Enhanced Vegetation Index.
     
-    Red: float 或 array。近红外波段数据。
-    
-	Nir: float 或 array。近红外波段数据。
-    
-    返回
+    Parameters
     ----------
-    类型：float 或 array。
+    Blue: array.
+        Blu-ray band data.
+    
+    Red: array.
+        Red-infrared band data.
+    
+	Nir: array.
+        Near-infrared band data.
+    
+    Returns
+    ----------
+    Type：array.
     
 	'''
     return _CALI(Blue, Red, Nir).EVI()
 
 def NDBI(Nir, Swir):
     '''
-    简介
-	----------
-	【NDBI】。计算归一化建筑指数。
+    Calculate the Normalized Differnce Building Index.
 
-	参数
-	----------
-	Nir: float 或 array。近红外波段数据。
+    Parameters
+    ----------
+	Nir: array.
+        Near-infrared band data.
 
-	Swir: float 或 array。短波红光波段数据。
+	Swir: array。
+        Short-wave red band data.
 
     返回
     ----------
@@ -47,19 +48,19 @@ def NDBI(Nir, Swir):
 
 def NDVI(Red, Nir):
     '''
-    简介
-    ----------
-    【NDVI】。计算归一化植被指数。
+    Calculate the Normalized Differnce Vegetation Index.
 
-    参数
+    Parameters
     ----------
-    Red: float 或 array。近红外波段数据。
+    Red: array.
+        Red-infrared band data.
     
-    Nir: float 或 array。近红外波段数据。
-
-    返回
+	Nir: array.
+        Near-infrared band data.
+    
+    Returns
     ----------
-    类型：float 或 array。
+    Type：array.
 
     '''
 
@@ -67,58 +68,75 @@ def NDVI(Red, Nir):
 
 def NDWI(Green, Nir):
     '''
-    简介
-    ----------
-    【NDWI】。计算归一化水指数。
+    Calculate the Normalized Difference Water Index.
 
-    参数
+    Parameters
     ----------
-    Green: float 或 array。绿光波段数据。
+    Green: array.
+        Green light band data.
     
-    Nir: float 或 array。近红外波段数据。
+	Nir: array.
+        Near-infrared band data.
 
-    
-    返回
+    Returns
     ----------
-    类型：float 或 array。
+    Type：array.
 
     '''
     return _CALI(Green, Nir).NDWI()
 
 
 def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta = 0.01,
-         VINoData = None, LSTNoData = None, OutNoData = -1):
+         VINoData = None, LSTNoData = None, OutNoData = -1.0):
 
     '''
-    简介
+    Calculate the Temperature Vegetation Drought Index.
+
+    Parameters
     ----------
-    【TVDI】。计算温度植被干旱指数。
+    VI: array.
+        Vegetation Index data.
 
-    参数
+    LST: array.
+        Land surface temperature (K).
+
+    **Optional
     ----------
-    VI: array。植被指数。
+    ValidVIRange = list. Default [0.2, 0.8]. 
+        Valid value range of vegetation index participating in wet and dry edge fitting
 
-    LST: array。陆表温度（K）。
+    ValidLSTRange = list. Default [200, 350]. 
+        The effective value range (K) of the land surface temperature participating in the 
+        fitting of the dry and wet edges.
 
-    **可选参数
+    Delta = float. Default 0.01. 
+        The sample spacing for vegetation index sampling during wet and dry edge fitting.
+
+    VINoData = float. Default None.
+        Invalid value in vegetation index data.
+
+    LSTNoData = float. Default None.
+        Invalid value in land surface temperature data.
+
+    OutNoData = float. Default -1.0.
+        Invalid values in TVDI results, default VINoData, LSTNoData fields will be changed to
+        OutNoData. 
+
+    Returns
     ----------
-    ValidVIRange = list。参与干湿边拟合植被指数的有效值范围，默认 0.2 ~ 0.8。
+    Type: 
+        array: TVDI.
+        
+        array: VI involved in fitting.
+        
+        array: Wet edge LST involved in fitting.
+        
+        array: Dry edge LST involved in fitting.
+        
+        list:  [wet side equation coefficients, wet side equation constants].
+        
+        list: [dry side equation coefficients, dry side equation constants].
 
-    ValidLSTRange = list。参与干湿边拟合陆表温度的有效值范围，默认 200 ~ 350（K）。
-
-    Delta = float。干湿边拟合过程中植被指数采样的样本间距。默认为 0.01。
-
-    VINoData = float。植被指数数据中的无效值。默认不设置（None）。
-
-    LSTNoData = float。陆表温度数据中的无效值。默认不设置（None）。
-
-    OutNoData = float。TVDI结果中的无效值，默认 VINoData， LSTNoData 的区域都将被改为 OutNoData。默认值为 -1。
-
-    返回
-    ----------
-    返回值（类型）: TVDI（array）, 参与拟合的VI（array）, 参与拟合的湿边LST（array）, 参与拟合的干边LST（array）,
-
-                    [湿边方程系数, 湿边方程常数]（list）, [干边方程系数, 干边方程常数]（list）。
 
     '''
 

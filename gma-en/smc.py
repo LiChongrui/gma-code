@@ -9,25 +9,28 @@ from .algorithm.spmis import interpolate as _inp
 
 def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
     '''
-    简介
+    Convert the coordinates of the input single point or multiple points to the coordinates 
+    in the target coordinate system.
+
+    Parameters
     ----------
-    【坐标转换】。将输入单点或多点的坐标转换为目标坐标系下的坐标。
+    Points: list, tuple or array.
+        The X (longitude), Y (latitude) coordinates (and Z (elevation), if any) of the point 
+        (or multiple points) to be transformed.
 
-    参数
+        For example： Points = [(130.1, 45.2), (131.5, 40.2)]
+
+    **Optional
     ----------
-    Points: list、tuple 或 array。需要转换的点（或多点）的 X（经度），Y（纬度）坐标（如果有，也可包含 Z（高程））。
+    InProjection = str. Default 'WGS84'.
+        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
 
-        例如： Points = [(130.1, 45.2), (131.5, 40.2)]
+    OutProjection = str. Default 'EPSG:4490'.
+        The output coordinate system. (EPSG, wkb, or coordinate system name, etc.).
 
-    **可选参数
+    Returns
     ----------
-    InProjection = str。输入坐标点的坐标系。默认为 'WGS84'（EPSG:4326）。
-
-    OutProjection = str。输出坐标点的坐标系。默认为 'China Geodetic Coordinate System 2000'（EPSG:4490）。
-
-    返回
-    ----------
-    类型：list。
+    Type：array.
 
     '''
 
@@ -35,30 +38,31 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
 def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
     '''
-    简介
+    Calculates the total distance between the input two or more points connected in sequence.
+
+    Parameters
     ----------
-    【计算距离】。计算输入两点或多点之间依次连接后的总距离。
+    Points: list, tuple or array.
+        The X (longitude), Y (latitude) coordinates of two points (or multiple points) for 
+        which distances need to be calculated. 
 
-    参数
+        For example: Points = [(130.1, 45.2), (131.5, 40.2)]
+        
+    **Optional
     ----------
-    Points: list、tuple 或 array。需要计算距离的两点（或多点）的 X（经度），Y（纬度）坐标。至少有 2 个坐标点。
+    Projection = str. Default 'WGS84'.
+        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
 
-        例如：Points = [(130.1, 45.2), (131.5, 40.2)]
+    Unit = str. Default 'meter'.
+        The unit in which to calculate the distance result.
 
-    **可选参数
+        Other supported units: 'decimeter', 'centimeter', 'millimeter', 'micron', 'picometer',
+        'fermi', 'kilometer', 'inch', 'foot', 'yard', 'mile', 'mil', 'point', 'survey foot',
+        'survey mile', 'nautical mile', 'angstrom', 'astronomical unit', 'light year', 'parsec'.
+
+    Returns
     ----------
-    Projection = str。输入坐标点的坐标系。默认为 'WGS84'（EPSG:4326）。
-
-    Unit = str。计算距离结果的单位。默认为 'meter'（米）。
-
-        支持的单位还有：'decimeter'（分米），'centimeter'（厘米）, 'millimeter'（毫米）, 'micron'（微米）, 'picometer'（皮米）, 
-        'fermi'（费米）, 'kilometer'（千米）, 'inch'（英寸）, 'foot'（英尺）, 'yard'（码）, 'mile'（英里）, 'mil'（密尔）, 
-        'point'（pt 字体大小单位）, 'survey foot'（测量英尺）, 'survey mile'（测量英里）, 'nautical mile'（海里）, 
-        'angstrom'（埃）, 'astronomical unit'（天文单位）, 'light year'（光年）, 'parsec'（秒差距）。
-
-    返回
-    ----------
-    类型：float。
+    Type：array.
 
     '''
 
@@ -67,28 +71,30 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
 def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
     '''
-    简介
+    Calculates the area of the polygon formed by the input multipoints.
+
+    Parameters
     ----------
-    【计算面积】。计算输入多点组成多边形的面积。
+    Points: list, tuple or array.
+        The X (longitude), Y (latitude) coordinates of the vertices of the polygon 
+        need to be calculated.
 
-    参数
+        For example: Points = [(130.1, 45.2), (131.5, 40.2), (131.5, 45.2)]
+
+    **Optional
     ----------
-    Points: list、tuple 或 array。需要计算面积多边形的顶点的 X（经度），Y（纬度）坐标。
+    Projection = str. Default 'WGS84'.
+        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
 
-        例如：Points = [(130.1, 45.2), (131.5, 40.2), (131.5, 45.2)]
+    Unit = str。Default 'square meter'.
+        The unit in which to calculate the area result.
+        
+        Other supported units: 'square meter', 'square millimeter', 'square centimeter',
+        'square decimeter', 'square kilometers', 'hectare', 'acre', 'mu'.
 
-    **可选参数
+    Returns
     ----------
-    Projection = str。输入坐标点的坐标系。默认为 'WGS84'（EPSG:4326）。
-
-    Unit = str。计算面积结果的单位。默认为 'square meter'（平方米）。
-
-        支持的单位还有：'square meter'（平方米），'square millimeter'（平方毫米），'square centimeter'（平方厘米），'square decimeter'（平方分米），
-        'square kilometers'（平方千米），'hectare'（公顷），'acre'（英亩），'mu'（亩）。
-
-    返回
-    ----------
-    类型：float。
+    Type：array.
 
     '''
 
@@ -97,37 +103,47 @@ def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
 
 class Interpolate:
 
-    def IDW(Points, Values, Boundary = None, Resolution = None, Power = 2, SearchRadius = 12, InProjection = 'WGS84'):
+    def IDW(Points, Values, Boundary = None, Resolution = None, Power = 2.0, SearchRadius = 12, InProjection = 'WGS84'):
         '''
-        简介
+        Use IDW method to interpolate points into a 2D array.
+
+        Parameters
         ----------
-        【反距离权重法插值】。使用反距离加权法（IDW）将点插值成二维数组。
+        Points: list, tuple or array.
+            Interpolate point X (longitude), Y (latitude) coordinates. There must be at least
+            4 coordinate points.
 
-        参数
+            For example: Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+
+        Values: array.
+            The data value corresponding to the coordinate point, which is the same as the number 
+            of Points.
+
+        **Optional
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
+        Boundary = tuple. Default None.
+            The four boundaries of the interpolation result are the minimum longitude (left), 
+            the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+            latitude (top). The default (None) extracts the extent from the input coordinates.
 
-            例如：Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+        Resolution = float. Default None.
+            The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
+            Boundary longitude and latitude difference.
 
-        Values: array。坐标点对应的数据值，与 Points 数量相同。
+        Power = float. Default 2.0.
+            Distance exponent (power). Used to control the saliency of points around the interpolation.
 
-        **可选参数
-        ----------
-        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入坐标点提取范围。
-
-        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
-
-        Power = float。距离指数（幂）。用来控制插值周围点的显著性，默认为 2。
-
-        SearchRadius = int。搜索范围。指定要用于执行插值的最邻近输入采样点数量，默认为 12 个点。
+        SearchRadius = int. Default 12.
+            Specifies the number of nearest input sample points to use to perform interpolation.
         
-        InProjection = str。输入坐标点的坐标系。默认为 'WGS84'（EPSG:4326）。
+        InProjection = str. Default 'WGS84'.
+            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
 
-        返回
+        Returns
         ----------
-        类型：namedtuple。包含数据（Data）和仿射变换（Transform）。
+        Type: namedtuple. Contains data (Data) and affine transformation (Transform).
 
-        参考文献
+        References
         ----------
         [1] Philip, G. M., and D. F. Watson. A Precise Method for Determining Contoured Surfaces.
         Australian Petroleum Exploration Association Journal 22: 205–212. 1982.
@@ -141,27 +157,31 @@ class Interpolate:
     
     def NaturalNeighbor(Points, Values, Resolution = None):
         '''
-        简介
+        Use Natural Neighbor method to interpolate points into a 2D array.
+
+        Parameters
         ----------
-        【自然邻域法插值】。使用自然邻域法（NaturalNeighbor）将点插值成二维数组。
+        Points: list, tuple or array.
+            Interpolate point X (longitude), Y (latitude) coordinates. There must be at least
+            4 coordinate points.
 
-        参数
+            For example: Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+
+        Values: array.
+            The data value corresponding to the coordinate point, which is the same as the number 
+            of Points.
+
+        **Optional
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
-
-            例如：Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
-
-        Values: array。坐标点对应的数据值，与 Points 数量相同。
-
-        **可选参数
+        Resolution = float. Default None.
+            The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
+            Boundary longitude and latitude difference.
+            
+        Returns
         ----------
-        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
+        Type: namedtuple. Contains data (Data) and affine transformation (Transform).
 
-        返回
-        ----------
-        类型：namedtuple。包含数据（Data）和仿射变换（Transform）。
-        
-        参考文献
+        References
         ----------
         [1] Sibson, R. (1981). A brief description of natural neighbor interpolation (Chapter 2). 
         In V. Barnett (ed.). Interpolating Multivariate Data. Chichester: John Wiley. pp. 21–36.
@@ -179,29 +199,38 @@ class Interpolate:
     
     def Trend(Points, Values, Boundary = None, Resolution = None, Order = 1):
         '''
-        简介
+        Use Trend method (Global Polynomial Interpolation) to interpolate points into a 2D array.
+
+        Parameters
         ----------
-        【趋势面法插值】。使用趋势面法（Trend）（全局多项式插值法）将点插值成二维数组。
+        Points: list, tuple or array.
+            Interpolate point X (longitude), Y (latitude) coordinates. There must be at least
+            4 coordinate points.
 
-        参数
+            For example: Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+
+        Values: array.
+            The data value corresponding to the coordinate point, which is the same as the number 
+            of Points.
+
+        **Optional
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
+        Boundary = tuple. Default None.
+            The four boundaries of the interpolation result are the minimum longitude (left), 
+            the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+            latitude (top). The default (None) extracts the extent from the input coordinates.
 
-            例如：Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+        Resolution = float. Default None.
+            The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
+            Boundary longitude and latitude difference.
+            
+        Order = int. Default 1.
+            Polynomial order.
 
-        Values: array。坐标点对应的数据值，与 Points 数量相同。
-
-        **可选参数
+        Returns
         ----------
-        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入坐标点提取范围。
-
-        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
-        
-        Order = int。多项式阶数。默认为 1。
-
-        返回
-        ----------
-        类型：namedtuple。包含数据（Data）、仿射变换（Transform）以及多项式系数的估计协方差（PCOV）。
+        Type: namedtuple. Contains data (Data), affine transformation (Transform) and the estimated 
+        covariance (PCOV) of the polynomial coefficients.
 
         '''
 
@@ -209,31 +238,39 @@ class Interpolate:
     
     def BSpline(Points, Values, Boundary = None, Resolution = None, Weights = 0.1):
         '''
-        简介
+        Use B-Spline method to interpolate points into a 2D array.
+
+        Parameters
         ----------
-        【B-样条函数法插值】。使用 B-样条函数法（B-Spline）将点插值成二维数组。
+        Points: list, tuple or array.
+            Interpolate point X (longitude), Y (latitude) coordinates. There must be at least
+            4 coordinate points.
 
-        参数
+            For example: Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+
+        Values: array.
+            The data value corresponding to the coordinate point, which is the same as the number 
+            of Points.
+
+        **Optional
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
+        Boundary = tuple. Default None.
+            The four boundaries of the interpolation result are the minimum longitude (left), 
+            the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+            latitude (top). The default (None) extracts the extent from the input coordinates.
 
-            例如：Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+        Resolution = float. Default None.
+            The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
+            Boundary longitude and latitude difference.
+            
+        Weights = float or list。
+            Rank-1 array of weights.
 
-        Values: array。坐标点对应的数据值，与 Points 数量相同。
-
-        **可选参数
+        Returns
         ----------
-        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入坐标点提取范围。
+        Type: namedtuple. Contains data (Data) and affine transformation (Transform).
 
-        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
-        
-        Weights = float 或 list。权重。默认为 0.1 。
-
-        返回
-        ----------
-        类型：namedtuple。包含数据（Data）、仿射变换（Transform）。
-
-        参考文献
+        References
         ----------
         [1] Dierckx P. An algorithm for surface fitting with spline functions Ima J. Numer. Anal. 1 (1981) 267-283.
 
@@ -248,59 +285,75 @@ class Interpolate:
     def Kriging(Points, Values, Boundary = None, Resolution = None, SearchRadius = 12, InProjection = 'WGS84',
                 VariogramModel = 'Linear', VariogramParameters = None, KMethod = 'Ordinary', **kwargs):
         '''
-        简介
+        Use Ordinary Kriging or Universal Kriging method to interpolate points into a 2D array.
+
+        Parameters
         ----------
-        【克里金法插值】。使用普通克里金法（Ordinary Kriging）或泛克里金法（Universal Kriging）将点插值成二维数组。
+        Points: list, tuple or array.
+            Interpolate point X (longitude), Y (latitude) coordinates. There must be at least
+            4 coordinate points.
 
-        参数
+            For example: Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
+
+        Values: array.
+            The data value corresponding to the coordinate point, which is the same as the number 
+            of Points.
+
+        **Optional
         ----------
-        Points: list、tuple 或 array。插值点 X（经度），Y（纬度）坐标。至少有 4 个坐标点。
+        Boundary = tuple. Default None.
+            The four boundaries of the interpolation result are the minimum longitude (left), 
+            the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+            latitude (top). The default (None) extracts the extent from the input coordinates.
 
-            例如：Points = [(122.52, 52.97), (124.72, 52.35), (124.4, 51.67), (126.63, 51.73)]
-
-        Values: array。坐标点对应的数据值，与 Points 数量相同。
-
-        **可选参数
-        ----------
-        Boundary = tuple。插值结果的四至边界，分别为最小经度（左）、最小纬度（下）、最大经度（右）、最大纬度（上）。默认（None）从输入坐标点提取范围。
-
-        Resolution = float。插值结果的分辨率。默认（None）为 Boundary 经度、纬度差最小值的十分之一。
-        
-        SearchRadius = int。搜索范围。指定要用于执行插值的最邻近输入采样点数量，默认为 12 个点。
-        
-        InProjection = str。输入坐标点的坐标系，默认为 'WGS84'（EPSG:4326）。
-        
-        VariogramModel = str。克里金插值所使用的半变异函数模型，默认为 线性模型（Linear）。
-        
-        VariogramParameters = dict。半变异模型对应的参数。默认利用最小二乘法自动计算变异函数模型参数（None）。
-        
-            支持的 模型 及可 配置的参数 包括：
+        Resolution = float. Default None.
+            The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
+            Boundary longitude and latitude difference.
             
-                线性模型：Linear，可配置参数：Slope，Nugget
+        SearchRadius = int. Default 12.
+            Specifies the number of nearest input sample points to use to perform interpolation. 
+        
+        InProjection = str. Default 'WGS84'.
+            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+        
+        VariogramModel = str. Default 'Linear'.
+            Semivariogram model.
+        
+        VariogramParameters = dict. Default None.
+            Semivariate model parameters. By default, the least squares method is used to automatically
+            calculate the variogram model parameters (None).
+        
+            Supported models and configurable parameters include:
+            
+                'Linear': 'Slope', 'Nugget'
                  
-                乘方模型：Power，可配置参数：Scale, Exponent, Nugget
+                'Power': 'Scale', 'Exponent', 'Nugget'
                  
-                高斯模型：Gaussian，可配置参数：PSill, Range, Nugget
+                'Gaussian': 'PSill', 'Range', 'Nugget'
                      
-                球面模型：Spherical，可配置参数：PSill, Range, Nugget
+                'Spherical': 'PSill', 'Range', 'Nugget'
                      
-                指数模型：Exponential，可配置参数：PSill, Range, Nugget
+                'Exponential': 'PSill', 'Range', 'Nugget'
                      
-                空穴效应模型：HoleEffect，可配置参数：PSill, Range, Nugget
+                'HoleEffect': 'PSill', 'Range', 'Nugget'
                 
-        KMethod = str。克里金方法。包括 Ordinary（普通克里金）或 Universal（泛克里金），默认（或配置错误修正）为 Ordinary。
+        KMethod = str. Default 'Ordinary'.
+            Kriging method. Include 'Ordinary' or 'Universal'. Configuration errors are fixed as' Ordinary'.
         
-        ** 其他参数（kwargs）（当 VariogramParameters = None 时生效）
+        ** Other parameters(Effective when VariogramParameters = None)
         ----------        
-        NLags = int。半变异函数的平均箱数。默认值为 6。
+        NLags = int. Default 6.
+            The mean number of bins for the semivariogram. 
         
-        Weight = bool。指定是否应将较小滞后的半方差加权。默认否（False）。
+        Weight = bool. Default False.
+            Specifies whether the semivariance for smaller lags should be weighted.
 
-        返回
+        Returns
         ----------
-        类型：namedtuple。包含数据（Data）、误差（SigmaSQ）和仿射变换（Transform）。
+        Type: namedtuple. Contains data (Data),  variance at specified grid points or at the specified set of 
+        points (SigmaSQ) and affine transformation (Transform).
 
-        参考文献
+        References
         ----------
         [1] P.K. Kitanidis, Introduction to Geostatistcs: Applications in Hydrogeology, Cambridge University Press, 1997(p272).
 

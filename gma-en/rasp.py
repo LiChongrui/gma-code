@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-"""
-栅格处理函数包。
-"""
 
 from .algorithm import raster as _rasp
 
@@ -11,7 +8,7 @@ def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
 
     Parameters
     ----------
-    InFile: str or list.
+    InFiles: str or list.
         The input raster path or path collection.
 
     OutFile: str.
@@ -105,7 +102,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
     **Optional
     ----------
     OutFormat = str. Default 'GTiff'.
-        Output file format. Other supported formats are:
+        Output file format. Other supported formats include:
             
         'AAIGrid', 'ADRG', 'ARG', 'BAG', 'BLX', 'BMP', 'BT', 'BYN', 'CALS',
         'CEOS', 'COG', 'CTable2', 'DDS', 'DTED', 'EHdr', 'ELAS', 'ENVI', 'ERS', 'EXR', 'FIT',
@@ -114,7 +111,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
         'MBTiles', 'MEM', 'MFF', 'MFF2', 'MRF', 'NITF', 'NTv2', 'NWT_GRD', 'PAux', 'netCDF',
         'PCIDSK', 'PCRaster', 'PDF', 'PDS4', 'PNG', 'PNM', 'PostGISRaster', 'R', 'RMF', 'ROI_PAC',
         'RRASTER', 'RST', 'Rasterlite', 'SAGA', 'SGI', 'SIGDEM', 'SQLite', 'Terragen', 'USGSDEM',
-        'VICAR', 'VRT', 'WEBP', 'WMS', 'XPM', 'XYZ', 'ZMAP', 'Zarr'。
+        'VICAR', 'VRT', 'WEBP', 'WMS', 'XPM', 'XYZ', 'ZMAP', 'Zarr'.
     '''
     
     _rasp.RAProcessing(OutFormat).ToOtherFormat(InFile, OutFile)

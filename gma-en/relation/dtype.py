@@ -2,7 +2,6 @@
 
 
 class SupportedDataType:
-    '''支持的数据类型'''
     RasterDataType = {'Unknown': 0,'Byte': 1,'UInt16': 2,'Int16': 3,'UInt32': 4,
                       'Int32': 5,'Float32': 6,'Float64': 7,'CInt16': 8,'CInt32': 9,
                       'CFloat32': 10,'CFloat64': 11}

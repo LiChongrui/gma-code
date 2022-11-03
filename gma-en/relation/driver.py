@@ -8,14 +8,14 @@ _ConfigPath = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 
 #########################################栅格
 class RasterFormatInfo:
-    '''栅格驱动信息'''
+    '''Raster format info.'''
     def __init__(self):
 
         PARLFile = _os.path.join(_ConfigPath, 'configure\\rainfo.luo')
         try:
             RAConfig = _pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
-            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
             
         NeedColumns = ['Short Name', 'Creation', 'Copy', 'Geo Referencing', 'Open', 'Raster',
                        'Virtualio', 'Creation Data Types', 'Extension', 'Long Name',
@@ -28,48 +28,48 @@ class RasterFormatInfo:
                        'Color Table Data Type', 'Update', 'Multiband', 'Compress']
         
         if set(NeedColumns) != set(RAConfig.columns):
-            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
          
         self._RAConfig = RAConfig.set_index('Short Name')
     
     @property
     def ReadableFormats(self):
-        '''获取所有可读取的栅格驱动。--> set'''
+        '''Get all readable raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Open'] == 'Yes'].index)
 
     @property
     def CreatableFormats(self):
-        '''获取支持创建的栅格驱动。--> set'''
+        '''Get creatable raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Creation'] == 'Yes'].index)
     
     @property
     def CopyableFormats(self):
-        '''获取支持复制的栅格驱动。--> set'''
+        '''Get copyable raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Copy'] == 'Yes'].index)
     
     @property
     def TransformableFormats(self):
-        '''获取支持转换的栅格驱动。--> set'''
+        '''Get transformable raster formats.--> set'''
         return set(self._RAConfig.loc[(self._RAConfig['Copy'] == 'Yes') | (self._RAConfig['Creation'] == 'Yes')].index)
     
     @property
     def UpdatableFormats(self):
-        '''获取可更新的栅格驱动。--> set'''
+        '''Get updatable raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Update'] == 'Yes'].index)
     
     @property
     def AddableColorTableFormats(self):
-        '''获取可添加色彩映射表的栅格驱动。--> set'''
+        '''Get addablecolortable raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Color Table Data Type'].isnull() == False].index)
     
     @property
     def MultibandFormats(self):
-        '''获取支持多波段的栅格驱动。--> set'''
+        '''Get multi-band raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Multiband'] == 'Yes'].index)
     
     @property
     def CompressibleFormats(self):
-        '''获取可压缩的的栅格驱动。--> set'''
+        '''Get compressible raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Compress'].isnull() == False].index)
 
 class GetRasterFormat:
@@ -78,33 +78,33 @@ class GetRasterFormat:
         RAConfig = RasterFormatInfo()._RAConfig
         self.Format = str(Format)
         if self.Format not in RAConfig.index:
-            raise TypeError(f'不支持的驱动格式：{Format} ！') from None
+            raise TypeError(f'Unsupported driver formats: {Format} ！') from None
         self._Details = RAConfig.loc[self.Format, :].to_dict()
         self._Details['Short Name'] = self.Format
      
     @property
     def Details(self):
-        '''获取栅格驱动的详细信息。--> dict'''
+        '''Get details of raster format.--> dict'''
         return {k:v for k,v in self._Details.items() if v != ''}
      
     @property
     def CompressMode(self):
-        '''获取栅格驱动支持的压缩方式。--> list'''
+        '''The compression methods supported by the raster format.--> list'''
         return self._Details['Compress'].split()
     
     @property
     def GeoReferencing(self):
-        '''查看栅格驱动是否支持地理参考。--> str'''
+        '''Check whether the raster format supports georeferencing.--> str'''
         return self._Details['Geo Referencing']
     
     @property
     def LongName(self):
-        '''获取栅格驱动长名称。--> str'''  
+        '''Raster format long name.--> str'''  
         return self._Details['Long Name']
     
     @property
     def Extension(self):
-        '''获取栅格驱动扩展名。--> str'''    
+        '''Raster format extension.--> str'''    
         Extension = self._Details['Extension'].split()
         if Extension:
             Extension = Extension[0]
@@ -114,32 +114,32 @@ class GetRasterFormat:
     
     @property
     def CreationDataType(self):
-        '''获取栅格驱动支持的数据存储类。--> dict'''
+        '''Supported data storage types.--> dict'''
         SDTNL = self._Details['Creation Data Types'].split()
         SDT = GetRasterFormat._GetDTNameAndCode(SDTNL)
         return SDT
     
     @property
     def ColorTableDataType(self):
-        '''获取栅格驱动支持色彩映射表的数据类型。--> dict'''
+        '''Data types of color table.--> dict'''
         CTDTNL = self._Details['Color Table Data Type'].split()
         CTDT = GetRasterFormat._GetDTNameAndCode(CTDTNL)
         return CTDT
     
     @property
     def Update(self):
-        '''检测目标驱动是否可进行修改/更新。--> str'''
+        '''Detects whether the target driver can be modified/updated.--> str'''
         return self._Details['Update'] 
     
     @property
     def Multiband(self):
-        '''检测目标驱动是否支持多波段，或其支持的波段数！--> str 或 list'''
+        '''Detect whether the target drive supports multi-band or the number of bands!--> str or list'''
         Multiband = self._Details['Multiband']
         if Multiband not in ['Yes', 'No']:
             try:
                 Multiband = [int(i) for i in Multiband.split()]
             except:
-                raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+                raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
         return Multiband
     
     def _GetDTNameAndCode(DataTypeNameList): 
@@ -150,22 +150,22 @@ class GetRasterFormat:
         elif set(DataTypeNameList).issubset(set(AllDTN)):
             DataType = {k:v for k,v in DataType.items() if k in DataTypeNameList}
         else:
-            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
         return  DataType    
     
 def GetRACreationOption(Format):
-    '''获取某一栅格驱动支持的创建信息。--> DataFrame'''
+    '''Gets creation information supported by a raster driver.--> DataFrame'''
     PARLFile = _os.path.join(_ConfigPath, 'configure\\racreationoption.luo')
     try:
         RACOption = _pd.read_csv(PARLFile, encoding = 'utf-8')
     except:
-        raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+        raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
         
     NeedColumns = ['name', 'type', 'description', 'default', 'Value', 'min', 
                    'max', 'alias', 'maxsize', 'FORMAT']
     
     if set(NeedColumns) != set(RACOption.columns):
-        raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+        raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
     RACOption = RACOption.set_index('FORMAT') 
         
     DEL = []
@@ -187,14 +187,14 @@ def GetRACreationOption(Format):
 #########################################矢量
 
 class VectorFormatInfo:
-    '''矢量驱动信息'''
+    '''Vextor format info.'''
     def __init__(self):
 
         PARLFile = _os.path.join(_ConfigPath, 'configure\\veinfo.luo')
         try:
             VEConfig = _pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
-            raise RuntimeError('矢量配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('The vector configuration file is abnormal, please reinstall gma!') from None
             
         NeedColumns = ['Short Name', 'Coordinate Epoch', 'Creation', 'Copy',
                        'Create Multi Dimensional', 'Default Fields', 'Feature Styles',
@@ -207,38 +207,38 @@ class VectorFormatInfo:
                        'Geo Referencing']
         
         if set(NeedColumns) != set(VEConfig.columns):
-            raise RuntimeError('矢量配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('The vector configuration file is abnormal, please reinstall gma!') from None
          
         self._VEConfig = VEConfig.set_index('Short Name')
     
     @property
     def ReadableFormats(self):
-        '''获取所有可读取的矢量驱动。--> set'''
+        '''Get all readable vector formats.--> set'''
         return set(self._VEConfig.loc[self._VEConfig['Open'] == 'Yes'].index)
 
     @property
     def CreatableFormats(self):
-        '''获取支持创建的矢量驱动。--> set'''
+        '''Get creatable vector formats.--> set'''
         return set(self._VEConfig.loc[self._VEConfig['Creation'] == 'Yes'].index)
     
     @property
     def CopyableFormats(self):
-        '''获取支持复制的矢量驱动。--> set'''
+        '''Get copyable vector formats.--> set'''
         return set(self._VEConfig.loc[self._VEConfig['Copy'] == 'Yes'].index)
     
     @property
     def TransformableFormats(self):
-        '''获取支持转换的矢量驱动。--> set'''
+        '''Get transformable vector formats.--> set'''
         return set(self._VEConfig.loc[(self._VEConfig['Copy'] == 'Yes') | (self._VEConfig['Creation'] == 'Yes')].index)
     
     @property
     def UpdatableFormats(self):
-        '''获取可更新的矢量驱动。--> set'''
+        '''Get updatable vector formats.--> set'''
         return set(self._VEConfig.loc[self._VEConfig['Update'] == 'Yes'].index)
    
     @property
     def MultiLayersFormats(self):
-        '''获取支持多图层的矢量驱动。--> set'''
+        '''Get supported Multi-layer vetor formats.--> set'''
         return set(self._VEConfig.loc[self._VEConfig['Multiple Vector Layers'] == 'Yes'].index)
     
 class GetVectorFormat:
@@ -247,28 +247,28 @@ class GetVectorFormat:
         VEConfig = VectorFormatInfo()._VEConfig
         self.Format = str(Format)
         if self.Format not in VEConfig.index:
-            raise TypeError(f'不支持的驱动格式：{Format} ！') from None
+            raise TypeError(f'Unsupported driver formats: {Format} ！') from None
         self._Details = VEConfig.loc[self.Format, :].to_dict()
         self._Details['Short Name'] = self.Format
      
     @property
     def Details(self):
-        '''获取矢量驱动格式的详细信息。--> dict'''
+        '''Get details of vector format.--> dict'''
         return {k:v for k,v in self._Details.items() if v != ''}
     
     @property
     def GeoReferencing(self):
-        '''查看矢量驱动是否支持地理参考。--> str'''
+        '''Check whether the vector format supports georeferencing.--> str'''
         return self._Details['Geo Referencing']
     
     @property
     def LongName(self):
-        '''获取矢量驱动长名称。--> str'''  
+        '''Vector format long name.--> str'''  
         return self._Details['Long Name']
     
     @property
     def Extension(self):
-        '''获取矢量驱动扩展名。--> str'''    
+        '''Vector format extension.--> str'''    
         Extension = self._Details['Extension'].split()
         if Extension:
             Extension = Extension[0]
@@ -278,19 +278,19 @@ class GetVectorFormat:
     
     @property
     def CreationFieldDataType(self):
-        '''获取矢量驱动支持的数据存储类。--> dict'''
+        '''Supported data storage types of field.--> dict'''
         SDTNL = self._Details['Creation Field Data Types'].split()
         SDT = GetVectorFormat._GetDTNameAndCode(SDTNL)
         return SDT
     
     @property
     def Update(self):
-        '''检测目标驱动是否可进行修改/更新。--> str'''
+        '''Detects whether the target driver can be modified/updated.--> str'''
         return self._Details['Update'] 
     
     @property
     def MultiLayer(self):
-        '''检测目标驱动是否支持多图层！--> str 或 list'''
+        '''Detect whether the target drive supports multi-layer.--> str or list'''
         return self._Details['Multiple Vector Layers']
     
     def _GetDTNameAndCode(DataTypeNameList): 
@@ -301,22 +301,22 @@ class GetVectorFormat:
         elif set(DataTypeNameList).issubset(set(AllDTN)):
             DataType = {k:v for k,v in DataType.items() if k in DataTypeNameList}
         else:
-            raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+            raise RuntimeError('The vector configuration file is abnormal, please reinstall gma!') from None
         return  DataType    
 
 def GetVELayerCreationOption(Format):
-    '''获取某一栅格驱动支持的创建信息。--> DataFrame'''
+    '''Gets creation information supported by a vector driver.--> DataFrame'''
     PARLFile = _os.path.join(_ConfigPath, 'configure\\velayercreationoption.luo')
     try:
         RACOption = _pd.read_csv(PARLFile, encoding = 'utf-8')
     except:
-        raise RuntimeError('矢量配置文件异常，请重新安装 gma !') from None
+        raise RuntimeError('The vector configuration file is abnormal, please reinstall gma!') from None
         
     NeedColumns = ['FORMAT', 'name', 'type', 'description', 'default', 'alias', 'Value',
                    'deprecated_alias', 'min', 'max']
     
     if set(NeedColumns) != set(RACOption.columns):
-        raise RuntimeError('栅格配置文件异常，请重新安装 gma !') from None
+        raise RuntimeError('The vector configuration file is abnormal, please reinstall gma!') from None
     RACOption = RACOption.set_index('FORMAT') 
         
     DEL = []

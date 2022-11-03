@@ -1,35 +1,36 @@
 # -*- coding: utf-8 -*-
-"""
-矢量处理函数包。
-"""
 
 from .algorithm import vector as _vesp
 
 def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Split each feature in a vector file into a single vector file.
+
+    Parameters
     ----------
-    【矢量文件分解】。将矢量文件中的每个要素拆分为单个矢量文件。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    OutFile: str.
+        The output vector file path.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
+    OutNameField = str or list. Default None.
+        The field name or list of field names that mark the output filename.
+        The default (None) is output in the form of <0.shp, 1.shp, ...>.
 
-    OutPath: str。输出文件夹路径
-
-    **可选参数
-    ----------
-    OutNameField = str 或 list。标记输出文件名的字段名称或多个字段名称组成的列表。
-        默认(None)按照 <0.shp, 1.shp, ...>的方式输出。
-
-    Separator = str。多字段连接方式。如果 OutNameField 定义了一个多字段名称的列表，
-        则 Separator 为输出文件名中不同字段的连接方式，默认（None）不以任何进行字段连接。例如：
-
-            outnamefield = ['City', 'Country'], Separator = '_'
+    Separator = str. Default None.
+        Multi-field connection method. If OutNameField defines a list of multi-field names, 
+        Separator is the connection method of different fields in the output file name, 
+        and the default (None) does not use any field connection. For example:
+        
+            Outnamefield = ['City', 'Country'], Separator = '_'
 
             > > > City_County.shp
 
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
 
@@ -37,23 +38,22 @@ def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'E
 
 def Check(InFile):
     '''
-    简介
+    Check the validity of each vector feature.
+
+    Parameters
     ----------
-    【检查】。检查每个矢量要素的有效性。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    Returns
     ----------
-    InFile: str。输入矢量文件路径。
-
-    返回
-    ----------
-    如果输入矢量通过检查，则返回 'Pass'。否则返回无效信息(dict)。
-
-    无效信息组成：
-
-        Invalid number: 无效要素的数量。
-
-        Invalid layer&FID: 无效图层和图层内无效要素的FID。
+    Type: 'Pass' or dict.
+        Returns 'Pass' if the input vector passes the check. Otherwise invalid information (dict) is returned.
+        Invalid information consists of:
+    
+             Invalid number: The number of invalid features.
+    
+             Invalid layer&FID: Invalid layer and FID of invalid features within the layer.    
 
     '''
 
@@ -61,25 +61,31 @@ def Check(InFile):
 
 def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
-    简介
+    Convert vector layers to raster file.
+
+    Parameters
     ----------
-    【矢量转栅格】。将矢量图层转换为栅格文件。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    OutFile: str.
+        The output raster file path.
+
+    Resolution: int.
+        The resolution of the output raster.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
+    Attribute = str. Default None.
+        Fields of vector data to convert. If not set (None), a raster of 0s and 1s is generated, 
+        with 0 being the nodata value.
 
-    OutFile: str。输出栅格文件路径。
+    OutNoData = None. Default None.
+        The value of the output raster is invalid. By default (None), no invalid value is set. 
+        If Attribute is not None and OutNoData is not set, OutNoData is modified to infinity (inf).
 
-    Resolution: int。输出栅格的分辨率。
-
-    **可选参数
-    ----------
-    Attribute = None。进行转换的矢量数据的字段。如果未设置（None），则生成由 0 和 1 组成的栅格，0 是 nodata 值。
-
-    OutNoData = None。输出栅格的值无效。默认不设置（None）无效值。如果 Attribute 不为 None 且 OutNoData 未设置，则 OutNoData 修改为无穷大（inf）。
-
-    OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 gma.rasp.ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
     _vesp.ToRaster(InFile, OutFile, Resolution, Attribute = Attribute,
@@ -87,21 +93,23 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
 
 def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Project vector data from one coordinate system to another.
+
+    Parameters
     ----------
-    【重投影】。将矢量数据从一种坐标系投影到另一种坐标系。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    OutFile: str.
+        The output raster file path.
+
+    Projection = str. Default 'WGS84'.
+        The output coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    Projection: str。输出矢量文件的坐标系，EPSG 或 wkb格式。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
 
@@ -110,21 +118,23 @@ def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
 def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
     '''
-    简介
+    One vector clips the other.
+
+    Parameters
     ----------
-    【裁剪】。矢量裁剪矢量。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    MethodFile: str.
+        Method vector file path.
+
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
-
-    MethodFile: str。裁剪矢量范围文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
     
@@ -133,21 +143,23 @@ def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
     '''
-    简介
+    Remove the part that intersects the second vector from the first vector.
+
+    Parameters
     ----------
-    【擦除】。从第一个矢量中去除与第二个矢量交叉的部分。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    MethodFile: str.
+        Method vector file path.
+
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
-
-    MethodFile: str。擦除矢量范围文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
     
@@ -155,21 +167,23 @@ def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
 def Intersection(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Take the intersection of two vectors.
+
+    Parameters
     ----------
-    【交集】。取两个矢量的交集。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    MethodFile: str.
+        Method vector file path.
+
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。第一个矢量文件路径。
-
-    MethodFile: str。第二个矢量文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
     
@@ -177,21 +191,23 @@ def Intersection(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
 def Union(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Take the union of two vectors.
+
+    Parameters
     ----------
-    【联合】。取两个矢量的并集。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    MethodFile: str.
+        Method vector file path.
+
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
-
-    MethodFile: str。合并矢量文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
 
@@ -199,21 +215,23 @@ def Union(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
 def Update(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Update one vector with another.
+
+    Parameters
     ----------
-    【更新】。用一个矢量更新另一个矢量。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    MethodFile: str.
+        Method vector file path.
+
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
-
-    MethodFile: str。更新矢量文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
 
@@ -221,21 +239,23 @@ def Update(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
 def SymDifference(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Take the part where two vectors do not intersect.
+
+    Parameters
     ----------
-    【交集取反】。取两个矢量不相交的部分。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    MethodFile: str.
+        Method vector file path.
+
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。第一个矢量文件路径。
-
-    MethodFile: str。第二个矢量文件路径。
-
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 ToOtherFormat 函数。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
 
     '''
 
@@ -243,46 +263,48 @@ def SymDifference(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
 def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
-    简介
+    Convert one vector format to another vector format.
+
+    Parameters
     ----------
-    【格式转换】。一种矢量格式转换为另一种矢量格式。
+    InFile: str.
+        The input vector file path.
 
-    参数
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    InFile: str。输入矢量文件路径。
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. Supported formats include:
 
-    OutFile: str。输出矢量文件路径。
-
-    **可选参数
-    ----------
-    OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。
-
-        其他支持的格式: 'ESRI Shapefile', 'PCIDSK', 'PDS4', 'PDF', 'MBTiles',
-                        'MapInfo File', 'Memory', 'CSV', 'GML', 'LIBKML', 'KML',
-                        'GeoJSON', 'OGR_GMT', 'GPKG', 'SQLite', 'WAsP',
-                        'FlatGeobuf', 'Geoconcept', 'GeoRSS', 'ODS', 'XLSX',
-                        'JML', 'VDV', 'MVT', 'MapML'。
+            'ESRI Shapefile', 'PCIDSK', 'PDS4', 'PDF', 'MBTiles',
+            'MapInfo File', 'Memory', 'CSV', 'GML', 'LIBKML', 'KML',
+            'GeoJSON', 'OGR_GMT', 'GPKG', 'SQLite', 'WAsP',
+            'FlatGeobuf', 'Geoconcept', 'GeoRSS', 'ODS', 'XLSX',
+            'JML', 'VDV', 'MVT', 'MapML'。
 
     '''
     
     _vesp.VEProcessing(OutFormat).ToOtherFormat(InFile, OutFile)
     
     
-def Simplify(InFile, OutFile, Tolerance = 0):
+def Simplify(InFile, OutFile, Tolerance = 0.0):
     '''
-    简介
-    ----------
-    【简化】。简化矢量数据中的要素。
+    Simplify features in vector data.
 
-    参数
+    Parameters
     ----------
-    InFile: str。输入矢量文件路径。
-    
-    OutFile: str。输出矢量文件路径。
+    InFile: str.
+        The input vector file path.
 
-    **可选参数
+    OutFile: str.
+        The output raster file path.
+
+    **Optional
     ----------
-    Tolerance = float。简化几何要素时允许的容差。默认为 0。
+    Tolerance = float. Default 0.0.
+        Tolerance allowed when simplifying geometric features.
 
     '''
     
@@ -290,17 +312,18 @@ def Simplify(InFile, OutFile, Tolerance = 0):
 
 def FixGeometry(InFile, OutFile = None):
     '''
-    简介
-    ----------
-    【修正几何】。修正矢量数据中无效的几何要素。
+    Fix invalid geometric features in vector data.
 
-    参数
+    Parameters
     ----------
-    InFile: str。输入矢量文件路径。
+    InFile: str.
+        The input vector file path.
 
-    **可选参数
+    **Optional
     ----------
-    OutFile = str。输出矢量文件路径。如果不设置（None），则直接在输入矢量文件上修复几何错误。
+    OutFile: str. Default None.
+        The output raster file path. If not set (None), geometry errors are fixed directly on the input
+        vector file.
     
     '''
  
