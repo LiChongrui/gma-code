@@ -6,9 +6,8 @@ from .algorithm.arrmt import filter as _fl
 
 def ToNumericArray(Data):
     '''
-    Convert to numeric array
-    ------------
-    Forces the input data to be converted to a numeric array, values that cannot be converted will be modified to nan.
+    Forces the input data to be converted to a numeric array, values that cannot 
+    be converted will be modified to nan.
 
     Parameters
     ----------
@@ -25,18 +24,16 @@ def ToNumericArray(Data):
 
 def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs):
     '''
-    Fill nodata values
-    ----------
-    Interpolate missing or abnormal values
+    Interpolate missing or abnormal values.
 
     Parameters
     ----------
     Data: list, tuple, Series, DataFrame or array. 
-        Data to be imputed.
+        Data to be filled.
 
     **Optional
     ----------
-    FillValue = float or list. Defaults None.
+    FillValue = float or list. Default None.
         Flags missing values that need to be filled. Can be a number (float) or a list of numbers (list). 
 
         Note: 1. When FillValue is a list, all values in the list will be interpolated. 
@@ -50,7 +47,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         'barycentric', 'polynomial', 'from_derivatives', 'krogh', 'piecewise_polynomial','pchip', 'akima', 
         'cubicspline'
 
-    Axis = int. Defaults None. 
+    Axis = int. Default None. 
         Axis used for data interpolation. By default (None), if the data is less than 3 dimensions, the first
         dimension is the axis; if the data is higher than 3 dimensions, the penultimate dimension is the axis.
 
@@ -66,7 +63,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
 
 class Smooth:
     '''
-    Data smoothing (filtering)
+    Data smoothing.
 
     Initialize
     ----------
@@ -90,8 +87,6 @@ class Smooth:
         
     def SavitzkyGolay(self, Polyorder = 2, Delta = 1, Mode = 'interp'):
         '''
-        Savitzky-Golay
-        ----------
         The data is smoothed using the Savitzky-Golay method.
 
         **Optional
@@ -115,8 +110,6 @@ class Smooth:
 
     def MovingAverage(self, Mode = 'nearest'):
         '''
-        Moving average
-        ----------
         The data is smoothed using the Moving Average method.
 
         **Optional
@@ -134,7 +127,7 @@ class Smooth:
 
 class Evaluation:
     '''
-    Data evaluation
+    Data evaluation.
 
     Initialize
     ----------
@@ -167,8 +160,7 @@ class Evaluation:
 
     def CORR(self, Method = 'pearson'):
         '''
-        Correlation coefficient and significance
-        -------
+        Correlation coefficient and significance.
 
         **Optional
         ----------
@@ -192,8 +184,7 @@ class Evaluation:
 
     def Select(self, Method = 'ALL'):
         '''
-        Returns results by selected method
-        -------
+        Returns results by selected method.
 
         **Optional
         ----------
@@ -224,9 +215,7 @@ class Kernel:
     
     def Aggregate(Data, KernelSize = 3, NoData = None, Axis = None, Method = 'Max'):
         '''
-        Array aggregation.
-        ----------
-        Generate the reduced array.
+        Aggregate array.
 
         Parameters
         ----------
@@ -262,9 +251,7 @@ class Kernel:
     
     def GeneralFilter(Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', Method = 'Mean'):
         '''
-        Normal filtering
-        ----------
-        Perform normal filtering on the array.
+        Filter array by general kernel.
 
         Parameters
         ----------
@@ -274,7 +261,7 @@ class Kernel:
         **Optional
         ----------
         KernelSize = int. Default 3. 
-            Zoom factor. The output array is scaled by a factor of KernelSize.
+            Filter kernel size.
         
         NoData = float. Default None. 
             Invalid value in input array. This value will not participate in the aggregation 
@@ -307,14 +294,12 @@ class Kernel:
     
     def GaussFilter(Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', Sigma = 1, NSRange = 1):
         '''
-        Gaussian filter
-        ----------
-        Filter the array with a Gaussian kernel.
+        Filter array by Gaussian kernel.
 
         **Optional
         ----------
         KernelSize = int. Default 3. 
-            Zoom factor. The output array is scaled by a factor of KernelSize.
+            Filter kernel size.
         
         NoData = float. Default None. 
             Invalid value in input array. This value will not participate in the aggregation 

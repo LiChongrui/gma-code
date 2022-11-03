@@ -294,7 +294,7 @@ class Extraction:
         ----------
         InFile: str 。输入栅格路径。
 
-        OutFile: str。输出栅格路径。
+        OutFile: str。输出矢量路径。
 
         **可选参数
         ----------

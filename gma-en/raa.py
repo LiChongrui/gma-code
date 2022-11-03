@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-"""
-栅格分析函数包。
-"""
 
 from .algorithm.raan import dem as _demp
 from .algorithm.raan import generalization as _gen
@@ -12,25 +9,27 @@ class DEM:
     
     def Roughness(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
-        简介
-        ----------
-        粗糙度。从任何支持的 DEM 栅格文件计算粗糙度！
+        Calculate roughness from any supported DEM raster file!
         
-        注：粗糙度是中心像元及其周围单元的最大单元间差异。
-
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        ComputeEdges = bool。是否计算栅格边缘数据和无数据值附近的数据。默认（True）是，其他设置值均视为否（False）。
+        ComputeEdges = bool. Default True.
+            Whether to compute raster edge data and data near no data values. 
+            Setting values that are not True are treated as False.
         
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
 
         '''
         
@@ -39,35 +38,49 @@ class DEM:
     def HillShade(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0,
                   Azimuth = 315.0, Altitude = 45.0, Combined = False, ZevenbergenThorne = False):
         '''
-        简介
+        Calculate hillshade from any supported DEM raster file!
+
+        Parameters
         ----------
-        山体阴影。从任何支持的 DEM 栅格文件计算山体阴影！
+        InFile: str.
+            The input raster file path.
 
-        参数
+        OutFile: str.
+            The output raster file path.
+
+        **Optional
         ----------
-        InFile: str 。输入栅格路径。
-
-        OutFile: str。输出栅格路径。
-
-        **可选参数
-        ----------
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        ComputeEdges = bool。是否计算栅格边缘数据和无数据值附近的数据。默认（True）是，其他设置值均视为否（False）。
+        ComputeEdges = bool. Default True.
+            Whether to compute raster edge data and data near no data values. 
+            Setting values that are not True are treated as False.
         
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
 
-        ZFactor = float。垂直放大比例。默认为 1 。
+        ZFactor = float. Default 1.0.
+            Vertical exaggeration.
         
-        Scale = float。垂直单位与水平单位的比值。默认为 1 。若垂直单位为 m 而水平单位为 °（即栅格坐标系为地理坐标系），可设置 Scale = 111120。
+        Scale = float. Default 1.0.
+            The ratio of vertical units to horizontal. If the vertical unit is m 
+            and the horizontal unit is °, you can set Scale = 111120.
 
-        Azimuth = float。光线方位角（°）。默认为 315 。
+        Azimuth = float. Default 315.0.
+            Azimuth of the light(°).
        
-        Altitude = float。光线高度角（°）。默认为 45 。
+        Altitude = float. Default 45.0.
+            Altitude of the light(°).
         
-        Combined = bool。是否计算混合阴影。默认不计算（False）。不为 True 的设置值均视为否（False）。
+        Combined = bool. Default False.
+            Whether to compute blended shadows. Setting values that are not True 
+            are treated as False.
         
-        ZevenbergenThorne = bool。是否改用 'ZevenbergenThorne' 法计算。默认（False）不使用（即采用 'Horn' 法计算）。不为 True 的设置均视为 Fasle。
+        ZevenbergenThorne = bool. Default False.
+            Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
+            is calculated using the 'Horn' method. Setting values that are not True 
+            are treated as False.
        
         '''
         
@@ -78,29 +91,40 @@ class DEM:
     def Slope(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, Scale = 1.0, 
               UseDegree = True, ZevenbergenThorne = False):
         '''
-        简介
+        Calculate slope from any supported DEM raster file!
+
+        Parameters
         ----------
-        坡度。从任何支持的 DEM 栅格文件计算坡度！
+        InFile: str.
+            The input raster file path.
 
-        参数
+        OutFile: str.
+            The output raster file path.
+            
+        **Optional
         ----------
-        InFile: str 。输入栅格路径。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
+        
+        ComputeEdges = bool. Default True.
+            Whether to compute raster edge data and data near no data values. 
+            Setting values that are not True are treated as False.
+        
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
+            
+        Scale = float. Default 1.0.
+            The ratio of vertical units to horizontal. If the vertical unit is m 
+            and the horizontal unit is °, you can set Scale = 111120.
 
-        OutFile: str。输出栅格路径。
-
-        **可选参数
-        ----------
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        UseDegree = bool. Default True.
+            Whether to use degrees (°) for slope. If false (False), the slope is expressed
+            as a percentage (%).
         
-        ComputeEdges = bool。是否计算栅格边缘数据和无数据值附近的数据。默认（True）是，其他设置值均视为否（False）。
-        
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
-        
-        Scale = float。垂直单位与水平单位的比值。默认为 1 。若垂直单位为 m 而水平单位为 °（即栅格坐标系为地理坐标系），可设置 Scale = 111120。
-
-        UseDegree = bool。是否使用度（°）来表示坡度。默认（True）使用。若为否（False），则采用百分比（%）表示坡度。
-        
-        ZevenbergenThorne = bool。是否改用 'ZevenbergenThorne' 法计算。默认（False）不使用（即采用 'Horn' 法计算）。不为 True 的设置均视为 Fasle。
+        ZevenbergenThorne = bool. Default False.
+            Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
+            is calculated using the 'Horn' method. Setting values that are not True 
+            are treated as False.
        
         '''  
         
@@ -110,33 +134,46 @@ class DEM:
     def Aspect(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, 
                ZevenbergenThorne = False, Trigonometric = False, ZeroForFlat = False):
         '''
-        简介
-        ----------
-        坡向。从任何支持的 DEM 栅格文件计算坡向！
+        Calculate aspect from any supported DEM raster file!
 
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        ComputeEdges = bool。是否计算栅格边缘数据和无数据值附近的数据。默认（True）是，其他设置值均视为否（False）。
+        ComputeEdges = bool. Default True.
+            Whether to compute raster edge data and data near no data values. 
+            Setting values that are not True are treated as False.
         
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
         
-        ZevenbergenThorne = bool。是否改用 'ZevenbergenThorne' 法计算。默认（False）不使用（即采用 'Horn' 法计算）。不为 True 的设置均视为 Fasle。
+        ZevenbergenThorne = bool. Default False.
+            Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
+            is calculated using the 'Horn' method. Setting values that are not True 
+            are treated as False.
         
-        Trigonometric = bool。是否使用（三角）角度。默认（False）不使用（即使用方位角）。不为 True 的设置均视为 Fasle。
+        Trigonometric = bool. Default False.
+            Whether to use (triangular) angles instead of azimuths. Setting values that 
+            are not True are treated as False.
         
-            方位角角度：以正北方向为 0°，依顺时针方向到目标方向线之间的水平夹角。
+            Azimuth angle: take the true north direction as 0°, and the horizontal included 
+            angle between the clockwise direction and the target direction line.
             
-            （三角）角度：以正东方向为 0°。依逆时针针方向到目标方向线之间的水平夹角。
+            (Triangular) angle: 0° from due east. The horizontal angle between the 
+            counterclockwise direction and the target direction line.
             
-        ZeroForFlat = bool。是否将坡向为 0°的的区域赋值为 0。默认不赋值为 0 （即赋值为 NoData(-9999)）。不为 True 的设置均视为 Fasle。
+        ZeroForFlat = bool. Default False.
+            Whether to assign 0 to areas with 0° aspect. The default (False) assignment is -9999.
+            Setting values that are not True are treated as False.
        
         '''
         
@@ -145,25 +182,27 @@ class DEM:
     
     def TRI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
-        简介
-        ----------
-        地形耐用度指数。从任何支持的 DEM 栅格文件计算地形耐用度指数！
-        
-        注：地形耐用指数：中心点高程与周围点高程的差的平均值。
+        Calculate Terrain Ruggedness Index from any supported DEM raster file!
 
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        ComputeEdges = bool。是否计算栅格边缘数据和无数据值附近的数据。默认（True）是，其他设置值均视为否（False）。
+        ComputeEdges = bool. Default True.
+            Whether to compute raster edge data and data near no data values. 
+            Setting values that are not True are treated as False.
         
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
        
         '''
         
@@ -171,25 +210,27 @@ class DEM:
     
     def TPI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
-        简介
-        ----------
-        地形位置指数。从任何支持的 DEM 栅格文件计算地形位置指数！
-        
-        注：地形位置指数：中心点高程减去周围高程的平均值。
+        Calculate Topographic Position Index from any supported DEM raster file!
 
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        ComputeEdges = bool。是否计算栅格边缘数据和无数据值附近的数据。默认（True）是，其他设置值均视为否（False）。
+        ComputeEdges = bool. Default True.
+            Whether to compute raster edge data and data near no data values. 
+            Setting values that are not True are treated as False.
         
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
        
         '''
         _demp.DEMProcessing(OutFormat).TPI(InFile, OutFile, ComputeEdges = ComputeEdges, Band = Band)
@@ -197,32 +238,36 @@ class DEM:
 
 class Kernel:
     
-    
     def Aggregate(InFile, OutFile, KernelSize = 3, Method = 'Max', OutFormat = 'GTiff'):
         '''
-        简介
-        ----------
-        栅格聚合。生成低分辨率栅格。
+        Aggregate raster.
 
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        KernelSize = int。像元系数。输出栅格分辨率会缩小 KernelSize 倍。默认为 3 。
+        KernelSize = int. Default 3. 
+            Zoom factor. The output array is scaled by a factor of KernelSize.
         
-        Method = str。聚合方法。指出确定每个输出像元值的方式。默认取最大值（Max）。
+        Method = str. Default 'Max'. 
+            Aggregation method. Indicate how the value of each output cell is determined. 
+            The default value is the maximum value (Max). 
         
-            *此外还支持：Mean（均值） ， Min（最小值），Sum（求和），Median（中值），Prod（乘积）。
+            Other methods: 'Mean', 'Min', 'Sum', 'Median'.
         
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
-        
-        **相关函数
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
+            
+        **Related
         ----------
         rasp.Resample
+        math.Kernel.Aggregate
         
         '''
         _gen.COMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
@@ -230,27 +275,30 @@ class Kernel:
     
     def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):
         '''
-        简介
-        ----------
-        普通滤波。对影像进行普通滤波处理。
+        Filter raster by general kernel.
 
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        KernelSize = int。滤波核大小。默认为 3（× 3）。
+        KernelSize = int. Default 3. 
+            Filter kernel size.
+               
+        Method = str. Default 'Median'. 
+            Indicate how the value of each output cell is determined. 
         
-        Method = str。滤波方法。默认中值滤波（Median）。
+            Other methods: 'Max', 'Min', 'Sum', 'Mean'.
         
-            *此外还支持：Mean（均值滤波），Min（最小值滤波），Sum（求和滤波），Max（最大值滤波）。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
-        
-        **相关函数
+        **Related
         ----------
         math.Kernel.GeneralFilter
 
@@ -259,23 +307,25 @@ class Kernel:
         
     def GaussFilter(InFile, OutFile, KernelSize = 3, OutFormat = 'GTiff'):
         '''
-        简介
-        ----------
-        高斯滤波。利用高斯核对影像进行滤波处理。
+        Filter raster by Gaussian kernel.
 
-        参数
+        Parameters
         ----------
-        InFile: str 。输入栅格路径。
+        InFile: str.
+            The input raster file path.
 
-        OutFile: str。输出栅格路径。
+        OutFile: str.
+            The output raster file path.
 
-        **可选参数
+        **Optional
         ----------
-        KernelSize = int。滤波核大小。默认为 3（× 3）。
+        KernelSize = int. Default 3. 
+            Filter kernel size.
         
-        OutFormat = str。输出文件格式，默认为 'GTiff'。其他格式详见 rasp.ToOtherFormat 函数。
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
         
-        **相关函数
+        **Related
         ----------
         math.Kernel.GaussFilter
 
@@ -284,27 +334,31 @@ class Kernel:
     
 class Extraction:  
     
-    def Isopleth(InFile, OutFile, Band = 1, Interval = 50, Base = 0, OutFormat = 'ESRI Shapefile'):
+    def Isopleth(InFile, OutFile, Band = 1, Interval = 50.0, Base = 0.0, OutFormat = 'ESRI Shapefile'):
         '''
-        简介
+        Generate a smooth curve connecting points with equal quantitative index values.
+
+        Parameters
         ----------
-        等值线。生成数量指标值相等的各点连成的平滑曲线。
+        InFile: str.
+            The input raster file path.
 
-        参数
+        OutFile: str.
+            The output vector file path.
+
+        **Optional
         ----------
-        InFile: str 。输入栅格路径。
+        Band = int. Default 1.
+            The number of the band to be calculated starts from 1.
 
-        OutFile: str。输出栅格路径。
+        Interval = float. Default 50.0.
+            Isopleth interval.
 
-        **可选参数
-        ----------
-        Band = int。需要计算的波段，编号从 1 开始。默认（1）为第一个波段。
-
-        Interval = float。等值线间隔。默认为 50。
-
-        Base = float。相对于间隔起始零点的偏移量。默认为 0。
+        Base = float. Default 0.0.
+            The offset from the zero point of the start of the interval.
         
-        OutFormat = str。输出文件格式，默认为 'ESRI Shapefile'。其他格式详见 vesp.ToOtherFormat 函数。
+        OutFormat = str. Default 'ESRI Shapefile'.
+            Output file format. For other formats, see vesp.ToOtherFormat.
 
         '''
 

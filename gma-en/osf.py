@@ -3,42 +3,52 @@
 from .algorithm import interact as _osf
 
 def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
-
     '''
-    简介
+    Get all folder and file paths that satisfy the condition under the target path 
+    or path collection.
+
+    Parameters
     ----------
-    【获取路径】。获取目标路径或路径集合下满足条件的所有文件夹和文件路径。
+    Path: str or list.
+    
+        Path or collection of paths. Can be:
 
-    参数
+        1. Path (str). Example: 'C:/SP'.
+
+        2. Path collection (list). Example: ['C:/SD', 'C:/SP']
+
+    **Optional
     ----------
-    Path: str 或 list。路径或路径集合。可以是：
+    EXT = str or list. Default None. 
+        Find an extension or a list of extensions for a file. This parameter takes 
+        effect only when SearchPath = 'FILE'. Find all files by default (None).
 
-        1.路径（str）。 例：'C:/SP'。
+    Include = str or list. Default None. 
+        Filters paths that contain the value set for this parameter. Returns all 
+        results (None) by default. Other types of parameter settings will be coerced
+        to strings.
 
-        2.路径集合（list）。 例： ['C:/SD', 'C:/SP']
+    Exclude =  str or list. Default None. 
+        Exclude paths that contain the value set for this parameter. No strings are 
+        excluded by default (None). Other types of parameter settings will be coerced 
+        to strings.
 
-    **可选参数
+    *Note: 
+    1. If Include (Exclude) is a string, the path containing the set value will be 
+    preserved (excluded).
+
+    2. If Include (Exclude) is a list, paths that contain any string in the list will be
+    preserved (excluded).
+
+    Search = 'FILE', 'DIR' or 'ALL'. Default 'FILE'. 
+        The type of path to look for. If the value of the setting is not all of the 
+        above types, it is considered to be 'FILE'.
+
+    Returns
     ----------
-
-    EXT = str 或 list。查找文件的扩展名或扩展名列表。只有在 SearchPath = 'FILE' 时, 此参数才生效。默认查找所有文件（None）。
-
-    Include = str 或 list。筛选包含此参数设置值的路径。默认返回全部结果（None）。其他类型的参数设置将会被强制转换为字符串。
-
-    Exclude = str 或 list。排除包含此参数设置值的路径。默认不排除任何字符串（None）。其他类型的参数设置将会被强制转换为字符串。
-
-    提示：
-
-    1. 如果 Include（Exclude）为字符串，则包含设置值的路径才会被保留（排除）。
-
-    2. 如果 Include（Exclude）为列表，则包含列表内任意一个字符串的路径都会被保留（排除）。
-
-    Search = 'FILE'、'DIR' 或 'ALL'。要查找路径的类型，默认为查找文件（'FILE'）。
-
-        其他类型包括'DIR'(文件夹)，'ALL'(文件夹和文件)。如果设置的值不为以上所有类型，则认为是 'FILE' 。
-
-    返回
-    ----------
-    类型：list。满足条件的所有 【文件夹和文件路径】集合。重复的路径只会保留一个。
+    Type: list.
+        A collection of all [Folder and File Paths] that meet the conditions. Only one of
+        the duplicate paths will remain.
 
     '''
 
@@ -46,109 +56,137 @@ def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
 
 def Zip(Path, ZipFilePath, Mode = 'w'):
     '''
-    简介
+    Compress all files in the target path into .zip files.
+
+    Parameters
     ----------
-    【压缩】。将目标路径下所有文件压缩为 .zip 文件。
+    Path: str. 
+        Compress the destination path.
 
-    参数
+    ZipFilePath: str。
+        Path of compressed result file. The extension is '.zip'.
+
+    **Optional
     ----------
-    Path: str。压缩目标路径。
+    Mode = 'w' or 'a'. Default 'FILE'. 
+        Compressed file processing method.
 
-    ZipFilePath: str。压缩结果文件路径。扩展名为'.zip'。
+        'w': If the target '.zip' exists, the target file will be replaced.
 
-    **可选参数
-    ----------
-    Mode = 'w' 或 'a' 。压缩文件处理方法。
-
-        'w': 如果目标'.zip'存在，则目标文件将会被替换。
-
-        'a': 如果目标'.zip'存在，则目标文件内容会被更新。
+        'a': If the target '.zip' exists, the content of the target file will be updated.
 
     '''
     _osf.Zip(Path, ZipFilePath, Mode = Mode)
 
 def UnZip(ZipFilePath, OutPath):
     '''
-    简介
-    ----------
-    【解压缩】。解压缩 .zip 文件。
+    Unzip the .zip file.
 
-    参数
+    Parameters
     ----------
-    ZipFilePath: str。需要解压缩的'.zip'文件路径。
+    ZipFilePath: str.
+        The path to the '. zip' file that needs to be extracted.
 
-    OutPath: str。解压后存储文件的路径。
+    OutPath: str.
+        The path to store the file after decompression.
 
     '''
     _osf.UnZip(ZipFilePath, OutPath)
 
 def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     '''
-    简介
-    ----------
-    【日期序列】。构造一个日期序列列表。
+    Construct a list of date series.
 
-    参数
+    Parameters
     ----------
-    StartDate: str。初始日期。例如 '20200101'。
+    StartDate: str.
+        Initial date. For example, '20200101'.
 
-    EndDate: str。结束日期。例如 '20201231'。
+    EndDate: str.
+        End date. For example, '20201231'.
 
-    **可选参数
+    **Optional
     ----------
-    DateDelta = str。间隔日期，默认为天（'D'）。
+    DateDelta = str. Default 'D'. 
+        Interval date.
     
-    Format = '%Y%m%d'。日期序列格式。默认为 '%Y%m%d'。
-    
-    返回
+    Format = str. Default '%Y%m%d'. 
+        Date series format.
+        
+    *Time Interval*
     ----------
-    类型：DatetimeIndex。
+    D days
     
-    *时间间隔*
-    ----------
-    D	天	
-    M	月。默认提取 月 最后一天
-    Y	年。默认提取年 最后一个月 最后一天
-    A	年。默认提取最后一天，格式 （int）A-月份缩写
-    T	分钟	
-    S	秒
-    W	周。格式 （int）W-星期缩写
+    M month. The last day of the default extraction month.
     
-    *日期序列格式*
+    Year Y. The default is the last day of the last month of the extraction year.
+    
+    A year. The last day is extracted by default, in the format (int) A-month abbreviation.
+    
+    T minutes.
+    
+    S seconds.
+    
+    W weeks. Format (int) W-Abbreviation of Week.
+    
+    *Date Series Format*
     ----------
-    %y	两位数的年份表示（00-99）
-    %Y	四位数的年份表示（0000-9999）
-    %m	月份（01-12）	
-    %d	月内中的一天（0-31）
-    %H	24小时制小时数（00-23）	
-    %I	12小时制小时数（01-12）
-    %M	分钟数（00-59）	
-    %S	秒（00-59）
-    %a	本地英文缩写星期名称	
-    %A	本地英文完整星期名称
-    %b	本地缩写英文的月份名称	
-    %B	本地完整英文的月份名称
-    %w	星期（0-6），星期天为星期的开始	
-    %W	一年中的星期数（00-53）星期一为星期的开始
-    %x	本地相应的日期表示	
-    %X	本地相应的时间表示
-    %Z	当前时区的名称	
-    %U	一年中的星期数（00-53）星期天为星期的开始
-    %j	年内的一天（001-366）	
-    %c	本地相应的日期表示和时间表示
+    %y: Two digit year representation (00-99).
+    
+    %Y: Four digit year representation (0000-9999).
+    
+    %m: Month(01-12).
+    
+    %d: Day of month(0-31).
+    
+    %H: 24-hour system hours (00-23).
+    
+    %I: 12 hour system hours (01-12).
+    
+    %M: Minutes (00-59).
+    
+    %S: Seconds (00-59).
+    
+    %a: Local English abbreviation of week name.
+    
+    %A: Local English full week name.
+    
+    %b: Month name in Englis.
+    
+    %B: Local full English month name.
+    
+    %w: week (0-6), Sunday is the beginning of the week.
+    
+    %W: Number of weeks in a year (00-53) Monday is the beginning of the week.
+    
+    %x: Local corresponding date representation.
+    
+    %X: Local corresponding time representation.
+    
+    %Z: Name of the current time zone.
+    
+    %U: Number of weeks in a year (00-53) Sunday is the beginning of the week.
+    
+    %j Day of year(001-366).
+    
+    %C Local corresponding date and time representation. 
+    
+    Returns
+    ----------
+    Type: DatetimeIndex。
+
     '''
 
     return _osf.DateSeries(StartDate, EndDate, DateDelta = DateDelta, Format = Format)
 
 class Rename:
     '''
-    类简介
-    ----------
-    【重命名】文件或文件夹。
+    Rename the file or folder.
 
-    初始化
+    Initialize
     ----------
-    FilePath: str。要重命名的文件或文件夹路径。
+    FilePath: str. 
+        The file or folder path to rename.
 
     '''
     def __init__(self, FilePath):
@@ -157,13 +195,12 @@ class Rename:
 
     def Modify(self, NewName):
         '''
-        简介
+        Change the original file (folder) name to the new one.
+        
+        Parameters
         ----------
-        【修改】。将原有文件（夹）名修改为新名。
-
-        参数
-        ----------
-        NewName: str。新文件或文件夹名。
+        NewName: str.
+            The new file or folder name.
 
         '''
         self._Rename.Modify(NewName)
@@ -171,15 +208,15 @@ class Rename:
 
     def Replace(self, OldString, NewString):
         '''
-        简介
-        ----------
-        【替换】。替换原文件（夹）名中字符串后作为新文件（夹）名。
+        Replace the character string in the original file (folder) name as the new file (folder) name.
 
-        参数
+        Parameters
         ----------
-        OldString: str。需要替换的字符串。
+        OldString: str.
+            The string that needs to be replaced.
 
-        NewString: str。替换后的新字符串。
+        NewString: str.
+            The new string after replacement.
 
         '''
 
@@ -187,46 +224,53 @@ class Rename:
 
     def Intercept(self, Start, Length):
         '''
-        简介
+        Intercept part of the string in the file (folder) name as the new file (folder) name.
+
+            *Note: This method automatically ignores the extension. That is: no matter what Start,
+            Length is set to, the extension will be preserved.
+
+        Parameters
         ----------
-        【截取】。截取文件（夹）名中的部分字符串作为新文件（夹）名。
+        Start: int.
+            The position to truncate the string.
 
-            注：此方法自动忽略扩展名。即：不论 Start, Length设置为多少，扩展名都将被保留。
-
-        参数
-        ----------
-        Start: int。截取字符串的位置。
-
-        Length: int。截取字符串的长度。
+        Length: int.
+            The length of the truncated string.
 
         '''
         self._Rename.Intercept(Start, Length)
 
 def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''
-    简介
-    ----------
-    【多线程】。创建多个线程，实现同一函数多个参数的同步执行。
+    Create multiple threads to realize synchronous execution of multiple parameters of the same function.
 
-    参数
+    Parameters
     ----------
-    Function: def 或 接受传参的可执行程序（命令）。多线程需要执行的函数。每个参数都会带入此函数，并返回结果（如果有返回值）。
+    Function: def or an executable program (command) that accepts parameters.
+        Functions to be executed by multiple threads. Each parameter will be brought into this
+        function and the result (if any) will be returned.
 
-    MTParameters: list。需要分别带入 Function 的参数集合。
+    MTParameters: list.
+        The parameter sets that need to be brought into Function respectively.
 
-    **可选参数
+    **Optional
     ----------
-    THNumber = int 或 'ALL_CPUS'。线程数，默认是所有 逻辑 CPU 核心数（'ALL_CPUS'）。
+    THNumber = int or 'ALL_CPUS'. Default 'ALL_CPUS'. 
+        The number of threads. The default is the number of all logical CPU cores ('ALL_CPUS').
     
-    Process = bool。是否显示多线程进度条。默认显示（True）。
+    Process = bool. Default True. 
+        Whether to display the multithreaded progress bar. Default display (True).
 
-    *args：Function 的固定参数。传递给 Function 的不变参数。从 Function 的第一个开始固定。
+    *Args: Fixed parameter of Function. Invariant parameter passed to Function.
+    Fixed from the first function.
 
-    **kwargs：Function 的可选参数。传递给 Function 的不变可选参数。
+    **Kwargs: optional parameter of Function. Invariant optional parameters passed to Function.
     
-    返回
+    Returns
     ----------
-    类型：list。每个参数带入 Function 执行后的返回值列表。与 MTParameters 的顺序一致。
+    Type: list.
+        Each parameter is carried into the return value list after the function is executed. 
+        The order is consistent with that of MTParameters.
 
     '''
 

@@ -26,11 +26,6 @@ except ModuleNotFoundError as F:
 except ImportError as I:
     Module = str(I).split()
     raise ImportError(str(I)) from None
-    # if 'from' in Module:
-    #     LOC = Module.index('from')
-    #     raise ImportError(f'无法从 {Module[LOC+1]} 中导入 {Module[LOC-1]}！') from None
-    # else:
-    #     raise ImportError('父包未知，无法进行相对导入！') from None
 
 try:
     from importlib.metadata import version

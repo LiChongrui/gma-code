@@ -6,9 +6,7 @@ from .algorithm.climet import et0 as _ET0
 
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     '''
-    Standardized Precipitation Evapotranspiration Index
-    ----------    
-    Calculates the normalized precipitation evapotranspiration index based on the 
+    Calculate the Standardized Precipitation Evapotranspiration Index based on the 
     Log-Logistic distribution.
 
     Parameters
@@ -48,9 +46,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
 
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
-    Standardized Precipitation Index
-    ---------- 
-    Calculates the normalized precipitation index based on the Gamma distribution.
+    Calculate the Standardized Precipitation Index based on the Gamma distribution.
     
     Parameters
     ----------
@@ -86,9 +82,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
 
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
-    Precipitation Anomaly Percentage
-    ----------
-    Calculates fluctuations in precipitation values to multi-year averages.
+    Calculate Precipitation Anomaly Percentage from multi-year averages.
     
     Parameters
     ----------
@@ -122,8 +116,6 @@ class ET0:
     
     def PenmanMonteith(PRS, WIN, TMAX, TMIN, RHU, SSH, LAT, Day, ELE):
         '''
-        Penman-Monteith
-        ----------
         Daily crop reference evapotranspiration was calculated based on the Penman-Monteith
         method (FAO-56).
     
@@ -167,8 +159,6 @@ class ET0:
     
     def Thornthwaite(TEM, LAT = 34.6, Axis = None, StartYear = 1992, StartMonth = 1):
         '''
-        Thornthwaite
-        ----------
         Monthly potential evapotranspiration was calculated based on the Thornthwaite (1948) method.
     
         Parameters
@@ -179,8 +169,8 @@ class ET0:
         
         **Optional
         ----------
-        LAT = float or array. 
-            Default 34.6° N. Data latitude value (°).
+        LAT = float or array. Default 34.6° N. 
+            Data latitude value (°).
         
             *Note: If LAT is an array, it should have the same shape as the input data on the 
             non-computed axis!
@@ -212,8 +202,6 @@ class ET0:
     
     def Hargreaves(TMAX, TMIN, LAT = 34.6, TMean = None, Axis = None, StartYear = 1992, StartDayOfYear = 1):
         '''
-        Hargreaves
-        ----------
         Daily potential evapotranspiration was calculated based on the Hargreaves (1998) method.
     
         Parameters
@@ -242,7 +230,7 @@ class ET0:
         StartYear = int. Default 1992. 
             Data start year.
         
-        StartDayOfYear = int. Defaults 1. 
+        StartDayOfYear = int. Default 1. 
             Data start date sequence. 
               
             *Note: StartYear, StartMonth are based on calculated axis!
@@ -263,8 +251,6 @@ class ET0:
     
 def MKMutationTest(Data, Axis = None):
     '''
-    Mann-Kendall mutation test
-    ----------
     Mutation test for time series data based on Mann-Kendall method.
 
     Parameters
@@ -274,7 +260,7 @@ def MKMutationTest(Data, Axis = None):
     
     **Optional
     ----------
-    Axis = int. Defaults None. 
+    Axis = int. Default None. 
         Calculate axis. If not set (None), multidimensional data will expand all data into 
         one-dimensional calculations.
     
@@ -291,8 +277,6 @@ class Other:
 
     def Declination(Day):
         '''
-        Declination
-        ----------
         Declination (red) is calculated based on the method recommended by FAO-56.
 
         Parameters
@@ -309,8 +293,6 @@ class Other:
 
     def RDBSunAndEarth(Day):
         '''
-        Relative distance between the sun and the earth
-        ----------
         The Sun-Earth relative distance (AU) was calculated based on the method recommended by FAO-56.
 
         Parameters
@@ -327,8 +309,6 @@ class Other:
 
     def HourAngle(Day, LAT):
         '''
-        Hour angle
-        ----------
         The Hour angle (t) is calculated based on the method recommended by FAO-56.
 
         Parameters
@@ -348,8 +328,6 @@ class Other:
 
     def SolarRadiationFluxOA(Day, LAT):
         '''
-        Solar radiation flux outside the atmosphere.
-        ----------
         The solar radiation flux in the outer atmosphere (MJ/m2) was calculated based on the method 
         recommended by FAO-56.
 
@@ -370,8 +348,6 @@ class Other:
 
     def DaylightHours(Day, LAT):
         '''
-        Day light hours
-        ----------
         Day light hours (h) were calculated based on the method recommended by FAO-56.
 
         Parameters
