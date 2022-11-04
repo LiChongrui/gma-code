@@ -47,12 +47,12 @@ def _ChangeAxis(Data, Axis):
     elif isinstance(Axis, int):
         if Axis not in list(range(Data.ndim)) + list(range(-Data.ndim,0)):
             if Data.ndim in [0, 1]:
-                InfoM = '值 0 或 1'
+                InfoM = '0 or 1'
             else:
-                InfoM = f'范围 0 ~ {Data.ndim - 1} 或 {-Data.ndim} ~ -1'
-            raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+                InfoM = f'range 0 ~ {Data.ndim - 1} or {-Data.ndim} ~ -1'
+            raise ValueError(f'Axis setting error. Support setting {InfoM}. Set value: {Axis}!')
     else:
-        raise ValueError(f'平滑轴类型错误。设置值：{Axis}！') 
+        raise ValueError(f'Axis type error. Set value: {Axis}!') 
         
     return Data, Axis
        
@@ -111,7 +111,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         
         if Method not in ['index', 'pad', 'values', 'linear', 'krogh', 'zero', 'nearest']:
             if ((FData.isna() == False).sum() <= 4).any():
-                raise ValueError('插补维度中有一组或多组数据有效值数量小于 4！请更换插补方法或检查数据！') 
+                raise ValueError('One or more data sets have less than 4 valid values in the interpolation dimension.') 
                 
         # 对 polynomial 和 spline 插值方法初始化阶数
         if Method in ['polynomial', 'spline']:
@@ -120,7 +120,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
             try:
                 FData = FData.interpolate(method = Method, limit_direction = LD, **kwargs)
             except:
-                raise ValueError('阶数设置异常！请调整设置的阶数值！') from None           
+                raise ValueError('The order setting is abnormal! Please adjust the set order value!') from None           
         else:
             FData = FData.interpolate(method = Method, limit_direction = LD)
                        
@@ -142,13 +142,13 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         elif Axis == 1:
             Data = _FillData(Data.T).T   
         else:
-            raise ValueError('DataFrame 插值轴仅支持 0，1。设置值：{Axis}！') 
+            raise ValueError('DataFrame interpolation axis supports only 0, 1. Set value: {Axis}!') 
     
     else:
         if Axis is None or Axis == 0:
             Data = _FillData(Data)
         else:
-            raise ValueError('Series 插值轴仅支持 0。设置值：{Axis}！') 
+            raise ValueError('Series interpolation axis only supports 0. Set value: {Axis}!') 
         
     return Data
 
@@ -164,25 +164,26 @@ class Smooth:
             self.Data = np.array([self.Data])
             
         if np.isnan(self.Data).any():
-            raise ValueError('输入平滑数据中含有无效值。请检查数据！')
+            raise ValueError('The input smoothing data contains invalid values. Please check the data!')
             
         Smooth.__Axis__(self, Axis)
           
         if isinstance(WindowSize, int):
             if WindowSize % 2 != 1 or WindowSize <= 0:
-                raise ValueError(f'平滑窗口必须为奇数。设置值：{WindowSize}！')
+                raise ValueError(f'The smoothing window must be an odd number. Set value: {WindowSize}!')
         else:
-            raise ValueError(f'滑窗口必须为奇数。设置值：{WindowSize}！')
+            raise ValueError(f'The smoothing window must be an odd number. Set value: {WindowSize}!')
   
         if WindowSize > self.Data.shape[self.Axis]:
-            raise ValueError(f'平滑窗口必须小于平滑轴数据数量。设置值：{WindowSize}，最大值：{self.Data.shape[self.Axis]}！')   
+            raise ValueError('The smoothing window must be smaller than the number of smoothed axis data.'+
+                             f'Set value: {WindowSize}, maximum value: {self.Data.shape[self.Axis]}!')   
         
         self.WindowSize = WindowSize
         
         if isinstance(Times, int) is False:
-            raise ValueError(f'平滑次数必须为正整数。设置值：{Times}！')    
+            raise ValueError(f'The smoothing count must be a positive integer. Set value: {Times}!')    
         elif Times <= 0:
-            raise ValueError(f'平滑次数必须为正整数。设置值：{Times}！')     
+            raise ValueError(f'The smoothing count must be a positive integer. Set value: {Times}!')     
         
         self.Times = Times
         
@@ -198,18 +199,18 @@ class Smooth:
         elif isinstance(Axis, int):
 
             if Axis not in list(range(-self.Data.ndim, self.Data.ndim)):
-                InfoM = f'范围 {-self.Data.ndim} ~ {self.Data.ndim - 1}'  
-                raise ValueError(f'平滑轴设置错误。支持设置{InfoM} 。设置值：{Axis}！')
+                InfoM = f'range {-self.Data.ndim} ~ {self.Data.ndim - 1}'  
+                raise ValueError(f'Axis setting error. Support setting {InfoM} . Set value: {Axis}!')
                 
             else:
                 self.Axis = Axis
         else:
-            raise ValueError(f'平滑轴类型错误。设置值：{Axis}！')
+            raise ValueError(f'The smooth axis type is incorrect Set value: {Axis}!')
         
     def _SmoothBase(self, Polyorder = 2, Delta = 1, Mode = 'interp'):
         '''基础平滑'''
         if Mode not in ['mirror', 'nearest', 'wrap', 'interp']:
-            raise ValueError(f'边缘数据处理方法设置错误。设置值：{Mode}！，接受值：mirror, nearest, interp 或 wrap 。' )
+            raise ValueError(f'The edge data processing method is incorrect. Set the value: {Mode}! Accepted values: mirror, nearest, interp or wrap.' )
         
         if np.isnan(self.Data).sum() == self.Data.size:
             return np.full(self.Data.shape, np.nan)
@@ -225,12 +226,12 @@ class Smooth:
  
         if isinstance(Polyorder, int):
             if Polyorder >= self.WindowSize:
-                raise ValueError(f'拟合多项式阶数（设置值：{Polyorder}）必须小于平滑窗口大小（设置值：{self.WindowSize}）！')
+                raise ValueError(f'The fitted polynomial order {Polyorder} must be smaller than the smoothing window size {self.WindowSize}!')
         else:
-            raise ValueError(f'拟合多项式阶数必须为整数。设置值：{Polyorder}！' )
+            raise ValueError(f'The fitted polynomial order must be an integer. Set value: {Polyorder}!' )
             
         if isinstance(Delta, (int, float)) is False:
-            raise ValueError(f'应用过滤器的样本间距必须为数值。设置值：{Delta}！' )
+            raise ValueError(f'The sample spacing for applying the filter must be a numeric value. Set value: {Delta}!' )
             
         return Smooth._SmoothBase(self, Polyorder = Polyorder, Delta = Delta, Mode = Mode)
 
@@ -240,7 +241,7 @@ class Smooth:
             MAData = self.Data
         else:
             if self.WindowSize <= 1:
-                raise ValueError(f'平滑窗口大小必须大于 1。设置值：{self.WindowSize}！')
+                raise ValueError(f'The smoothing window size must be greater than 1. Set value: {self.WindowSize}!')
 
             MAData = Smooth._SmoothBase(self, Polyorder = 1, Delta = 1, Mode = Mode)
         return MAData
@@ -266,13 +267,13 @@ class Evaluation:
 
             if Axis not in list(range(-self.M.ndim, self.M.ndim)):
                 
-                InfoM = f'范围 {-self.M.ndim} ~ {self.M.ndim - 1}'
+                InfoM = f'range {-self.M.ndim} ~ {self.M.ndim - 1}'
                     
-                raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+                raise ValueError(f'Axis setting error. Support setting {InfoM}. Set value: {Axis}!')
             else:
                 self.Axis = Axis
         else:
-            raise ValueError(f'平滑轴类型错误。设置值：{Axis}！')
+            raise ValueError(f'The smooth axis type is incorrect Set value: {Axis}!')
         
     def RMSE(self):
         '''均方根误差'''
@@ -298,7 +299,7 @@ class Evaluation:
         elif Method == 'spearman':
             Method ='spearmanr'
         else:
-            raise ValueError(f'相关系数的计算方法 {Method} 不存在！请从 pearson, kendall，spearman 中选择！') 
+            raise ValueError(f'Method {Method} does not exist! Please choose from pearson, kendall, spearman!') 
      
         Shape = list(self.Shape)
         Shape[self.Axis] = 1
@@ -340,7 +341,7 @@ class Evaluation:
             elif Method in Evaluation.Methods():
                 SECMethod = [Method]
             else:
-                raise ValueError(f'评估方法 {Method} 未被定义！')
+                raise ValueError(f'Evaluation method {Method} is not defined!')
 
         elif isinstance(Method, (list, tuple, set)):
 
@@ -348,10 +349,10 @@ class Evaluation:
             
             if len(Method) != len(SECMethod):
                 NotDefine = ', '.join(list(set(Method) - set(SECMethod)))
-                raise ValueError(f'评估方法 {NotDefine} 未被定义！')
+                raise ValueError(f'Evaluation method {NotDefine} is not defined!')
                 
         else:
-            raise ValueError(f'参数 {Method} 必须为评估方法名称的字符串或字符串列表（元组或集合）！')
+            raise ValueError(f'The parameter {Method} must be a string or list of strings evaluating the method name!')
 
         # 计算所有结果
         re = {}

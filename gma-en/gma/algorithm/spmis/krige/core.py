@@ -56,7 +56,7 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
     """获取半变异函数参数"""
     
     if VariogramModel not in DefaultParameters:
-        raise ValueError(f'请从支持的 {", ".join(DefaultParameters)} 中选择模型！')
+        raise ValueError(f'Please select the model from {", ".join(DefaultParameters)}!')
     
     if VariogramParameters is None:
         
@@ -67,12 +67,12 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
         SetNames = list(VariogramParameters.keys())
         
         if set(ParNames + SetNames) != set(ParNames):
-            raise KeyError(f"{VariogramModel} 模型需要 {'，'.join(ParNames)} 参数！")
+            raise KeyError(f"{VariogramModel} model requires {','.join(ParNames)} parameter!")
         else:
             Parameters = ToNumericArray([VariogramParameters[P] for P in ParNames])
     else:
 
-        raise TypeError("半变异函数参数必须为 None 或 字典！")
+        raise TypeError("Variogram parameters must be None or a dictionary!")
 
     return VariogramModel, Parameters
 
@@ -90,7 +90,7 @@ def GreatCircleDistance(Point1, Point2, Mode = 0):
     if len(X2) == len(Point1) or len(X2) == 1 or len(Point1) == 1:
         pass
     else:
-        raise ValueError("对应模式下两组坐标点数量不一致！")
+        raise ValueError("The number of coordinate points in the two groups in the corresponding mode is not the same!")
         
     LAT1, LAT2 = map(np.radians, [Point1[:,[1]], Y2])
     DLON = np.radians(X2 - Point1[:,[0]])        
@@ -117,7 +117,7 @@ def INITVariogramModel(Points, Values, NLags, GType):
         d = pdist(Points, metric = "euclidean")
         g = 0.5 * pdist(Values[:, None], metric = "sqeuclidean")
     else:
-        raise TypeError("不支持此类型 {GType}！")
+        raise TypeError("This type is not supported {GType}!")
         
     DMax = np.max(d)
     DMin = np.min(d)

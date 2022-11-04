@@ -1,0 +1,10 @@
+0.1 生成pyd文件
+python build_ext.py build_ext --inplace
+0.2 生成whl包
+python setup.py bdist_wheel
+1.安装twine
+pip install twine -i https://pypi.douban.com/simple
+2.上传
+twine upload dist/*
+3.安装
+pip install gma

@@ -24,7 +24,7 @@ class VEProcessing(VEFORProcessing):
         elif isinstance(OutNameField, list) is False:
             OutNameField = [OutNameField]
         if isinstance(Layer, ogr.Layer) is False:
-            raise TypeError('输入图层错误！')
+            raise TypeError('Input layer error!')
             
         try:
             FNames = Layer.GetFeature(0).keys()
@@ -33,7 +33,7 @@ class VEProcessing(VEFORProcessing):
             
         DHFeild = [FN for FN in OutNameField if FN not in FNames]
         if DHFeild != []:
-            raise ValueError(f'输入图层不含 {", ".join(DHFeild)} 字段！')
+            raise ValueError(f'The input layer does not contain {", ".join(DHFeild)} fields!')
 
     def Split(self, InFile, OutPath, OutNameField = None, Separator = None):
         '''将矢量文件中的每个要素【拆分】为单个矢量文件。'''
@@ -130,7 +130,7 @@ class VEProcessing(VEFORProcessing):
         GTypes = key.GeometryType
         
         if GType not in GTypes.keys():
-            raise ValueError(f'不支持的几何类型 {GType}！')
+            raise ValueError(f'Unsupported geometry type {GType}!')
 
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               geometryType = GTypes[GType],
@@ -181,7 +181,7 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
         burnValues = 1
         OutNoData = 0
     elif Attribute not in LY.FieldNames:
-        raise ValueError(f'输入矢量的字段中不含有设置的字段 {Attribute} ！')
+        raise ValueError(f'The input vector field does not contain {Attribute}!')
     else:
         FieldDType = LY.FieldDataTypes[Attribute]
         TypeCOM = {0:4, 2:6, 12:5}
@@ -222,7 +222,7 @@ class VectorGEOProcessing(VEFORProcessing):
         '''获取图层'''
         self.InDataSet, self.MethodDataSet = VEFORProcessing._OpenFs(self, [self.InFile, self.MethodFile])
         if self.InDataSet.GetLayerCount() != 1 or self.MethodDataSet.GetLayerCount() != 1:
-            raise RuntimeError('目前仅支持 单图层 的矢量几何处理！')
+            raise RuntimeError('Only single-layer vector geometry processing is supported!')
         self.InLayer = self.InDataSet.GetLayer()
         InLayerName = self.InLayer.GetName()
         

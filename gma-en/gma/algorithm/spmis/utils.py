@@ -64,7 +64,7 @@ def INITCoordinatePoint(Points):
 
     else:
         if Points.size not in [2, 3]:
-            raise ValueError("The coordinates of the input coordinate point are abnormal!")
+            raise ValueError("The coordinate of the input coordinate point is abnormal.")
             
     return Points
     

@@ -19,10 +19,10 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     **Optional
     ----------
     Mode = int. Default 0.
-        Read mode, default is read-only (0), or 1 (writable mode). An incorrect parameter setting returns read-only mode.
+        Read mode. It can be 0 (read-only) or 1 (writable mode). All other settings are considered to be 0.
     
     Methed = str. Default 'gma'.
-        Open method. It can be 'gma' or 'osgeo'. All other settings are corrected to 'gma'.
+        Open method. It can be 'gma' or 'osgeo'. All other settings are considered to be 'gma'.
     
     Returns
     ----------

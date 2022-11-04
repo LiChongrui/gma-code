@@ -52,10 +52,10 @@ class RAProcessing(RAFORProcessing):
             if np.isnan(Bands).any() == False:
                 if (min(Bands) < 1) or (max(Bands) > DataSet.Bands):
                     BandLimit = '～'.join(list(set(['1', str(DataSet.Bands)])))
-                    raise TypeError(f'接受的波段序号：{BandLimit}！设置值：{list(Bands)}！')
+                    raise TypeError(f'Accepted band serial number: {BandLimit}! Set value: {list(Bands)}!')
                 Bands = list(set(Bands))
             else:
-                raise TypeError('波段设置值必须为 int, 整数型 list 或 None！')
+                raise TypeError('The band setting value must be int, integer list or None!')
                 
 
         RAProcessing._DeterminePAR(self, DataSet, Bands = 1)    
@@ -86,17 +86,17 @@ class RAProcessing(RAFORProcessing):
         RAProcessing._DeterminePAR(self, DataSet)
             
         if DataSet.Projection == '':
-            raise RuntimeError('输入栅格数据不含坐标系或坐标系异常！')
+            raise RuntimeError('The input raster data does not contain a coordinate system or the coordinate system is abnormal!')
             
         VDataSet = dataio.VectorOpen(CutLineFile)
         # 图层配置
         Layers = VDataSet.LayerCount
         if LayerID not in range(Layers):
-            raise RuntimeError(f'输入矢量的最大图层 ID 为 {Layers - 1}，设置值：{LayerID}！')
+            raise RuntimeError(f'The maximum layer ID of the input vector is {Layers - 1}, set the value: {LayerID}!')
             
         VLayer = VDataSet.GetLayer(LayerID)
         if VLayer.Projection == '':
-            raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')
+            raise RuntimeError('The input vector data does not contain a coordinate system or the coordinate system is abnormal!')
             
         LayerName = VLayer._Layer.GetName()
         
@@ -110,11 +110,11 @@ class RAProcessing(RAFORProcessing):
                 SetFID = [SetFID]
             FID = [f"'{int(i)}'" for i in SetFID if i in range(Feature)]
             if FID == []:
-                raise RuntimeError(f'要素 ID 设置 {FeatureID} 不在可接受的范围 (0 - {Feature - 1}) 内！')
+                raise RuntimeError(f'The feature ID {FeatureID} is not in the acceptable range (0 - {Feature - 1})!')
             FID = f"FID in ({','.join(FID)})"
             
         else:
-            raise RuntimeError('要素 ID 必须为 None 或 列表！')
+            raise RuntimeError('The feature ID must be None or a list!')
         
         Options = gdal.WarpOptions(format = self.Format,
                                    cutlineDSName = CutLineFile,
@@ -154,7 +154,7 @@ class RAProcessing(RAFORProcessing):
         
         GDALDataSets = RAProcessing._OpenFs(self, InFiles)
         if len({GDS.RasterCount for GDS in GDALDataSets}) != 1:
-            raise RuntimeError('所有输入栅格必须含有相同的波段数！')
+            raise RuntimeError('All input rasters must contain the same number of bands!')
 
         if InNoData is None:
             WO = ['UNIFIED_SRC_NODATA=NO']
@@ -242,7 +242,7 @@ class RAProcessing(RAFORProcessing):
                
         GDALDataSets = RAProcessing._OpenFs(self, InFiles, AllHavePROJ = True)
         if len({GDS.RasterCount for GDS in GDALDataSets}) != 1:
-            raise RuntimeError('所有输入栅格必须含有相同的波段数！')
+            raise RuntimeError('All input rasters must contain the same number of bands!')
     
         if CutLineFile is not None:
                     
@@ -250,7 +250,7 @@ class RAProcessing(RAFORProcessing):
             for i in range(VDataSet.LayerCount):
                 VLayer = VDataSet.GetLayer(i)
                 if VLayer.Projection == '':
-                    raise RuntimeError('输入矢量数据不含坐标系或坐标系异常！')        
+                    raise RuntimeError('The input vector data does not contain a coordinate system or the coordinate system is abnormal!')        
             
     
         Options = gdal.WarpOptions(format = self.Format,
@@ -285,7 +285,7 @@ class RAProcessing(RAFORProcessing):
             if DEM.ndim == 0 and np.isnan(DEM).any() == False:
                 TFO = ['RPC_HEIGHT=%s' % DEM]
             else:
-                raise TypeError('DEM 必须为 None, 数字或一个栅格文件的路径。')
+                raise TypeError('The DEM must be None, a number or the path to a raster file.')
                 
         DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
@@ -293,7 +293,8 @@ class RAProcessing(RAFORProcessing):
         if 'rpc ' in Info or "'rpc'" in Info:
             pass
         else:
-            raise ValueError("未找到输入栅格的 RPC（有理多项式系数）元数据！输入栅格必须有内部 RPC 或同路径下描述 RPC 的外部 .rpb 或 _RPC.txt 文件。") 
+            raise ValueError('RPC (Rational Polynomial Coefficients) metadata for the input raster not found!'+
+                             'The input raster must have an internal RPC or an external .rpb or _RPC.txt file describing the RPC in the same path.') 
 
         Options = gdal.WarpOptions(format = self.Format,
                                    rpc = True,
@@ -334,14 +335,14 @@ class RAProcessing(RAFORProcessing):
             if 'VRT' in CFormat:
                 CFormat.remove('VRT')
             CFormatS = ', '.join(list(CFormat))
-            raise ValueError(f'不支持将数组写出为 {self.Format} 格式！（支持写出的格式：{CFormatS}）')
+            raise ValueError(f'Does not support saving arrays as {self.Format} format! (Supported format to write out: {CFormatS})')
         
         initialize.CheckGEOPAR(Projection = Projection, OutNoData = NoData)
         initialize.SUPCNFilePath(OutFile, self.Format)
         
         # 初始化数据
         if isinstance(DataArray, np.ndarray) is False:
-            raise TypeError('写出数据必须为数组！')       
+            raise TypeError('The output data must be an array!')       
         
         if Transform is None:
             pass
@@ -351,9 +352,9 @@ class RAProcessing(RAFORProcessing):
                 if len(Transform) == 6:
                     Transform = tuple(Transform)
                 else:
-                    raise TypeError('仿射变换必须为 6 数据元组！')
+                    raise TypeError('The affine transformation must be a 6 data tuple!')
             else:
-                raise TypeError('仿射变换必须为 6 数据元组！')
+                raise TypeError('The affine transformation must be a 6 data tuple!')
 
 
         if DataType is not None:
@@ -382,14 +383,14 @@ class RAProcessing(RAFORProcessing):
             elif 'int' in DataArrayType:
                 DataType = 5
             else:
-                raise TypeError(f'不支持 {DataArrayType} 类型数据的写出！')
+                raise TypeError(f'Does not support writing out data of type {DataArrayType}!')
                 
         # 初始化数据类型
         FSCDataType = self._FormatSet.CreationDataType
         if DataType not in FSCDataType.values():
             DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
             SDT = ', '.join(list(FSCDataType.keys()))
-            raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {SDT} 类型的数据。配置类型：{DTCodeValue[DataType]}！')
+            raise TypeError(f'Output format {self.Format} only supports data of type {SDT}. Configuration type: {DTCodeValue[DataType]}!')
         
         # 初始化多波段
         DataArray = DataArray.squeeze()
@@ -399,7 +400,7 @@ class RAProcessing(RAFORProcessing):
         elif len(Shape) == 2:
             zsize = 1
         else:
-            raise TypeError(f'写出数组必须为 2 维或 3 维！输入维度：{DataArray.ndim}')
+            raise TypeError(f'The output array must be 2-dimensional or 3-dimensional! Input dimension: {DataArray.ndim}!')
         xsize = Shape[-1]
         ysize = Shape[-2]
         
@@ -410,7 +411,7 @@ class RAProcessing(RAFORProcessing):
             if Bands == 'No':
                 Bands = [1]
             if zsize not in Bands:
-                raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {Bands} 波段！配置波段数： {zsize} ！')
+                raise TypeError(f'Output format {self.Format} supports only {Bands} bands! Configure the number of bands: {zsize}!')
         
 
         DataFormat = gdal.GetDriverByName(self.Format)
@@ -445,18 +446,18 @@ class RAProcessing(RAFORProcessing):
         # 检查参数
         if isinstance(Size, int):
             if Size <= 0:
-                raise TypeError(f'切片大小设置不正确！必须为正整数！设置值：{Size}')
+                raise TypeError(f'The slice size is incorrect! Must be a positive integer! Set value: {Size}!')
         else:
-            raise TypeError(f'切片大小设置不正确！必须为正整数！设置值：{Size}')
+            raise TypeError(f'The slice size is incorrect! Must be a positive integer! Set value: {Size}!')
     
         if isinstance(Lap, int):
             if Lap < 0:
-                raise TypeError(f'重叠度必须为自然数！设置值：{Lap}')
+                raise TypeError(f'Overlap must be a natural number! Set value: {Lap}!')
         else:
-            raise TypeError(f'重叠度必须为自然数！设置值：{Lap}')
+            raise TypeError(f'Overlap must be a natural number! Set value: {Lap}!')
     
         if Lap >= Size:
-            raise TypeError(f'重叠度 {Lap} 必须小于切片大小 {Size}！' )
+            raise TypeError(f'Overlap {Lap} must be smaller than slice size {Size}!' )
     
         DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
@@ -469,7 +470,7 @@ class RAProcessing(RAFORProcessing):
     
         if self.Format in ['netCDF']:
             if initialize.ChineseStr(OutName) == True:
-                raise TypeError(f'驱动格式 {self.Format} 输出路径不支持中文！输出路径：{OutName}_xx{EXT}' )
+                raise TypeError(f'The output path of the format {self.Format} does not support Chinese! Output path: {OutName}_xx{EXT}' )
         
         # 获取无效值
         NoData = DataSet.NoData
@@ -481,7 +482,7 @@ class RAProcessing(RAFORProcessing):
         elif isinstance(FillValue, int):
             FM = FillValue
         elif FillValue != None:
-            raise TypeError(f'FillValue 值设置不正确！必须为 None、"Auto" 或者 float！设置值：{FillValue}')
+            raise TypeError(f'FillValue value is not set correctly! Must be None, "Auto" or float! Set value: {FillValue}!')
     
         # 总行列数
         Columns, Rows = DataSet.Columns, DataSet.Rows
@@ -538,7 +539,8 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
                 Dimension = [Dimension]
             Bands = set([dim for dim in Dimension if dim >= 1 and dim <= SubDataset.RasterCount])
             if Bands == set():
-                raise TypeError(f'配置的维度 {Dimension} 均超过了输入多维数据的最大维度 {SubDataset.RasterCount}！')
+                raise TypeError(f'The configured dimensions {Dimension} all exceed the maximum dimension of '+
+                                'the input multidimensional data {SubDataset.RasterCount}!')
         else:
             Bands = range(1, SubDataset.RasterCount + 1)
             
@@ -570,7 +572,8 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     if Projection is None:
         Projection = Dataset.Projection
         if Projection == '':
-            raise ValueError('无法读取输入科学数据集的坐标系！请为输入科学数据集定义坐标系！')
+            raise ValueError('Unable to read the coordinate system of the input scientific dataset!'+
+                             'Please define the coordinate system for the input scientific dataset!')
     else:
         Projection = osr.GetUserInputAsWKT(Projection)    
 
@@ -641,7 +644,7 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
     
     SUPResample = ['AVERAGE','AVERAGE_MAGPHASE','RMS','BILINEAR','CUBIC','CUBICSPLINE','GAUSS','LANCZOS','MODE','NEAREST','NONE']
     if Resample not in SUPResample:
-        raise TypeError(f"不支持的重采样方法 {Resample}。请从 {', '.join(SUPResample)} 中筛选！")
+        raise TypeError(f"Unsupported resampling method {Resample}. Please filter from {', '.join(SUPResample)}!")
       
     try:
         GDALDataSet = DataSet.GetGDALDataset()
@@ -667,9 +670,9 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
         ## 压缩检查
         CompressMode = config.GetRasterFormat('GTiff').CompressMode
         if Compress not in CompressMode:
-            raise TypeError(f"不支持的压缩模式 {Compress}。请从 {', '.join(CompressMode)} 中筛选！")
+            raise TypeError(f"Unsupported compression modes {Compress}. Please filter from {', '.join(CompressMode)}!")
         if Compress == 'JPEG' and DataType not in [1,2]:
-            raise TypeError("JPEG 压缩仅支持 Byte, UInt16 类型的数据！")
+            raise TypeError("JPEG compression only supports Byte, UInt16 type data!")
   
         gdal.SetConfigOption('COMPRESS_OVERVIEW', Compress)
         gdal.SetConfigOption('TIFF_USE_OVR', 'True')
@@ -703,11 +706,12 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     SUPCTDataType = FormatSet.ColorTableDataType
     
     if SUPCTDataType == {}:
-        raise TypeError(f"输入文件驱动 {Drive} 不支持色彩映射表！")
+        raise TypeError(f"Input file driver {Drive} does not support color tables!")
     elif DataType not in SUPCTDataType.values():
         DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
         SetedDT = DTCodeValue[DataType]
-        raise TypeError(f"输入文件驱动 {Drive} 仅 {', '.join(SUPCTDataType.keys())} 类型的数据支持色彩映射表。配置类型：{SetedDT}！")
+        raise TypeError(f"Input file drive {Drive} only {', '.join(SUPCTDataType.keys())} "+
+                        f"type of data support color mapping table. Configuration type: {SetedDT}!")
     
     GDALDataset = DataSet.GetGDALDataset()
     Band = GDALDataset.GetRasterBand(1)
@@ -718,7 +722,7 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
         CTable = TemplateDataSet.GetRasterBand(1).GetColorTable()
 
         if CTable is None:
-            raise TypeError(f"模板文件 {TemplateFile} 的色彩映射表不存在！")
+            raise TypeError(f"The color table of the template file {TemplateFile} does not exist!")
     else:
         CTable = Band.GetColorTable()
         if CTable is None:
@@ -731,20 +735,20 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
             for K, V in ColorTable.items(): 
                 
                 if isinstance(K, int) is False:
-                    raise TypeError(f"映射值 {K} 必须为整数!")
+                    raise TypeError(f"The mapped value {K} must be an integer!")
                 elif (-999999999 <= K <= 999999999) is False:
-                    raise TypeError(f"映射值 {K} 必须在 -999999999～999999999 之间!")
+                    raise TypeError(f"The mapped value {K} must be between -999999999 and 9999999999!")
 
                 ColorVUInt8 = sum(map(lambda x:False if isinstance(x, int) is False else True if (0 <= x <= 255) else False, V))
                 if ColorVUInt8 != len(V):
-                    raise TypeError(f"色彩配置 {V} 必须均为整数且在 0～255 之间!")
+                    raise TypeError(f"The color configuration {V} must be integer and between 0 and 255!")
                     
                 if len(V) not in [3,4]:
-                    raise TypeError(f"色彩配置 {V} 长度必须为 3 (R, G, B) 或 4 (R, G, B, A)！")
+                    raise TypeError(f"The color configuration {V} must be (R, G, B) or 4 (R, G, B, A)!")
                                 
                 CTable.SetColorEntry(K, V)
         else:
-            raise TypeError("色彩映射表必须为字典{值：色彩(R, G, B, A)}!")
+            raise TypeError("The color table must be a dictionary: {value: color(R, G, B, A)}!")
 
     Band.SetRasterColorTable(CTable)
     Band.SetRasterColorInterpretation(gdal.GCI_PaletteIndex)
@@ -763,7 +767,7 @@ class Fusion:
         InPanchromaticSet = _Open(InPanchromatic)
         MultiSet = _Open(InMultispectral)
         if InPanchromaticSet.Projection == '' or MultiSet.Projection == '':
-            raise TypeError('输出多光谱和全色影像必须具有坐标系/投影！')
+            raise TypeError('Output multispectral and panchromatic images must have a coordinate system/projection!')
         
         # 写出驱动检查
         FormatSet = RAFORProcessing(OutFormat)    
@@ -787,7 +791,8 @@ class Fusion:
         if Bands is not None:
             IBands = list(set(Bands) - set(range(1, AllBandsNumbers + 1)))
             if IBands != []:
-                raise TypeError(f'多光谱数据设置的波段值 {IBands} 超过了输入多光谱数据的最大值 {AllBandsNumbers}！')
+                raise TypeError(f'The band value of the multispectral data setting {IBands} exceeds the maximum value'+
+                                f' of the input multispectral data {AllBandsNumbers}!')
         else:
             Bands = list(range(1, AllBandsNumbers + 1))
 

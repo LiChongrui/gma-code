@@ -350,8 +350,11 @@ class Kriging(IPolate):
         if KMethod == 'Universal':
             KResults = self._UKExec(A, LDs, SearchRadius)
         else:
+            if KMethod != 'Ordinary':
+                print("KMethod is automatically changed to 'Ordinary'!")
+                
             KResults = self._OKExec(A, LDs, SearchRadius)
-
+            
         NT = namedtuple('Kriging', ['Data', 'SigmaSQ', 'Transform'])
     
         return NT(KResults[0].reshape(self.YLAT, self.XLON),
