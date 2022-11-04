@@ -347,12 +347,11 @@ class Kriging(IPolate):
 
         LDs = self.DistanceMethod(self.XYs, self.AdjustPoints)
         
-        if KMethod == 'Universal':
+        if KMethod not in ['Universal', 'Ordinary']:
+            raise ValueError("Undefined Kriging method. Please select 'Universal' or 'Ordinary'!")
+        elif KMethod == 'Universal':
             KResults = self._UKExec(A, LDs, SearchRadius)
         else:
-            if KMethod != 'Ordinary':
-                print("KMethod is automatically changed to 'Ordinary'!")
-                
             KResults = self._OKExec(A, LDs, SearchRadius)
             
         NT = namedtuple('Kriging', ['Data', 'SigmaSQ', 'Transform'])

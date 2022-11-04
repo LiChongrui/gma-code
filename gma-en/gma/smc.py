@@ -335,9 +335,9 @@ class Interpolate:
                 'HoleEffect': 'PSill', 'Range', 'Nugget'
                 
         KMethod = str. Default 'Ordinary'.
-            Kriging method. Include 'Ordinary' or 'Universal'. Configuration errors are fixed as' Ordinary'.
+            Kriging method. Include 'Ordinary' or 'Universal'. 
         
-        ** Other parameters(Effective when VariogramParameters = None)
+        **Other parameters(Effective when VariogramParameters = None)
         ----------        
         NLags = int. Default 6.
             The mean number of bins for the semivariogram. 
