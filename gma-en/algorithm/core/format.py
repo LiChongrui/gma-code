@@ -9,7 +9,7 @@ def _Open(InFile, Mode = 0):
     DataSet = dataio.RasterOpen(InFile, Mode)
     Subsets = DataSet.GetGDALDataset().GetSubDatasets()
     if Subsets: 
-        raise TypeError('不支持对含有子数据集的多维数据的直接处理！请先将子数据集转出！')
+        raise TypeError('Direct processing of multidimensional data containing sub-datasets is not supported! Please extract sub-datasets first!')
     else:
         return DataSet
 
@@ -23,7 +23,7 @@ class RAFORProcessing:
         if self.Format not in CFormat:
             CreateFS = ', '.join(list(config.RasterFormatInfo().CreatableFormats))
             CopyFS = ', '.join(list(config.RasterFormatInfo().CopyableFormats))
-            raise TypeError(f'不支持生成 {Format} 格式的栅格文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
+            raise TypeError(f'Raster format {Format} is not supported for creation! \n (Support creation: {CreateFS}; \n Support Copy: {CopyFS}).')
         self._FormatSet = config.GetRasterFormat(Format)
         self.RCOptions = key.GenRCOptions(Format) 
         self.MemoryLimit = key.SetMemoryUse()
@@ -47,14 +47,14 @@ class RAFORProcessing:
             if isinstance(SetedDT, int):
                 DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
                 SetedDT = DTCodeValue[SetedDT]
-            raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {FSCDataTypeName} 类型的数据。配置类型：{SetedDT}！')
+            raise TypeError(f'Output format {self.Format} supports only data of type {FSCDataTypeName}. Configuration type: {SetedDT}!')
         
         if 'COMPRESS=JPEG' in self.RCOptions:
             if SetedDT not in ['Byte', 1, 'UInt16', 2]:
-                raise TypeError("JPEG 压缩仅支持 Byte, UInt16 类型的数据！")
+                raise TypeError("JPEG compression only supports data types: Byte, UInt16!")
             CTable = DataSet.GetGDALDataset().GetRasterBand(1).GetColorTable()
             if CTable is not None:
-                raise TypeError("JPEG 压缩不支持色彩映射表！")
+                raise TypeError("JPEG compression does not support color table!")
         
         ###### 检查波段
         SupportedBands = self._FormatSet.Multiband
@@ -67,10 +67,10 @@ class RAFORProcessing:
             pass
         elif SupportedBands != 'No':
             if SetedBands not in SupportedBands:
-                raise TypeError(f'输出驱动格式 {self.Format} 仅支持 {SupportedBands} 波段！配置波段数 {SetedBands} ！')
+                raise TypeError(f'Output format {self.Format} only supports {SupportedBands} bands! The number of configuration bands: {SetedBands}!')
         else:
             if SetedBands != 1:
-                raise TypeError(f'输出驱动格式 {self.Format} 仅支持单波段数据！配置波段数 {SetedBands} ！')
+                raise TypeError(f'Output format {self.Format} only supports single band! The number of configuration bands: {SetedBands}!')
                 
     def _OpenFs(self, InFiles, AllHavePROJ = False, Bands = None):
         '''打开并检查文件列表'''
@@ -92,13 +92,13 @@ class RAFORProcessing:
             
         if AllHavePROJ == False:
             Include = [0, len(InFiles)]
-            Info = '全含或全不含'
+            Info = 'all-include or all-exclude'
         else:
             Include = [len(InFiles)]
-            Info = '全含'
+            Info = 'all-include'
             
         if len(Projection) not in Include:
-            raise TypeError(f'输入栅格必须{Info}坐标系 ！')
+            raise TypeError(f'The input raster must {Info} the coordinate system!')
         
         return GDALDataSets
 
@@ -112,7 +112,7 @@ class VEFORProcessing:
         if self.Format not in CFormat:
             CreateFS = ', '.join(list(config.VectorFormatInfo().CreatableFormats))
             CopyFS = ', '.join(list(config.VectorFormatInfo().CopyableFormats))
-            raise TypeError(f'不支持生成 {Format} 格式的文件！\n（支持创建的格式：{CreateFS}；\n支持复制的格式：{CopyFS}）')
+            raise TypeError(f'Vector format {Format} is not supported for creation! \n（Support creation: {CreateFS}；\n Support copy: {CopyFS}）')
         self._FormatSet = config.GetVectorFormat(Format)
         self.VLCOptions = key.GenVLCOptions(Format) 
 
@@ -121,7 +121,7 @@ class VEFORProcessing:
         ###### 图层检查
         DSLYs = DataSet.LayerCount
         if DSLYs > 1 and config.GetVectorFormat('netCDF').MultiLayer != 'Yes':
-            raise TypeError(f'输出驱动格式 {self.Format} 不支持多图层。输入图层数：{DSLYs}。')
+            raise TypeError(f'Output format {self.Format} does not support multiple layers. The number of input layers: {DSLYs}。')
             
         ###### 检查数据类型
         FSCDataType = self._FormatSet.CreationFieldDataType
@@ -132,7 +132,7 @@ class VEFORProcessing:
             if SetedDT == []:
                 continue
             if set(SetedDT) & set(SupportedFDT) != set(SetedDT):
-                raise TypeError(f'图层 {LYs} 不支持 {set(SetedDT) - set(SupportedFDT)} 类型的属性表!')
+                raise TypeError(f'Layer {LYs} does not support fields of type {set(SetedDT) - set(SupportedFDT)}!')
                 
     def _OpenFs(self, InFiles, AllHavePROJ = False):
         '''打开并检查文件列表'''
@@ -157,13 +157,13 @@ class VEFORProcessing:
         
         if AllHavePROJ == False:
             Include = [0, LYs]
-            Info = '全含或全不含'
+            Info = 'all-include or all-exclude'
         else:
             Include = [LYs]
-            Info = '全含'
+            Info = 'all-include'
             
         if len(Projection) not in Include:
-            raise TypeError(f'输入矢量的图层必须{Info}坐标系 ！')
+            raise TypeError(f'The input vector layer must {Info} the coordinate system!')
         if TP == 1:
             OGRDS = OGRDS[0]
         

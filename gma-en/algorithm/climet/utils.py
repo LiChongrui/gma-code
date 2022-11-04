@@ -26,20 +26,20 @@ class DataPreparation:
             DNdim = self.Data.ndim
 
             if Axis not in list(range(-DNdim, DNdim)):
-                InfoM = f'范围 {-DNdim} ~ {DNdim - 1}'  
-                raise ValueError(f'平滑轴设置错误。支持设置{InfoM} 。设置值：{Axis}！')
+                InfoM = f'Range {-DNdim} ~ {DNdim - 1}'  
+                raise ValueError(f'Axis setting error. Support setting {InfoM} . Set value: {Axis}!')
             else:
                 self.Axis = Axis
         else:
-            raise ValueError(f'轴类型错误。设置值：{Axis}！')
+            raise ValueError(f'The axis type is set incorrectly. Set value: {Axis}!')
         
     def SumScale(self, Scale = 1):
         '''对水分平衡进行尺度累积'''
         if isinstance(Scale, int):
             if Scale <= 0:
-                raise ValueError('时间尺度值必须为正整数！')
+                raise ValueError('Time scale value must be a positive integer!')
         else:
-            raise ValueError('时间尺度值必须为正整数！')   
+            raise ValueError('Time scale value must be a positive integer!')   
                   
         if Scale == 1:
             return self.Data
@@ -105,6 +105,6 @@ class ParameterFitting(DataPreparation):
 def IsLeap(Year):
     """判断是否为如年！"""
     if isinstance(Year, int) is False:
-        raise ValueError('年份应为整数！')
+        raise ValueError('The year should be an integer!')
     return Year % 4 == 0 and (Year % 100 != 0 or Year % 400 == 0)
     

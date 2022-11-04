@@ -12,7 +12,7 @@ class CAL2I:
     '''2 要素指数'''
     def __init__(self, *args):  
         if len(args) != 2:
-            raise ValueError(f'计算 2 要素指数要求有 2 个要素数据！输入要素个数 {len(args)} ！')
+            raise ValueError(f'Require 2 elements of data! Number of inputs: {len(args)}!')
         self.Data = INITArray(*args)
         
     def NDVI(self):
@@ -42,25 +42,25 @@ class CAL2I:
         # 初始化参数
         ValidVIRange = ToNumericArray(ValidVIRange)
         if ValidVIRange.size != 2:
-            raise ValueError(f'拟合植被指数的有效值范围值必须 [左边界, 右边界]。配置值 {ValidVIRange}')    
+            raise ValueError(f'Valid vegetation index values must be [left border, right border]. Configuration value: {ValidVIRange}!')    
         ValidLSTRange = ToNumericArray(ValidLSTRange)
         if ValidLSTRange.size != 2:
-            raise ValueError(f'拟合陆表温度的有效值范围值必须 [左边界, 右边界]。配置值 {ValidLSTRange}') 
+            raise ValueError(f'Valid land surface temperature values must be [left border, right border]. Configuration value: {ValidLSTRange}!') 
         Delta = ToNumericArray(Delta)
         if Delta.size != 1:
-            raise ValueError(f'样本间距只能为一个值。配置值 {Delta}')
+            raise ValueError(f'The Delta can only be one value. Configuration value: {Delta}!')
         OutNoData = ToNumericArray(OutNoData)
         if OutNoData.size != 1:
-            raise ValueError(f'输出无效值必须为一个值。配置值 {OutNoData}')
+            raise ValueError(f'The output invalid value must be a value. Configuration value: {OutNoData}')
         
         if VINoData != None:
             VINoData = ToNumericArray(VINoData)
             if VINoData.size != 1:
-                raise ValueError(f'拟合植被指数配置错误。配置值 {VINoData}')
+                raise ValueError(f'The fitted vegetation index is misconfigured. Configuration value: {VINoData}!')
         if LSTNoData != None:
             LSTNoData = ToNumericArray(LSTNoData)   
             if LSTNoData.size != 1:
-                raise ValueError(f'拟合陆表温度配置错误。配置值 {LSTNoData}')
+                raise ValueError(f'The fitted land surface temperature is misconfigured. Configuration value: {LSTNoData}!')
         
         # 格式化有效VI和LST
         ValidMinVI, ValidMaxVI = ValidVIRange
@@ -69,7 +69,7 @@ class CAL2I:
         ValidValueLocation = (VI >= ValidMinVI) & (VI <= ValidMaxVI) & (LST >= ValidMinLST) & (LST <= ValidMaxLST)
 
         if ValidValueLocation is False:
-            raise ValueError('输入数据的有效范围区间内不含有任何有效数据！')
+            raise ValueError('The valid range interval of the input data does not contain any valid data!')
             
         ValidVI = VI[ValidValueLocation]
         ValidLST = LST[ValidValueLocation]
@@ -94,7 +94,7 @@ class CAL2I:
 
         XVI = np.delete(XVI, NoVI)
         if len(XVI) < 2:
-            raise ValueError('输入的有效拟合数据过少，请检查原始数据或有效值配置！')
+            raise ValueError('There is not enough valid data, please check the original data or the valid value configuration!')
         
         # 干湿边方程拟合
         WetA, WetB = np.polyfit(XVI, WetLST, deg = 1)
@@ -115,7 +115,7 @@ class CAL3I:
     '''3 要素指数'''
     def __init__(self, *args):  
         if len(args) != 3:
-            raise ValueError(f'计算 3 要素指数要求有 3 个要素数据！输入要素个数 {len(args)} ！')
+            raise ValueError(f'Require 3 elements of data! Number of inputs: {len(args)}!')
         self.Data = INITArray(*args)
         
     def EVI(self):
@@ -129,5 +129,5 @@ def CALIndex(*args):
     if len(args) in [2,3,6]:
         return eval(f'CAL{len(args)}I')(*args)
     else:
-        raise TypeError(f'暂不支持 {len(args)} 个数要素的指数！')
+        raise TypeError(f'Exponents of {len(args)} elements are not supported at this time!')
 

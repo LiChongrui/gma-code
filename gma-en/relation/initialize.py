@@ -7,8 +7,6 @@ import numpy as np
 
 class InTypeError(Exception):
 
-    '''已经定义的输入参数类型错误。'''
-
     def __init__(self, Values = None, Type = None):
         self.Values = Values
         self.Type = Type
@@ -16,31 +14,31 @@ class InTypeError(Exception):
     def __str__(self):
 
         if self.Type in ['str', 'uint', 'int', 'pint', 'rnumber', 'pnumber', 'prnumber', 'bool']:
-            return f'参数 {self.Values} 错误，类型必须为 {self.Type} ！'
+            return f'The parameter {self.Values} is incorrect, and the type must be {self.Type}.！'
         elif self.Type == 'path':
-            return f'路径 {self.Values} 不存在！'
+            return f'The path {self.Values} does not exist!'
         elif self.Type == 'format':
-            return f'驱动 {self.Values} 错误，不支持的驱动格式！'
+            return f'Format {self.Values} error, unsupported format!'
         elif self.Type == 'method':
-            return f'重采样方法 {self.Values} 错误，不支持的方法！'
+            return f'Resample method {self.Values} Error, unsupported method!'
         elif self.Type == 'projection':
-            return f'坐标系 {self.Values} 错误，不支持的坐标系！'
+            return f'Coordinate system {self.Values} Error, unsupported coordinate system!'
         elif self.Type == 'block':
-            return f'分块 {self.Values} 错误，不支持的分块！块大小在 64 ~ 4096之间 且为整数！'
+            return f'Block {self.Values} error, unsupported chunking! Block size is between 64 ~ 4096 and integer!'
         elif self.Type == 'thread':
-            return f'线程数量 {self.Values} 错误！不支持的线程数量设置！线程数量必须为正整数 或 "ALL_CPUS"！'
+            return f'Number of threads {self.Values} Error! Unsupported number of threads setting! The number of threads must be a positive integer or "ALL_CPUS"!'
         elif self.Type == 'datatype':
-            return f'数据类型 {self.Values} 设置错误！数据类型必须为：{key.DataType}！'
+            return f'Data type {self.Values} Error! The data type must be: {key.DataType}!'
         elif self.Type == 'array':
-            return '数据不为数组或无法强制转换为数组！'
+            return 'The data is not an array or cannot be forced into an array!'
         else:
-            return f'未知错误: {self.Values} !'
+            return f'Unknown error: {self.Values} !'
 
 def INITUint(UnitName, Type = 'Mass'):
     '''检查单位名，并返标准单位到输入单位的换算值'''
     DefinedUint = getattr(constants, Type)
     if UnitName not in DefinedUint.keys() :
-        raise ValueError(f"单位 {UnitName} 未定义！支持的单位 {', '.join(list(DefinedUint.keys()))}！")
+        raise ValueError(f"Unit {UnitName} Undefined! Supported units: {', '.join(list(DefinedUint.keys()))}!")
     else:
         return DefinedUint[UnitName]
 
@@ -49,7 +47,7 @@ def INITDataType(DataType):
     '''初始化数据类型。并返回数据类型代码。'''
     DT = key.SupportedDataType.RasterDataType
     if DataType not in list(sum(DT.items(), ())):
-        raise TypeError(f'不支持的数据类型： {DataType} !')
+        raise TypeError(f'Unsupported data type: {DataType} !')
     else:
         if isinstance(DataType, str):
             DataType = DT[DataType]
@@ -69,9 +67,9 @@ def INITDataArray(*args):
             else:
                 DataArray = np.array(args[i])
         except MemoryError:
-            raise MemoryError('内存不足！' ) from None
+            raise MemoryError('Low memory!' ) from None
         except:
-           raise ValueError('输入数据元素数量或形状不一致！' ) from None
+           raise ValueError('Inconsistent number or shape of input data elements!' ) from None
         if NUMArray == 1:
             return DataArray
         else:
@@ -83,7 +81,7 @@ def INITFillingMethod(Method):
     '''初始化缺失数据插补方法'''
     Methods = key.FillingMethod
     if Method not in Methods:
-        raise ValueError('不支持的方法 %s 。' % Method)
+        raise ValueError('Unsupported method %s.' % Method)
         
     return Method
 
@@ -135,7 +133,7 @@ def SUPCNFilePath(Path, Format = None):
         
     if Format in ['netCDF']:
         if ChineseStr(Path) == True:
-            raise TypeError(f'驱动格式 {Format} 输出路径不支持中文！输出路径：{Path}' )
+            raise TypeError(f'Drive format {Format} does not support Chinese path: {Path}!' )
 
     Path = os.path.dirname(Path)
     
@@ -151,7 +149,7 @@ def SUPCNDirPath(Path, Format = None):
     # 不支持中文的驱动
     if Format in ['netCDF']:
         if ChineseStr(Path) == True:
-            raise TypeError(f'驱动格式 {Format} 输出路径不支持中文！输出路径：{Path}' )
+            raise TypeError(f'Drive format {Format} does not support Chinese path: {Path}!' )
     
 ###### 地理参数检查
 class Check:
@@ -315,7 +313,7 @@ def CheckGEOPAR(**kwargs):
 
     if len(CItems) != len(CheckItems):
         NotDEF = CheckItems - CItems
-        raise TypeError(f"参数 {', '.join(NotDEF)} 未定义检查方法！")
+        raise TypeError(f"Parameters {', '.join(NotDEF)} Undefined check method!")
 
     for CheckItem in CItems:
         PAR = kwargs[CheckItem]

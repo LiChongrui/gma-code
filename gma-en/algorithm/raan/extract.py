@@ -18,20 +18,20 @@ class EToVProcessing(VEFORProcessing):
         
         ## 波段
         if isinstance(Band, int) is False:
-            raise ValueError('输入波段序号必须为不大于波段总数的正整数！')
+            raise ValueError('The input band number must be a positive integer no greater than the total number of bands!')
         elif Band < 1 or Band > Bands:
             BandLimit = '～'.join(list(set(['1', str(Bands)])))
-            raise ValueError(f'接受的波段序号：{BandLimit}！设置值：{Band}！')  
+            raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')  
                 
     def _IIB(Interval, Base):
         '''检查等值线参数'''
         if isinstance(Interval, (int, float)) is False:
-            raise ValueError(f'参数 Interval 必须为实数！设置值：{Interval}！')
+            raise ValueError(f'The parameter Interval must be a real number! Set value: {Interval}!')
         elif Interval <= 0:
-            raise ValueError(f'参数 Interval 必须 > 0！设置值：{Interval}！')
+            raise ValueError(f'The parameter Interval must be > 0! Set value: {Interval}!')
             
         if isinstance(Base, (int, float)) is False:
-            raise ValueError(f'参数 Base 必须为实数！设置值：{Base}！')
+            raise ValueError(f'The parameter Base must be a real number! Set value: {Base}!')
         
     def Isopleth(self, InFile, OutFile, Band = 1, Interval = 50, Base = 0):
         '''

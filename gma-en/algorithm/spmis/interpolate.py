@@ -25,7 +25,7 @@ class IPolate(SPINT):
         self.InWKT = osr.GetUserInputAsWKT(InProjection)
         
         if self.InWKT in [5, 6]:
-            raise ValueError(f'不支持的坐标系 {InProjection}!')
+            raise ValueError(f'Unsupported coordinate system: {InProjection}!')
         
         self.InSpat = osr.SpatialReference(self.InWKT)
         

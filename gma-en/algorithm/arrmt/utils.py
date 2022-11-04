@@ -13,7 +13,7 @@ def OperationFUN(Method = 'Mean'):
     if Method in NUMPYM:
         FUN = eval(f'np.nan{Method.lower()}')
     else:
-        raise TypeError(f'不支持的运算方法 {Method}！请从 {"，".join(NUMPYM)} 中选择！')
+        raise TypeError(f'Unsupported arithmetic method {Method}! Please select from {", ".join(NUMPYM)}!')
                    
     return FUN
 
@@ -56,10 +56,10 @@ class KernelOperation:
             AXRange = [-self.NDim, self.NDim - 1]
             self.Axis = ToNumericArray(Axis)
             if np.isnan(self.Axis).any():
-                raise ValueError('计算轴必须为数字型列表！')    
+                raise ValueError('The calculation axis must be a numeric list!')    
             self.Axis = self.Axis.astype(np.int32)
             if (np.max(Axis) <= AXRange[1] and AXRange[0] <= np.min(Axis)) == False:
-                raise ValueError(f'计算轴必须在 {AXRange} 内！')
+                raise ValueError(f'The calculation axis must be within {AXRange}!')
             else:
                 self.Axis = np.unique(self.Axis)
                 
@@ -70,9 +70,9 @@ class KernelOperation:
         '''检查计算核'''
         if isinstance(KernelSize, int):
             if KernelSize <= 0:
-                raise ValueError('核大小必须为正整数！')
+                raise ValueError('The kernel size must be a positive integer!')
         else:
-            raise ValueError('核大小必须为正整数！')        
+            raise ValueError('The kernel size must be a positive integer!')        
         
         self.KernelSize = KernelSize
     
@@ -88,7 +88,7 @@ class KernelOperation:
             else:
                 self.NoData = 0
         else:
-            raise ValueError('NoData 必须为数值！')
+            raise ValueError('NoData must be a real number!')
             
     def PadData(self, Position = 'Both', PadUse = 'Aggregate', Mode = 'Edge'):
         '''填充数据'''
@@ -105,7 +105,7 @@ class KernelOperation:
         elif Position == 'Back':
             PWL = [0, L]
         else:
-            raise ValueError('仅支持在轴前后（Both）、前（Front）、后（Back）三种数据填充方式！')
+            raise ValueError('Only three types of data filling are supported: Both, Front and Back!')
 
         # 填充方法
         if Mode in ['Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum', 'Reflect', 'Symmetric', 'Wrap','Empty']:
@@ -113,7 +113,7 @@ class KernelOperation:
         elif isinstance(Mode, (int, float)):
             Mode = {'mode':'constant', 'constant_values': Mode}
         else:
-            raise ValueError(f'不支持的填充方法或值 {Mode}！')
+            raise ValueError(f'Unsupported fill methods or values {Mode}!')
             
         # 确定填充数量
         PW = np.array([(0,0)] * self.NDim)

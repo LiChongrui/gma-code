@@ -136,9 +136,9 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     '''自动计算'''   
     if isinstance(Periodicity, int):
         if Periodicity <= 0:
-            raise ValueError('周期值必须为正整数！')
+            raise ValueError('Periodicity must be a positive integer!')
     else:
-        raise ValueError('周期值必须为正整数！')    
+        raise ValueError('Periodicity must be a positive integer!')    
     # 0.数据准备
     DP = DataPreparation(Data, Axis) 
     Data = DP.Data

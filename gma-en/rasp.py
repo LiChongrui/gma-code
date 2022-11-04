@@ -68,7 +68,7 @@ def Clip(InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData =
         Layer ID of the cut line vector.
     
     FeatureID = list. Default None.
-        Feature ID of the mask layer. Default masks all elements (None).
+        Feature ID of the mask layer. Default masks all features (None).
     
     InNoData = float. Default None.
         Invalid value for the input raster.
@@ -102,7 +102,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
     **Optional
     ----------
     OutFormat = str. Default 'GTiff'.
-        Output file format. Other supported formats include:
+        Output file format. Supported formats include:
             
         'AAIGrid', 'ADRG', 'ARG', 'BAG', 'BLX', 'BMP', 'BT', 'BYN', 'CALS',
         'CEOS', 'COG', 'CTable2', 'DDS', 'DTED', 'EHdr', 'ELAS', 'ENVI', 'ERS', 'EXR', 'FIT',
@@ -195,7 +195,7 @@ def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None,
         The output raster file path.
 
     OutProjection: str.
-        Output coordinate system (EPSG, wkb, or coordinate system name, etc.).
+        Output coordinate system (EPSG, wkb, or coordinate system name, etc.)
 
     **Optional
     ----------
@@ -358,13 +358,13 @@ def GenerateOVR(InFile, Force = False, MINSize = 10.0, Compress = 'DEFLATE', Res
         Minimum file size (MB). Raster files smaller than this size will not be pyramided.
     
     Compress = str. Default 'DEFLATE'.
-        The compression method of the pyramid file. Other compression methods include:
+        The compression method of the pyramid file. Supported compression methods include:
     
         'NONE', 'LZW', 'PACKBITS', 'JPEG', 'CCITTRLE', 'CCITTFAX3', 'CCITTFAX4', 'DEFLATE', 
         'LZMA', 'ZSTD', 'WEBP', 'LERC', 'LERC_DEFLATE', 'LERC_ZSTD'。
     
     Resample = str. Default 'NEAREST'.
-        The resampling method of the pyramid file. Other resampling methods include:
+        The resampling method of the pyramid file. Supported resampling methods include:
     
         'AVERAGE', 'AVERAGE_MAGPHASE', 'RMS', 'BILINEAR', 'CUBIC', 'CUBICSPLINE', 'GAUSS', 
         'LANCZOS', 'MODE', 'NEAREST', 'NONE'。
@@ -435,7 +435,7 @@ def Deformation(InFiles, OutFile, CutLineFile = None, ResampleMethod = 0, Resolu
         Resampling resolution. The default (None) does not perform resampling.
     
     OutProjection = str. Default None.
-        Output coordinate system (EPSG, wkb, or coordinate system name, etc.). 
+        Output coordinate system (EPSG, wkb, or coordinate system name, etc.) 
         By default, the coordinate system of the input multidimensional data is 
         automatically read (None).
 
@@ -480,14 +480,14 @@ class Fusion:
         **Optional
         ----------
         ResampleMethod: str. Default 'Cubic'(None).
-            Resampling method. Resampling methods include:
+            Resampling method. Supported resampling methods include:
 
             'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos', 'Average'.
 
         SpatAdjust: str. Default 'Union'（None）.
-            Space coordinate system adjustment. Adjustments include:
+            Space coordinate system adjustment. Supported adjustments methods include:
                 
-            'Union', 'Intersection', 'None', 'NoneWithoutWarning'。
+            'Union', 'Intersection', 'None', 'NoneWithoutWarning'.
 
         Bands = list. Default None.
             List of fused multispectral bands. For example [1,2...], the band count 

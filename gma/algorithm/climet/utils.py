@@ -27,7 +27,7 @@ class DataPreparation:
 
             if Axis not in list(range(-DNdim, DNdim)):
                 InfoM = f'范围 {-DNdim} ~ {DNdim - 1}'  
-                raise ValueError(f'平滑轴设置错误。支持设置{InfoM} 。设置值：{Axis}！')
+                raise ValueError(f'轴设置错误。支持设置{InfoM} 。设置值：{Axis}！')
             else:
                 self.Axis = Axis
         else:

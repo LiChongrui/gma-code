@@ -71,7 +71,7 @@ def UnZip(ZipFilePath, OutPath):
     try:
         zip_fn = zipfile.ZipFile(str(ZipFilePath), "r")
     except:
-        raise RuntimeError(f'{ZipFilePath} 文件异常或文件不存在！') from None
+        raise RuntimeError(f'{ZipFilePath} File exception or file does not exist!') from None
     namelist = zip_fn.namelist()
     for item in namelist:
         zip_fn.extract(item, OutPath)
@@ -83,12 +83,12 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
         TS = dt.datetime.strptime(StartDate, Format)
         TE = dt.datetime.strptime(EndDate, Format)
     except:
-        raise TypeError(f'无法按照配置的格式 {Format} 转换 {StartDate, EndDate} 为日期！') from None
+        raise TypeError(f'Cannot convert {StartDate, EndDate} to a date in the configured format {Format}!') from None
     
     try:
         DTRange = pd.date_range(TS, TE, freq = DateDelta)
     except:
-        raise TypeError(f'无法按照配置的时间间隔 {DateDelta} 生成日期序列！') from None
+        raise TypeError(f'Cannot generate date sequences at the configured time interval {DateDelta}!') from None
     
     return DTRange
 
@@ -98,7 +98,7 @@ class Rename:
 
         self.FilePath = str(FilePath)
         if os.path.exists(self.FilePath) is False:
-            raise ValueError(f'文件 {FilePath} 不存在！')
+            raise ValueError(f'The file {FilePath} does not exist!')
         self.DIRPath = os.path.dirname(FilePath)
         self.FileName = os.path.basename(FilePath)
 
@@ -120,13 +120,13 @@ class Rename:
         if isinstance(Start, int) and isinstance(Length, int):
             pass
         else:
-            raise ValueError('Start, Length 必须均为整数！')
+            raise ValueError('Start, Length must all be integers!')
         
         if os.path.isfile(self.FilePath):
             PureName = os.path.splitext(self.FileName)[0]
             EXT = os.path.splitext(self.FileName)[1]
             if EXT == '':
-                raise ValueError('<%s>文件名为空！' % self.FilePath)
+                raise ValueError('The <%s> file name is empty!' % self.FilePath)
         else:
             PureName = self.FileName
             EXT = ''
@@ -150,7 +150,7 @@ def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True
             DEF = partial(Function)
 
     if isinstance(MTParameters, list) is False:
-        raise TypeError('参数集合 必须 为列表！设置类型：%s' % type(MTParameters))
+        raise TypeError('The set of parameters must be a list! Set type: %s' % type(MTParameters))
 
     # 初始化线程数
     if THNumber == 'ALL_CPUS':
@@ -160,13 +160,13 @@ def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True
         if THNumber > 0:
             THN = THNumber
         else:
-            raise ValueError('线程数设置不正确！线程数必须大于 0 或为 ALL_CPUS！设置值：%s' % THNumber)
+            raise ValueError('The number of threads is not set correctly! The number of threads must be greater than 0 or be ALL_CPUS! Configuration value: %s' % THNumber)
     else:
-        raise TypeError('线程数设置不正确！线程数必须大于 0 或为 ALL_CPUS！设置值：%s' % THNumber)
+        raise TypeError('The number of threads is not set correctly! The number of threads must be greater than 0 or be ALL_CPUS! Configuration value: %s' % THNumber)
 
     # 确认参数
     if len(MTParameters) == 0:
-        raise ValueError('多线程参数不能为空列表！')
+        raise ValueError('Multi-threaded parameters cannot be an empty list!')
     elif len(MTParameters) == 1:
         return [DEF(MTParameters[0])]
 

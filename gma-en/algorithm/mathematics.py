@@ -112,15 +112,6 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         if Method not in ['index', 'pad', 'values', 'linear', 'krogh', 'zero', 'nearest']:
             if ((FData.isna() == False).sum() <= 4).any():
                 raise ValueError('插补维度中有一组或多组数据有效值数量小于 4！请更换插补方法或检查数据！') 
-        # elif Method == 'time':
-        #     FData = FData.astype('datetime64[ns]')
-            # if isinstance(FData, pd.DataFrame):
-            #     if (FData.dtypes == 'datetime64[ns]').all() == False:
-            #         print(FData.dtypes)
-            #         raise ValueError('time 插值数据必须都为时间格式！') 
-            # else:
-            #     if FData.dtype == '<M8[ns]' == False:
-            #         raise ValueError('time 插值数据必须都为时间格式！') 
                 
         # 对 polynomial 和 spline 插值方法初始化阶数
         if Method in ['polynomial', 'spline']:

@@ -27,9 +27,9 @@ class COMCalculation(RAProcessing):
         '''栅格聚合'''
         if isinstance(KernelSize, int):
             if KernelSize <= 0:
-                raise ValueError('核大小必须为正整数')
+                raise ValueError('The kernel size must be a positive integer!')
         else:
-            raise ValueError('核大小必须为正整数') 
+            raise ValueError('The kernel size must be a positive integer!') 
             
         Data = self.DataSet.ToArray()
         Out = KOperation(Data, KernelSize, self.NoData, Axis = (-2, -1)).Aggregate(Method)

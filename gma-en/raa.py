@@ -257,9 +257,9 @@ class Kernel:
         
         Method = str. Default 'Max'. 
             Aggregation method. Indicate how the value of each output cell is determined. 
-            The default value is the maximum value (Max). 
+            The default value is the maximum value (Max). Supported methods include:
         
-            Other methods: 'Mean', 'Min', 'Sum', 'Median'.
+            'Mean', 'Max', 'Min', 'Sum', 'Median'.
         
         OutFormat = str. Default 'GTiff'.
             Output file format. For other formats, see rasp.ToOtherFormat.
@@ -291,9 +291,9 @@ class Kernel:
             Filter kernel size.
                
         Method = str. Default 'Median'. 
-            Indicate how the value of each output cell is determined. 
+            Indicate how the value of each output cell is determined. Supported methods include:
         
-            Other methods: 'Max', 'Min', 'Sum', 'Mean'.
+            'Mean', 'Max', 'Min', 'Sum', 'Median'.
         
         OutFormat = str. Default 'GTiff'.
             Output file format. For other formats, see rasp.ToOtherFormat.

@@ -41,11 +41,11 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         in the data will also be interpolated.
 
     Method = str. Default 'linear'.
-        Interpolation method. Other imputation methods include:
+        Interpolation method. Supported methods include: 
 
-        'time', 'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'spline',
+        'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'spline',
         'barycentric', 'polynomial', 'from_derivatives', 'krogh', 'piecewise_polynomial','pchip', 'akima', 
-        'cubicspline'
+        'cubicspline', 'linear'.
 
     Axis = int. Default None. 
         Axis used for data interpolation. By default (None), if the data is less than 3 dimensions, the first
@@ -87,7 +87,7 @@ class Smooth:
         
     def SavitzkyGolay(self, Polyorder = 2, Delta = 1, Mode = 'interp'):
         '''
-        The data is smoothed using the Savitzky-Golay method.
+        Data smoothing based on Savitzky-Golay method.
 
         **Optional
         ----------
@@ -98,7 +98,9 @@ class Smooth:
             The sample spacing at which the filter will be applied.
 
         Mode = str. Default 'interp'.
-            Edge data processing methods. Other methods: 'mirror', 'nearest', 'wrap'.
+            Edge data processing methods. Supported methods include: 
+
+            'nearest', 'mirror', 'interp', 'wrap'.
 
         Returns
         ----------
@@ -110,12 +112,14 @@ class Smooth:
 
     def MovingAverage(self, Mode = 'nearest'):
         '''
-        The data is smoothed using the Moving Average method.
+        Data smoothing based on moving average method.
 
         **Optional
         ----------
-        Mode = str。Default 'nearest'.
-            Edge data processing methods. Other methods: 'mirror', 'interp', 'wrap'.
+        Mode = str. Default 'nearest'.
+            Edge data processing methods. Supported methods include: 
+
+            'nearest', 'mirror', 'interp', 'wrap'.
 
         Returns
         ----------
@@ -165,7 +169,7 @@ class Evaluation:
         **Optional
         ----------
         Method = str. Default 'pearson'. 
-            Other supported methods are: 'kendall', 'spearman'.
+            Supported methods include: 'pearson', 'kendall', 'spearman'.
             
         Returns
         ----------
@@ -232,13 +236,13 @@ class Kernel:
             calculation and is automatically set by default (None).
         
         Axis = int or list. Default None. 
-            Calculate the axis. Automatically expand to all axis by default (None).
+            Calculation axis. Automatically expand to all axis by default (None).
         
         Method = str. Default 'Max'. 
             Aggregation method. Indicate how the value of each output cell is determined. 
-            The default value is the maximum value (Max). 
+            Supported methods include:
         
-            Other methods: 'Mean', 'Min', 'Sum', 'Median'.
+            'Mean', 'Max', 'Min', 'Sum', 'Median'.
             
         Returns
         ----------
@@ -268,21 +272,21 @@ class Kernel:
             calculation and is automatically set by default (None).
         
         Axis = int or list. Default None. 
-            Calculate the axis. Automatically expand to all axis by default (None).
+            Calculation axis. Automatically expand to all axis by default (None).
         
         EdgeEXPMode = str or float。Default 'Edge'. 
         
-            Edge data scaling method. Edge value expansion ('Edge') is used by default.
+            Edge data scaling method. Supported methods include:
         
-            Other methods: 'Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum',            
+            'Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum',            
             'Reflect', 'Symmetric', 'Wrap', 'Empty'.
             
             *If the configuration is a constant, it will be extended with this constant.
             
         Method = str. Default 'Mean'. 
-            Indicate how the value of each output cell is determined. 
+            Indicate how the value of each output cell is determined. Supported methods include:
         
-            Other methods: 'Max', 'Min', 'Sum', 'Median'.
+            'Mean', 'Max', 'Min', 'Sum', 'Median'.
             
         Returns
         ----------
@@ -306,13 +310,14 @@ class Kernel:
             calculation and is automatically set by default (None).
         
         Axis = int or list. Default None. 
-            Calculate the axis. Automatically expand to all axis by default (None).
+            Calculation axis. Automatically expand to all axis by default (None).
         
         EdgeEXPMode = str or float。Default 'Edge'. 
         
-            Edge data scaling method. Edge value expansion ('Edge') is used by default.
+            Edge data scaling method. Edge value expansion ('Edge') is used by default. 
+            Supported methods include:
         
-            Other methods: 'Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum',            
+            'Edge', 'Linear_Ramp', 'Maximum', 'Mean', 'Median', 'Minimum',            
             'Reflect', 'Symmetric', 'Wrap', 'Empty'.
             
             *If the configuration is a constant, it will be extended with this constant.

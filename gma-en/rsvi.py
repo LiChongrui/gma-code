@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-"""
-遥感、气象的指数运算的相关算法。
-"""
 
 from .algorithm.calrsvi import CALIndex as _CALI
 
@@ -17,14 +14,14 @@ def EVI(Blue, Red, Nir):
     Red: array.
         Red-infrared band data.
     
-	Nir: array.
+    Nir: array.
         Near-infrared band data.
     
     Returns
     ----------
     Type：array.
     
-	'''
+    '''
     return _CALI(Blue, Red, Nir).EVI()
 
 def NDBI(Nir, Swir):
@@ -33,17 +30,17 @@ def NDBI(Nir, Swir):
 
     Parameters
     ----------
-	Nir: array.
+    Nir: array.
         Near-infrared band data.
 
-	Swir: array。
+    Swir: array。
         Short-wave red band data.
 
-    返回
+    Returns
     ----------
-    类型：float 或 array。
+    Type：array.
     
-	'''
+    '''
     return _CALI(Nir, Swir).NDBI()
 
 def NDVI(Red, Nir):
@@ -55,7 +52,7 @@ def NDVI(Red, Nir):
     Red: array.
         Red-infrared band data.
     
-	Nir: array.
+    Nir: array.
         Near-infrared band data.
     
     Returns
@@ -75,7 +72,7 @@ def NDWI(Green, Nir):
     Green: array.
         Green light band data.
     
-	Nir: array.
+    Nir: array.
         Near-infrared band data.
 
     Returns
@@ -133,9 +130,9 @@ def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta =
         
         array: Dry edge LST involved in fitting.
         
-        list:  [wet side equation coefficients, wet side equation constants].
+        list:  [Wet side equation coefficients, Wet side equation constants].
         
-        list: [dry side equation coefficients, dry side equation constants].
+        list: [Dry side equation coefficients, Dry side equation constants].
 
 
     '''

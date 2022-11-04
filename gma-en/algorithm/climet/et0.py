@@ -39,9 +39,9 @@ class GeneralLAT(GeneralDay):
     def _Check(self):
         ### 日序检查
         if self.Day.ndim >= 2:
-            raise ValueError('仅支持一维日序序列计算！')
+            raise ValueError('Only 1D day sequence is supported!')
         if self.LAT.ndim >= 2:
-            raise ValueError('仅支持一维纬度序列计算！')
+            raise ValueError('Only 1D day sequence is supported!')
         if self.Day.size == 1:
             self.Day = np.array([self.Day])
         if self.LAT.size == 1:
@@ -83,23 +83,23 @@ class PenmanMonteith:
         ### 1.纬度值检查
         LATShape = self.LAT.shape
         FACShape = self.PRS.shape
-        ErrorInfo = '%s必须为单个数或与输入要素形状相同的数组型数据！输入纬度数据形状 %s，输入要素数据形状 %s !'
+        ErrorInfo = '%s must be a single number or an array type data with the same shape as the input element! Input latitude data shape %s, input element data shape %s !'
         if LATShape == FACShape or LATShape == ():
             pass
         else:
-            raise ValueError(ErrorInfo % ('纬度', LATShape, FACShape))
+            raise ValueError(ErrorInfo % ('Latitude', LATShape, FACShape))
         ### 2.日序检查
         DayShape = self.Day.shape
         if DayShape == () or DayShape == FACShape:
             pass
         else:
-            raise ValueError(ErrorInfo % ('日序', DayShape, FACShape))
+            raise ValueError(ErrorInfo % ('Doy', DayShape, FACShape))
         ### 3.高程检查
         EleShape = self.ELE.shape
         if EleShape == () or EleShape == FACShape:
             pass
         else:
-            raise ValueError(ErrorInfo % ('高程', EleShape, FACShape))
+            raise ValueError(ErrorInfo % ('Elevation', EleShape, FACShape))
              
     def CAL(self):
         '''【PM_ET0】。彭曼法（Penman Monteith）计算【日】【作物参考蒸散量（ET0）】。'''
@@ -160,21 +160,21 @@ class Thornthwaite:
             self.StartYear = None
         else:
             if isinstance(self.StartYear, int) is False:
-                raise ValueError('数据起始年份应为整数！')
+                raise ValueError('The starting year of the data should be an integer!')
             Shape = list(self.SHP)
             Shape.pop(self.Axis)
             self.LAT = ToNumericArray(self.LAT)
             if Shape == list(self.LAT.shape) or self.LAT.shape == ():
                 pass
             else:
-                raise ValueError('非计算轴月温度数据应与纬度数据具有相同的形状！')
+                raise ValueError('The non-calculated axial monthly temperature data should have the same shape as the latitude data!')
   
             self.LAT = self.LAT.flatten()    
 
         if isinstance(self.StartMonth, int) is False:
-            raise ValueError('数据起始月份应为整数且在 1 ~ 12 之间！')
+            raise ValueError('The starting month of the data should be an integer and between 1 and 12!')
         elif not (1 <= self.StartMonth <= 12):
-            raise ValueError('数据起始月份应为整数且在 1 ~ 12 之间！') 
+            raise ValueError('The starting month of the data should be an integer and between 1 and 12!') 
      
     def _Correct(self, Shape):
         '''矫正参数'''
@@ -279,7 +279,7 @@ class Hargreaves:
     def _Check(self):
         '''检查其他参数'''
         if isinstance(self.StartYear, int) is False:
-            raise ValueError('数据起始年份应为整数！')
+            raise ValueError('The starting year of the data should be an integer!')
 
         Shape = list(self.SHP)
         Shape.pop(self.Axis)
@@ -287,16 +287,16 @@ class Hargreaves:
         if Shape == list(self.LAT.shape) or self.LAT.shape == ():
             pass
         else:
-            raise ValueError('非计算轴月温度数据应与纬度数据具有相同的形状！')
+            raise ValueError('The non-calculated axial monthly temperature data should have the same shape as the latitude data!')
 
         self.LAT = self.LAT.flatten()
         
         YearDays = 366 if IsLeap(self.StartYear) else 365
         
         if isinstance(self.StartDayOfYear, int) is False:
-            raise ValueError(f'数据起始日序应为整数且在 1 ~ {YearDays} 之间！')
+            raise ValueError(f'The data start date sequence should be an integer and between 1 ~ {YearDays}!')
         elif not (1 <= self.StartDayOfYear <=  YearDays):
-            raise ValueError(f'数据起始月份应为整数且在 1 ~ {YearDays} 之间！') 
+            raise ValueError(f'The data start date sequence should be an integer and between 1 ~ {YearDays}!') 
             
     def _To2DArray(self):
         '''将所有数据展开到二维'''

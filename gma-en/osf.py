@@ -61,7 +61,7 @@ def Zip(Path, ZipFilePath, Mode = 'w'):
     Parameters
     ----------
     Path: str. 
-        Compress the destination path.
+        Compression file path.
 
     ZipFilePath: str。
         Path of compressed result file. The extension is '.zip'.
@@ -95,7 +95,7 @@ def UnZip(ZipFilePath, OutPath):
 
 def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     '''
-    Construct a list of date series.
+    Constructs a date sequence.
 
     Parameters
     ----------
@@ -111,7 +111,7 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
         Interval date.
     
     Format = str. Default '%Y%m%d'. 
-        Date series format.
+        Date format.
         
     *Time Interval*
     ----------
@@ -129,7 +129,7 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     
     W weeks. Format (int) W-Abbreviation of Week.
     
-    *Date Series Format*
+    *Date Format*
     ----------
     %y: Two digit year representation (00-99).
     
@@ -242,16 +242,16 @@ class Rename:
 
 def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''
-    Create multiple threads to realize synchronous execution of multiple parameters of the same function.
+    Create multiple threads for synchronous execution of the same function with multiple parameters.
 
     Parameters
     ----------
     Function: def or an executable program (command) that accepts parameters.
-        Functions to be executed by multiple threads. Each parameter will be brought into this
-        function and the result (if any) will be returned.
+        A function that will be executed by multiple threads. Each argument will be brought into this function 
+        and the result (if any) will be returned.
 
     MTParameters: list.
-        The parameter sets that need to be brought into Function respectively.
+        The set of parameters that need to be brought into Function separately.
 
     **Optional
     ----------

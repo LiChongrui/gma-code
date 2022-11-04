@@ -28,22 +28,7 @@ def GenVLCOptions(Format):
 
 ########### 其他
 def SetMemoryUse(Size = None, Percentage = 0.9):
-    '''
-    简介
-    ----------
-    设置函数执行过程中最大的内存使用量。
-
-    **可选参数
-    ----------
-    Size = number。设置函数可调用的内存大小，单位为 MB。默认不设置（None）。如果设置了 Size 且设置值正确，则 Percentage 参数不在生效；否则，将返回 Percentage 参数的结果。
-
-    Percentage = number。设置函数可调用的内存占比。默认（0.9）为系统可用内存的 90%。如果 Percentage 设置值异常，则返回默认大小。
-
-    返回
-    ----------
-    可调用内存大小，单位为 Byte。
-
-    '''
+    '''设置函数执行过程中最大的内存使用量'''
 
     if Size is None:
         pass

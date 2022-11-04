@@ -25,7 +25,7 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     
     返回
     ----------    
-    多维数据：返回子数据集列表；其他栅格：返回 RasterOpen。矢量数据：返回 VectorOpen。
+    多维数据：返回子数据集列表；其他栅格：返回 DataSet。矢量数据：返回 DataSource。
     
     '''
     if Mode not in [0, 1]:
@@ -226,7 +226,7 @@ class DataSet:
                     raise ValueError(f'波段设置 ({BandList}) 必须为正整数或正整数列表！') 
                 elif BL < 1:
                     raise ValueError(f'波段设置 ({BandList}) 必须为正整数或正整数列表！')
-            Bands = self.RasterTran.RasterCount
+            Bands = self._RasterTran.RasterCount
             WrongBandList = [B for B in BandList if B > Bands]
             if WrongBandList != []:
                 raise ValueError(f'波段设置 {WrongBandList} 超过了最大允许的波段数（{Bands}）！')

@@ -27,10 +27,10 @@ class DEMProcessing(RAFORProcessing):
         
         ## 波段
         if isinstance(Band, int) is False:
-            raise ValueError('输入波段序号必须为不大于波段总数的正整数！')
+            raise ValueError('The input band number must be a positive integer no greater than the total number of bands!')
         elif Band < 1 or Band > Bands:
             BandLimit = '～'.join(list(set(['1', str(Bands)])))
-            raise ValueError(f'接受的波段序号：{BandLimit}！设置值：{Band}！')   
+            raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
         
         ## 计算公式
         if 'ZevenbergenThorne' in kwargs:
@@ -46,7 +46,7 @@ class DEMProcessing(RAFORProcessing):
                 if Scale < 0:
                     raise
             except:
-                raise ValueError(f'垂直单位与水平单位的比值(Scale)必须 >= 0，设置值：{Scale} ') from None          
+                raise ValueError(f'The ratio of vertical units to horizontal units (Scale) must be >= 0, set value: {Scale}!') from None          
         
     def Roughness(self, InFile, OutFile, ComputeEdges = True, Band = 1):
         '''
@@ -82,19 +82,19 @@ class DEMProcessing(RAFORProcessing):
             if ZFactor < 0:
                 raise
         except:
-            raise ValueError(f'垂直放大比例(ZFactor)必须为 >= 0，设置值：{ZFactor} ') from None     
+            raise ValueError(f'The vertical zoom ratio (ZFactor) must be >= 0, set value: {ZFactor}!') from None     
 
         try:
             if (0 <= Azimuth <= 360) is False:
                 raise
         except:
-            raise ValueError(f'光线方位角(Azimuth)必须满足0 <= Azimuth <= 360，设置值：{Azimuth} ') from None  
+            raise ValueError(f'The light azimuth must satisfy 0 <= Azimuth <= 360, set value: {Azimuth}! ') from None  
 
         try:
             if Altitude < 0:
                 raise
         except:
-            raise ValueError(f'光线高度角(Altitude)必须 >= 0，设置值：{Altitude} ') from None
+            raise ValueError(f'The light altitude angle must be >= 0, set value: {Altitude}!') from None
 
         if Combined != True:
             Combined = False

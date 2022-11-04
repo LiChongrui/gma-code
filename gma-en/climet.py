@@ -20,8 +20,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     **Optional
     ----------
     Axis = int. Default None. 
-        Calculate axis. If not set (None), multidimensional data will expand all data into 
-        one-dimensional calculations.
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
 
     Scale = int. Default 1.
         Time scale. For example: 1, 3 or others.
@@ -43,7 +42,6 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     
     '''
 
-
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
     Calculate the Standardized Precipitation Index based on the Gamma distribution.
@@ -56,8 +54,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     **Optional
     ----------
     Axis = int. Default None. 
-        Calculate axis. If not set (None), multidimensional data will expand all data into 
-        one-dimensional calculations.
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
 
     Scale = int. Default 1.
         Time scale. For example: 1, 3 or others.
@@ -82,7 +79,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
 
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
-    Calculate Precipitation Anomaly Percentage from multi-year averages.
+    Calculate fluctuation of precipitation to multi-year averages.
     
     Parameters
     ----------
@@ -92,8 +89,7 @@ def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     **Optional
     ----------
     Axis = int. Default None. 
-        Calculate axis. If not set (None), multidimensional data will expand all data into 
-        one-dimensional calculations.
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
 
     Scale = int. Default 1.
         Time scale. For example: 1, 3 or others.
@@ -143,7 +139,7 @@ class ET0:
             Latitude (°).
     
         Day: int or array. 
-            Date, in day order (Julian day). 1-365 (normal year) or 366 (leap year).
+            Day of year. 1-365 (normal year) or 366 (leap year).
     
         ELE: float or array. 
             Altitude (m).
@@ -176,14 +172,13 @@ class ET0:
             non-computed axis!
 
         Axis = int. Default None. 
-            Calculate axis. If not set (None), multidimensional data will expand all data into 
-            one-dimensional calculations.
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
         
         StartYear = int. Default 1992.
             Data start year. 
     
         StartMonth = int. Defaults 1. 
-            Data start month. 
+            Data start month of year. 
         
         *Note: StartYear, StartMonth are based on calculated axis!
 
@@ -224,14 +219,13 @@ class ET0:
             Daily maximum temperature (°C). The default (None) is (TMAX + TMIN) * 0.5.
         
         Axis = int. Default None. 
-            Calculate axis. If not set (None), multidimensional data will expand all data into 
-            one-dimensional calculations.
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
         
         StartYear = int. Default 1992. 
             Data start year.
         
         StartDayOfYear = int. Default 1. 
-            Data start date sequence. 
+            Data start day of year. 
               
             *Note: StartYear, StartMonth are based on calculated axis!
             
@@ -255,19 +249,18 @@ def MKMutationTest(Data, Axis = None):
 
     Parameters
     ----------
-    TEM: array. 
-        Data to be checked.
+    Data: array. 
+        Data to be tested.
     
     **Optional
     ----------
     Axis = int. Default None. 
-        Calculate axis. If not set (None), multidimensional data will expand all data into 
-        one-dimensional calculations.
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
     
     Returns
     ----------
     Type: namedtuple.
-        Contains forward (UFk) and reverse (UBk).
+        Contains both forward (UFk) and reverse (UBk) results.
 
     '''
     
@@ -282,7 +275,7 @@ class Other:
         Parameters
         ----------
         Day: int or array. 
-            Date, in day order (Julian day). 1-365 (normal year) or 366 (leap year).
+            Day of year. 1-365 (normal year) or 366 (leap year).
 
         Returns
         ----------
@@ -298,7 +291,7 @@ class Other:
         Parameters
         ----------
         Day: int or array. 
-            Date, in day order (Julian day). 1-365 (normal year) or 366 (leap year).
+            Day of year. 1-365 (normal year) or 366 (leap year).
 
         Returns
         ----------
@@ -314,7 +307,7 @@ class Other:
         Parameters
         ----------
         Day: int or array. 
-            Date, in day order (Julian day). 1-365 (normal year) or 366 (leap year).
+            Day of year. 1-365 (normal year) or 366 (leap year).
 
         LAT: float or array. 
             Latitude (°).
@@ -334,7 +327,7 @@ class Other:
         Parameters
         ----------
         Day: int or array. 
-            Date, in day order (Julian day). 1-365 (normal year) or 366 (leap year).
+            Day of year. 1-365 (normal year) or 366 (leap year).
 
         LAT: float or array. 
             Latitude (°).
@@ -353,7 +346,7 @@ class Other:
         Parameters
         ----------
         Day: int or array. 
-            Date, in day order (Julian day). 1-365 (normal year) or 366 (leap year).
+            Day of year. 1-365 (normal year) or 366 (leap year).
 
         LAT: float or array.
             Latitude (°).

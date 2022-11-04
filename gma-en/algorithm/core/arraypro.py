@@ -17,7 +17,7 @@ def INITArray(*args):
         Data = [ToNumericArray(Data[i]) for i in range(NUM)]
         DShape = [Data[i].shape for i in range(len(args))]
         if len(set(DShape)) != 1:
-            raise TypeError(f'参与计算的数据必须具有相同的形状！输入形状 {DShape} ！')
+            raise TypeError(f'The data involved in the calculation must have the same shape! Input shape: {DShape}!')
     else:
         Data = [ToNumericArray(Data)]
     
@@ -52,12 +52,12 @@ def UAxisInit(Data, Axis):
         Data = Data.flatten()
     elif isinstance(Axis, int):
         if Axis not in list(range(-Data.ndim, Data.ndim)):
-            InfoM = f'范围 -{Data.ndim} ~ {Data.ndim - 1}'  
-            raise ValueError(f'平滑轴设置错误。支持设置 {InfoM} 。设置值：{Axis}！')
+            InfoM = f'Range {-Data.ndim} ~ {Data.ndim - 1}'  
+            raise ValueError(f'Axis setting error. Support setting {InfoM} . Set value: {Axis}!')
         else:
             Axis = Axis
     else:
-        raise ValueError(f'平滑轴类型错误。设置值：{Axis}！')
+        raise ValueError(f'The axis type is set incorrectly. Set value: {Axis}!')
     
     return Data, Axis  
     

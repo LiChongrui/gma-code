@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-"""
-空间杂项计算。
-"""
 
 from .algorithm.spmis import meatran as _mt
 from .algorithm.spmis import interpolate as _inp
@@ -23,10 +20,10 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
     **Optional
     ----------
     InProjection = str. Default 'WGS84'.
-        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
 
     OutProjection = str. Default 'EPSG:4490'.
-        The output coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+        The output coordinate system. (EPSG, wkb, or coordinate system name, etc.)
 
     Returns
     ----------
@@ -51,7 +48,7 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
     **Optional
     ----------
     Projection = str. Default 'WGS84'.
-        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
 
     Unit = str. Default 'meter'.
         The unit in which to calculate the distance result.
@@ -84,7 +81,7 @@ def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
     **Optional
     ----------
     Projection = str. Default 'WGS84'.
-        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
 
     Unit = str。Default 'square meter'.
         The unit in which to calculate the area result.
@@ -124,7 +121,7 @@ class Interpolate:
         Boundary = tuple. Default None.
             The four boundaries of the interpolation result are the minimum longitude (left), 
             the minimum latitude (bottom), the maximum longitude (right), and the maximum 
-            latitude (top). The default (None) extracts the extent from the input coordinates.
+            latitude (top). The default (None) is to extract the range from the input coordinate points.
 
         Resolution = float. Default None.
             The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
@@ -137,7 +134,7 @@ class Interpolate:
             Specifies the number of nearest input sample points to use to perform interpolation.
         
         InProjection = str. Default 'WGS84'.
-            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
 
         Returns
         ----------
@@ -218,7 +215,7 @@ class Interpolate:
         Boundary = tuple. Default None.
             The four boundaries of the interpolation result are the minimum longitude (left), 
             the minimum latitude (bottom), the maximum longitude (right), and the maximum 
-            latitude (top). The default (None) extracts the extent from the input coordinates.
+            latitude (top). The default (None) is to extract the range from the input coordinate points.
 
         Resolution = float. Default None.
             The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
@@ -257,7 +254,7 @@ class Interpolate:
         Boundary = tuple. Default None.
             The four boundaries of the interpolation result are the minimum longitude (left), 
             the minimum latitude (bottom), the maximum longitude (right), and the maximum 
-            latitude (top). The default (None) extracts the extent from the input coordinates.
+            latitude (top). The default (None) is to extract the range from the input coordinate points.
 
         Resolution = float. Default None.
             The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
@@ -304,7 +301,7 @@ class Interpolate:
         Boundary = tuple. Default None.
             The four boundaries of the interpolation result are the minimum longitude (left), 
             the minimum latitude (bottom), the maximum longitude (right), and the maximum 
-            latitude (top). The default (None) extracts the extent from the input coordinates.
+            latitude (top). The default (None) is to extract the range from the input coordinate points.
 
         Resolution = float. Default None.
             The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
@@ -314,7 +311,7 @@ class Interpolate:
             Specifies the number of nearest input sample points to use to perform interpolation. 
         
         InProjection = str. Default 'WGS84'.
-            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.).
+            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
         
         VariogramModel = str. Default 'Linear'.
             Semivariogram model.
