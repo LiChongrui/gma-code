@@ -59,8 +59,7 @@ class SPINT:
         if Resolution is None:
             self.Resolution = np.min([self.Right - self.Left, self.Top - self.Bottom]) * 0.1
         else:
-            initialize.CheckGEOPAR(Resolution = Resolution)     
-            self.Resolution = Resolution
+            self.Resolution = initialize.ValueType(Resolution, 'pnumber')
             
     def _GetRangeArray(self):
         '''生成目标经纬度数组及长宽！'''

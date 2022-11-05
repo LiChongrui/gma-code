@@ -4,7 +4,7 @@
 """
 
 import numpy as np
-from .mathematics import ToNumericArray
+from .mathematics import *
 from .core.arraypro import *
 np.seterr(all = 'ignore')
 
@@ -38,39 +38,27 @@ class CAL2I:
 
         '''【TVDI】。计算温度植被干旱指数。'''
         VI, LST = self.Data
-        
-        # 初始化参数
-        ValidVIRange = ToNumericArray(ValidVIRange)
-        if ValidVIRange.size != 2:
-            raise ValueError(f'Valid vegetation index values must be [left border, right border]. Configuration value: {ValidVIRange}!')    
-        ValidLSTRange = ToNumericArray(ValidLSTRange)
-        if ValidLSTRange.size != 2:
-            raise ValueError(f'Valid land surface temperature values must be [left border, right border]. Configuration value: {ValidLSTRange}!') 
-        Delta = ToNumericArray(Delta)
-        if Delta.size != 1:
-            raise ValueError(f'The Delta can only be one value. Configuration value: {Delta}!')
-        OutNoData = ToNumericArray(OutNoData)
-        if OutNoData.size != 1:
-            raise ValueError(f'The output invalid value must be a value. Configuration value: {OutNoData}')
-        
-        if VINoData != None:
-            VINoData = ToNumericArray(VINoData)
-            if VINoData.size != 1:
-                raise ValueError(f'The fitted vegetation index is misconfigured. Configuration value: {VINoData}!')
-        if LSTNoData != None:
-            LSTNoData = ToNumericArray(LSTNoData)   
-            if LSTNoData.size != 1:
-                raise ValueError(f'The fitted land surface temperature is misconfigured. Configuration value: {LSTNoData}!')
-        
+          
         # 格式化有效VI和LST
-        ValidMinVI, ValidMaxVI = ValidVIRange
-        ValidMinLST, ValidMaxLST = ValidLSTRange
+        
+        ValidMinVI = initialize.ValueType(ValidVIRange[0], 'rnumber')
+        ValidMaxVI = initialize.ValueType(ValidVIRange[1], 'rnumber')
+        
+        ValidMinLST = initialize.ValueType(ValidLSTRange[0], 'rnumber')
+        ValidMaxLST = initialize.ValueType(ValidLSTRange[1], 'rnumber')
+        
+        Delta = initialize.ValueType(Delta, 'pnumber')
+        
+        OutNoData = ToNumericArray(OutNoData)[0]
 
+        if VINoData != None:
+            VINoData = ToNumericArray(VINoData)[0]
+
+        if LSTNoData != None:
+            LSTNoData = ToNumericArray(LSTNoData)[0]
+    
         ValidValueLocation = (VI >= ValidMinVI) & (VI <= ValidMaxVI) & (LST >= ValidMinLST) & (LST <= ValidMaxLST)
-
-        if ValidValueLocation is False:
-            raise ValueError('The valid range interval of the input data does not contain any valid data!')
-            
+           
         ValidVI = VI[ValidValueLocation]
         ValidLST = LST[ValidValueLocation]
 
@@ -94,7 +82,7 @@ class CAL2I:
 
         XVI = np.delete(XVI, NoVI)
         if len(XVI) < 2:
-            raise ValueError('There is not enough valid data, please check the original data or the valid value configuration!')
+            return np.full(VI.shape, np.nan)
         
         # 干湿边方程拟合
         WetA, WetB = np.polyfit(XVI, WetLST, deg = 1)

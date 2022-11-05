@@ -3,7 +3,7 @@
 空间杂项计算。
 """
 
-from ..mathematics import ToNumericArray
+from ..mathematics import *
 
 import numpy as np
 np.seterr(all = 'ignore')
@@ -11,8 +11,10 @@ np.seterr(all = 'ignore')
 def INITBoundary(Boundary):
     '''初始化边界'''
     if len(Boundary) != 4:
-        raise ValueError('The interpolation boundary is set incorrectly!')
-    Left, Bottom, Right, Top = ToNumericArray(Boundary)
+        raise ValueError('Interpolation boundary must have 4 elements!')
+
+    Left, Bottom, Right, Top = [initialize.ValueType(b, 'rnumber') for b in Boundary]
+
     if Left >= Right:
         raise ValueError(f'The right border ({Right}) must be larger than the left border ({Left})!')
     if Bottom >= Top:

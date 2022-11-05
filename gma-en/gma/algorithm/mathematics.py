@@ -6,7 +6,6 @@
 import numpy as np
 from scipy import signal, stats
 from ..relation import initialize
-from collections import namedtuple
 import pandas as pd
 np.seterr(all = 'ignore')
 

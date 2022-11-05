@@ -14,25 +14,25 @@ class InTypeError(Exception):
     def __str__(self):
 
         if self.Type in ['str', 'uint', 'int', 'pint', 'rnumber', 'pnumber', 'prnumber', 'bool']:
-            return f'The parameter {self.Values} is incorrect, and the type must be {self.Type}.！'
+            return f'The parameter "{self.Values}" must be {self.Type}！'
         elif self.Type == 'path':
-            return f'The path {self.Values} does not exist!'
+            return f'The path "{self.Values}" does not exist!'
         elif self.Type == 'format':
-            return f'Format {self.Values} error, unsupported format!'
+            return f'Unsupported format "{self.Values}"!'
         elif self.Type == 'method':
-            return f'Resample method {self.Values} Error, unsupported method!'
+            return f'Unsupported method "{self.Values}"!'
         elif self.Type == 'projection':
-            return f'Coordinate system {self.Values} Error, unsupported coordinate system!'
+            return f'Unsupported coordinate system "{self.Values}"!'
         elif self.Type == 'block':
-            return f'Block {self.Values} error, unsupported chunking! Block size is between 64 ~ 4096 and integer!'
+            return f'Unsupported block "{self.Values}"! Block size is an integer between 64 ~ 4096!'
         elif self.Type == 'thread':
-            return f'Number of threads {self.Values} Error! Unsupported number of threads setting! The number of threads must be a positive integer or "ALL_CPUS"!'
+            return f'Unsupported number of threads "{self.Values}"! The number of threads must be a positive integer or "ALL_CPUS"!'
         elif self.Type == 'datatype':
-            return f'Data type {self.Values} Error! The data type must be: {key.DataType}!'
+            return f'Data type "{self.Values}" Error! The data type must be: {key.DataType}!'
         elif self.Type == 'array':
             return 'The data is not an array or cannot be forced into an array!'
         else:
-            return f'Unknown error: {self.Values} !'
+            return f'Unknown error: "{self.Values}"!'
 
 def INITUint(UnitName, Type = 'Mass'):
     '''检查单位名，并返标准单位到输入单位的换算值'''
@@ -109,12 +109,17 @@ def ValueType(Value, Type):
     elif Type in ['rnumber', 'pnumber', 'prnumber']:
         if isinstance(Value, (int, float)) is False:
             raise InTypeError(Value, Type)
-        elif Type == 'pnumber':
-            if Value <= 0:
-                raise InTypeError(Value, Type)
-        elif Type == 'prnumber':
-            if Value < 0:
-                raise InTypeError(Value, Type)
+        if np.isfinite(Value):
+            if Type == 'pnumber':
+                if Value <= 0:
+                    raise InTypeError(Value, Type)
+            elif Type == 'prnumber':
+                if Value < 0:
+                    raise InTypeError(Value, Type)
+        else:
+            raise InTypeError(Value, Type)
+    
+    return Value
 
 
 ####### 路径和字符
