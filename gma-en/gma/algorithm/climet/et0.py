@@ -29,23 +29,18 @@ class GeneralLAT(GeneralDay):
     
     def __init__(self, Day, LAT):
         '''计算基于纬度和日序的通用指标。返回一个 LAT × Day 的二维数组！'''
-        self.Day = ToNumericArray(Day)
+        GeneralDay.__init__(self, Day)
         self.LAT = ToNumericArray(LAT)
-        GeneralLAT._Check(self)
-        self.LAT = np.expand_dims(self.LAT, 1)
-        self.Day = np.expand_dims(self.Day, 0)
-        GeneralDay.__init__(self, self.Day)
         
-    def _Check(self):
-        ### 日序检查
         if self.Day.ndim >= 2:
             raise ValueError('Only 1D day sequence is supported!')
         if self.LAT.ndim >= 2:
-            raise ValueError('Only 1D day sequence is supported!')
-        if self.Day.size == 1:
-            self.Day = np.array([self.Day])
-        if self.LAT.size == 1:
-            self.LAT = np.array([self.LAT])            
+            raise ValueError('Only 1D day sequence is supported!')        
+
+        self.LAT = np.expand_dims(self.LAT, 0)
+        self.Day = np.expand_dims(self.Day, 1)
+        
+        
     
     def TimeAngle(self):
         '''时角。（AU）'''
@@ -164,13 +159,13 @@ class Thornthwaite:
             Shape = list(self.SHP)
             Shape.pop(self.Axis)
             self.LAT = ToNumericArray(self.LAT)
-            if Shape == list(self.LAT.shape) or self.LAT.shape == ():
+            if Shape == list(self.LAT.shape) or self.LAT.size == 1:
                 pass
             else:
                 raise ValueError('The non-calculated axial monthly temperature data should have the same shape as the latitude data!')
   
             self.LAT = self.LAT.flatten()    
-
+            
         if isinstance(self.StartMonth, int) is False:
             raise ValueError('The starting month of the data should be an integer and between 1 and 12!')
         elif not (1 <= self.StartMonth <= 12):
@@ -198,7 +193,9 @@ class Thornthwaite:
             for i in range(0, LAT.size, Slice):
                 DLHAtLAT = GeneralLAT(range(1, YearDays + 1), LAT[i:i+Slice]).DaylightHours()
                 STDoy = np.cumsum(np.concatenate(([0], YMs[y])))
-                DLH[y,:,i:i+Slice] = [np.mean(DLHAtLAT[:,STDoy[st]: STDoy[st + 1]], axis = 1) / 12 for st in range(len(STDoy) - 1)]
+                DLH[y,:,i:i+Slice] = [np.mean(DLHAtLAT[STDoy[st]: STDoy[st + 1], :], axis = 0) / 12 
+                                      for st in range(len(STDoy) - 1)]
+                
         return np.expand_dims(MD, -1) * DLH
         
     def CAL(self):
@@ -218,8 +215,8 @@ class Thornthwaite:
         PW = 0 if B == 0 else 12 - B
         CALTEM = np.pad(CALTEM, ((self.StartMonth - 1, PW), (0, 0)), mode = 'constant', constant_values = np.nan)
         Years = (S0 + self.StartMonth - 1 + PW) // 12
-
-        CALTEM.resize(Years, 12, S1)
+        
+        CALTEM = CALTEM.reshape(Years, 12, S1)
         
         # 将负温度值调整为零，因为冰点以下无蒸发
         CALTEM[CALTEM < 0] = 0.0
@@ -284,7 +281,7 @@ class Hargreaves:
         Shape = list(self.SHP)
         Shape.pop(self.Axis)
         self.LAT = ToNumericArray(self.LAT)
-        if Shape == list(self.LAT.shape) or self.LAT.shape == ():
+        if Shape == list(self.LAT.shape) or self.LAT.size == 1:
             pass
         else:
             raise ValueError('The non-calculated axial monthly temperature data should have the same shape as the latitude data!')
@@ -330,7 +327,7 @@ class Hargreaves:
             else:
                 LL = self.LAT[S:S+Slice]
             
-            RA = GeneralLAT(DOYs[S:S+Slice], LL).SolarRadiationFluxOA().T
+            RA = GeneralLAT(DOYs[S:S+Slice], LL).SolarRadiationFluxOA()
 
             HGET0[S:S+Slice] = 0.0023 * (self.TMean[S:S+Slice] + 17.8) * (self.TMAX[S:S+Slice] - self.TMIN[S:S+Slice]) ** 0.5 * 0.408 * RA
 

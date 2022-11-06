@@ -6,7 +6,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 name = 'gma'
-version = '1.0.13.10'
+version = '1.0.13.15'
 
 if platform.system() == 'Windows':
     platforms = 'win_' + platform.machine().lower()

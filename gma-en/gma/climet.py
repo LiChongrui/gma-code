@@ -41,6 +41,9 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     Journal of Climate, 2010, 23(7):1696-1718.  
     
     '''
+    
+    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity)
+    
 
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
@@ -124,10 +127,10 @@ class ET0:
             Average daily wind speed of 10m (m/s).
     
         TMAX: float or array. 
-            Daily maximum temperature (°C).
+            Daily maximum temperature (℃).
     
         TMIN: float or array. 
-            Daily minimum temperature (°C).
+            Daily minimum temperature (℃).
     
         RHU: float or array. 
             Average daily relative humidity (%).
@@ -161,7 +164,7 @@ class ET0:
         ----------
         TEM: array. 
         
-            Monthly mean temperature (°C).
+            Monthly mean temperature (℃).
         
         **Optional
         ----------
@@ -202,10 +205,10 @@ class ET0:
         Parameters
         ----------
         TMAX: float or array.
-            Daily maximum temperature (°C).
+            Daily maximum temperature (℃).
         
         TMIN: float or array.
-            Daily minimum temperature (°C).
+            Daily minimum temperature (℃).
         
         **Optional
         ----------
@@ -216,7 +219,7 @@ class ET0:
             non-computed axis!
     
         TMean = float or array. Default None. 
-            Daily maximum temperature (°C). The default (None) is (TMAX + TMIN) * 0.5.
+            Daily maximum temperature (℃). The default (None) is (TMAX + TMIN) * 0.5.
         
         Axis = int. Default None. 
             Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.

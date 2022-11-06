@@ -49,13 +49,13 @@ class CAL2I:
         
         Delta = initialize.ValueType(Delta, 'pnumber')
         
-        OutNoData = ToNumericArray(OutNoData)[0]
+        OutNoData = ToNumericArray(OutNoData).flatten()[0]
 
         if VINoData != None:
-            VINoData = ToNumericArray(VINoData)[0]
+            VINoData = ToNumericArray(VINoData).flatten()[0]
 
         if LSTNoData != None:
-            LSTNoData = ToNumericArray(LSTNoData)[0]
+            LSTNoData = ToNumericArray(LSTNoData).flatten()[0]
     
         ValidValueLocation = (VI >= ValidMinVI) & (VI <= ValidMaxVI) & (LST >= ValidMinLST) & (LST <= ValidMaxLST)
            

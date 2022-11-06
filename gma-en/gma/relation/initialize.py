@@ -144,6 +144,8 @@ def SUPCNFilePath(Path, Format = None):
     
     if os.path.isdir(Path) is False:
         raise InTypeError(Path, 'path')
+        
+    return Path
                 
 def SUPCNDirPath(Path, Format = None):
     '''输出文件夹路经检查'''
@@ -155,6 +157,8 @@ def SUPCNDirPath(Path, Format = None):
     if Format in ['netCDF']:
         if ChineseStr(Path) == True:
             raise TypeError(f'Drive format {Format} does not support Chinese path: {Path}!' )
+            
+    return Path
     
 ###### 地理参数检查
 class Check:
