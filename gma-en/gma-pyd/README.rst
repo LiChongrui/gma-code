@@ -9,11 +9,11 @@ In order to solve these problems, gma (Geographic and Meteorological Analysis) e
 Climate and meteorology (climet)
 --------------------------------------
 
-* SPEI: Standardized precipitation evapotranspiration index.
+* SPEI: Standardized Precipitation Evapotranspiration Index.
 
-* SPI: Standardized precipitation index.
+* SPI: Standardized Precipitation Index.
 
-* PAP: Precipitation anomaly percentage.
+* PAP: Precipitation Anomaly Percentage.
 
 * MKMutationTest: Mutation test was performed on time series data based on Mann Kendall method.
 
@@ -27,7 +27,7 @@ Climate and meteorology (climet)
 
 * Other.Declination: Calculates declination (red) based on the method recommended by FAO-56.
 
-* Other.HourAngle: Calculated based on the method recommended by FAO-56 (t).
+* Other.HourAngle: Calculates hour angle based on the method recommended by FAO-56 (t).
 
 * Other.RDBSunAndEarth: Calculates the sun earth relative distance (AU) based on the method recommended by FAO-56.
 
@@ -44,7 +44,7 @@ Remote sensing index (rsvi)
 
 * NDVI: Normalized Difference Vegetation Index.
 
-* TVDI: Calculate Temperature Vegetation Drought Index.
+* TVDI: Temperature Vegetation Drought Index.
 
 Mathematical Calculations (math)
 -------------------------------------
