@@ -5,20 +5,18 @@
 
 from ..mathematics import *
 
-import numpy as np
-np.seterr(all = 'ignore')
 
 def INITBoundary(Boundary):
     '''初始化边界'''
     if len(Boundary) != 4:
         raise ValueError('Interpolation boundary must have 4 elements!')
 
-    Left, Bottom, Right, Top = [initialize.ValueType(b, 'rnumber') for b in Boundary]
+    Left, Bottom, Right, Top = [ValueType(b, 'rnumber') for b in Boundary]
 
     if Left >= Right:
-        raise ValueError(f'The right border ({Right}) must be larger than the left border ({Left})!')
+        raise ValueError(f'The right boundary ({Right}) must be larger than the left boundary ({Left})!')
     if Bottom >= Top:
-        raise ValueError(f'The upper bound ({Top}) must be larger than the lower bound ({Bottom})!')
+        raise ValueError(f'The top boundary ({Top}) must be larger than the bottom boundary ({Bottom})!')
     return Left, Bottom, Right, Top
 
 def INITInput(Points, Values):

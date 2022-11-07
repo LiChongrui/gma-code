@@ -3,10 +3,7 @@
 遥感、气象的指数运算的相关算法。
 """
 
-import numpy as np
-from .mathematics import *
 from .core.arraypro import *
-np.seterr(all = 'ignore')
 
 class CAL2I:
     '''2 要素指数'''
@@ -41,13 +38,13 @@ class CAL2I:
           
         # 格式化有效VI和LST
         
-        ValidMinVI = initialize.ValueType(ValidVIRange[0], 'rnumber')
-        ValidMaxVI = initialize.ValueType(ValidVIRange[1], 'rnumber')
+        ValidMinVI = ValueType(ValidVIRange[0], 'rnumber')
+        ValidMaxVI = ValueType(ValidVIRange[1], 'rnumber')
         
-        ValidMinLST = initialize.ValueType(ValidLSTRange[0], 'rnumber')
-        ValidMaxLST = initialize.ValueType(ValidLSTRange[1], 'rnumber')
+        ValidMinLST = ValueType(ValidLSTRange[0], 'rnumber')
+        ValidMaxLST = ValueType(ValidLSTRange[1], 'rnumber')
         
-        Delta = initialize.ValueType(Delta, 'pnumber')
+        Delta = ValueType(Delta, 'pnumber')
         
         OutNoData = ToNumericArray(OutNoData).flatten()[0]
 

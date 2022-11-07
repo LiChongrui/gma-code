@@ -5,7 +5,7 @@
 
 import numpy as np
 from scipy import signal, stats
-from ..relation import initialize
+from ..relation.initialize import *
 import pandas as pd
 np.seterr(all = 'ignore')
 
@@ -13,7 +13,7 @@ def ToNumericArray(Data):
     '''【转换为数字型数组】。强制将输入数据转为数字型数组，无法转换的值将会被修改为 nan。'''
     
     if isinstance(Data, pd.DataFrame) is False:
-        DA = initialize.INITDataArray(Data).squeeze()
+        DA = INITDataArray(Data).squeeze()
         Shape = DA.shape
         if DA.ndim == 0:
             if DA.dtype.name.lower() == 'object':
@@ -71,7 +71,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
      
     CON = ' | '.join([f'(Data == {i})'for i in FillValue]).replace('inf', 'np.inf')
     
-    Method = initialize.INITFillingMethod(Method)
+    Method = INITFillingMethod(Method)
 
     def _FormatData(Data):   
         Data = ToNumericArray(Data).astype(float)

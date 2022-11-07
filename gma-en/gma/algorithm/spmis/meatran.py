@@ -166,7 +166,7 @@ class Miscellaneous:
             if self.InSpat.IsGeographic() == 1 and self.InSpat.GetAuthorityCode('GEOGCS') == '4326':
                 pass
             else:
-                self.Points = Miscellaneous.TRANCoordinate(self, OutProjection = 'EPSG:4326')
+                self.Points = self.TRANCoordinate(OutProjection = 'EPSG:4326')
         
         return GType
             

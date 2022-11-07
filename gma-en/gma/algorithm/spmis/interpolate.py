@@ -34,8 +34,8 @@ class IPolate(SPINT):
             if self.InSpat.IsGeographic() == 1 and self.InSpat.GetAuthorityCode('GEOGCS') == '4326':
                 pass
             else:
-                self.Points = TRANCoordinate(self.Points, InProjection = InProjection, OutProjection = 'EPSG:4326')
-                self.XYs = TRANCoordinate(self.XYs, InProjection = InProjection, OutProjection = 'EPSG:4326')
+                self.Points = Miscellaneous(self.Points, InProjection).TRANCoordinate('EPSG:4326')
+                self.XYs = Miscellaneous(self.XYs, InProjection).TRANCoordinate('EPSG:4326')
             self.GType = 'GEOGCS'
         else:
             # 投影坐标系
@@ -44,7 +44,7 @@ class IPolate(SPINT):
     def IDW(self, Power = 2, SearchRadius = 12):
         
         P = ToNumericArray(Power)
-        initialize.ValueType(SearchRadius, 'pint')
+        SearchRadius = ValueType(SearchRadius, 'pint')
         
         DistanceMethod = Euclidean if self.GType == 'PROJCS' else Haversine 
 
@@ -210,9 +210,21 @@ class Kriging(IPolate):
                  InProjection = 'WGS84', 
                  VariogramModel = 'Linear',
                  VariogramParameters = None,
+                 SearchRadius = 12, 
+                 KMethod = 'Ordinary',
                  **kwargs):
         
+        
+        if KMethod not in ['Universal', 'Ordinary']:
+            raise ValueError("Undefined Kriging method. Please select 'Universal' or 'Ordinary'!")
+        else:
+            self.KMethod = KMethod
+            
+        SearchRadius = ValueType(SearchRadius, 'pint')
+        
         IPolate.__init__(self, Points, Values, Boundary, Resolution, InProjection)
+        
+        self.SearchRadius = np.min([SearchRadius, len(self.Points)])
         
         self.eps = eps
         
@@ -246,8 +258,7 @@ class Kriging(IPolate):
         '''初始化参数'''
         
         if 'NLags' in kwargs:
-            NLags = kwargs['NLags']
-            initialize.ValueType(NLags, 'pint')
+            NLags = ValueType(kwargs['NLags'], 'pint')
         else:
             NLags = 6
             
@@ -294,9 +305,9 @@ class Kriging(IPolate):
  
         return  A
     
-    def _UKExec(self, A, LDs, SearchRadius):
+    def _UKExec(self, A, LDs):
         """泛克里金求解"""
-        Args = LDs.argsort(axis = 1)[:,:SearchRadius]
+        Args = LDs.argsort(axis = 1)[:,:self.SearchRadius]
         Values = self.Values[Args.T].T
         
         # A 的逆矩阵
@@ -315,9 +326,9 @@ class Kriging(IPolate):
 
         return UKResults
     
-    def _OKExec(self, A, LDs, SearchRadius):
+    def _OKExec(self, A, LDs):
         """普通克里金求解"""
-        Args = LDs.argsort(axis = 1)[:,:SearchRadius]
+        Args = LDs.argsort(axis = 1)[:,:self.SearchRadius]
         LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
 
         B = -self.VariogramFUN(LDs, *self.VParametersList)
@@ -333,26 +344,22 @@ class Kriging(IPolate):
             a = A[ASelector[:, None], ASelector]  
             x = solve(a, b)
             
-            OKResults[:, i] = x[:SearchRadius].dot(self.Values[BSelector]), -x.dot(b)
+            OKResults[:, i] = x[:self.SearchRadius].dot(self.Values[BSelector]), -x.dot(b)
 
         return OKResults
     
 
-    def Execute(self, SearchRadius = 12, KMethod = 'Ordinary'):
+    def Execute(self):
         '''克里金插值'''
-        initialize.ValueType(SearchRadius, 'pint')
-        SearchRadius = np.min([SearchRadius, len(self.AdjustPoints)])
         
         A = self._GetKrigingMatrix()
 
         LDs = self.DistanceMethod(self.XYs, self.AdjustPoints)
         
-        if KMethod not in ['Universal', 'Ordinary']:
-            raise ValueError("Undefined Kriging method. Please select 'Universal' or 'Ordinary'!")
-        elif KMethod == 'Universal':
-            KResults = self._UKExec(A, LDs, SearchRadius)
+        if self.KMethod == 'Universal':
+            KResults = self._UKExec(A, LDs)
         else:
-            KResults = self._OKExec(A, LDs, SearchRadius)
+            KResults = self._OKExec(A, LDs)
             
         NT = namedtuple('Kriging', ['Data', 'SigmaSQ', 'Transform'])
     

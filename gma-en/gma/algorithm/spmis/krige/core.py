@@ -66,14 +66,14 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
         ParNames = DefaultParameters[VariogramModel]
         SetNames = list(VariogramParameters.keys())
         
-        if set(ParNames + SetNames) != set(ParNames):
-            raise KeyError(f"{VariogramModel} model requires {','.join(ParNames)} parameter!")
+        if set(ParNames) & set(SetNames) != set(ParNames):
+            raise KeyError(f"{VariogramModel} model requires 3 parameters of {', '.join(ParNames)}!")
         else:
-            Parameters = ToNumericArray([VariogramParameters[P] for P in ParNames])
+            Parameters = [ValueType(VariogramParameters[P], 'rnumber') for P in ParNames]
     else:
 
         raise TypeError("Variogram parameters must be None or a dictionary!")
-
+    
     return VariogramModel, Parameters
 
 def GreatCircleDistance(Point1, Point2, Mode = 0):

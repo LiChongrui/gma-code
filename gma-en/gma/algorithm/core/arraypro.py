@@ -3,14 +3,12 @@
 遥感、气象的指数运算的相关算法。
 """
 
-import numpy as np
-from ..mathematics import ToNumericArray
-from ...relation import initialize
-np.seterr(all = 'ignore')
+from ..mathematics import *
+
 
 def INITArray(*args):    
     '''初始化数据'''
-    Data = [initialize.INITDataArray(a) if isinstance(a, np.ndarray) is False else a for a in args]
+    Data = [INITDataArray(a) if isinstance(a, np.ndarray) is False else a for a in args]
     
     NUM = len(args)
     if NUM > 1:

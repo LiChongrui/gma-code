@@ -359,7 +359,7 @@ class Interpolate:
         '''
 
         return _inp.Kriging(Points, Values, Boundary, Resolution, InProjection, VariogramModel, VariogramParameters,
-                            **kwargs).Execute(SearchRadius, KMethod)
+                            SearchRadius, KMethod,**kwargs).Execute()
     
     
     
