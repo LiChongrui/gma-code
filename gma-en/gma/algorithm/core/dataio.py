@@ -79,7 +79,7 @@ def RasterOpen(InFile, Mode = 0):
         if Driver not in UpdateFormat:
             raise RuntimeError('Update') from None
 
-    try:          
+    try:
         RasterTran = gdal.Open(InFile, Mode)
     except:
         raise RuntimeError('Read') from None

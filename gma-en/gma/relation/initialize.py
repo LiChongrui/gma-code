@@ -106,7 +106,7 @@ def ValueType(Value, Type):
         if isinstance(Value, bool) is False:
             raise InTypeError(Value, Type)
     # 实数类
-    elif Type in ['rnumber', 'pnumber', 'prnumber']:
+    elif Type in ['unfinite', 'rnumber', 'pnumber', 'prnumber']:
         if isinstance(Value, (int, float)) is False:
             raise InTypeError(Value, Type)
         if np.isfinite(Value):
@@ -116,6 +116,8 @@ def ValueType(Value, Type):
             elif Type == 'prnumber':
                 if Value < 0:
                     raise InTypeError(Value, Type)
+        elif Type == 'unfinite':
+            pass
         else:
             raise InTypeError(Value, Type)
     
@@ -213,11 +215,11 @@ class Check:
 
     def InNoData(InNoData):
         '''输入文件的无效值检查'''
-        ValueType(InNoData, 'rnumber')
+        ValueType(InNoData, 'unfinite')
 
     def OutNoData(OutNoData):
         '''输入文件的无效值检查'''
-        ValueType(OutNoData, 'rnumber')
+        ValueType(OutNoData, 'unfinite')
 
     def MaskBoundary(MaskBoundary):
         '''掩膜参数检查'''
