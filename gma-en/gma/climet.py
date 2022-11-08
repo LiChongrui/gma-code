@@ -7,7 +7,7 @@ from .algorithm.climet import et0 as _ET0
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     '''
     Calculate the Standardized Precipitation Evapotranspiration Index based on the 
-    Log-Logistic distribution.
+    Log-Logistic distribution (Parameter estimation: L-Moment Estimation).
 
     Parameters
     ----------
@@ -47,7 +47,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
 
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
-    Calculate the Standardized Precipitation Index based on the Gamma distribution.
+    Calculate the Standardized Precipitation Index based on the Gamma distribution (Parameter estimation: Maximum Likelihood Estimation).
     
     Parameters
     ----------

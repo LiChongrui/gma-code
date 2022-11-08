@@ -67,7 +67,7 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
         SetNames = list(VariogramParameters.keys())
         
         if set(ParNames) & set(SetNames) != set(ParNames):
-            raise KeyError(f"{VariogramModel} model requires 3 parameters of {', '.join(ParNames)}!")
+            raise KeyError(f"{VariogramModel} model requires {len(ParNames)} parameters of {', '.join(ParNames)}!")
         else:
             Parameters = [ValueType(VariogramParameters[P], 'rnumber') for P in ParNames]
     else:
