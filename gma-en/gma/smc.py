@@ -6,8 +6,7 @@ from .algorithm.spmis import interpolate as _inp
 
 def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
     '''
-    Convert the coordinates of the input single point or multiple points to the coordinates 
-    in the target coordinate system.
+    Transform the coordinates of the input point to the coordinates of the target coordinate system.
 
     Parameters
     ----------
@@ -35,7 +34,7 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
 def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
     '''
-    Calculates the total distance between the input two or more points connected in sequence.
+    Calculate the distance between two or more input points.
 
     Parameters
     ----------
@@ -68,7 +67,7 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
 
 def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
     '''
-    Calculates the area of the polygon formed by the input multipoints.
+    Calculate the area of the polygon formed by the input multipoints.
 
     Parameters
     ----------

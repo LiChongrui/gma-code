@@ -61,7 +61,7 @@ def Check(InFile):
 
 def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
-    Convert vector layers to raster file.
+    Convert a vector file to a raster file
 
     Parameters
     ----------
@@ -93,7 +93,7 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
 
 def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     '''
-    Project vector data from one coordinate system to another.
+    Project a vector from one coordinate system to another.
 
     Parameters
     ----------
@@ -118,7 +118,7 @@ def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
 def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
     '''
-    One vector clips the other.
+    Use vector to clip vector.
 
     Parameters
     ----------
@@ -143,7 +143,7 @@ def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
     '''
-    Remove the part that intersects the second vector from the first vector.
+    Remove the intersecting part of the second vector from the first vector.
 
     Parameters
     ----------
@@ -291,7 +291,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     
 def Simplify(InFile, OutFile, Tolerance = 0.0):
     '''
-    Simplify features in vector data.
+    Simplify features in the vector.
 
     Parameters
     ----------
@@ -312,7 +312,7 @@ def Simplify(InFile, OutFile, Tolerance = 0.0):
 
 def FixGeometry(InFile, OutFile = None):
     '''
-    Fix invalid geometric features in vector data.
+    Fix invalid geometric features in the vector.
 
     Parameters
     ----------

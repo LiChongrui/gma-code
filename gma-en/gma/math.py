@@ -255,7 +255,7 @@ class Kernel:
     
     def GeneralFilter(Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', Method = 'Mean'):
         '''
-        Filter array by general kernel.
+        Apply a general filter to an array.
 
         Parameters
         ----------
@@ -298,7 +298,7 @@ class Kernel:
     
     def GaussFilter(Data, KernelSize = 3, NoData = None, Axis = None, EdgeEXPMode = 'Edge', Sigma = 1, NSRange = 1):
         '''
-        Filter array by Gaussian kernel.
+        Apply a gaussian filter to an array.
 
         **Optional
         ----------

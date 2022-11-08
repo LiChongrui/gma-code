@@ -275,7 +275,7 @@ class Kernel:
     
     def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):
         '''
-        Filter raster by general kernel.
+        Apply a general filter to a raster.
 
         Parameters
         ----------
@@ -307,7 +307,7 @@ class Kernel:
         
     def GaussFilter(InFile, OutFile, KernelSize = 3, OutFormat = 'GTiff'):
         '''
-        Filter raster by Gaussian kernel.
+        Apply a gaussian filter to a raster.
 
         Parameters
         ----------
@@ -336,7 +336,7 @@ class Extraction:
     
     def Isopleth(InFile, OutFile, Band = 1, Interval = 50.0, Base = 0.0, OutFormat = 'ESRI Shapefile'):
         '''
-        Generate a smooth curve connecting points with equal quantitative index values.
+        Generate a smooth curve formed by connecting points with equal quantity index values.
 
         Parameters
         ----------

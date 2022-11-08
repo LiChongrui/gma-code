@@ -15,23 +15,23 @@ Climate and meteorology (climet)
 
 * PAP: Precipitation Anomaly Percentage.
 
-* MKMutationTest: Mutation test was performed on time series data based on Mann Kendall method.
+* MKMutationTest: Mutation test for time series data based on Mann-Kendall method.
 
-* ET0.PenmanMonteith: The daily crop reference evapotranspiration is calculated based on penman Monteith method (FAO-56).
+* ET0.PenmanMonteith: Calculate daily crop reference evapotranspiration based on the Penman-Monteith (FAO-56) method.
 
-* ET0.Thornthwaite: The monthly potential evapotranspiration is calculated based on Thornthwaite (1948) method.
+* ET0.Thornthwaite: Calculate monthly potential evapotranspiration based on Thornthwaite (1948) method.
 
-* ET0.Hargreaves: The daily potential evapotranspiration is calculated based on Hargreaves (1998) method.
+* ET0.Hargreaves: Calculate daily potential evapotranspiration based on Hargreaves (1998) method.
 
-* Other.DaylightHours: Calculates daylight hours (h) based on the method recommended by FAO-56.
+* Other.DaylightHours: Calculate daylight hours (h) based on the method recommended by FAO-56.
 
-* Other.Declination: Calculates declination (red) based on the method recommended by FAO-56.
+* Other.Declination: Calculate declination (red) based on the method recommended by FAO-56.
 
-* Other.HourAngle: Calculates hour angle based on the method recommended by FAO-56 (t).
+* Other.HourAngle: Calculate hour angle based on the method recommended by FAO-56 (t).
 
-* Other.RDBSunAndEarth: Calculates the sun earth relative distance (AU) based on the method recommended by FAO-56.
+* Other.RDBSunAndEarth: Calculate sun earth relative distance (AU) based on the method recommended by FAO-56.
 
-* Other.SolarRadiationFluxOA: Calculates the extraatmospheric solar radiation flux (MJ/m2) based on the method recommended by FAO-56.
+* Other.SolarRadiationFluxOA: Calculate extraatmospheric solar radiation flux (MJ/m2) based on the method recommended by FAO-56.
 
 Remote sensing index (rsvi)
 ----------------------------
@@ -51,11 +51,11 @@ Mathematical Calculations (math)
 
 * ToNumericArray: Force the input data to be converted into a numeric array, and the value that cannot be converted will be modified to nan.
 
-* FillNoData: Interpolate and replace nodata or outlier values.
+* FillNoData: Interpolate missing or abnormal values.
 
-* Smooth.SavitzkyGolay: Use the Savitzky Golay method to smooth the data.
+* Smooth.SavitzkyGolay: Data smoothing based on Savitzky-Golay method.
 
-* Smooth.MovingAverage: Use the Moving Average method to smooth the data.
+* Smooth.MovingAverage: Data smoothing based on moving average method.
 
 * Evaluation.RMSE: Root Mean Square Error.
 
@@ -73,18 +73,18 @@ Mathematical Calculations (math)
 
 * Evaluation.Methods: Record all evaluation methods in the evaluation class.
 
-* Kernel.Aggregate: Array aggregation.
+* Kernel.Aggregate: Aggregate array.
 
-* Kernel.GeneralFilter: Perform general filtering on the array.
+* Kernel.GeneralFilter: Apply a general filter to an array.
 
-* Kernel.GaussFilter: Perform gaussian filtering on the array.
+* Kernel.GaussFilter: Apply a gaussian filter to an array.
 
 System interaction (osf)
 ---------------------------
 
-* GetPath: Find the target file.
+* GetPath: Get all folder and file paths that satisfy the condition under the target path or path collection.
 
-* Zip: Compress files or folders to be a .Zip file.
+* Zip: Compress all files and folders to be a .Zip file.
 
 * UnZip: Unzip the. Zip file.
 
@@ -94,14 +94,14 @@ System interaction (osf)
 
 * Modify.Replace: Replace the string in the original file (folder) name as the new file (folder) name.
 
-* Modify.Intercept: Intercept some strings in the file (folder) name as the new file (folder) name.
+* Modify.Intercept: Intercept part of the string in the file (folder) name as the new file (folder) name.
 
 * MultiThreading: Create multiple threads to realize the synchronous execution of multiple parameters of the same function.
 
 Space miscellaneous calculation (smc)
 -------------------------------------
 
-* CALArea: Calculates the area of the polygon formed by the input multipoint.
+* CALArea: Calculate the area of the polygon formed by the input multipoint.
 
 * CALDistance: Calculate the distance between two or more input points.
 
@@ -134,57 +134,57 @@ Raster analysis (raa)
 
 * Kernel.Aggregate: Raster aggregation.
 
-* Kernel.GeneralFilter: Perform general filtering on the image.
+* Kernel.GeneralFilter: Apply a general filter to a raster.
 
-* Kernel.GaussFilter: Perform gaussian filtering on the image.
+* Kernel.GaussFilter: Apply a gaussian filter to a raster.
 
 * Extraction.Isopleth: Generate a smooth curve formed by connecting points with equal quantity index values.
 
 Raster processing (rasp)
 ---------------------------
 
-* BandSynthesis: Single-band file synthesis multi-band file.
+* BandSynthesis: Combine single-band files into a multi-band file.
 
-* BandDecomposition: Split multi-band files into single-band files.
+* BandDecomposition: Split (or extract) a multi-band file into single-band files.
 
 * Clip: Clip the raster by the vector boundary.
 
-* ToOtherFormat: Convert one raster format to another raster format.
+* ToOtherFormat: Convert the raster format to another.
 
 * Mosaic: Combine multiple raster datasets into a new raster dataset.
 
-* Resample: Change the spatial resolution of raster data.
+* Resample: Change the spatial resolution of raster.
 
-* Reproject: Project spatial data from one coordinate system to another.
+* Reproject: Project a raster from one coordinate system to another.
 
 * ChangeDataType: Change the data type of the raster.
 
-* MultiSDSToTif: Extract multi-dimensional data containing sub-data sets as GTiff files.
+* MultiSDSToTif: Extract multidimensional data with subdatasets into single-band GTiff files.
 
-* ToVector: Convert raster data to vector data.
+* ToVector: Convert a raster file to a vector file.
 
 * WriteRaster: Save the numpy array as a raster.
 
 * GenerateOVR: Construct .ovr raster pyramids for GTiff files, or compulsorily construct .ovr pyramids for other types of raster format.
 
-* OrthophotoCorrection: Orthorect the image based on rational polynomial coefficients (RPC).
+* OrthophotoCorrection: Orthorectify the image based on rational polynomial coefficients (RPC).
 
-* Deformation: Complete one or more functions such as mosaic-cutting-resampling-reprojection-format conversion.
+* Deformation: Complete one or more functions of mosaic-cutting-resampling-reprojection-format conversion.
 
-* Fusion.Pansharpen: Fusion of panchromatic images and multispectral images based on Pansharpen method.
+* Fusion.Pansharpen: Fusion of panchromatic and multispectral images based on Pansharpen method.
 
-* AddColorTable: Add color mapping to raster data.
+* AddColorTable: Add color table to the raster file.
 
-* SplitImage: Cut an image into small images with a specific number of rows and columns.
+* SplitImage: Split an image into smaller images (slices) of a specific number of rows and columns.
 
 Vector processing (vesp)
 ----------------------------
 
-* Split: Split each element of the vector file into a single file.
+* Split: Split each feature in a vector file into a single vector file.
 
-* Check: Vector file validity check.
+* Check: Check the validity of each vector feature.
 
-* ToRaster: Convert vector layer to raster file.
+* ToRaster: Convert a vector file to a raster file
 
 * Clip: Use vector to clip vector.
 
@@ -196,15 +196,15 @@ Vector processing (vesp)
 
 * Update: Update one vector with another.
 
-* ToOtherFormat: Convert one vector format to another.
+* ToOtherFormat: Convert the vector format to another.
 
-* Reproject: Convert the projection of the vector file to another projection.
+* Reproject: Project a vector from one coordinate system to another.
 
 * SymDifference: Take the part where two vectors do not intersect.
 
-* Simplify: Simplify features in vector data.
+* Simplify: Simplify features in the vector.
 
-* FixGeometry: Fix invalid geometric features in vector data.
+* FixGeometry: Fix invalid geometric features in the vector.
 
 Thanks
 --------

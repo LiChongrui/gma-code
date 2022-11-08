@@ -56,7 +56,7 @@ def GetPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
 
 def Zip(Path, ZipFilePath, Mode = 'w'):
     '''
-    Compress all files in the target path into .zip files.
+    Compress all files and folders to be a .Zip file.
 
     Parameters
     ----------
@@ -95,7 +95,7 @@ def UnZip(ZipFilePath, OutPath):
 
 def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     '''
-    Constructs a date sequence.
+    Construct a date series.
 
     Parameters
     ----------
@@ -181,7 +181,7 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
 
 class Rename:
     '''
-    Rename the file or folder.
+    Rename a file or folder.
 
     Initialize
     ----------
@@ -195,7 +195,7 @@ class Rename:
 
     def Modify(self, NewName):
         '''
-        Change the original file (folder) name to the new one.
+        Change the original file (folder) name to a new name.
         
         Parameters
         ----------
@@ -208,7 +208,7 @@ class Rename:
 
     def Replace(self, OldString, NewString):
         '''
-        Replace the character string in the original file (folder) name as the new file (folder) name.
+        Replace the string in the original file (folder) name as the new file (folder) name.
 
         Parameters
         ----------
@@ -242,7 +242,7 @@ class Rename:
 
 def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''
-    Create multiple threads for synchronous execution of the same function with multiple parameters.
+    Create multiple threads to realize the synchronous execution of multiple parameters of the same function.
 
     Parameters
     ----------

@@ -115,8 +115,8 @@ class ET0:
     
     def PenmanMonteith(PRS, WIN, TMAX, TMIN, RHU, SSH, LAT, Day, ELE):
         '''
-        Daily crop reference evapotranspiration was calculated based on the Penman-Monteith
-        method (FAO-56).
+        Calculate daily crop reference evapotranspiration based on the 
+        Penman-Monteith (FAO-56) method.
     
         Parameters
         ----------
@@ -158,7 +158,7 @@ class ET0:
     
     def Thornthwaite(TEM, LAT = 34.6, Axis = None, StartYear = 1992, StartMonth = 1):
         '''
-        Monthly potential evapotranspiration was calculated based on the Thornthwaite (1948) method.
+        Calculate monthly potential evapotranspiration based on the Thornthwaite (1948) method.
     
         Parameters
         ----------
@@ -200,7 +200,7 @@ class ET0:
     
     def Hargreaves(TMAX, TMIN, LAT = 34.6, TMean = None, Axis = None, StartYear = 1992, StartDayOfYear = 1):
         '''
-        Daily potential evapotranspiration was calculated based on the Hargreaves (1998) method.
+        Calculate daily potential evapotranspiration based on the Hargreaves (1998) method.
     
         Parameters
         ----------
@@ -273,7 +273,7 @@ class Other:
 
     def Declination(Day):
         '''
-        Declination (red) is calculated based on the method recommended by FAO-56.
+        Calculate declination (red) based on the method recommended by FAO-56.
 
         Parameters
         ----------
@@ -289,7 +289,7 @@ class Other:
 
     def RDBSunAndEarth(Day):
         '''
-        The Sun-Earth relative distance (AU) was calculated based on the method recommended by FAO-56.
+        Calculate sun earth relative distance (AU) based on the method recommended by FAO-56.
 
         Parameters
         ----------
@@ -305,7 +305,7 @@ class Other:
 
     def HourAngle(Day, LAT):
         '''
-        The Hour angle (t) is calculated based on the method recommended by FAO-56.
+        Calculate hour angle based on the method recommended by FAO-56 (t).
 
         Parameters
         ----------
@@ -324,8 +324,7 @@ class Other:
 
     def SolarRadiationFluxOA(Day, LAT):
         '''
-        The solar radiation flux in the outer atmosphere (MJ/m2) was calculated based on the method 
-        recommended by FAO-56.
+        Calculate extraatmospheric solar radiation flux (MJ/m2) based on the method recommended by FAO-56.
 
         Parameters
         ----------
@@ -344,7 +343,7 @@ class Other:
 
     def DaylightHours(Day, LAT):
         '''
-        Day light hours (h) were calculated based on the method recommended by FAO-56.
+        Calculate daylight hours (h) based on the method recommended by FAO-56.
 
         Parameters
         ----------

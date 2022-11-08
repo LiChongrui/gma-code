@@ -25,7 +25,7 @@ def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
 
 def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
     '''
-    Split (or extract) multi-band files into single-band files.
+    Split (or extract) a multi-band file into single-band files.
 
     Parameters
     ----------
@@ -49,7 +49,7 @@ def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
 
 def Clip(InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
-    Clip raster by vector boundaries
+    Clip the raster by the vector boundary.
 
     Parameters
     ----------
@@ -89,7 +89,7 @@ def Clip(InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData =
 
 def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
     '''
-    Converts one raster format to another.
+    Convert the raster format to another.
 
     Parameters
     ----------
@@ -118,7 +118,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
 
 def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
-    Mosaic multiple raster datasets into a new raster dataset.
+    Combine multiple raster datasets into a new raster dataset.
 
     Parameters
     ----------
@@ -145,7 +145,7 @@ def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTi
 
 def Resample(InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
-    Change the spatial resolution of the raster data.
+    Change the spatial resolution of the raster.
 
     Parameters
     ----------
@@ -215,7 +215,7 @@ def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None,
 
 def ChangeDataType(InFile, OutFile, DataType, OutFormat = 'GTiff'):
     '''
-    Convert the data type of raster data.
+    Convert the data type of raster.
 
     Parameters
     ----------
@@ -243,7 +243,7 @@ def ChangeDataType(InFile, OutFile, DataType, OutFormat = 'GTiff'):
                                            
 def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection = None):
     '''
-    Extract multidimensional data with subdatasets into single-band GTiff format files.
+    Extract multidimensional data with subdatasets into single-band GTiff files.
 
     Parameters
     ----------
@@ -271,7 +271,7 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
 
 def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = 'ESRI Shapefile'):
     '''
-    Converts a raster file to a vector file.
+    Convert a raster file to a vector file.
 
     Parameters
     ----------
@@ -304,7 +304,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
 def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format = 'GTiff',
                 DataType = None, NoData = None):
     '''
-    Save the array as a raster file.
+    Save the numpy array as a raster.
 
     Parameters
     ----------
@@ -341,7 +341,7 @@ def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format 
 
 def GenerateOVR(InFile, Force = False, MINSize = 10.0, Compress = 'DEFLATE', Resample = 'NEAREST', BlockSize = 128):
     '''
-    Construct .ovr raster pyramids for GTiff files, or force .ovr pyramids for other types of raster data.
+    Construct .ovr raster pyramids for GTiff files, or compulsorily construct .ovr pyramids for other types of raster format.
 
     Parameters
     ----------
@@ -464,7 +464,7 @@ class Fusion:
                    NumThreads = None, BitDepth = None, InNoData = None, OutFormat = 'GTiff'):
 
         '''
-        The fusion of panchromatic and multispectral images is based on the Pansharpen method.
+        Fusion of panchromatic and multispectral images based on Pansharpen method.
         
         Parameters
         ----------
@@ -549,7 +549,7 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
 
 def SplitImage(InFile, OutPath, Size = 256, Lap = 0, FillValue = None, OutFormat = 'GTiff'):
     '''
-    Divide an image into smaller images (slices) of a specific number of rows and columns.
+    Split an image into smaller images (slices) of a specific number of rows and columns.
 
     Parameters
     ----------
