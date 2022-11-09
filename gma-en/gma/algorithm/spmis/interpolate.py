@@ -259,11 +259,13 @@ class Kriging(IPolate):
         
         if 'NLags' in kwargs:
             NLags = ValueType(kwargs['NLags'], 'pint')
+            if NLags < 2:
+                NLags = 2
         else:
             NLags = 6
             
         if 'Weight' in kwargs:
-            Weight = ToNumericArray(kwargs['Weight']).flatten().astype(bool)[0]
+            Weight = ValueType(kwargs['Weight'], 'bool')
         else:
             Weight = False
 
@@ -283,7 +285,7 @@ class Kriging(IPolate):
         # 最小二乘法求解默认参数
         def _VariogramResiduals(Params, X, Y, Weight):
             if Weight:
-                Weight = 1.0 / (1.0 + np.exp(-2.1972 / (0.1 * np.ptp(X)) * (0.7 * np.ptp(X) + np.min(X) - x))) + 1 
+                Weight = 1.0 / (1.0 + np.exp(-2.1972 / (0.1 * np.ptp(X)) * (0.7 * np.ptp(X) + np.min(X) - X))) + 1 
             else:
                 Weight = 1
             return (self.VariogramFUN(X, *Params) - Y) * Weight
