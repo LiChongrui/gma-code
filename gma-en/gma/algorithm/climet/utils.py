@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-from scipy import special, signal
-from gma.algorithm.mathematics import ToNumericArray
+from scipy import special
+from ..mathematics import *
 
 class DataPreparation:
     
@@ -80,8 +79,8 @@ class ParameterFitting(DataPreparation):
         
         return [_LD(p) for p in range(3)]
         
-    def LogLogistic(self):
-        '''Log-Logistic 分布三参数拟合！'''
+    def LMoment(self):
+        '''L-矩估计法拟合 Alpha, Beta, Gamma 参数！'''
         W0, W1, W2 = ParameterFitting._PWD(self)
         
         Beta = (2 * W1 - W0) / (6 * W1 - W0 - 6 * W2)
@@ -90,8 +89,8 @@ class ParameterFitting(DataPreparation):
         
         return Alpha, Beta, Gamma1
     
-    def Gamma(self):
-        '''gamma 分布的参数'''
+    def MLE(self):
+        '''最大似然法拟合 Alphas, Betas 参数！'''
         Mean = np.nanmean(self.Data, axis = self.Axis, keepdims = True)
         LogMean = np.log(Mean)
         

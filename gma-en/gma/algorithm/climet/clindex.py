@@ -1,12 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-"""
-import numpy as np
+
+
 from ..core.arraypro import INITArray
 from .utils import *
-from scipy import stats
-np.seterr(all = 'ignore')
-
 
 def _SliceCAL(Data, Axis, CALMethod):
     '''切片运算'''
@@ -48,7 +44,7 @@ def GammaCP(Data, Axis):
     ProbabilitiesOfZero = Zeros / Data.shape[Axis]
     Data[Data == 0] = np.nan
 
-    Alphas, Betas = ParameterFitting(Data, Axis = Axis).Gamma()
+    Alphas, Betas = ParameterFitting(Data, Axis = Axis).MLE()
     # 使用gamma CDF 查找 gamma 概率值
     GammaProbabilities = stats.gamma.cdf(Data, a = Alphas, scale = Betas)
     
@@ -59,7 +55,7 @@ def GammaCP(Data, Axis):
 def LogLogisticCP(Data, Axis):
     '''Log-Logistic 分布累积概率；三参数由 概率加权距 拟合。'''
     PF = ParameterFitting(Data, Axis)
-    Alpha, Beta, Gamma1 = PF.LogLogistic()
+    Alpha, Beta, Gamma1 = PF.LMoment()
      
     Probabilities = 1 / (1 + (Alpha / (PF.Data - Gamma1)) ** Beta)
     
@@ -118,7 +114,7 @@ def _Fit(WBInScale, Periodicity, Distribution):
         Probabilities = np.expand_dims(Probabilities, 1)
         
     # 2.生成结果
-    OutInScale = stats.norm.ppf(Probabilities)   
+    OutInScale = stats.norm.ppf(Probabilities)
     return OutInScale
 
 def _API(WBInScale, Axis):
