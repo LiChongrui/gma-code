@@ -180,6 +180,8 @@ Raster processing (rasp)
 Vector processing (vesp)
 ----------------------------
 
+* ChangeGeometryType: Change the geometric type of the input vector.
+
 * Split: Split each feature in a vector file into a single vector file.
 
 * Check: Check the validity of each vector feature.
@@ -209,9 +211,9 @@ Vector processing (vesp)
 Thanks
 --------
 
-Thank you for giving me encouragement, classmates, colleagues and friends all the way. Because of your existence, I have more power to complete. I will not list the personnel here, but I still sincerely thank you.
+Thank you for giving me encouragement, classmates, colleagues and friends all the way. Because of your existence, we have more power to complete. We will not list the personnel here, but we still sincerely thank you.
 
 Due to the limited level, there will be more or less problems in the function. Looking forward to your feedback and corrections. 
 
-More functions will be added later. I hope you can provide valuable comments.
+More functions will be added later. We hope you can provide valuable comments.
 
