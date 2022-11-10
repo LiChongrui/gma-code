@@ -10,12 +10,12 @@ class SupportedDataType:
                      'StringList': 5,'WideString': 6,'WideStringList': 7,'Binary': 8,
                      'Date': 9,'Time': 10,'DateTime': 11,'Integer64': 12,'Integer64List': 13}
 
-
 ResampleMethod = {'Nearest Neighbour': 0,'Bilinear': 1,'Cubic': 2,'CubicSpline': 3,
                   'Lanczos': 4,'Average': 5,'RMS': 6,'Mode': 7}
 
 FeatureType = {'Unknown': 0,'Point': 1,'Line': 2,'Polygon': 3,'Multipoint': 4,'Multiline': 5,
                'Multipolygon': 6,'LinearRing': 101}
+
 FillingMethod = {'index', 'values', 'pad', 'nearest', 'zero', 'slinear', #'time', 
                  'quadratic', 'cubic', 'spline', 'barycentric', 'polynomial', 
                  'from_derivatives', 'linear', 'krogh', 'piecewise_polynomial',

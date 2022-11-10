@@ -2,6 +2,32 @@
 
 from .algorithm import vector as _vesp
 
+def ChangeGeometryType(InFile, OutFile, GType = 'MultiPolygon', OutFormat = 'ESRI Shapefile'):
+    '''
+    Change the geometric type of the input vector.
+
+    Parameters
+    ----------
+    InFile: str.
+        The input vector file path.
+
+    OutFile: str.
+        The output vector file path.
+
+    **Optional
+    ----------
+    GType = str. Default 'MultiPolygon'.
+        Output geometry type. Supported geometry type include:
+
+            'Point', 'MultiPoint', 'Line', 'MultiLine', 'Polygon', 'MultiPolygon'.
+
+    OutFormat = str. Default 'ESRI Shapefile'.
+        Output file format. For other formats, see vesp.ToOtherFormat.
+
+    '''    
+    
+    _vesp.VEProcessing(OutFormat).ChangeGeometryType(InFile, OutFile, GType)
+
 def Split(InFile, OutPath, OutNameField = None, Separator = None, OutFormat = 'ESRI Shapefile'):
     '''
     Split each feature in a vector file into a single vector file.
@@ -282,7 +308,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
             'MapInfo File', 'Memory', 'CSV', 'GML', 'LIBKML', 'KML',
             'GeoJSON', 'OGR_GMT', 'GPKG', 'SQLite', 'WAsP',
             'FlatGeobuf', 'Geoconcept', 'GeoRSS', 'ODS', 'XLSX',
-            'JML', 'VDV', 'MVT', 'MapML'。
+            'JML', 'VDV', 'MVT', 'MapML'.
 
     '''
     

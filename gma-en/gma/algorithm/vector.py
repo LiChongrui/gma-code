@@ -130,7 +130,7 @@ class VEProcessing(VEFORProcessing):
         GTypes = key.GeometryType
         
         if GType not in GTypes.keys():
-            raise ValueError(f'Unsupported geometry type {GType}!')
+            raise ValueError(f'Unsupported geometry type {GType}! Please select one from {", ".join(GTypes.keys())}!')
 
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               geometryType = GTypes[GType],
