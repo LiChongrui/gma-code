@@ -164,7 +164,7 @@ def Resample(InFile, OutFile, Resolution, Method = 2, InNoData = None, OutNoData
         Resampling method. Supported resampling methods include: 
             
         0: 'Nearest Neighbour', 1: 'Bilinear', 2: 'Cubic', 3: 'CubicSpline', 4: 'Lanczos',
-        5: 'Average', 6: 'RMS', 7: 'Mode'。
+        5: 'Average', 6: 'RMS', 7: 'Mode'. 
 
     InNoData = float. Default None.
         Invalid value for the input raster.
@@ -361,13 +361,13 @@ def GenerateOVR(InFile, Force = False, MINSize = 10.0, Compress = 'DEFLATE', Res
         The compression method of the pyramid file. Supported compression methods include:
     
         'NONE', 'LZW', 'PACKBITS', 'JPEG', 'CCITTRLE', 'CCITTFAX3', 'CCITTFAX4', 'DEFLATE', 
-        'LZMA', 'ZSTD', 'WEBP', 'LERC', 'LERC_DEFLATE', 'LERC_ZSTD'。
+        'LZMA', 'ZSTD', 'WEBP', 'LERC', 'LERC_DEFLATE', 'LERC_ZSTD'. 
     
     Resample = str. Default 'NEAREST'.
         The resampling method of the pyramid file. Supported resampling methods include:
     
         'AVERAGE', 'AVERAGE_MAGPHASE', 'RMS', 'BILINEAR', 'CUBIC', 'CUBICSPLINE', 'GAUSS', 
-        'LANCZOS', 'MODE', 'NEAREST', 'NONE'。
+        'LANCZOS', 'MODE', 'NEAREST', 'NONE'. 
                                 
     BlockSize = int. Default 128.
         The block size for generating the pyramid process.               
@@ -532,7 +532,7 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     ColorTable = dict. Default None.
         Color table. The format is {value: (R,G,B,A)}. Default is not set (None).
 
-        For example: ColorTable = {10:(200,50,100,255), 20:(200,50,100,255)}。
+        For example: ColorTable = {10:(200,50,100,255), 20:(200,50,100,255)}. 
 
         If ColorTable is set, then:
 

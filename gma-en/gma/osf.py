@@ -63,7 +63,7 @@ def Zip(Path, ZipFilePath, Mode = 'w'):
     Path: str. 
         Compression file path.
 
-    ZipFilePath: str。
+    ZipFilePath: str. 
         Path of compressed result file. The extension is '.zip'.
 
     **Optional
@@ -173,7 +173,7 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     
     Returns
     ----------
-    Type: DatetimeIndex。
+    Type: DatetimeIndex. 
 
     '''
 

@@ -205,7 +205,7 @@ class Evaluation:
             
         Returns
         ----------
-        Type: dict。{Method: Results, ...}.
+        Type: dict. {Method: Results, ...}.
 
         '''
 
@@ -274,7 +274,7 @@ class Kernel:
         Axis = int or list. Default None. 
             Calculation axis. Automatically expand to all axis by default (None).
         
-        EdgeEXPMode = str or float。Default 'Edge'. 
+        EdgeEXPMode = str or float. Default 'Edge'. 
         
             Edge data scaling method. Supported methods include:
         
@@ -312,7 +312,7 @@ class Kernel:
         Axis = int or list. Default None. 
             Calculation axis. Automatically expand to all axis by default (None).
         
-        EdgeEXPMode = str or float。Default 'Edge'. 
+        EdgeEXPMode = str or float. Default 'Edge'. 
         
             Edge data scaling method. Edge value expansion ('Edge') is used by default. 
             Supported methods include:

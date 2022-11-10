@@ -33,7 +33,7 @@ def NDBI(Nir, Swir):
     Nir: array.
         Near-infrared band data.
 
-    Swir: array。
+    Swir: array. 
         Short-wave red band data.
 
     Returns

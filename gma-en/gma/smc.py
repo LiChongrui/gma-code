@@ -82,7 +82,7 @@ def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
     Projection = str. Default 'WGS84'.
         The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
 
-    Unit = str。Default 'square meter'.
+    Unit = str. Default 'square meter'.
         The unit in which to calculate the area result.
         
         Other supported units: 'square meter', 'square millimeter', 'square centimeter',
@@ -259,7 +259,7 @@ class Interpolate:
             The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
             Boundary longitude and latitude difference.
             
-        Weights = float or list。
+        Weights = float or list. 
             Rank-1 array of weights.
 
         Returns
