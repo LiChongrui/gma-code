@@ -53,7 +53,7 @@ def GammaCP(Data, Axis):
     return Probabilities 
 
 def LogLogisticCP(Data, Axis):
-    '''Log-Logistic 分布累积概率；三参数由 概率加权距 拟合。'''
+    '''Log-Logistic 分布累积概率'''
     PF = ParameterFitting(Data, Axis)
     Alpha, Beta, Gamma1 = PF.LMoment()
      

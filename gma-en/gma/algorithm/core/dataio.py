@@ -26,9 +26,9 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     
     Returns
     ----------
-    Multi-dimensional data: return the list of sub-datasets; 
+    Multi-dimensional raster: return SubDataSet.
     Other raster: return DataSet.
-    Other vector: return DataSource.
+    Vector: return DataSource.
     
     '''
     if Mode not in [0, 1]:
@@ -89,7 +89,7 @@ def RasterOpen(InFile, Mode = 0):
     if SubDS == []:
         return DataSet(RasterTran)
     else:
-        return SubDS
+        return SubDataSet(RasterTran)
 
 
 def VectorOpen(InFile, Mode = 0):
@@ -109,6 +109,38 @@ def VectorOpen(InFile, Mode = 0):
     else:
         return DataSource(VectorTran)
 
+class SubDataSet:
+    '''Raster subdataset.'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+            self._SubInfo = self._RasterTran.GetSubDatasets()
+            if self._SubInfo == []:
+                raise RuntimeError(f'{RasterTran} dot not have SubDataSet!')
+        else:
+            raise RuntimeError(f'Does not support {RasterTran} to SubDataSet!')
+            
+    @property        
+    def SubInfo(self):
+        '''Sub dataset information.'''
+        return self._SubInfo
+    
+    def GetSubDataSet(self, SUBID = 0):
+        '''Read a SubDataSet as gma DataSet!
+        
+        **Optional
+        ----------
+        SUBID = int. Default 0.
+            The ID of the sub dataset to read.
+        
+        '''
+        
+        try:
+            DSet = gdal.Open(self._SubInfo[SUBID][0])
+        except:
+            raise RuntimeError(f'Unable to get {SUBID} SubDataSet!') from None    
+        
+        return DataSet(DSet)
     
 class DataSet:
     '''Raster dataset.'''
