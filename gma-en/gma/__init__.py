@@ -5,7 +5,10 @@ try:
     Here = os.path.dirname(__file__)
     if Here not in os.environ['PATH']:
         os.environ['PATH'] = Here + ';' + os.environ['PATH']
-    os.add_dll_directory(Here) 
+    try:
+        os.add_dll_directory(Here) 
+    except:
+        os.environ.setdefault('PATH', Here)
     warnings.filterwarnings("ignore")
 finally:
     del os, warnings, Here
@@ -17,7 +20,7 @@ try:
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]
     if Package == 'osgeo':
-        MESS = "Missing GDAL library! The whl package for GDAL can be downloaded from: https://www.lfd.uci.edu/~gohlke/pythonlibs/."
+        MESS = "Missing GDAL library! See https://gdal.org/api/python_bindings.html"
     else:
         MESS = f"The {Package} library is missing, please install it with 'pip install {Package}' in the terminal!"
     

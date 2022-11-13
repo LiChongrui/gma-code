@@ -6,9 +6,11 @@ import warnings
 warnings.filterwarnings("ignore")
 
 name = 'gma'
-version = '1.0.13.21'
+version = '1.1.0'
 
-if platform.system() == 'Windows':
+if platform.system() == 'Linux':
+    platforms = 'manylinux1_' + platform.machine().lower()
+elif platform.system() == 'Windows':
     platforms = 'win_' + platform.machine().lower()
 else:
     platforms = 'any'
@@ -26,7 +28,7 @@ with open('README.rst', 'r', encoding = 'utf-8') as long_des:
 
 setup(name = name,
     version = version,
-    packages = find_packages(exclude=['*.pyd']),
+    packages = find_packages(exclude=['*.so']),
     platforms = platforms,
     license = license,
     author = author,

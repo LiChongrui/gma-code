@@ -1,0 +1,519 @@
+# -*- coding: utf-8 -*-
+
+from osgeo import gdal, ogr
+import pandas as pd
+from ...relation import driver
+import os
+
+gdal.UseExceptions()
+
+def Open(InFile, Mode = 0, Methed = 'gma'):
+    '''
+    Open a raster or vector data file.
+    
+    Parameters
+    ----------
+    InFile: str.
+        The input raster file path.
+
+    **Optional
+    ----------
+    Mode = int. Default 0.
+        Read mode. It can be 0 (read-only) or 1 (writable mode). All other settings are considered to be 0.
+    
+    Methed = str. Default 'gma'.
+        Open method. It can be 'gma' or 'osgeo'. All other settings are considered to be 'gma'.
+    
+    Returns
+    ----------
+    Multi-dimensional raster: return SubDataSet.
+    Other raster: return DataSet.
+    Vector: return DataSource.
+    
+    '''
+    if Mode not in [0, 1]:
+        Mode = 0
+    
+    InFile = str(InFile)
+    
+    # 以 osgeo 的模式打开
+    if Methed.lower() == 'osgeo':
+        try:
+            return gdal.Open(InFile, Mode)
+        except:
+            return ogr.Open(InFile, Mode)
+        
+    # 按照 gma 的思路打开
+    if os.path.exists(InFile) is False:
+        raise RuntimeError(f'Input file {InFile} does not exist!') from None
+    
+    # 尝试以栅格的方式打开
+    try:
+        return RasterOpen(InFile, Mode)
+  
+    except Exception as E:
+        if str(E) == 'Update':
+            raise RuntimeError(f'Raster file {InFile} does not support update!') from None
+        else:
+            pass
+    
+    # 尝试以矢量的方式打开
+    try: 
+        return VectorOpen(InFile, Mode)
+        
+    except Exception as E:
+        if str(E) == 'Update':
+            raise RuntimeError(f'Vector file {InFile} does not support update!') from None
+        else:
+            raise RuntimeError(f'Unable to read {InFile}! Unsupported raster/vector data format!') from None
+            
+def RasterOpen(InFile, Mode = 0):
+    
+    # 尝试以矢量的方式打开
+    if Mode == 1:
+        UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
+        try:
+            Driver = gdal.Info(InFile, format = 'json')['driverShortName']
+        except:
+            raise RuntimeError('Read') from None
+        if Driver not in UpdateFormat:
+            raise RuntimeError('Update') from None
+
+    try:
+        RasterTran = gdal.Open(InFile, Mode)
+    except:
+        raise RuntimeError('Read') from None
+
+    SubDS = RasterTran.GetSubDatasets()
+    
+    if SubDS == []:
+        return DataSet(RasterTran)
+    else:
+        return SubDataSet(RasterTran)
+
+
+def VectorOpen(InFile, Mode = 0):
+    
+    # 尝试以矢量的方式打开
+    VectorTran = ogr.Open(InFile, Mode)
+    
+    if VectorTran is None:
+        if Mode == 1: 
+            VDS = ogr.Open(InFile)
+            if VDS is not None:
+                raise RuntimeError('Update') from None
+            else:
+                raise RuntimeError('Read') from None
+        else:
+            raise RuntimeError('Read') from None    
+    else:
+        return DataSource(VectorTran)
+
+class SubDataSet:
+    '''Raster subdataset.'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+            self._SubInfo = self._RasterTran.GetSubDatasets()
+            if self._SubInfo == []:
+                raise RuntimeError(f'{RasterTran} dot not have SubDataSet!')
+        else:
+            raise RuntimeError(f'Does not support {RasterTran} to SubDataSet!')
+            
+    @property        
+    def SubInfo(self):
+        '''Sub dataset information.'''
+        return self._SubInfo
+    
+    def GetSubDataSet(self, SUBID = 0):
+        '''Read a SubDataSet as gma DataSet!
+        
+        **Optional
+        ----------
+        SUBID = int. Default 0.
+            The ID of the sub dataset to read.
+        
+        '''
+        
+        try:
+            DSet = gdal.Open(self._SubInfo[SUBID][0])
+        except:
+            raise RuntimeError(f'Unable to get {SUBID} SubDataSet!') from None    
+        
+        return DataSet(DSet)
+    
+class DataSet:
+    '''Raster dataset.'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+        else:
+            raise RuntimeError(f'Does not support {RasterTran} to DataSet!')
+
+    def GetGDALDataset(self):
+        '''To gdal.GDALDataset.'''
+        return self._RasterTran
+    
+    @property
+    def Info(self):
+        '''Raster information.'''
+        return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
+    
+    @property
+    def Metadata(self):
+        '''Metadata.'''
+        return self._RasterTran.GetMetadata_Dict()
+
+    @property
+    def Bands(self):
+        '''The number of raster bands.'''
+        return self._RasterTran.RasterCount
+
+    @property
+    def Rows(self):
+        '''Raster rows (Y).'''
+        return self._RasterTran.RasterYSize
+
+    @property
+    def Columns(self):
+        '''Raster columns (X).'''
+        return self._RasterTran.RasterXSize
+
+    @property
+    def Projection(self):
+        '''Raster coordinate system/projection.'''
+        return self._RasterTran.GetProjection()
+
+    @property
+    def GeoTransform(self):
+        '''Affine transformation.'''
+        return self._RasterTran.GetGeoTransform()
+
+    def ToArray(self, LeftRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
+        '''
+        Reads the raster dataset as a Numpy array.
+        
+        **Optional
+        ----------
+        LeftRow = int. Default 0.
+            The starting row of the data to be read.
+        
+        LeftColumn = int. Default 0.
+            The starting column of the data to be read.
+        
+        RowSize = int. Default None.
+            The number of rows to read from the start row (the row width of the data window). The default (None) is all rows from the start row.
+        
+        ColumnSize = int. Default None.
+            The number of columns to read from the start column (the column width of the data window). Default (None) All columns from the start column.
+        
+        BandList = int or list. Default None.
+            The band number or list of band numbers to be read. Default (None) All bands (numbering starts from 1).
+   
+        Returns
+        ----------
+        Type: array.
+        
+        '''
+        Rows = self.Rows
+        Columns = self.Columns
+
+        def TestStart(Start, RC):
+            '''初始值测试'''
+            try:
+                Start = round(Start)
+                if Start < 0:
+                    raise ValueError(f'The start value {Start} must be a non-negative number!') from None
+                else:
+                    Start = min([Start, RC])
+                    return Start
+            except:
+                raise ValueError(f'The start value {Start} must be a non-negative number!') from None
+                    
+        def TestSize(Size, RC):
+            '''初始值宽度'''
+            try:
+                Size = round(Size)
+                if Size < 0:
+                    raise ValueError(f'Width ({Size}) must be non-negative!') from None
+                else:
+                    if Size > RC:
+                        Size = RC
+                    return Size
+            except:
+                raise ValueError(f'Width ({Size}) must be non-negative!') from None            
+                          
+        LeftRow = TestStart(LeftRow, Rows)
+        LeftColumn = TestStart(LeftColumn, Columns)
+        if RowSize is None:
+            RowSize = Rows - LeftRow
+        else:
+            RowSize = TestSize(RowSize, Rows)
+        if ColumnSize is None:
+            ColumnSize = Columns - LeftColumn
+        else:
+            ColumnSize = TestSize(ColumnSize, Columns)
+
+        ColumnSize = min([ColumnSize, Columns - LeftColumn])
+        RowSize = min([RowSize, Rows - LeftRow])        
+    
+        if BandList is None:
+            pass
+        else:
+            if isinstance(BandList, list) is False:
+                BandList = [BandList]
+            for BL in BandList:
+                if isinstance(BL, int) is False:
+                    raise ValueError(f'Band ({BandList}) must be a positive integer or a list of positive integers!') 
+                elif BL < 1:
+                    raise ValueError(f'Band ({BandList}) must be a positive integer or a list of positive integers!')
+            Bands = self._RasterTran.RasterCount
+            WrongBandList = [B for B in BandList if B > Bands]
+            if WrongBandList != []:
+                raise ValueError(f'Band {WrongBandList} exceeds the maximum number of bands allowed ({Bands})!')
+
+        return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
+                                            yoff = LeftRow, 
+                                            xsize = ColumnSize, 
+                                            ysize= RowSize, 
+                                            band_list = BandList)
+
+    @property
+    def DataType(self):
+        '''Raster data type.'''
+        return self._RasterTran.GetRasterBand(1).DataType
+
+    @property
+    def NoData(self):
+        '''Raster nodata values.'''
+        return self._RasterTran.GetRasterBand(1).GetNoDataValue()
+
+    @property
+    def Driver(self):
+        '''Raster format.'''
+        Driver = self._RasterTran.GetDriver().ShortName
+        return Driver
+
+
+class DataSource:
+    
+    def __init__(self, VectorTran):
+        
+        if isinstance(VectorTran, ogr.DataSource):
+            self._VectorTran = VectorTran
+        else:
+            raise RuntimeError(f'Does not support {VectorTran} to DataSource!')
+        
+    @property
+    def Metadata(self):
+        '''Vector metadata.'''
+        return self._VectorTran.GetMetadata_Dict()
+            
+    @property
+    def Driver(self):
+        '''Vector format.'''
+        return self._VectorTran.GetDriver().GetName()
+    
+    @property
+    def LayerCount(self):
+        '''The number of layer.'''
+        return self._VectorTran.GetLayerCount()
+    
+    @property
+    def LayerNames(self):
+        '''Names of each layer.''' 
+        LayerCount = self._VectorTran.GetLayerCount()
+        LayersName = [self._VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
+        return LayersName
+    
+    def GetLayer(self, ID):
+        '''Get a layer.'''
+        try:
+            LY = self._VectorTran.GetLayer(ID)
+        except:
+            raise RuntimeError(f'Unable to read {ID} layer!') from None
+        
+        if LY is None:
+            raise RuntimeError(f'Unable to read {ID} layer! Layer is empty!')
+        
+        return Layer(LY)  
+    
+    def GetOGRDataSource(self):
+        '''To ogr.DataSource.'''
+        return self._VectorTran
+        
+class Layer:
+    
+    def __init__(self, GMALayer):
+        
+        if isinstance(GMALayer, ogr.Layer):
+            self._Layer = GMALayer
+        else:
+            raise RuntimeError(f'Does not support {GMALayer} to Layer!')
+            
+    @property
+    def Metadata(self):
+        '''Layer metadata.'''
+        return self._Layer.GetMetadata_Dict()
+    
+    
+    @property
+    def GeomType(self):
+        '''Geometry type.'''
+        GT = self._Layer.GetGeomType()
+        return ogr.GeometryTypeToName(GT)
+        
+    @property
+    def FeatureCount(self):
+        '''The number of feature.'''
+        return self._Layer.GetFeatureCount()
+    
+    @property
+    def Projection(self):
+        '''Layer coordinate system/projection.'''
+        Project = self._Layer.GetSpatialRef()
+        if Project is None:
+            return ''
+        else:
+            return Project.ExportToWkt()
+    
+    @property
+    def Boundary(self):
+        '''The left, right, bottom, and top borders of the layer.'''
+        Boundary = self._Layer.GetExtent()
+        return Boundary
+    
+    def _GetFirstFeature(self):
+        '''Get the first layer and the corresponding ID.'''
+        FU = self._Layer.GetFeature(0)
+        FFID = 0
+        if FU is None:
+            FU = self._Layer.GetFeature(1)
+            FFID = 1
+        return FU, FFID
+    
+    @property
+    def FieldsInfo(self):
+        '''The name, data type, precision, and width of each field.'''
+        FU = self._GetFirstFeature()[0]
+        FI = pd.DataFrame()
+        if FU is None:
+            return FI
+
+        for f in range(FU.GetFieldCount()):
+            FDR = FU.GetFieldDefnRef(f)
+            FI.loc[f, 'Field Name'] = FDR.GetName()
+            FI.loc[f, 'Data Type'] = FDR.GetTypeName()
+            FI.loc[f, 'Precision'] = FDR.GetPrecision()
+            FI.loc[f, 'Width'] = FDR.GetWidth()    
+            
+        FI = FI.astype(dict(zip(FI.columns, ['object', 'object', 'int64', 'int64'])))
+
+        return FI
+    
+    def GetAttributeTable(self):
+        '''Layer attribute table.'''
+        FeatureCount = self._Layer.GetFeatureCount()
+        AT = pd.DataFrame()
+        FU, FFID = self._GetFirstFeature()
+        
+        if FU is None:
+            return AT
+        
+        FieldNames = FU.keys()
+
+        AT.at[0, FieldNames] = FU.items().values()
+        for F in range(1 + FFID, FeatureCount + FFID):
+            FU = self._Layer.GetFeature(F)
+            AT.at[F - FFID, FieldNames] = FU.items().values()
+
+        FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames] 
+        AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
+        return AT
+    
+    def GetFeature(self, FID):
+        '''Get a feature.'''
+        try:
+            FT = self._Layer.GetFeature(FID)
+        except:
+            raise RuntimeError(f'Unable to read {FID} feature!') from None
+        
+        if FT is None:
+            raise RuntimeError(f'Unable to read {FID} feature!')
+        
+        return Feature(FT)    
+    
+class Feature:
+    
+    def __init__(self, GMAFeature):
+        
+        if isinstance(GMAFeature, ogr.Feature):
+            self._Feature = GMAFeature
+            self._Geometry = self._Feature.GetGeometryRef()
+        else:
+            raise RuntimeError(f'Does not support {GMAFeature} to feature!')
+
+    @property
+    def GeometryCount(self):
+        '''The number of geometry.'''
+        return self._Geometry.GetGeometryCount()
+                  
+    @property
+    def Area(self):
+        '''The area of the feature (current coordinate system unit).'''
+        if self.GeometryCount == 0:
+            A = self._Geometry.Area()
+        elif self.GeometryCount == 1:
+            A = self._Geometry.Boundary().Area()
+        else: 
+            A = sum([self._Geometry.GetGeometryRef(i).Area()
+                     for i in range(self.GeometryCount)])       
+        return A
+    
+    @property
+    def Length(self):
+        '''The length of the feature (current coordinate system unit).'''
+        if self.GeometryCount == 0:
+            L = self._Geometry.Length()
+        elif self.GeometryCount == 1:
+            L = self._Geometry.Boundary().Length()
+        else:
+            L = sum([self._Geometry.GetGeometryRef(i).Boundary().Length()
+                     for i in range(self.GeometryCount)])      
+        return L
+    
+    @property
+    def Points(self):
+        '''The coordinates of all fold points of the constituent feature.'''
+        if self.GeometryCount == 0:
+            P = self._Geometry.GetPoints() 
+        elif self.GeometryCount == 1:
+            P = [self._Geometry.Boundary().GetPoints()]
+        else:          
+            P = [self._Geometry.GetGeometryRef(i).Boundary().GetPoints()
+                 for i in range(self.GeometryCount)]
+            
+        return P
+    
+    @property
+    def Fields(self):
+        '''The field names and values of the feature.'''
+        return self._Feature.items()
+     
+
+def _ToDFType(DataType):
+    
+    if DataType in ['Int',0]:
+        DT = 'Int32'
+    elif DataType in ['Int64', 12]:
+        DT = 'Int64'
+    elif DataType in ['DateTime', 11]: 
+        DT = 'datetime64[ns]'
+    elif DataType in ['Real', 2]: 
+        DT = 'float64'
+    elif DataType in [3, 7, 13]:
+        DT = 'category'
+    else:
+        DT = 'object'
+        
+    return DT
