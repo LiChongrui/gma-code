@@ -4,11 +4,10 @@ from .algorithm.climet import clindex as _CI
 from .algorithm.climet import cmana as _CANA
 from .algorithm.climet import et0 as _ET0
 
-def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
     '''
-    Calculate the Standardized Precipitation Evapotranspiration Index based on the 
-    Log-Logistic distribution (Parameter estimation: L-Moment Estimation).
-
+    Calculate the Standardized Precipitation Evapotranspiration Index. 
+    
     Parameters
     ----------
     PRE: array. 
@@ -27,6 +26,16 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     
     Periodicity = int. Default 12. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'LogLogistic'.
+        Distribution type to be used for the internal fitting/transform computation. 
+        Supported distributions include: 
+ 
+            'Gamma'(Maximum Likelihood Estimation), 
+            
+            'LogLogistic'(L-Moment Estimation(PWD)),
+            
+            'Pearson3'(L-Moment Estimation).
     
     *Note: Scale, Periodicity are based on calculated axis!
 
@@ -42,12 +51,12 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     
     '''
     
-    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity)
+    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity, Distribution)
     
 
-def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     '''
-    Calculate the Standardized Precipitation Index based on the Gamma distribution (Parameter estimation: Maximum Likelihood Estimation).
+    Calculate the Standardized Precipitation Index based.
     
     Parameters
     ----------
@@ -64,6 +73,16 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     
     Periodicity = int. Default 12. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'Gamma'.
+        Distribution type to be used for the internal fitting/transform computation.
+        Supported distributions include: 
+ 
+            'Gamma'(Maximum Likelihood Estimation), 
+            
+            'LogLogistic'(L-Moment Estimation(PWD)),
+            
+            'Pearson3'(L-Moment Estimation).
     
     *Note: Scale, Periodicity are based on calculated axis!
 
@@ -78,7 +97,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     
     '''
 
-    return _CI.SPI(PRE, Axis, Scale, Periodicity)
+    return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution)
 
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''

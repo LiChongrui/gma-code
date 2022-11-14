@@ -26,6 +26,7 @@ d4 = -2.78861
 d5 = 2.56096
 d6 = -0.77045
 
-
+# 已定义的分布
+Distributions = ['Gamma', 'LogLogistic', 'Pearson3']
 
 

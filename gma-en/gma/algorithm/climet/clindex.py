@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 
-from ..core.arraypro import INITArray
+from ..core.arraypro import *
 from .utils import *
 
 def _SliceCAL(Data, Axis, CALMethod):
@@ -33,12 +33,14 @@ def _SliceCAL(Data, Axis, CALMethod):
 #################################### 累积概率计算
 def GammaCP(Data, Axis):
     '''gamma 分布累积概率'''
+    if np.nanmin(Data) < 0:
+        Data = Data + np.abs(np.nanmin(Data)) * 2    
+        # Data = Data + 1000
+
     PF = ParameterFitting(Data, Axis = Axis)
     Data = PF.Data
     Axis = PF.Axis
-    if np.nanmin(Data) < 0:
-        Data = Data - np.nanmin(Data)
-        # Data = Data + 1000
+
     # 计算 0 值概率并填充 0 值 为 NaN
     Zeros = (Data == 0).sum(axis = Axis, keepdims = True)
     ProbabilitiesOfZero = Zeros / Data.shape[Axis]
@@ -64,6 +66,34 @@ def LogLogisticCP(Data, Axis):
 
     return Probabilities
 
+def Pearson3CP(Data, Axis):
+    '''pearson III 分布累积概率'''
+    if np.nanmin(Data) < 0:
+        Data = Data + np.abs(np.nanmin(Data)) * 2    
+
+    PF = ParameterFitting(Data, Axis)
+    Data = PF.Data
+    Axis = PF.Axis  
+
+    Loc, Scale, Skew = PF.LMoment2()
+
+    Alpha = 4.0 / (Skew ** 2)
+    MINPossible = Loc - ((Alpha * Scale * Skew) / 2.0)
+    
+    Zeros = (Data == 0).sum(axis = Axis, keepdims = True)
+    ProbabilitiesOfZero = Zeros / Data.shape[Axis]
+
+    Probabilities = stats.pearson3.cdf(Data, Skew, Loc, Scale)
+
+    Probabilities[(Data < 0.0005) & (ProbabilitiesOfZero > 0.0)] = 0.0
+    Probabilities[(Data < 0.0005) & (ProbabilitiesOfZero <= 0.0)] = 0.0005
+
+    Probabilities[(Data <= MINPossible) & (Skew >= 0)] = 0.0005
+    Probabilities[(Data >= MINPossible) & (Skew < 0)] = 0.9995
+
+    Probabilities = ProbabilitiesOfZero + (1.0 - ProbabilitiesOfZero) * Probabilities
+
+    return Probabilities
 
 def _ReshapeAndExtend(Data, Axis, Periodicity):
     '''更改输入数据维度为 （Axis / Periodicity, Periodicity, N），并补充末尾缺失数据'''
@@ -130,11 +160,8 @@ def _API(WBInScale, Axis):
 ############### 计算结果
 def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     '''自动计算'''   
-    if isinstance(Periodicity, int):
-        if Periodicity <= 0:
-            raise ValueError('Periodicity must be a positive integer!')
-    else:
-        raise ValueError('Periodicity must be a positive integer!')    
+    Periodicity = ValueType(Periodicity, 'pint')
+    Distribution = GetDistribution(Distribution)
     # 0.数据准备
     DP = DataPreparation(Data, Axis) 
     Data = DP.Data
@@ -161,20 +188,20 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     return OutInScale
     
 #################################### SPEI
-def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
     '''计算SPEI'''
     PRE, PET = INITArray(PRE, PET)
+
     WB = np.subtract(PRE, PET, dtype = PRE.dtype)
     
-    SPEIInScale = _Compute(WB, Axis, Scale, Periodicity, 'LogLogistic')
+    SPEIInScale = _Compute(WB, Axis, Scale, Periodicity, Distribution)
     
     return SPEIInScale
 
 #################################### SPI
-def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     '''计算 SPI'''
-
-    SPIInScale = _Compute(PRE, Axis, Scale, Periodicity, 'Gamma')
+    SPIInScale = _Compute(PRE, Axis, Scale, Periodicity, Distribution)
     
     return SPIInScale
 

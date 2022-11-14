@@ -109,17 +109,18 @@ class ParameterFitting(DataPreparation):
         L = Values.shape[self.Axis]
         Range = np.array(np.arange(L), ndmin = Values.ndim).swapaxes(-1, self.Axis)
         
-        S0 = np.nanmean(Values, axis = self.Axis)
-        S1 = np.nansum(Range * Values, axis = self.Axis)
-        S2 = np.nansum((Range-1) * Range * Values, axis = self.Axis)
-      
-        IL = np.count_nonzero(~np.isnan(Values), axis = self.Axis)
+        S0 = np.nanmean(Values, axis = self.Axis, keepdims = True)
+        S1 = np.nansum(Range * Values, axis = self.Axis, keepdims = True)
+        S2 = np.nansum((Range-1) * Range * Values, axis = self.Axis, keepdims = True)
+
+        IL = np.count_nonzero(~np.isnan(Values), axis = self.Axis, keepdims = True)
+
         S1 = S1 / ((IL - 1) * IL)
         S2 = S2 / (((IL - 1) * IL) * (IL - 2))
         
         S2 = S0 + 6 * (S2 - S1)
         S1 = -S0 + 2 * S1
-        
+
         return np.array([S0, S1, S2 / S1])
 
     def LMoment2(self):
@@ -150,17 +151,23 @@ class ParameterFitting(DataPreparation):
         
         L = T3 >= 1e-6
         AlphaRoot = np.sqrt(Alpha[L])
-        Beta = np.sqrt(pi) * LM2[1][L] * np.exp(special.loggamma(Alpha[L]) - special.loggamma(Alpha[L] + 0.5))
+        Beta = np.sqrt(np.pi) * LM2[1][L] * np.exp(special.loggamma(Alpha[L]) - special.loggamma(Alpha[L] + 0.5))
         Scale[L] = Beta * AlphaRoot
         Skew[L] = 2.0 / AlphaRoot
         Skew[LM2[2] < 0] = -Skew[LM2[2] < 0]
         
-        return Loc, Skew, Scale
-        
-    
+        return Loc, Scale, Skew
+
 def IsLeap(Year):
     """判断是否为如年！"""
     if isinstance(Year, int) is False:
         raise ValueError('The year should be an integer!')
     return Year % 4 == 0 and (Year % 100 != 0 or Year % 400 == 0)
     
+def GetDistribution(Distribution):
+    '''获取分布'''
+    if Distribution in Distributions:
+        pass
+    else:
+        raise ValueError(f'Please select the distribution from {", ".join(Distributions)}!')
+    return Distribution
