@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from scipy import special
-from ..mathematics import *
+from ..core.arraypro import *
 from .static import *
 
 class DataPreparation:
@@ -11,28 +11,6 @@ class DataPreparation:
         self.Data, self.Axis = UAxisInit(Data, Axis)
         if self.Data.dtype not in [np.float32, np.float16, np.float64]:
             self.Data = self.Data.astype(np.float32)
-            
-        # 由于 ToNumericArray 函数调整，这里已经不需要了
-        # if self.Data.size == 1:
-        #     self.Data = np.array([self.Data])
-
-    #     DataPreparation.__Axis__(self, Axis)
-    
-    # def __Axis__(self, Axis):
-    #     '''检查轴设置。若为 None 则将所有数据展开到 1 维！'''
-    #     if Axis is None:  
-    #         self.Data = self.Data.flatten()
-    #         self.Axis = 0           
-    #     elif isinstance(Axis, int):
-    #         DNdim = self.Data.ndim
-
-    #         if Axis not in list(range(-DNdim, DNdim)):
-    #             InfoM = f'Range {-DNdim} ~ {DNdim - 1}'  
-    #             raise ValueError(f'Axis setting error. Support setting {InfoM} . Set value: {Axis}!')
-    #         else:
-    #             self.Axis = Axis
-    #     else:
-    #         raise ValueError(f'The axis type is set incorrectly. Set value: {Axis}!')
         
     def SumScale(self, Scale = 1):
         '''对水分平衡进行尺度累积'''
@@ -54,10 +32,7 @@ class DataPreparation:
 
         # 离散卷积求和
         SlidingSums = signal.convolve(self.Data, np.ones(Shape), mode = "valid")
-        # 舍弃的 nan 数组
-        # Shape[self.Axis] = Scale - 1
-        # Full = np.full(Shape, np.nan)
-        # return np.concatenate((Full, SlidingSums), axis = self.Axis, dtype = self.Data.dtype)
+
         PWidth = self.Data.ndim * [(0,0)] 
         PWidth[self.Axis] = (Scale - 1, 0)
         
