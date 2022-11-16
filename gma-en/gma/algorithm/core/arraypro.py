@@ -60,5 +60,22 @@ def UAxisInit(Data, Axis):
     return Data, Axis  
     
     
+def ARange(Start, End, Step = 1, NDim = 1, Axis = -1):
+    '''在 Axis 轴，生成一个 NDim 的序列！'''
+    Start = ValueType(Start, 'rnumber')
+    End = ValueType(End, 'rnumber')
+    Step = ValueType(Step, 'rnumber')
+    NDim = ValueType(NDim, 'pint')
+    Axis = ValueType(Axis, 'int')
+    if Axis not in list(range(-NDim, NDim)):
+        raise ValueError(f'Axis setting error. Set value: {Axis}!')
+
+    RAN = np.arange(Start, End, Step)
     
+    EXA = list(range(NDim))
+    EXA.pop(Axis)
+    
+    E = np.expand_dims(RAN, EXA)
+    
+    return E
     

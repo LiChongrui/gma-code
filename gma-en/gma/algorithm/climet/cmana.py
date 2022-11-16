@@ -1,10 +1,39 @@
 # -*- coding: utf-8 -*-
 """
 """
-import numpy as np
-from ..core.arraypro import UAxisInit
+
+from ..core.arraypro import *
 from collections import namedtuple
-np.seterr(all = 'ignore')
+  
+class Homogeneity:
+    
+    def __init__(self, Data, Axis = None):
+  
+        self.Data, self.Axis = UAxisInit(Data, Axis)
+    
+    def Pettitt(self):
+        """This function checks homogeneity test using A. N. Pettitt's (1979) method."""
+        LEN = self.Data.shape[self.Axis]
+        
+        RD = stats.rankdata(self.Data, axis = self.Axis)
+        
+        NUMI = ARange(0, LEN - 1, NDim = self.Data.ndim, Axis = self.Axis)
+        
+        S = np.split(RD.cumsum(axis = self.Axis), [LEN - 1], axis = self.Axis)[0]
+        
+        U0 = np.abs(2 * S - (NUMI + 1) * (LEN + 1))
+        
+        STAT = U0.max(axis = self.Axis)
+        LOC = U0.argmax(axis = self.Axis) + 1
+        
+        N = np.count_nonzero(~np.isnan(self.Data), axis = self.Axis)
+
+        P = np.clip(2 * np.exp((-6 * STAT **2) / (N ** 3 + N ** 2)), 0, 1)
+        
+        RES = namedtuple('Pettitt', ['STAT', 'LOC', 'p'])
+        
+        return RES(STAT, LOC, P)
+    
 
 def MKMutationTest(Data, Axis = None):
     '''Mann-Kendall突变检验'''

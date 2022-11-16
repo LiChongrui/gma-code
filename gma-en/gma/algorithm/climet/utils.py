@@ -8,30 +8,31 @@ class DataPreparation:
     
     def __init__(self, Data, Axis = None):
 
-        self.Data = ToNumericArray(Data)
+        self.Data, self.Axis = UAxisInit(Data, Axis)
         if self.Data.dtype not in [np.float32, np.float16, np.float64]:
             self.Data = self.Data.astype(np.float32)
-        
-        if self.Data.size == 1:
-            self.Data = np.array([self.Data])
+            
+        # 由于 ToNumericArray 函数调整，这里已经不需要了
+        # if self.Data.size == 1:
+        #     self.Data = np.array([self.Data])
 
-        DataPreparation.__Axis__(self, Axis)
-        
-    def __Axis__(self, Axis):
-        '''检查轴设置。若为 None 则将所有数据展开到 1 维！'''
-        if Axis is None:  
-            self.Data = self.Data.flatten()
-            self.Axis = 0           
-        elif isinstance(Axis, int):
-            DNdim = self.Data.ndim
+    #     DataPreparation.__Axis__(self, Axis)
+    
+    # def __Axis__(self, Axis):
+    #     '''检查轴设置。若为 None 则将所有数据展开到 1 维！'''
+    #     if Axis is None:  
+    #         self.Data = self.Data.flatten()
+    #         self.Axis = 0           
+    #     elif isinstance(Axis, int):
+    #         DNdim = self.Data.ndim
 
-            if Axis not in list(range(-DNdim, DNdim)):
-                InfoM = f'Range {-DNdim} ~ {DNdim - 1}'  
-                raise ValueError(f'Axis setting error. Support setting {InfoM} . Set value: {Axis}!')
-            else:
-                self.Axis = Axis
-        else:
-            raise ValueError(f'The axis type is set incorrectly. Set value: {Axis}!')
+    #         if Axis not in list(range(-DNdim, DNdim)):
+    #             InfoM = f'Range {-DNdim} ~ {DNdim - 1}'  
+    #             raise ValueError(f'Axis setting error. Support setting {InfoM} . Set value: {Axis}!')
+    #         else:
+    #             self.Axis = Axis
+    #     else:
+    #         raise ValueError(f'The axis type is set incorrectly. Set value: {Axis}!')
         
     def SumScale(self, Scale = 1):
         '''对水分平衡进行尺度累积'''

@@ -32,7 +32,7 @@ class InTypeError(Exception):
         elif self.Type == 'array':
             return 'The data is not an array or cannot be forced into an array!'
         else:
-            return f'Unknown error: "{self.Values}"!'
+            return f'Unknown type: "{self.Type}"!'
 
 def INITUint(UnitName, Type = 'Mass'):
     '''检查单位名，并返标准单位到输入单位的换算值'''
@@ -120,6 +120,9 @@ def ValueType(Value, Type):
             pass
         else:
             raise InTypeError(Value, Type)
+    # 其他
+    else:
+        raise InTypeError(Value, Type)
     
     return Value
 

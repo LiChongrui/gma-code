@@ -264,29 +264,31 @@ class ET0:
         '''
         
         return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, Axis, StartYear, StartDayOfYear).CAL()   
-    
-def MKMutationTest(Data, Axis = None):
-    '''
-    Mutation test for time series data based on Mann-Kendall method.
 
-    Parameters
-    ----------
-    Data: array. 
-        Data to be tested.
+class Diagnosis:
     
-    **Optional
-    ----------
-    Axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-    
-    Returns
-    ----------
-    Type: namedtuple.
-        Contains both forward (UFk) and reverse (UBk) results.
+    def MKMutationTest(Data, Axis = None):
+        '''
+        Mutation test for time series data based on Mann-Kendall method.
 
-    '''
-    
-    return _CANA.MKMutationTest(Data, Axis)
+        Parameters
+        ----------
+        Data: array. 
+            Data to be tested.
+
+        **Optional
+        ----------
+        Axis = int. Default None. 
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+        Returns
+        ----------
+        Type: namedtuple.
+            Contains both forward (UFk) and reverse (UBk) results.
+
+        '''
+
+        return _CANA.MKMutationTest(Data, Axis)
 
 class Other:
 
