@@ -9,30 +9,64 @@ class Homogeneity:
     
     def __init__(self, Data, Axis = None):
   
-        self.Data, self.Axis = UAxisInit(Data, Axis)
+        Data, Axis = UAxisInit(Data, Axis)
     
+        # 将计算轴移动到第 1 个维度 从而方便计算
+        Data = np.moveaxis(Data, Axis, 0)
+        
+        self.Data = np.ma.masked_invalid(Data)
+        self.N = np.count_nonzero(~self.Data.mask, axis = 0)
+        
     def Pettitt(self):
         """This function checks homogeneity test using A. N. Pettitt's (1979) method."""
-        LEN = self.Data.shape[self.Axis]
         
-        RD = stats.rankdata(self.Data, axis = self.Axis)
-        
-        NUMI = ARange(0, LEN - 1, NDim = self.Data.ndim, Axis = self.Axis)
-        
-        S = np.split(RD.cumsum(axis = self.Axis), [LEN - 1], axis = self.Axis)[0]
-        
-        U0 = np.abs(2 * S - (NUMI + 1) * (LEN + 1))
-        
-        STAT = U0.max(axis = self.Axis)
-        LOC = U0.argmax(axis = self.Axis) + 1
-        
-        N = np.count_nonzero(~np.isnan(self.Data), axis = self.Axis)
+        RD = np.ma.masked_array(stats.rankdata(self.Data, axis = 0), self.Data.mask)
 
-        P = np.clip(2 * np.exp((-6 * STAT **2) / (N ** 3 + N ** 2)), 0, 1)
+        S = RD.cumsum(axis = 0)[:-1]
         
-        RES = namedtuple('Pettitt', ['STAT', 'LOC', 'p'])
+        NUMI = np.cumsum(~S.mask, axis = 0)
+       
+        U0 = np.abs(2 * S - NUMI * (np.expand_dims(self.N, 0) + 1))
+
+        MAXU = U0.max(axis = 0)
+        LOC = U0.argmax(axis = 0) + 1
+
+        if np.ma.isMaskedArray(MAXU):
+            MAXU = MAXU.data
+
+        P = np.clip(2 * np.exp((-6 * MAXU ** 2) / (self.N ** 3 + self.N ** 2)), 0, 1)
         
-        return RES(STAT, LOC, P)
+        RES = namedtuple('Pettitt', ['MAXU', 'LOC', 'p'])
+        
+        return RES(MAXU, LOC, P)
+    
+    def SNHT(self):
+        '''This function checks homogeneity test using H. Alexandersson (1986) method.'''
+        
+        S = self.Data.cumsum(axis = 0)[:-1]
+        RS = self.Data[::-1].cumsum(axis = 0)[:-1]
+        
+        NUMI = np.cumsum(~S.mask, axis = 0)
+        NUMIR = np.cumsum(~RS.mask, axis = 0)[::-1]
+        
+        Mean = self.Data.mean(axis = 0)
+        STD = self.Data.std(ddof = 1, axis = 0) 
+        
+        Z1 = (S - NUMI * Mean) / STD / NUMI
+
+        Z2 = (RS[::-1] - NUMIR * Mean) / STD / (self.N - NUMI)
+        
+        T = NUMI * Z1 ** 2 + (self.N - NUMI) * Z2 ** 2 
+        
+        MAXT = T.max(axis = 0)
+        LOC = T.argmax(axis = 0) + 1 
+        
+        if np.ma.isMaskedArray(MAXT):
+            MAXT = MAXT.data
+
+        RES = namedtuple('SNHT', ['MAXT', 'LOC'])
+        
+        return RES(MAXT, LOC)
     
 
 def MKMutationTest(Data, Axis = None):
