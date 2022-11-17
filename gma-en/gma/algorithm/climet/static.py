@@ -29,4 +29,5 @@ d6 = -0.77045
 # 已定义的分布
 Distributions = ['Gamma', 'LogLogistic', 'Pearson3']
 
-
+# Buishand 方法
+BuishandM = ['Q', 'Range', 'LL Ration', 'U']

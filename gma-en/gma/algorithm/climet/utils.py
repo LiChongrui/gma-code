@@ -147,3 +147,16 @@ def GetDistribution(Distribution):
     else:
         raise ValueError(f'Please select the distribution from {", ".join(Distributions)}!')
     return Distribution
+
+
+def GetBuishandM(Buishand):
+    '''获取 Buishand 方法'''
+    if Buishand in BuishandM:
+        pass
+    else:
+        raise ValueError(f'Please select the distribution from {", ".join(BuishandM)}!')
+    return Buishand
+
+
+
+

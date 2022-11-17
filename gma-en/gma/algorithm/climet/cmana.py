@@ -3,6 +3,7 @@
 """
 
 from ..core.arraypro import *
+from .utils import GetBuishandM
 from collections import namedtuple
   
 class Homogeneity:
@@ -67,6 +68,70 @@ class Homogeneity:
         RES = namedtuple('SNHT', ['MAXT', 'LOC'])
         
         return RES(MAXT, LOC)
+    
+    def Buishand(self, Method = 'Q'):
+        """This function checks homogeneity test using Buishand's methods proposed in T. A. Buishand."""
+        
+        Method = GetBuishandM(Method)
+        
+        NUMI = np.cumsum(~self.Data.mask, axis = 0)
+
+        S = self.Data.cumsum(axis = 0) - NUMI * self.Data.mean(axis = 0)
+        
+        SStd = S / self.Data.std(axis = 0)  
+        
+        if Method == 'Q':
+
+            Q0 = np.abs(SStd)
+
+            Q = Q0.max(axis = 0) / np.sqrt(self.N)
+            LOC = Q0.argmax(axis = 0) + 1
+            
+            if np.ma.isMaskedArray(Q):
+                Q = Q.data
+
+            RES = namedtuple('BuishandQ', ['Q', 'LOC'])
+
+            return RES(Q, LOC) 
+        
+        elif Method == 'Range':
+            
+            R = SStd.ptp(axis = 0) / np.sqrt(self.N)
+            LOC = np.abs(S).argmax(axis = 0) + 1
+
+            if np.ma.isMaskedArray(R):
+                R = R.data
+
+            RES = namedtuple('BuishandRange', ['R', 'LOC'])
+
+            return RES(R, LOC)                
+        
+        elif Method == 'LL Ration':
+        
+            V0 = S[:-1] / (self.Data.std(axis = 0) * (NUMI[:-1] *(self.N - NUMI[:-1])) ** 0.5)
+            V = np.abs(V0).max(axis = 0)
+            LOC = np.abs(S).argmax(axis = 0) + 1
+            
+            if np.ma.isMaskedArray(V):
+                V = V.data
+                
+            RES = namedtuple('BuishandLLR', ['R', 'LOC'])
+    
+            return RES(V, LOC)
+    
+        elif Method == 'U':
+        
+            # U = (SStd[:self.N - 1] ** 2).sum(axis = 0) / (self.N * (self.N + 1))
+            U = (SStd[:len(self.Data) - 1] ** 2).sum(axis = 0) / (self.N * (self.N + 1))
+            
+            LOC = np.abs(S).argmax(axis = 0) + 1
+            
+            if np.ma.isMaskedArray(U):
+                U = U.data
+                
+            RES = namedtuple('BuishandU', ['U', 'LOC'])
+    
+            return RES(U, LOC)
     
 
 def MKMutationTest(Data, Axis = None):
