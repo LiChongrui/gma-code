@@ -70,7 +70,7 @@ class Homogeneity:
         return RES(MAXT, LOC)
     
     def Buishand(self, Method = 'Q'):
-        """This function checks homogeneity test using Buishand's methods proposed in T. A. Buishand."""
+        """This function checks homogeneity test using Buishand's methods proposed in T. A. Buishand (1982)."""
         
         Method = GetBuishandM(Method)
         
@@ -81,7 +81,7 @@ class Homogeneity:
         SStd = S / self.Data.std(axis = 0)  
         
         if Method == 'Q':
-
+            # Buishand's Q.
             Q0 = np.abs(SStd)
 
             Q = Q0.max(axis = 0) / np.sqrt(self.N)
@@ -95,7 +95,7 @@ class Homogeneity:
             return RES(Q, LOC) 
         
         elif Method == 'Range':
-            
+            # Buishand's range.
             R = SStd.ptp(axis = 0) / np.sqrt(self.N)
             LOC = np.abs(S).argmax(axis = 0) + 1
 
@@ -107,8 +107,9 @@ class Homogeneity:
             return RES(R, LOC)                
         
         elif Method == 'LL Ration':
-        
-            V0 = S[:-1] / (self.Data.std(axis = 0) * (NUMI[:-1] *(self.N - NUMI[:-1])) ** 0.5)
+            # Buishand's likelihood ration.
+            V0 = SStd[:-1] / (NUMI[:-1] *(self.N - NUMI[:-1])) ** 0.5
+
             V = np.abs(V0).max(axis = 0)
             LOC = np.abs(S).argmax(axis = 0) + 1
             
@@ -120,10 +121,9 @@ class Homogeneity:
             return RES(V, LOC)
     
         elif Method == 'U':
-        
-            # U = (SStd[:self.N - 1] ** 2).sum(axis = 0) / (self.N * (self.N + 1))
-            U = (SStd[:len(self.Data) - 1] ** 2).sum(axis = 0) / (self.N * (self.N + 1))
-            
+            # Buishand's U.
+            U = (SStd[:self.Data.shape[0] - 1] ** 2).sum(axis = 0) / (self.N * (self.N + 1))
+
             LOC = np.abs(S).argmax(axis = 0) + 1
             
             if np.ma.isMaskedArray(U):
