@@ -362,6 +362,6 @@ class Extraction:
 
         '''
 
-        _ex.EToVProcessing(OutFormat).Isopleth(InFile, OutFile, Band, Interval, Base) 
+        _ex.EToVector(OutFormat).Isopleth(InFile, OutFile, Band, Interval, Base) 
 
 

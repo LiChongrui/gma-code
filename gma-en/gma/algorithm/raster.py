@@ -383,7 +383,7 @@ class RAProcessing(RAFORProcessing):
             elif 'int' in DataArrayType:
                 DataType = 5
             else:
-                raise TypeError(f'Does not support writing out data of type {DataArrayType}!')
+                raise TypeError(f'Unsupported data type: {DataArrayType}!')
                 
         # 初始化数据类型
         FSCDataType = self._FormatSet.CreationDataType

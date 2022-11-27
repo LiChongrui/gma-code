@@ -1,12 +1,14 @@
 from osgeo import gdal, ogr
 import os
-from ..core.format import VEFORProcessing, _Open
+# from ..core.format import *
+from ..core.arraypro import *
 from ...relation import initialize
+from ..raster import RAProcessing, VEFORProcessing, _Open
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
-class EToVProcessing(VEFORProcessing):
+class EToVector(VEFORProcessing):
     '''提取分析（到矢量）'''
     def __init__(self, Format):
         
@@ -23,7 +25,7 @@ class EToVProcessing(VEFORProcessing):
             BandLimit = '～'.join(list(set(['1', str(Bands)])))
             raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')  
                 
-    def _IIB(Interval, Base):
+    def _IIB(self, Interval, Base):
         '''检查等值线参数'''
         if isinstance(Interval, (int, float)) is False:
             raise ValueError(f'The parameter Interval must be a real number! Set value: {Interval}!')
@@ -40,8 +42,8 @@ class EToVProcessing(VEFORProcessing):
         initialize.SUPCNFilePath(OutFile)
         
         DataSet = _Open(InFile)
-        EToVProcessing._DetermineEXTPAR(self, DataSet, Band = Band)
-        EToVProcessing._IIB(Interval, Base)
+        self._DetermineEXTPAR(DataSet, Band = Band)
+        self._IIB(Interval, Base)
         
         DataSet = DataSet.GetGDALDataset()
         TranData = DataSet.GetRasterBand(Band)
@@ -64,3 +66,69 @@ class EToVProcessing(VEFORProcessing):
                              callback = gdal.TermProgress_nocb) 
         oDS.SyncToDisk()
         # oDS.Destroy()
+        
+        
+class EToRaster(RAProcessing):
+    '''提取分析（到栅格）'''
+    def __init__(self, InFile, OutFile, Format):
+        
+        RAProcessing.__init__(self, Format)
+        
+        self.DataSet = _Open(InFile)
+        initialize.SUPCNFilePath(OutFile, self.Format)
+        self.OutFile = OutFile
+        self.DataType = self.DataSet.DataType
+        self.Projection = self.DataSet.Projection
+        self.Transform = self.DataSet.GeoTransform
+
+        self.NoData = self.DataSet.NoData
+        self.Bands = self.DataSet.Bands
+        self.Rows = self.DataSet.Rows
+        self.Columns = self.DataSet.Columns
+        
+    def _WriteRaster(self, Out):
+        '''写出栅格'''
+        self.WriteRaster(self.OutFile, Out, 
+                         Projection = self.Projection, 
+                         Transform = self.Transform,
+                         DataType = self.DataType, 
+                         NoData = self.NoData)     
+        
+    def _RemapRange(self, Remap, NoData, Method):
+        '''生成分段函数'''
+        Remap = ToNumericArray(Remap)
+        
+        if Remap.ndim != 2 or Remap.shape[1] != 2:
+            raise ValueError('The remap object must be a 2-D array (n × 2).')
+            
+        Remap = Remap[~np.isnan(Remap[:, 0])] 
+
+        if Method == 'Range':
+            # Remap = np.sort(Remap, axis = 0)
+            Symbol = '<='
+        elif Method == 'Unique':
+            Symbol = '=='
+        else:
+            raise ValueError(f'Undefined method: {Method}. Please select one from Range, Unique!')
+            
+        CondList = ', '.join([f'Data{Symbol}{i}' if np.isfinite(i) else f'Data{Symbol}np.{str(i)}' 
+                              for i in Remap[:, 0]] + [f'Data=={NoData}'])        
+        Values = ', '.join([str(i) if np.isfinite(i) else f'np.{str(i)}' for i in Remap[:, 1]] + [str(NoData)])    
+        
+        return CondList, Values   
+    
+    def Reclassify(self, Remap, Method = 'Range'):
+        '''
+        重分类（或更改）栅格中的值。
+        '''
+        
+        if self.NoData is None:
+            self.NoData = GetDefaultNoDataValue(self.DataType)        
+        
+        CondList, Values = self._RemapRange(Remap, self.NoData, Method)
+
+        Data = self.DataSet.ToArray()
+        
+        Data = eval(f'np.select([{CondList}], [{Values}], default = self.NoData)')
+        
+        self._WriteRaster(Data)

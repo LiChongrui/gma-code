@@ -13,7 +13,7 @@ def ToNumericArray(Data):
     '''【转换为数字型数组】。强制将输入数据转为数字型数组，无法转换的值将会被修改为 nan。'''
     
     if isinstance(Data, pd.DataFrame) is False:
-        DA = INITDataArray(Data).squeeze()
+        DA = INITDataArray(Data)
         Shape = DA.shape
         if DA.ndim == 0:
             if DA.dtype.name.lower() == 'object':

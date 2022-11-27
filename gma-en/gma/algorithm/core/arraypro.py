@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-遥感、气象的指数运算的相关算法。
+数组数据相关。
 """
 
 from ..mathematics import *
+from ...relation.key import *
 
 
 def INITArray(*args):    
@@ -39,6 +40,41 @@ def GMAToNumpyDT(DT):
         return np.float64
     else:
         return np.complex64    
+
+def NumpyToGMADT(DT):
+    '''返回 gma 数据类型'''
+    DT = str(DT)
+    if DT == 'int8':
+        return 'Byte'
+    elif DT == 'uint16':
+        return 'UInt16'
+    elif DT == 'int16':
+        return 'Int16'
+    elif DT == 'uint32':
+        return 'UInt32'
+    elif DT == 'int32':
+        return 'Int32'
+    elif DT == 'float32':
+        return 'Float32'
+    elif DT == 'float64':
+        return 'Float64'
+    elif 'complex' in DT:
+        return 'CFloat32'
+    elif 'uint' in DT:
+        return 'UInt32'
+    elif 'int' in DT:
+        return 'Int32'
+    else:
+        return 'Float32'
+        # raise TypeError(f'Unsupported data type: {DataType}!')
+
+def GetDefaultNoDataValue(DT):
+    '''返回数据默认对应的无效值'''
+    
+    if DT in DefaultNDVLookup:
+        return DefaultNDVLookup[DT]
+    else:
+        raise ValueError(f'Undefined data type: {DT}! Please select one from {", ".join(DefaultNDVLookup)}.')
 
         
 def UAxisInit(Data, Axis):
