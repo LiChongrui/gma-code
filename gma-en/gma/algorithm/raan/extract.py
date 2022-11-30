@@ -1,6 +1,6 @@
 from osgeo import gdal, ogr
 import os
-# from ..core.format import *
+
 from ..core.arraypro import *
 from ...relation import initialize
 from ..raster import RAProcessing, VEFORProcessing, _Open
@@ -10,9 +10,14 @@ gdal.UseExceptions()
 
 class EToVector(VEFORProcessing):
     '''提取分析（到矢量）'''
-    def __init__(self, Format):
+    def __init__(self, InFile, OutFile, Format):
         
         VEFORProcessing.__init__(self, Format)
+        
+        initialize.SUPCNFilePath(OutFile)
+        
+        self.DataSet = _Open(InFile)
+        self.OutFile = OutFile
  
     def _DetermineEXTPAR(self, DataSet, Band = 1, **kwargs):
         '''核对参数'''
@@ -35,25 +40,24 @@ class EToVector(VEFORProcessing):
         if isinstance(Base, (int, float)) is False:
             raise ValueError(f'The parameter Base must be a real number! Set value: {Base}!')
         
-    def Isopleth(self, InFile, OutFile, Band = 1, Interval = 50, Base = 0):
+    def Isopleth(self, Band = 1, Interval = 50, Base = 0):
         '''
         等值线。从任何支持的栅格生成等值线！
         '''
-        initialize.SUPCNFilePath(OutFile)
-        
-        DataSet = _Open(InFile)
-        self._DetermineEXTPAR(DataSet, Band = Band)
+
+        self._DetermineEXTPAR(self.DataSet, Band = Band)
         self._IIB(Interval, Base)
         
-        DataSet = DataSet.GetGDALDataset()
+        DataSet = self.DataSet.GetGDALDataset()
         TranData = DataSet.GetRasterBand(Band)
         NoData = TranData.GetNoDataValue()        
 
         Proj = DataSet.GetSpatialRef()
 
-        oDS = ogr.GetDriverByName(self.Format).CreateDataSource(OutFile)
+        oDS = ogr.GetDriverByName(self.Format).CreateDataSource(self.OutFile)
 
-        oLayer = oDS.CreateLayer(os.path.splitext(OutFile)[0], srs = Proj,
+        oLayer = oDS.CreateLayer(os.path.splitext(self.OutFile)[0], 
+                                 srs = Proj,
                                  geom_type = ogr.wkbUnknown,
                                  options = self.VLCOptions)
 
@@ -104,18 +108,21 @@ class EToRaster(RAProcessing):
         Remap = Remap[~np.isnan(Remap[:, 0])] 
 
         if Method == 'Range':
-            # Remap = np.sort(Remap, axis = 0)
+            Remap = np.sort(Remap, axis = 0)
             Symbol = '<='
         elif Method == 'Unique':
             Symbol = '=='
         else:
             raise ValueError(f'Undefined method: {Method}. Please select one from Range, Unique!')
-            
-        CondList = ', '.join([f'Data{Symbol}{i}' if np.isfinite(i) else f'Data{Symbol}np.{str(i)}' 
-                              for i in Remap[:, 0]] + [f'Data=={NoData}'])        
-        Values = ', '.join([str(i) if np.isfinite(i) else f'np.{str(i)}' for i in Remap[:, 1]] + [str(NoData)])    
         
-        return CondList, Values   
+        CD = [f'Data=={NoData}'] + [f'Data{Symbol}{i}' if np.isfinite(i) else f'Data{Symbol}np.{str(i)}' 
+              for i in Remap[:, 0]]
+        CondList = ', '.join(CD) 
+        
+        V = [str(NoData)] + [str(i) if np.isfinite(i) else f'np.{str(i)}' for i in Remap[:, 1]]
+        Values = ', '.join(V)    
+        
+        return CondList, Values
     
     def Reclassify(self, Remap, Method = 'Range'):
         '''
