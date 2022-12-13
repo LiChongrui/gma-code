@@ -4,11 +4,10 @@ from .algorithm.climet import clindex as _CI
 from .algorithm.climet import cmana as _CANA
 from .algorithm.climet import et0 as _ET0
 
-def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
     '''
-    Calculate the Standardized Precipitation Evapotranspiration Index based on the 
-    Log-Logistic distribution (Parameter estimation: L-Moment Estimation).
-
+    Calculate the Standardized Precipitation Evapotranspiration Index. 
+    
     Parameters
     ----------
     PRE: array. 
@@ -27,6 +26,16 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     
     Periodicity = int. Default 12. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'LogLogistic'.
+        Distribution type to be used for the internal fitting/transform computation. 
+        Supported distributions include: 
+ 
+            'Gamma'(Maximum Likelihood Estimation), 
+            
+            'LogLogistic'(L-Moment Estimation(PWD)),
+            
+            'Pearson3'(L-Moment Estimation).
     
     *Note: Scale, Periodicity are based on calculated axis!
 
@@ -42,12 +51,12 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12):
     
     '''
     
-    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity)
+    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity, Distribution)
     
 
-def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     '''
-    Calculate the Standardized Precipitation Index based on the Gamma distribution (Parameter estimation: Maximum Likelihood Estimation).
+    Calculate the Standardized Precipitation Index.
     
     Parameters
     ----------
@@ -64,6 +73,16 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     
     Periodicity = int. Default 12. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'Gamma'.
+        Distribution type to be used for the internal fitting/transform computation.
+        Supported distributions include: 
+ 
+            'Gamma'(Maximum Likelihood Estimation), 
+            
+            'LogLogistic'(L-Moment Estimation(PWD)),
+            
+            'Pearson3'(L-Moment Estimation).
     
     *Note: Scale, Periodicity are based on calculated axis!
 
@@ -78,7 +97,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     
     '''
 
-    return _CI.SPI(PRE, Axis, Scale, Periodicity)
+    return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution)
 
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
@@ -245,29 +264,119 @@ class ET0:
         '''
         
         return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, Axis, StartYear, StartDayOfYear).CAL()   
-    
-def MKMutationTest(Data, Axis = None):
-    '''
-    Mutation test for time series data based on Mann-Kendall method.
 
-    Parameters
-    ----------
-    Data: array. 
-        Data to be tested.
+class Diagnosis:
     
-    **Optional
-    ----------
-    Axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-    
-    Returns
-    ----------
-    Type: namedtuple.
-        Contains both forward (UFk) and reverse (UBk) results.
+    def MKMutationTest(Data, Axis = None):
+        '''
+        Mutation test for time series data based on Mann-Kendall method.
 
-    '''
+        Parameters
+        ----------
+        Data: array. 
+            Data to be tested.
+
+        **Optional
+        ----------
+        Axis = int. Default None. 
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+        Returns
+        ----------
+        Type: namedtuple.
+            Contains both forward (UFk) and reverse (UBk) results.
+
+        '''
+
+        return _CANA.MKMutationTest(Data, Axis)
     
-    return _CANA.MKMutationTest(Data, Axis)
+    def Buishand(Data, Axis = None, Method = 'Q'):
+        '''
+        Checks homogeneity test using Buishand's methods proposed in T. A. Buishand (1982).
+
+        Parameters
+        ----------
+        Data: array. 
+            Data to be tested.
+
+        **Optional
+        ----------
+        Axis = int. Default None. 
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+            
+        Method = str. Default 'Q'. 
+            Buishand's method. Supported methods include: 
+
+            'Q', 'Range', 'LL Ration', 'U'.
+
+        Returns
+        ----------
+        Type: namedtuple.
+            Statistic:
+                R('Range'): Buishand's Q Statistics range divided by squire root of sample size [R/sqrt(n)].
+                
+                Q('Q'): Maximum of absolute Buishand's Q Statistics divided by squire root of sample size [Q/sqrt(n)].
+                
+                V('LL Ration'): Maximum of absolute Buishand's weighted adjusted partial sum S.
+                
+                U('U'): Buishand's U Statistics.
+            LOC: Probable change point location index (Start from 1).
+            
+        '''
+
+        return _CANA.Homogeneity(Data, Axis).Buishand(Method)
+    
+    def SNHT(Data, Axis = None):
+        '''
+        Checks homogeneity test using H. Alexandersson (1986) method.
+
+        Parameters
+        ----------
+        Data: array. 
+            Data to be tested.
+
+        **Optional
+        ----------
+        Axis = int. Default None. 
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+            
+        Returns
+        ----------
+        Type: namedtuple.
+            MAXT: Maximum of SNHT T Statistics.
+            
+            LOC: Probable change point location index (Start from 1).
+            
+        '''
+
+        return _CANA.Homogeneity(Data, Axis).SNHT()
+    
+    def Pettitt(Data, Axis = None):
+        '''
+        Checks homogeneity test using A. N. Pettitt's (1979) method.
+
+        Parameters
+        ----------
+        Data: array. 
+            Data to be tested.
+
+        **Optional
+        ----------
+        Axis = int. Default None. 
+            Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+            
+        Returns
+        ----------
+        Type: namedtuple.
+            MAXU: Maximum of absolute Pettitt's U Statistics.
+            
+            LOC: Probable change point location index (Start from 1).
+            
+            p: p-value of the significance test.
+            
+        '''
+
+        return _CANA.Homogeneity(Data, Axis).Pettitt()
 
 class Other:
 

@@ -92,7 +92,7 @@ def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta =
     Parameters
     ----------
     VI: array.
-        Vegetation Index data.
+        Vegetation index data.
 
     LST: array.
         Land surface temperature (K).
@@ -100,11 +100,10 @@ def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta =
     **Optional
     ----------
     ValidVIRange = list. Default [0.2, 0.8]. 
-        Valid value range of vegetation index participating in wet and dry edge fitting
+        Valid value range of vegetation index participating in wet and dry edge fitting.
 
     ValidLSTRange = list. Default [200, 350]. 
-        The effective value range (K) of the land surface temperature participating in the 
-        fitting of the dry and wet edges.
+        Valid value range of land surface temperature participating in wet and dry edge fitting.
 
     Delta = float. Default 0.01. 
         The sample spacing for vegetation index sampling during wet and dry edge fitting.
@@ -116,8 +115,8 @@ def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta =
         Invalid value in land surface temperature data.
 
     OutNoData = float. Default -1.0.
-        Invalid values in TVDI results, default VINoData, LSTNoData fields will be changed to
-        OutNoData. 
+        Invalid values in TVDI results. The value of the corresponding position of VINoData and LSTNoData   
+        will also be changed to OutNoData.
 
     Returns
     ----------

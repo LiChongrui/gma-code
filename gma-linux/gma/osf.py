@@ -151,7 +151,7 @@ def DateSeries(StartDate, EndDate, DateDelta = 'D', Format = '%Y%m%d'):
     
     %A: Local English full week name.
     
-    %b: Month name in Englis.
+    %b: Month name in English.
     
     %B: Local full English month name.
     

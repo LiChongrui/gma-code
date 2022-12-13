@@ -362,6 +362,56 @@ class Extraction:
 
         '''
 
-        _ex.EToVProcessing(OutFormat).Isopleth(InFile, OutFile, Band, Interval, Base) 
+        _ex.EToVector(InFile, OutFile, OutFormat).Isopleth(Band, Interval, Base) 
 
+    def Reclassify(InFile, OutFile, Remap, Method = 'Range', OutFormat = 'GTiff'):
+        '''
+        Reclassifies (or changes) the values in a raster.
 
+        Parameters
+        ----------
+        InFile: str.
+            The input raster file path.
+
+        OutFile: str.
+            The output vector file path.
+            
+        Remap: list.
+            Remap object. Used to remap an input value or range definition to a new value. 
+            The format is [[mapping1, value1], [mapping2, value2],...].
+            
+            Note: Items containing NAN will be rejected directly.
+            
+        **Optional
+        ----------
+        Method = str. Default 'Range'.
+            Specifies how to reclassify the values of the input raster. May be: 'Range' or 'Unique'.
+            
+            'Range': The data in the range will be mapped.
+                
+            'Unique': Mapped strictly on a one-to-one basis.
+            
+            For example:
+                Remap = [[1000, 1],
+                         [2000, 2],
+                         [3000, 3]]
+                
+                1. Method = 'Range'.
+                    Data <= 1000: --> 1
+                    1000 < Data <= 1000: --> 2
+                    2000 < Data <= 3000: --> 3
+                    Data > 3000: --> NoData
+                
+                2. Method = 'Unique'.
+                    Data == 1000: --> 1
+                    Data == 2000: --> 2   
+                    Data == 3000: --> 3 
+                    Other values: --> NoData
+            
+        
+        OutFormat = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.
+
+        '''
+
+        _ex.EToRaster(InFile, OutFile, OutFormat).Reclassify(Remap, Method)

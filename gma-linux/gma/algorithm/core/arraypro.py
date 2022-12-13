@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-遥感、气象的指数运算的相关算法。
+数组数据相关。
 """
 
 from ..mathematics import *
+from ...relation.key import *
 
 
 def INITArray(*args):    
@@ -40,6 +41,41 @@ def GMAToNumpyDT(DT):
     else:
         return np.complex64    
 
+def NumpyToGMADT(DT):
+    '''返回 gma 数据类型'''
+    DT = str(DT)
+    if DT == 'int8':
+        return 'Byte'
+    elif DT == 'uint16':
+        return 'UInt16'
+    elif DT == 'int16':
+        return 'Int16'
+    elif DT == 'uint32':
+        return 'UInt32'
+    elif DT == 'int32':
+        return 'Int32'
+    elif DT == 'float32':
+        return 'Float32'
+    elif DT == 'float64':
+        return 'Float64'
+    elif 'complex' in DT:
+        return 'CFloat32'
+    elif 'uint' in DT:
+        return 'UInt32'
+    elif 'int' in DT:
+        return 'Int32'
+    else:
+        return 'Float32'
+        # raise TypeError(f'Unsupported data type: {DataType}!')
+
+def GetDefaultNoDataValue(DT):
+    '''返回数据默认对应的无效值'''
+    
+    if DT in DefaultNDVLookup:
+        return DefaultNDVLookup[DT]
+    else:
+        raise ValueError(f'Undefined data type: {DT}! Please select one from {", ".join(DefaultNDVLookup)}.')
+
         
 def UAxisInit(Data, Axis):
     '''通用轴初始化'''
@@ -60,5 +96,22 @@ def UAxisInit(Data, Axis):
     return Data, Axis  
     
     
+def ARange(Start, End, Step = 1, NDim = 1, Axis = -1):
+    '''在 Axis 轴，生成一个 NDim 的序列！'''
+    Start = ValueType(Start, 'rnumber')
+    End = ValueType(End, 'rnumber')
+    Step = ValueType(Step, 'rnumber')
+    NDim = ValueType(NDim, 'pint')
+    Axis = ValueType(Axis, 'int')
+    if Axis not in list(range(-NDim, NDim)):
+        raise ValueError(f'Axis setting error. Set value: {Axis}!')
+
+    RAN = np.arange(Start, End, Step)
     
+    EXA = list(range(NDim))
+    EXA.pop(Axis)
+    
+    E = np.expand_dims(RAN, EXA)
+    
+    return E
     

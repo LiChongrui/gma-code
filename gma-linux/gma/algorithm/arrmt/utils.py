@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
 from ..core.arraypro import *
 from functools import partial
-np.seterr(all = 'ignore')
 
 def OperationFUN(Method = 'Mean'):
     '''确定运算函数'''
