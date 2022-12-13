@@ -56,7 +56,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
 
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     '''
-    Calculate the Standardized Precipitation Index based.
+    Calculate the Standardized Precipitation Index.
     
     Parameters
     ----------

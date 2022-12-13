@@ -484,23 +484,47 @@ class Feature:
     
     @property
     def Points(self):
-        '''The coordinates of all fold points of the constituent feature.'''
-        if self.GeometryCount == 0:
-            P = self._Geometry.GetPoints() 
-        elif self.GeometryCount == 1:
-            P = [self._Geometry.Boundary().GetPoints()]
-        else:          
-            P = [self._Geometry.GetGeometryRef(i).Boundary().GetPoints()
-                 for i in range(self.GeometryCount)]
-            
+        # '''The coordinates of all fold points of the constituent feature.'''
+        # if self.GeometryCount == 0:
+        #     P = self._Geometry.GetPoints() 
+        # elif self.GeometryCount == 1:
+        #     P = [self._Geometry.Boundary().GetPoints()]
+        # else:
+        #     P = [self._Geometry.GetGeometryRef(i).Boundary().GetPoints()
+        #          for i in range(self.GeometryCount)]
+        P = self._Feature.ExportToJson(as_object = True)['geometry']['coordinates']
+
         return P
     
     @property
     def Fields(self):
         '''The field names and values of the feature.'''
         return self._Feature.items()
-     
-
+    
+    def ExportGeom(self, Type = 'IsoWkt'):
+        '''
+        Export geometry.
+        
+        **Optional
+        ----------
+        Type = str. Default 'IsoWkt'.
+            The Format of the exported geometry. Supported types include: 
+                
+                'GML', 'IsoWkb', 'IsoWkt', 'Json', 'KML', 'Wkb', 'Wkt'
+  
+        Returns
+        ----------
+        Type: str.
+        
+        '''
+        
+        MM = ['GML', 'IsoWkb', 'IsoWkt', 'Json', 'KML', 'Wkb', 'Wkt']
+        if Type not in MM:
+            raise ValueError(f'Please select the type from {", ".join(MM)}!')
+        Geom = eval(f'self._Geometry.ExportTo{Type}()')
+  
+        return Geom
+    
 def _ToDFType(DataType):
     
     if DataType in ['Int',0]:
