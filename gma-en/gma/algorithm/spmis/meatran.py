@@ -85,7 +85,6 @@ def RecursionEuclidean(Points):
 
     return d
 
-
 def Shoelace(Points):
     '''计算多边形面积(鞋带公式)'''
     Points = INITPoint(Points)
@@ -96,6 +95,22 @@ def Shoelace(Points):
     Area = np.abs((Points[:-1, 0] * Points[1:, 1] - Points[1:, 0] * Points[:-1, 1]).sum()) * 0.5
     
     return Area
+
+def CenterOfGravity(Points):
+    '''输入点组成多边形的质心'''
+    Points = INITPoint(Points)
+    
+    if (Points[0] != Points[-1]).any():
+        Points = np.append(Points, Points[[0]], axis = 0)
+    
+    X = Points[:, 0]
+    Y = Points[:, 1]
+    
+    A = (X[:-1] * Y[1:] - X[1:] * Y[:-1]).sum() * 0.5
+    CGX = np.sum((X[:-1] + X[1:]) * (X[:-1] * Y[1:] - X[1:] * Y[:-1])) / (6 * A)
+    CGY = np.sum((Y[:-1] + Y[1:]) * (X[:-1] * Y[1:] - X[1:] * Y[:-1])) / (6 * A)
+
+    return np.array([CGX, CGY])
 
 def SPArea(Points, R = MeanEarthSemi):
     '''根据经纬度计算面积'''
