@@ -379,9 +379,9 @@ class Layer:
     
     @property
     def Boundary(self):
-        '''The left, right, bottom, and top borders of the layer.'''
+        '''The left, bottom, right, and top borders of the layer.'''
         Boundary = self._Layer.GetExtent()
-        return Boundary
+        return (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
     
     def _GetFirstFeature(self):
         '''Get the first layer and the corresponding ID.'''

@@ -8,7 +8,10 @@ from ..mathematics import *
 
 def INITBoundary(Boundary):
     '''初始化边界'''
-    if len(Boundary) != 4:
+    try:
+        if len(Boundary) != 4:
+            raise ValueError('Interpolation boundary must have 4 elements!')
+    except:
         raise ValueError('Interpolation boundary must have 4 elements!')
 
     Left, Bottom, Right, Top = [ValueType(b, 'rnumber') for b in Boundary]
