@@ -522,7 +522,7 @@ class Feature:
         if Type not in MM:
             raise ValueError(f'Please select the type from {", ".join(MM)}!')
         Geom = eval(f'self._Geometry.ExportTo{Type}()')
-  
+
         return Geom
     
 def _ToDFType(DataType):

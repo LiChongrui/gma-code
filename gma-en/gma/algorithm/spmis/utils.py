@@ -49,7 +49,7 @@ def INITPoint(*Points):
 def INITCoordinatePoint(Points):
     '''初始化坐标点数据。正确的坐标定义将返回数组'''
     try:
-        Points = ToNumericArray(Points).squeeze()
+        Points = ToNumericArray(Points).squeeze().astype(float)
     except:
         raise ValueError("The format of the input point coordinates is wrong!") from None
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-空间插值！
+几何体相关
 """
 from osgeo import ogr, gdal
 
@@ -29,6 +29,29 @@ def CreatePolygon(Points):
     
     Polygon.AddGeometry(LR)
     return Polygon
+
+def CreateLine(Points):
+    '''创建线要素'''
+    Points = INITPoint(Points)
+
+    GEOM = ogr.Geometry(ogr.wkbLineString)
+    for XY in Points: 
+        GEOM.AddPoint(*XY)
+    
+    return GEOM
+
+def CreatePoint(Points):
+    '''创建点要素'''
+    Points = INITPoint(Points)
+
+    GEOM = ogr.Geometry(ogr.wkbMultiPoint)
+
+    for XY in Points: 
+        PO = ogr.Geometry(ogr.wkbPoint)
+        PO.AddPoint(*XY)
+        GEOM.AddGeometry(PO)
+    
+    return GEOM
 
 class SPINT:
     
