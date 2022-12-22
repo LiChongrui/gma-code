@@ -20,18 +20,18 @@ class PlotFeature:
         elif isinstance(GMAFeature, ogr.Feature):
             self.GMAFeature = Feature(GMAFeature)
         else:
-            raise
+            raise TypeError('Please enter the gma Feature.')
            
         if issubclass(plt.Subplot, type(Axes)) is False:
-            raise
+            raise TypeError('Please enter the matplotlib subplot.')
         else:
             self.Axes = Axes
         
         plt.axis('equal')
   
-        self.ELECollection = self.ELECollection()
+        self.ELECollection = self.ELECollections()
           
-    def ELECollection(self):
+    def ELECollections(self):
         '''解包多要素集合'''
         P = self.GMAFeature.Points
 
@@ -85,10 +85,9 @@ class PlotFeature:
             FN = self.GMAFeature.Fields
         
             if FieldName not in FN:
-                raise
+                raise TypeError('Please enter the matplotlib subplot.')
                 
             LS = FN[FieldName]
-            
             
         for ELE in self.ELECollection:
             ELE = np.array(ELE)[:, :2]
@@ -100,7 +99,10 @@ class PlotFeature:
             
             X, Y = CenterOfGravity(ELE)
 
-            self.Axes.text(X, Y , LS, family = 'simsun', **kwargs)
+            self.Axes.text(X, Y , LS, family = 'simsun', 
+                           ha = 'center',
+                           va = 'center',
+                           **kwargs)
 
 class PlotLayer: 
     '''绘制矢量图层'''
@@ -112,7 +114,7 @@ class PlotLayer:
         elif isinstance(GMALayer, ogr.Layer):
             self.GMALayer = Layer(GMALayer)
         else:
-            raise
+            raise TypeError('Please enter the gma layer.')
             
         self.BBox = self.GMALayer.Boundary
         
@@ -138,11 +140,11 @@ class PlotLayer:
                 Height = 10
                 Width = X / Y * Height
                 
-            Fig = plt.figure(figsize = (Width, Height), dpi = 100)
+            Fig = plt.figure(figsize = (Width, Height), dpi = 200)
             Axes = plt.subplot(1, 1, 1, **kwargs) 
             
         elif issubclass(plt.Subplot, type(Axes)) is False:
-            raise
+            raise TypeError('Please enter the matplotlib subplot.')
 
         self.Axes = Axes
         
@@ -188,30 +190,116 @@ class PlotLayer:
             gmp.DrawPolygon(FaceColor = FC, EdgeColor = EC, Hatch = H, LineStyle = LS, LineWidth = LW, 
                             ADBoundary = False, **kwargs)
 
-            
         self.Axes.set_xlim(self.Left, self.Right)
         self.Axes.set_ylim(self.Bottom, self.Top) 
 
         return self.Axes
     
-    # def legend(self):
-    #     '''绘制图例'''
-    #     if self.ColorOPT is None:
-    #         raise
+    def AddLegend(self, LegendName = 'Lenged', LengedInterval = 0.05, 
+                  LegendSize = 10, FontFamily = 'SimSun', LabelList = None, 
+                  TextInterval = 0.01, LOC = (0.1, 0.4), FontColor = 'black',
+                  SCA = 0.04, AspectRatio = 1.5, Columns = 2, ColumnWide = 0.3, 
+                  RowInterval = 0.015, FontSize = 8, EdgeWidth = 0.1):
+        
+        '''绘制图例'''
+        
+        if self.ColorOPT is None:
+            raise RuntimeError('Please draw the layer first!')
+        
+        COPT = [str(X) for X in self.ColorOPT] 
+        COPT = sorted(set(COPT), key = COPT.index)
             
-    #     for i, FID, FU, FPlot in self.DrawFeatureInfo:  
+        NUM = len(COPT)
+        
+        if LabelList is None:
+            LabelList = [''] * NUM        
+        elif isinstance(LabelList, (list, tuple,  pd.Series)):
+            if len(LabelList) < NUM:
+                LabelList = list(LabelList) + [LabelList[-1]] * (NUM - len(LabelList))
+        else:
+            LabelList = [str(LabelList)] * NUM
+        
+        
+        # 位置处理
+        MinX, MaxX = self.Axes.get_xlim()
+        MinY, MaxY = self.Axes.get_ylim()
+        WidthY, WidthX = MaxY - MinY, MaxX - MinX
+        
+        ## 每个要素大小
+        YLength = WidthY * SCA
+        XLength = YLength * AspectRatio
+        
+        # 要素间隔
+        YWidth = YLength + WidthY * RowInterval
+        XWidth = WidthX * ColumnWide
+        
+        # 确定初始位置
+        SX, SY = MinX + WidthX * LOC[0], MinY + WidthY * LOC[1] - YLength
+        
+        # 确定每个图例 左下角位置
+        Rows = int(np.ceil(NUM / Columns))
+        LOCS = [(SX + XWidth * x, SY - YWidth * y)  for x in range(Columns) for y in range(Rows)]
+        Box = partial(ptc.Rectangle, width = XLength, height = YLength, zorder = 100)
+        
+        # 绘制图例名
+        self.Axes.text(s = LegendName, 
+                       x = MinX + WidthX * LOC[0], 
+                       y = SY + YLength + WidthY * LengedInterval, 
+                       fontdict = {'family': FontFamily}, 
+                       fontsize = LegendSize, 
+                       color = FontColor,
+                       horizontalalignment = 'left', 
+                       verticalalignment = 'bottom',
+                       zorder = 100)        
+
+        for i in range(NUM):
+
+            # 绘制方框
+            OPT = eval(COPT[i])
+            LEGBox = Box(LOCS[i], 
+                         facecolor = OPT[0], 
+                         edgecolor = OPT[1], 
+                         hatch = OPT[2],
+                         linestyle = OPT[3], 
+                         linewidth = OPT[4])
             
-    def Labeling(self, FieldName, AreaLimit = 5, **kwargs):
+            self.Axes.add_patch(LEGBox)
+            # 绘制文本
+            TextLOC = (LOCS[i][0] + XLength + WidthX * TextInterval, LOCS[i][1] + 0.5 * YLength)
+            self.Axes.text(s = LabelList[i],
+                           x = TextLOC[0],
+                           y = TextLOC[1],
+                           fontsize = FontSize,
+                           horizontalalignment = 'left',
+                           verticalalignment = 'center',
+                           color = FontColor,
+                           fontdict = {'family': FontFamily},
+                           zorder = 100)
+            
+        return self.Axes
+            
+            
+    def AddLabel(self, FieldName, Connector = '', AreaLimit = 5, **kwargs):
         '''标注图层'''
         FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
         
-        if FieldName not in FN:
-            raise
+        if isinstance(FieldName, (tuple, list)):
+            pass
+        else:
+            FieldName = [FieldName]
+        
+        for F in FieldName:
+            if F not in FN:
+                raise ValueError(f'Field name {F} does not exist!')
             
-        for i, FID, FU, FPlot in self.DrawFeatureInfo:      
+        for i, FID, FU, FPlot in self.DrawFeatureInfo:   
+            
+            Fields = FU.Fields
+            
+            Label = str(Connector).join([str(Fields[F]) for F in FieldName])
             
             gmp = PlotFeature(FPlot, self.Axes)
-            gmp.Labeling(Label = FU.Fields[FieldName], AreaLimit = AreaLimit, **kwargs)
+            gmp.Labeling(Label = Label, AreaLimit = AreaLimit, **kwargs)
             
         return self.Axes   
             

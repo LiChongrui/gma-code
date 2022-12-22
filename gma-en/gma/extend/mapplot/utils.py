@@ -42,7 +42,7 @@ def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = No
 
 def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1):
     CMap = plt.get_cmap(Name)
-    Color = CMap(np.linspace(Min, Max, N), alpha = Alpha)
+    Color = CMap(np.linspace(Min, Max, N), alpha = Alpha).tolist()
     return Color
 
 def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):

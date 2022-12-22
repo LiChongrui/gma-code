@@ -1,19 +1,13 @@
 # -*- coding: utf-8 -*-
-try:
-    import cartopy.crs as ccrs
-    from cartopy.io.shapereader import Reader
-    import matplotlib.patches as ptc
-except:
-    raise ImportError('空间绘图支持模块依赖 cartopy 和 matplotlib！请确保正确安装 cartopy 和 matplotlib ！')   
 
+
+import matplotlib.patches as ptc
+ 
 from functools import partial
 
 import numpy as np
 
-from ..algorithm.core.dataio import Open
 from .. import smc
-from osgeo import osr
-
 
 def AddCompass(ax, LOC = (0.85, 0.85), SCA = 0.05, FontSize = 14):
     '''
@@ -137,41 +131,9 @@ def AddScaleBar(ax, LOC = (0.25, 0.1), SCA = 0.1, FontSize = 8, PROJType = 'PROJ
     if UnitPad is None:
         XX = np.ceil(len(str(L)) * 0.5)
         UnitPad = 0.15 * XX
+        
     ax.text(P4X + WidthX * SCA * UnitPad, PY + WidthX * SCA * 0.15, Unit, horizontalalignment = 'left', 
             fontsize = FontSize, zorder = 100)
-
-def AddGeometries(ax, ShpFile, EdgeColor = 'gray', LineWidth = 0.5, FaceColor = 'none', Zorder = 2):
-    '''
-    添加底图。
-    
-    参数
-    ----------    
-    ax: GeoAxesSubplot。绘制底图的子图。
-    
-    **可选参数
-    ----------
-    ShpFile = str。绘制矢量底图的路径。
-    
-    EdgeColor = str。边框颜色。默认 'gray'。
-    
-    LineWidth = float。边框宽度。默认 0.5。 
-    
-    FaceColor = str。填充颜色。默认无填充（'none'）。
-    
-    Zorder = int。图层序号。默认 2（越大越考靠顶）。
-    '''
-    ShpDataSet = Open(ShpFile)
-    ShpLY = ShpDataSet.GetLayer(0)
-    WKTCRS = ShpLY.Projection
-    
-    shp = Reader(ShpFile)
-    ax.add_geometries(shp.geometries(), 
-                      crs = GetCRS(WKTCRS),
-                      edgecolor = EdgeColor,
-                      linewidths = LineWidth,
-                      facecolor = FaceColor,
-                      zorder = Zorder) 
-    
 
 def AddLegend(ax, ColorList, LegendName = 'Lenged', LengedInterval = 0.05, LegendSize = 10, LegendFamily = 'SimSun',
               LabelList = None, TextInterval = 0.01, LabelFamily = 'SimSun', 
@@ -264,19 +226,7 @@ def AddLegend(ax, ColorList, LegendName = 'Lenged', LengedInterval = 0.05, Legen
                 fontsize = FontSize,
                 horizontalalignment = 'left',
                 verticalalignment = 'center',
-                fontdict={'family':LabelFamily},
+                fontdict = {'family': LabelFamily},
                 zorder = 100)
-        
-        
 
-def GetCRS(WKTCRS):
-    '''获取坐标系'''
-    PROJ = osr.SpatialReference()
-    PROJ.ImportFromWkt(WKTCRS)
-    if PROJ.IsProjected() != 0:
-        EPSG = PROJ.GetAttrValue('AUTHORITY',1)
-        CRS = ccrs.epsg(EPSG)
-    else:
-        CRS = ccrs.PlateCarree()   
-    return CRS
     
