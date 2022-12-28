@@ -2,40 +2,74 @@
 
 import matplotlib.colors as cor
 import matplotlib.pyplot as plt
+import matplotlib.patches as ptc
+import matplotlib.markers as mk 
 
 from ...relation.initialize import *
 
-def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, **kwargs):
-    '''格式化绘图参数'''
+def GetColor(Color):
+    '''获取颜色'''
     try:
-        FaceColor = cor.to_rgba(FaceColor)
+        Color = cor.to_rgba(Color)
     except:
-        FaceColor = None
+        Color = None    
         
-    try:
-        EdgeColor = cor.to_rgba(EdgeColor)
-    except:
-        EdgeColor = None
-    
+    return Color
+
+def GetMarker(Marker):
+    '''获取标记'''
+    if Marker in mk.MarkerStyle.markers:
+        Marker = Marker
+    else:
+        Marker = None    
+        
+    return Marker
+
+def GetHatch(Hatch):
+    '''获取填充图案'''
     if Hatch is not None:
         Hatch = str(Hatch)
+    return Hatch
+
+def GetLineStyle(LineStyle):
+    '''获取线样式'''
+    try:
+        LineStyle = ptc.Patch(linestyle = LineStyle).get_linestyle()
+    except:
+        LineStyle = None
     
-    LineStyles = ['-', '--', '-.', ':', '', None, ' ']
-    if LineStyle not in LineStyles:
-        try:
-            Offset = LineStyle[0]
-            OnOffSeq = LineStyle[1]
-            LineStyle = (ValueType(Offset, 'pnumber'),
-                         (ValueType(OnOffSeq[0], 'pnumber'),
-                          ValueType(OnOffSeq[1], 'pnumber'),
-                          ValueType(OnOffSeq[2], 'pnumber')))  
-        except:
-            LineStyle = None
-            
+    return LineStyle
+
+def GetLineWidth(LineWidth):
+    '''获取线宽'''
     try:
         LineWidth = ValueType(LineWidth, 'pnumber')
     except:
         LineWidth = None
+    
+    return LineWidth
+
+def GetPointSize(PointSize):
+    '''获取点大小'''
+    try:
+        PointSize = ValueType(PointSize, 'pnumber')
+    except:
+        PointSize = None
+    
+    return PointSize
+
+    
+def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+    '''格式化绘图参数'''
+    FaceColor = GetColor(FaceColor)
+    
+    EdgeColor = GetColor(EdgeColor)
+
+    Hatch = GetHatch(Hatch)
+    
+    LineStyle = GetLineStyle(LineStyle)
+            
+    LineWidth = GetLineWidth(LineWidth)
 
     return FaceColor, EdgeColor, Hatch, LineStyle, LineWidth
 
@@ -49,38 +83,27 @@ def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle =
     '''获取参数'''
     if isinstance(i, int) is False:
         i = 0
-        
-    if isinstance(FaceColor, (list, tuple, np.ndarray)):
-        L = len(FaceColor)
-        ii = min([i, L - 1])
-        if L in [3, 4]:
-            if sum([isinstance(f, (int, float)) for f in FaceColor]) == L:
-                FC = FaceColor
-            else:
-                FC = FaceColor[ii]
-        else:
-            FC = FaceColor[ii]
-            
-    elif isinstance(FaceColor, str):
-        FC = FaceColor
-    else:
-        FC = None
-        
-    if isinstance(EdgeColor, (list, tuple, np.ndarray)):
-        L = len(EdgeColor)
-        ii = min([i, L - 1])
-        if L in [3, 4]:
-            if sum([isinstance(f, (int, float)) for f in EdgeColor]) == L:
-                EC = EdgeColor
-            else:
-                EC = EdgeColor[ii]
-        else:        
-            EC = EdgeColor[ii]
-    elif isinstance(EdgeColor, str):
-        EC = EdgeColor
-    else:
-        EC = None    
     
+    def GetColori(Color):
+        if isinstance(Color, (list, tuple, np.ndarray)):
+            L = len(Color)
+            ii = min([i, L - 1])
+            if L in [3, 4]:
+                if sum([isinstance(f, (int, float)) for f in Color]) == L:
+                    C = Color
+                else:
+                    C = Color[ii]
+            else:
+                C = Color[ii]
+        elif isinstance(Color, str):
+            C = Color
+        else:
+            C = None
+        return C
+    
+    FC = GetColori(FaceColor)
+    EC = GetColori(EdgeColor)
+   
     if isinstance(Hatch, (list, tuple, np.ndarray)):
         ii = min([i, len(Hatch) - 1])
         H = Hatch[ii]
@@ -115,4 +138,4 @@ def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle =
     else:
         LW = None            
     
-    return FC, EC, H, LS, LW
+    return PlotOptions(FC, EC, H, LS, LW)
