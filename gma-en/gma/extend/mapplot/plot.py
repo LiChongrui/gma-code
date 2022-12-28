@@ -47,7 +47,7 @@ class PlotFeature:
         
         Fields = self.GMAFeature.Fields
         
-        if isinstance(FieldName, (tuple, list)):
+        if isinstance(FieldName, (tuple, list, set)):
             pass
         else:
             FieldName = [str(FieldName)]
@@ -216,21 +216,23 @@ class PlotLayer:
             X = self.Right - self.Left
             Y = self.Top - self.Bottom
             if X > Y:
-                Width = 8
+                Width = 10
                 Height = Y / X * Width
             else:
-                Height = 8
+                Height = 10
                 Width = X / Y * Height
      
-            Fig = plt.figure(figsize = (Width, Height), dpi = 200)
+            Fig = plt.figure(figsize = (Width, Height), dpi = 300)
             Axes = plt.subplot(1, 1, 1, **kwargs) 
             # plt.axis('equal')
-            plt.axis('scaled')
+            # plt.axis('scaled')
 
         elif issubclass(plt.Subplot, type(Axes)) is False:
             raise TypeError('Please enter the matplotlib subplot.')
 
         self.Axes = Axes
+        
+        self.POptions = None
         
         # 记录需要绘制
         if FID is None:
@@ -268,15 +270,15 @@ class PlotLayer:
         
     def DrawPolygon(self, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, **kwargs):
         '''绘制图层'''
-        GetP = partial(GetPOptions, FaceColor = FaceColor, EdgeColor = EdgeColor, 
-                       Hatch = Hatch, LineStyle = LineStyle, LineWidth = LineWidth)
-
+        POptions = [GetPOptions(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
+                    for i in range(len(self.DrawFeatureInfo))]
+     
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
+            FC, EC, H, LS, LW = POptions[i]
+
             gmp = PlotFeature(FU, self.Axes)
             
-            FC, EC, H, LS, LW  = GetP(i)
-
             gmp.Polygon(FaceColor = FC, EdgeColor = EC, Hatch = H, LineStyle = LS, LineWidth = LW, 
                         ADBoundary = False, **kwargs)
             
@@ -285,41 +287,45 @@ class PlotLayer:
         return self.Axes
     
     
-    def _GetLabelList(self, FieldName, Connector = ''):
+    def _GetLabelList(self, Labels, FieldName, Connector = ''):
         '''获取标注列表'''
-        FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
         
-        if isinstance(FieldName, (tuple, list)):
-            pass
+        NUM = len(self.FID)
+        if Labels is None and FieldName is None:
+            LS = ['']
+        elif Labels is not None:
+            if isinstance(Labels, (tuple, list, set)):
+                LS = list(Labels)
+            else:
+                LS = [str(Labels)]
         else:
-            FieldName = [str(FieldName)]
-        
-        for F in FieldName:
-            if F not in FN:
-                raise ValueError(f'Field name "{F}" does not exist!')     
-                
-        LL = []
-
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            Fields = FU.Fields
-            Label = str(Connector).join([str(Fields[F]) for F in FieldName])
-            LL.append(Label)
-        
-        return LL
+            FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
+            
+            if isinstance(FieldName, (tuple, list, set)):
+                pass
+            else:
+                FieldName = [str(FieldName)]
+            
+            for F in FieldName:
+                if F not in FN:
+                    raise ValueError(f'Field name "{F}" does not exist!')     
+                    
+            LS = []
     
-    def AddLegend(self, LegendName = 'Lenged', Labels = None, LOC = 'best', 
+            for FID, FU in self.DrawFeatureInfo:
+                Fields = FU.Fields
+                Label = str(Connector).join([str(Fields[F]) for F in FieldName])
+                LS.append(Label)
+        
+        return LS
+    
+    def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
+                  FieldName = None, Connector = '', 
                   NColumns = 2, FontSize = 10, LabelColor = 'black', MarkerScale = None, 
                   ColumnSpacing = None,**kwargs):
         '''绘制图例'''
-        NUM = len(self.FID)
-        if Labels is None:
-            Labels = [''] * NUM
-        elif isinstance(Labels, (list, tuple, pd.Series)):
-            if len(Labels) < NUM:
-                Labels = list(Labels)
-                Labels = Labels + [Labels[-1]] * (NUM - len(Labels))
-        else:
-            Labels = self._GetLabelList(Labels)       
+   
+        Labels = self._GetLabelList(Labels, FieldName, Connector)   
             
         self.Axes.legend(Labels, title = LegendName,
                          loc = LOC,
@@ -332,102 +338,8 @@ class PlotLayer:
                          **kwargs)
         
         return self.Axes
-        
-        
 
-    # def AddLegend(self, LegendName = 'Lenged', LengedInterval = 0.05, 
-    #               LegendSize = 10, FontFamily = 'SimSun', LabelList = None, 
-    #               TextInterval = 0.01, LOC = (0.1, 0.4), FontColor = 'black',
-    #               SCA = 0.04, AspectRatio = 1.5, Columns = 2, ColumnWide = 0.3, 
-    #               RowInterval = 0.015, FontSize = 8, EdgeWidth = 0.1, Axes = None):
-        
-    #     '''绘制图例'''
-        
-    #     if self.ColorOPT is None:
-    #         raise RuntimeError('Please draw the layer first!')
-        
-        
-    #     COPT = [str(X) for X in self.ColorOPT] 
-    #     COPT = sorted(set(COPT), key = COPT.index)
-            
-    #     NUM = len(COPT)
 
-    #     if LabelList is None:
-    #         LabelList = [''] * NUM
-    #     elif isinstance(LabelList, (list, tuple,  pd.Series)):
-    #         if len(LabelList) < NUM:
-    #             LabelList = list(LabelList)
-    #             LabelList = LabelList + [LabelList[-1]] * (NUM - len(LabelList))
-    #     else:
-    #         LabelList = self._GetLabelList(LabelList)     
-
-    #     if issubclass(plt.Subplot, type(Axes)) is False:
-    #         self.A = self.Axes
-    #     else:
-    #         self.A = Axes# plt.axes(None)
-    #         self.A.axis('off')
-        
-    #     # 位置处理
-    #     MinX, MaxX = self.A.get_xlim()
-    #     MinY, MaxY = self.A.get_ylim()
-    #     WidthY, WidthX = MaxY - MinY, MaxX - MinX
-        
-    #     ## 每个要素大小
-    #     YLength = WidthY * SCA
-    #     XLength = YLength * AspectRatio
-        
-    #     # 要素间隔
-    #     YWidth = YLength + WidthY * RowInterval
-    #     XWidth = WidthX * ColumnWide
-        
-    #     # 确定初始位置
-    #     SX, SY = MinX + WidthX * LOC[0], MinY + WidthY * LOC[1] - YLength
-        
-    #     # 确定每个图例 左下角位置
-    #     Rows = np.ceil(NUM / Columns)
-    #     LOCS = [(SX + XWidth * x, SY - YWidth * y)  for x in range(Columns) for y in np.arange(Rows)]
-    #     Box = partial(ptc.Rectangle, width = XLength, height = YLength, zorder = 100)
-        
-    #     # 绘制图例名
-    #     self.A.text(s = LegendName, 
-    #                    x = MinX + WidthX * LOC[0], 
-    #                    y = SY + YLength + WidthY * LengedInterval, 
-    #                    fontdict = {'family': FontFamily}, 
-    #                    fontsize = LegendSize, 
-    #                    color = FontColor,
-    #                    horizontalalignment = 'left', 
-    #                    verticalalignment = 'bottom',
-    #                    zorder = 100)        
-
-    #     for i in range(NUM):
-
-    #         # 绘制方框
-    #         OPT = eval(COPT[i])
-    #         LEGBox = Box(LOCS[i], 
-    #                      facecolor = OPT[0], 
-    #                      edgecolor = OPT[1], 
-    #                      hatch = OPT[2],
-    #                      linestyle = OPT[3], 
-    #                      linewidth = OPT[4])
-            
-    #         self.A.add_patch(LEGBox)
-    #         # 绘制文本
-    #         TextLOC = (LOCS[i][0] + XLength + WidthX * TextInterval, LOCS[i][1] + 0.5 * YLength)
-    #         self.A.text(s = LabelList[i],
-    #                        x = TextLOC[0],
-    #                        y = TextLOC[1],
-    #                        fontsize = FontSize,
-    #                        horizontalalignment = 'left',
-    #                        verticalalignment = 'center',
-    #                        color = FontColor,
-    #                        fontdict = {'family': FontFamily},
-    #                        zorder = 100)
-        
-    #     self._SetLIM() 
-            
-    #     return self.A
-            
-            
     def AddLabel(self, FieldName, Connector = '', AreaLimit = 5, **kwargs):
         '''标注图层'''
         # LL = self._GetLabelList(FieldName, Connector = Connector)
