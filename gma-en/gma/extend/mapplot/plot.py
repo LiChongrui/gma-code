@@ -115,7 +115,7 @@ class PlotFeature:
         
         self._SetLIM(ADBoundary)   
         
-        return self.Axes
+        return Collection
 
     
     def Line(self, EdgeColor = None, LineStyle = None, LineWidth = None, ADBoundary = True, **kwargs):
@@ -134,8 +134,9 @@ class PlotFeature:
         
         self.Axes.add_collection(Collection)
             
-        self._SetLIM(ADBoundary)   
-        return self.Axes
+        self._SetLIM(ADBoundary)  
+        
+        return Collection
         
     def Point(self, Color = None, Size = None, Marker = None, ADBoundary = True, **kwargs):
         '''绘制点'''
@@ -147,15 +148,15 @@ class PlotFeature:
         Size = GetPointSize(Size)
         Marker = GetMarker(Marker)
             
-        self.Axes.scatter(*np.array(self.Points2D).T, 
-                          c = Color,
-                          s = Size, 
-                          marker = Marker,
-                          **kwargs)
+        Collection = self.Axes.scatter(*np.array(self.Points2D).T, 
+                                       c = Color,
+                                       s = Size, 
+                                       marker = Marker,
+                                       **kwargs)
         
         self._SetLIM(ADBoundary)   
         
-        return self.Axes
+        return Collection
 
     def Label(self, Label = None, FieldName = None, Connector = '', LOC = 'Gravity', 
               AreaLimit = 0.001, **kwargs):
@@ -183,7 +184,7 @@ class PlotFeature:
                            va = 'center',
                            **kwargs)
             
-        return self.Axes
+        return self.Axes  
 
 class PlotLayer: 
     '''绘制矢量图层'''
@@ -216,13 +217,13 @@ class PlotLayer:
             X = self.Right - self.Left
             Y = self.Top - self.Bottom
             if X > Y:
-                Width = 10
+                Width = 6.4
                 Height = Y / X * Width
             else:
-                Height = 10
+                Height = 6.4
                 Width = X / Y * Height
      
-            Fig = plt.figure(figsize = (Width, Height), dpi = 300)
+            Fig = plt.figure(dpi = 300)
             Axes = plt.subplot(1, 1, 1, **kwargs) 
             # plt.axis('equal')
             # plt.axis('scaled')
@@ -232,7 +233,10 @@ class PlotLayer:
 
         self.Axes = Axes
         
-        self.POptions = None
+        self.Artist = []
+        self.Labels = []
+        self.LegendLabels = []
+        self.POptions = []
         
         # 记录需要绘制
         if FID is None:
@@ -267,93 +271,223 @@ class PlotLayer:
         self.Axes.set_xlim(*self.XLIM)
         self.Axes.set_ylim(*self.YLIM)
 
-        
+
     def DrawPolygon(self, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, **kwargs):
         '''绘制图层'''
-        POptions = [GetPOptions(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
-                    for i in range(len(self.DrawFeatureInfo))]
+        self.POptions = [GetPOptions(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
+                        for i in range(len(self.DrawFeatureInfo))]
      
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            FC, EC, H, LS, LW = POptions[i]
+            FC, EC, H, LS, LW = self.POptions[i]
 
             gmp = PlotFeature(FU, self.Axes)
             
-            gmp.Polygon(FaceColor = FC, EdgeColor = EC, Hatch = H, LineStyle = LS, LineWidth = LW, 
-                        ADBoundary = False, **kwargs)
+            ART = gmp.Polygon(FaceColor = FC, EdgeColor = EC, Hatch = H, LineStyle = LS, 
+                              LineWidth = LW, ADBoundary = False, **kwargs)
+            
+            self.Artist.append(ART)
             
         self._SetLIM() 
         
         return self.Axes
     
-    
+    def GetLabelFromField(self, FieldName, Connector = ''):
+        '''从字段中获取标注'''
+        FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
+        
+        if isinstance(FieldName, (tuple, list, set)):
+            pass
+        else:
+            FieldName = [str(FieldName)]
+        
+        for F in FieldName:
+            if F not in FN:
+                raise ValueError(f'Field name "{F}" does not exist!')     
+                
+        LS = []
+
+        for FID, FU in self.DrawFeatureInfo:
+            Fields = FU.Fields
+            Label = str(Connector).join([str(Fields[F]) for F in FieldName])
+            LS.append(Label)    
+            
+        return LS
+
     def _GetLabelList(self, Labels, FieldName, Connector = ''):
         '''获取标注列表'''
-        
-        NUM = len(self.FID)
+        NUM = len(self.Artist)
         if Labels is None and FieldName is None:
-            LS = ['']
+            LS = [''] * NUM
         elif Labels is not None:
-            if isinstance(Labels, (tuple, list, set)):
+            if isinstance(Labels, Iterable):
                 LS = list(Labels)
+                if len(LS) < NUM:
+                    LS = LS + [''] * (NUM - len(LS))
+                else:
+                    LS = LS[:NUM]  
             else:
-                LS = [str(Labels)]
+                LS = [str(Labels)] * len(self.Artist)
         else:
-            FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
+            LS = self.GetLabelFromField(FieldName, Connector)
             
-            if isinstance(FieldName, (tuple, list, set)):
-                pass
-            else:
-                FieldName = [str(FieldName)]
-            
-            for F in FieldName:
-                if F not in FN:
-                    raise ValueError(f'Field name "{F}" does not exist!')     
-                    
-            LS = []
-    
-            for FID, FU in self.DrawFeatureInfo:
-                Fields = FU.Fields
-                Label = str(Connector).join([str(Fields[F]) for F in FieldName])
-                LS.append(Label)
-        
         return LS
     
-    def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
-                  FieldName = None, Connector = '', 
-                  NColumns = 2, FontSize = 10, LabelColor = 'black', MarkerScale = None, 
-                  ColumnSpacing = None,**kwargs):
-        '''绘制图例'''
-   
-        Labels = self._GetLabelList(Labels, FieldName, Connector)   
-            
-        self.Axes.legend(Labels, title = LegendName,
-                         loc = LOC,
-                         ncol = NColumns,
-                         fontsize = FontSize,
-                         labelcolor = LabelColor,
-                         markerscale = MarkerScale,
-                         frameon = False,
-                         columnspacing = ColumnSpacing,
-                         **kwargs)
+    def _GetArtistLabel(self):
+        '''获取非重复图例'''
         
-        return self.Axes
+        if self.POptions == []:
+            return [], [], []
 
+        POptions = [str(P) for P in self.POptions]
+        _, IDX = np.unique(POptions, return_index=True)
+        IDX = sorted(IDX)
+        
+        ART = [self.Artist[i] for i in IDX]
+        
+        if self.LegendLabels == []:
+            LLB = [''] * len(ART)
+        else:
+            LX = len(self.LegendLabels)
+            LLB = [self.LegendLabels[i] if i < LX else self.LegendLabels[-1] for i in IDX]
+            
+        if self.Labels == []:
+            LLL = [''] * len(ART)
+        else:
+            LL = len(self.Labels)
+            LLL = [self.Labels[i] if i < LL else self.Labels[-1] for i in IDX]
 
-    def AddLabel(self, FieldName, Connector = '', AreaLimit = 5, **kwargs):
+        return ART, LLB, LLL
+
+    def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
+                  FieldName = None, Connector = '',
+                  LabelFont = None, LabelFontSize = None, LabelFontPROP = {},
+                  LabelColor = 'black', 
+                  TitleFont = None, TitleFontSize = None, TitleFontPROP = {},
+                  TitleColor = 'black', TitleLignment = 'center', TitleSEQ = 7, 
+                  VerticalInterval = None, HorizontalInterval = None,
+                  HandleLength = None, HandleHeight = None, HandleTextPad = None,
+                  MarkerFirst = True,
+                  NColumns = 2):
+        '''绘制图例'''
+        LGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
+                                  LabelColor, VerticalInterval, HorizontalInterval,   
+                                  HandleLength, HandleHeight, HandleTextPad,
+                                  MarkerFirst , NColumns)
+        
+        if isinstance(TitleFontPROP, dict) is False:
+            TitleFontPROP = {}
+        TitleFontPROP['family'] = TitleFont
+        TitleFontPROP['size'] = TitleFontSize
+        TFP = GetFontProperties(**TitleFontPROP)
+        TitleColor = GetColor(TitleColor)
+        if TitleLignment not in ['left', 'right', 'center']:
+            TitleLignment = 'right'
+        TitleSEQ = ValueType(TitleSEQ, 'rnumber') 
+        
+        self.LegendLabels = self._GetLabelList(Labels, FieldName, Connector)
+   
+        Artist, LegendLabels, _ = self._GetArtistLabel()
+
+        Legend = self.Axes.legend(Artist, LegendLabels, 
+                                  loc = GetLOC(LOC),
+                                  title = LegendName,
+                                  frameon = False,
+                                  **LGP)
+
+        Legend.get_title().set(fontproperties = TFP, color = TitleColor)
+        Legend._legend_box.align = TitleLignment
+        Legend._legend_box.sep = TitleSEQ
+        
+        return Legend
+
+    def AddLabel(self, FieldName, Connector = '', AreaLimit = 1, **kwargs):
         '''标注图层'''
-        # LL = self._GetLabelList(FieldName, Connector = Connector)
+        self.Labels = self.GetLabelFromField(FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
             gmp = PlotFeature(FU, self.Axes)
-            gmp.Label(FieldName = FieldName, Connector = Connector, 
+            gmp.Label(Label = self.Labels[i], Connector = Connector, 
                       AreaLimit = AreaLimit, **kwargs)
 
         self._SetLIM() 
             
         return self.Axes   
             
-            
+
+class Plots:
+    
+    def __init__(self, Axes = None, **kwargs):
+        '''初始化子图'''
+        self.Axes = INITAxes(Axes = None, **kwargs)
+        self.PlotX = []
         
+    def AddLayer(self, GMALayer, Boundary = None, FID = None, FaceColor = None, 
+                 EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+        '''添加一个图层'''
+        PlotL = PlotLayer(GMALayer, Axes = self.Axes, 
+                          Boundary = Boundary, FID = FID)
+        
+        PlotL.DrawPolygon(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
+        
+        self.PlotX.append(PlotL)
+        
+        return PlotL
+    
+    def _GetArtistLabels(self):
+        '''获取图例项'''
+        Artist, Labels = [], []
+        if self.PlotX == []:
+            Artist, LegendLabels = [], []
+        
+        for SubLayer in self.PlotX:
+            ART, _, LLL  = SubLayer._GetArtistLabel()    
+            Artist = Artist + ART
+            Labels = Labels + LLL
+
+        return Artist, Labels
+    
+    def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
+                  LabelFont = None, LabelFontSize = None, LabelFontPROP = {},
+                  LabelColor = 'black', 
+                  TitleFont = None, TitleFontSize = None, TitleFontPROP = {},
+                  TitleColor = 'black', TitleLignment = 'center', TitleSEQ = 7, 
+                  VerticalInterval = None, HorizontalInterval = None,
+                  HandleLength = None, HandleHeight = None, HandleTextPad = None,
+                  MarkerFirst = True,
+                  NColumns = 2):
+        '''添加图例'''
+
+        LGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
+                                  LabelColor, VerticalInterval, HorizontalInterval,   
+                                  HandleLength, HandleHeight, HandleTextPad,
+                                  MarkerFirst , NColumns)
+        print(LGP)
+        
+        if isinstance(TitleFontPROP, dict) is False:
+            TitleFontPROP = {}
+        TitleFontPROP['family'] = TitleFont
+        TitleFontPROP['size'] = TitleFontSize
+        TFP = GetFontProperties(**TitleFontPROP)
+        TitleColor = GetColor(TitleColor)
+        if TitleLignment not in ['left', 'right', 'center']:
+            TitleLignment = 'right'
+        TitleSEQ = ValueType(TitleSEQ, 'rnumber') 
+        
+        Artist, Labels = self._GetArtistLabels()
+        
+        Legend = self.Axes.legend(Artist, Labels, 
+                                  loc = GetLOC(LOC),
+                                  title = LegendName,
+                                  frameon = False,
+                                  **LGP)
+
+        Legend.get_title().set(fontproperties = TFP, color = TitleColor)
+        Legend._legend_box.align = TitleLignment
+        Legend._legend_box.sep = TitleSEQ
+        
+        return Legend        
+    
+    
     

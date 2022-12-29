@@ -4,15 +4,17 @@ import matplotlib.colors as cor
 import matplotlib.pyplot as plt
 import matplotlib.patches as ptc
 import matplotlib.markers as mk 
+import matplotlib.font_manager as fmg
 
 from ...relation.initialize import *
+from collections import Iterable
 
 def GetColor(Color):
     '''获取颜色'''
     try:
         Color = cor.to_rgba(Color)
     except:
-        Color = None    
+        Color = 'black'  
         
     return Color
 
@@ -58,7 +60,32 @@ def GetPointSize(PointSize):
     
     return PointSize
 
+def GetLOC(LOC):
+    '''获取位置'''
+    LOC0 = ['best', 'upper right', 'upper left', 'lower left', 'lower right', 'right', 
+           'center left', 'center right', 'lower center', 'upper center', 'center'] 
+    LOC1 = [i for i in range(len(LOC0))]
+    LOC2 = [str(i) for i in LOC1]
+
+    RM =  f"'{LOC}' is not a valid value for LOC. Supported values are '{', '.join(LOC0 + LOC2)}' or (X,Y) location of the legend."
     
+    if LOC in LOC1 + LOC2:
+        LOC = int(LOC)
+    elif LOC in LOC0:
+        pass
+    else:
+        if isinstance(LOC, Iterable):
+            if len(LOC) >=2:
+                try:
+                    L0 = ValueType(LOC[0], 'rnumber')
+                    L1 = ValueType(LOC[1], 'rnumber')
+                    return (L0, L1)
+                except:
+                    raise ValueError(RM) from None
+        raise ValueError(RM) from None
+        
+    return LOC
+ 
 def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
     '''格式化绘图参数'''
     FaceColor = GetColor(FaceColor)
@@ -80,7 +107,7 @@ def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1
     return Color
 
 def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
-    '''获取参数'''
+    '''获取几何体参数'''
     if isinstance(i, int) is False:
         i = 0
     
@@ -139,3 +166,66 @@ def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle =
         LW = None            
     
     return PlotOptions(FC, EC, H, LS, LW)
+
+
+def GetFontProperties(family = None, style = None, variant = None, weight = None, 
+                      stretch = None, size = None, fname = None, math_fontfamily = None,
+                      **kwargs):
+    '''获取字体参数'''
+    try:
+        FPT = fmg.FontProperties(family, style, variant, weight, stretch, 
+                                 size, fname, math_fontfamily)
+    except Exception as E:
+        raise ValueError(str(E)) from None
+    
+    return FPT
+    
+
+def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = {},
+                        LabelColor = 'black',
+                        VerticalInterval = None, HorizontalInterval = None,   
+                        HandleLength = None, HandleHeight = None, HandleTextPad = None,
+                        MarkerFirst = True, NColumns = 2, 
+                        **kwargs):
+    
+    LegendProperties = {}
+    
+    if isinstance(LabelFontPROP, dict) is False:
+        LabelFontPROP = {}
+    LabelFontPROP['family'] = LabelFont
+    LabelFontPROP['size'] = LabelFontSize
+    LegendProperties['prop'] = GetFontProperties(**LabelFontPROP)
+    
+    if isinstance(LabelColor, (list, tuple, set, np.ndarray)) is False:
+        LabelColor = [LabelColor]
+    LegendProperties['labelcolor'] = [GetColor(L) for L in LabelColor]
+    
+    if VerticalInterval is not None:
+        LegendProperties['labelspacing'] = ValueType(VerticalInterval, 'rnumber')
+    if HorizontalInterval is not None:
+        LegendProperties['columnspacing'] = ValueType(HorizontalInterval, 'rnumber')
+    if HandleLength is not None:
+        LegendProperties['handlelength'] = ValueType(HandleLength, 'rnumber')
+    if HandleHeight is not None:    
+        LegendProperties['handleheight'] = ValueType(HandleHeight, 'rnumber')
+    if HandleTextPad != None:    
+        LegendProperties['handletextpad'] = ValueType(HandleTextPad, 'rnumber')
+    if MarkerFirst is not None:
+        LegendProperties['markerfirst'] = ValueType(MarkerFirst, 'bool')
+    if NColumns is not None:
+        LegendProperties['ncol'] = ValueType(NColumns, 'pint') 
+    
+    return LegendProperties
+
+def INITAxes(Axes = None, **kwargs):
+    '''初始化绘图轴'''
+    if Axes is None:
+        plt.figure(figsize = (6.4, 6.4), dpi = 300)
+        Axes = plt.subplot(1, 1, 1, **kwargs) 
+        Axes.set_aspect('equal')
+
+    elif issubclass(plt.Subplot, type(Axes)) is False:
+        raise TypeError('Please enter the matplotlib subplot.')
+        
+    return Axes
+    
