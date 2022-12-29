@@ -14,7 +14,7 @@ def GetColor(Color):
     try:
         Color = cor.to_rgba(Color)
     except:
-        Color = 'black'  
+        Color = '#BED2FF'  
         
     return Color
 
@@ -183,6 +183,8 @@ def GetFontProperties(family = None, style = None, variant = None, weight = None
 
 def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = {},
                         LabelColor = 'black',
+                        TitleFont = None, TitleFontSize = None, TitleFontPROP = {},
+                        TitleColor = 'black', TitleLignment = 'center', TitleSEQ = 7,  
                         VerticalInterval = None, HorizontalInterval = None,   
                         HandleLength = None, HandleHeight = None, HandleTextPad = None,
                         MarkerFirst = True, NColumns = 2, 
@@ -214,14 +216,30 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
         LegendProperties['markerfirst'] = ValueType(MarkerFirst, 'bool')
     if NColumns is not None:
         LegendProperties['ncol'] = ValueType(NColumns, 'pint') 
-    
-    return LegendProperties
+        
+    if isinstance(TitleFontPROP, dict) is False:
+        TitleFontPROP = {}
+    TitleFontPROP['family'] = TitleFont
+    TitleFontPROP['size'] = TitleFontSize
+    TFP = GetFontProperties(**TitleFontPROP)
+    TitleColor = GetColor(TitleColor)
+    if TitleLignment not in ['left', 'right', 'center']:
+        TitleLignment = 'right'
+    TitleSEQ = ValueType(TitleSEQ, 'rnumber')     
+        
+    return LegendProperties, (TFP, TitleColor, TitleLignment, TitleSEQ)
 
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''
     if Axes is None:
+        PAR = {'font.sans-serif': 'Times New Roman',
+               'axes.unicode_minus': False
+               }
+        plt.rcParams.update(PAR)
+
         plt.figure(figsize = (6.4, 6.4), dpi = 300)
         Axes = plt.subplot(1, 1, 1, **kwargs) 
+        Axes.tick_params(top = True, right = True, labeltop=True,labelright=True)
         Axes.set_aspect('equal')
 
     elif issubclass(plt.Subplot, type(Axes)) is False:
