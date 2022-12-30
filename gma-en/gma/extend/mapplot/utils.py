@@ -100,46 +100,62 @@ def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = No
 
     return FaceColor, EdgeColor, Hatch, LineStyle, LineWidth
 
-
 def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1):
     CMap = plt.get_cmap(Name)
     Color = CMap(np.linspace(Min, Max, N), alpha = Alpha).tolist()
     return Color
 
-def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
-    '''获取几何体参数'''
+def iGetElement(i, Elements):
+    '''获取元素'''
     if isinstance(i, int) is False:
         i = 0
+    elif i < 0:
+        i = 0
+        
+    if isinstance(Elements, str):
+        E = Elements
+    elif isinstance(Elements, Iterable):
+        ii = min([i, len(Elements) - 1])
+        E = Elements[ii]
+    else:
+        E = Elements   
+        
+    return E
+
+def iGetColor(i, Color):
+    '''获取i颜色'''
+    if isinstance(i, int) is False:
+        i = 0
+    elif i < 0:
+        i = 0
     
-    def GetColori(Color):
-        if isinstance(Color, (list, tuple, np.ndarray)):
-            L = len(Color)
-            ii = min([i, L - 1])
-            if L in [3, 4]:
-                if sum([isinstance(f, (int, float)) for f in Color]) == L:
-                    C = Color
-                else:
-                    C = Color[ii]
+    if isinstance(Color, str):
+        C = Color
+    elif isinstance(Color, Iterable):
+        Color = list(Color)
+        L = len(Color)
+        ii = min([i, L - 1])
+        if L in [3, 4]:
+            if sum([isinstance(f, (int, float)) for f in Color]) == L:
+                C = Color
             else:
                 C = Color[ii]
-        elif isinstance(Color, str):
-            C = Color
         else:
-            C = None
-        return C
-    
-    FC = GetColori(FaceColor)
-    EC = GetColori(EdgeColor)
-   
-    if isinstance(Hatch, (list, tuple, np.ndarray)):
-        ii = min([i, len(Hatch) - 1])
-        H = Hatch[ii]
-    elif isinstance(Hatch, str):
-        H = Hatch
+            C = Color[ii]
     else:
-        H = None
-        
-    if isinstance(LineStyle, (list, tuple, np.ndarray)):
+        C = None
+    return C
+
+def iGetLineStyle(i, LineStyle):
+    '''获取i线样式'''
+    if isinstance(i, int) is False:
+        i = 0
+    elif i < 0:
+        i = 0
+    if isinstance(LineStyle, str):
+        LS = LineStyle
+    elif isinstance(LineStyle, Iterable):
+        LineStyle = list(LineStyle)
         L = len(LineStyle)
         ii = min([i, L - 1])
         if L == 2:
@@ -152,18 +168,35 @@ def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle =
                 LS = LineStyle[ii]
         else:
             LS = LineStyle[ii]
-    elif isinstance(LineStyle, str):
-        LS = LineStyle
     else:
-        LS = None        
+        LS = None   
         
-    if isinstance(LineWidth, (list, tuple, np.ndarray)):
-        ii = min([i, len(LineWidth) - 1])
-        LW = LineWidth[ii]
-    elif isinstance(LineWidth, (int, float)):
-        LW = LineWidth
-    else:
-        LW = None            
+    return LS
+
+
+def GetPointOptions(i, Color = None, Size = None, Marker = None, **kwargs):
+    '''获取点参数'''
+  
+    C = GetColor(iGetColor(i, Color))
+    
+    S = GetPointSize(iGetElement(i, Size))
+    
+    M = GetMarker(iGetElement(i, Marker))
+
+    return C, S, M
+
+
+def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+    '''获取几何体参数'''
+  
+    FC = iGetColor(i, FaceColor)
+    EC = iGetColor(i, EdgeColor)
+    
+    H = iGetElement(i, Hatch)
+   
+    LS = iGetLineStyle(i, LineStyle)        
+        
+    LW = iGetElement(i, LineWidth)            
     
     return PlotOptions(FC, EC, H, LS, LW)
 
@@ -241,6 +274,7 @@ def INITAxes(Axes = None, **kwargs):
         Axes = plt.subplot(1, 1, 1, **kwargs) 
         Axes.tick_params(top = True, right = True, labeltop=True,labelright=True)
         Axes.set_aspect('equal')
+        Axes.ticklabel_format(style='plain')
 
     elif issubclass(plt.Subplot, type(Axes)) is False:
         raise TypeError('Please enter the matplotlib subplot.')
