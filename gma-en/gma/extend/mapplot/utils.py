@@ -271,12 +271,12 @@ def INITAxes(Axes = None, **kwargs):
         plt.rcParams.update(PAR)
 
         plt.figure(figsize = (6.4, 6.4), dpi = 300)
-        Axes = plt.subplot(1, 1, 1, **kwargs) 
-        Axes.tick_params(top = True, right = True, labeltop=True,labelright=True)
+        Axes = plt.subplot(**kwargs) 
+        Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
         Axes.set_aspect('equal')
-        Axes.ticklabel_format(style='plain')
+        Axes.ticklabel_format(style = 'plain')
 
-    elif issubclass(plt.Subplot, type(Axes)) is False:
+    elif 'Axes' not in str(Axes) and isinstance(Axes, str) is False:
         raise TypeError('Please enter the matplotlib subplot.')
         
     return Axes

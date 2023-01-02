@@ -2,7 +2,7 @@
 """
 几何体相关
 """
-from osgeo import ogr, gdal
+from osgeo import ogr, gdal, osr
 
 from .utils import *
 from .static import *

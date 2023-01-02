@@ -5,8 +5,9 @@ from functools import partial
 
 from ...algorithm.core.dataio import *
 from ...algorithm.spmis.meatran import *
-from ...algorithm.core.gcreate import CreatePolygon
+from ...algorithm.spmis.poly import CreatePolygon, CreateLine
 from .utils import *
+from .tools import *
 
 def GetPOSFUN(Position = 'Gravity'):
     '''标注位置的方法'''
@@ -19,6 +20,12 @@ def GetPOSFUN(Position = 'Gravity'):
         
     return FUN
 
+
+def SetExtent(Axes, Extext = None):
+    '''设置视图范围'''
+    Axes.autoscale()
+
+
 class PlotFUtils:
     '''通用要素绘制'''
     def __init__(self, GMAFeature, Axes = None, **kwargs):
@@ -30,62 +37,45 @@ class PlotFUtils:
         else:
             raise TypeError('Please enter the gma Feature.')
 
-        self.ELECollection = self._ELECollections()
-        
-        self.Left, self.Bottom, self.Right, self.Top = self._GetBoundary()
-        
         self.Axes = INITAxes(Axes, **kwargs)
+
+        self.FUProjection = GMAFeature.Projection
+        self._INITProjection()
         
+        self.ELECollection = []
+        
+        for ELE in self.GMAFeature._ELEGeometry():
+
+            T = np.array(ELE)[:, :2]
+
+            if T.shape[-1] == 2:
+                self.ELECollection.append(T)
+         
         self.Artist = ''
         self.Label = ''
         
-    def _ELECollections(self):
-        '''解包多要素集合'''
-        P = self.GMAFeature.Points
-
-        if isinstance(P[0], list) is False:
-            P = [[P]]
-        elif isinstance(P[0][0], list) is False:
-            P = [P]
- 
-        while isinstance(P[0], list):
-            if isinstance(P[0][0], list):
-                if isinstance(P[0][0][0], list) is False:
-                    break
-            P = sum(P, [])
-        
-        return P
+    def _INITProjection(self):  
+        '''统一 Axis 和数据的坐标系'''
+        try:
+            self.AxisProj = self.Axes.projection.to_wkt()
+        except:
+            self.AxisProj = None
     
+        try:      
+            self.FUProjection = CreateWKTProj(self.FUProjection)
+        except:
+            self.FUProjection = None
+
+        if self.AxisProj is not None and self.FUProjection is not None:
+            self.GMAFeature = self.GMAFeature.Reproject(self.AxisProj)
+               
     def _PopP(self, **kwargs):
         '''删除重复参数'''
         for k in ['facecolor', 'edgecolor', 'hatch', 'linestyle', 'linewidth', 'ls', 'lw', 'ec', 'fc']:
             if k in kwargs:
                 kwargs.pop(k)
         return kwargs
-    
-    def _GetBoundary(self):
-        '''获取要素边界'''
-        self.Points2D = sum(self.ELECollection, [])
-        if len(self.Points2D) == 1:
-            Left = self.Points2D[0][0] - 10
-            Bottom = self.Points2D[0][1] - 10
-            Right = self.Points2D[0][0] + 10
-            Top = self.Points2D[0][1] + 10
-        else:
-            XMIN, YMIN = np.min(self.Points2D, axis = 0)
-            XMAX, YMAX = np.max(self.Points2D, axis = 0)
-            
-            Left, Right = XMIN - (XMAX - XMIN) * 0.05, XMAX + (XMAX - XMIN) * 0.05
-            Bottom, Top = YMIN - (YMAX - YMIN) * 0.05, YMAX + (YMAX - YMIN) * 0.05
-     
-        return Left, Bottom, Right, Top
-    
-    def _SetLIM(self, ADBoundary):
-        '''自动调整显示范围'''
-        if ADBoundary == True:
-            self.Axes.set_xlim(self.Left, self.Right)
-            self.Axes.set_ylim(self.Bottom, self.Top)   
-            
+          
     def _COMBLabel(self, FieldName, Connector = ''):
         '''组合标注'''
         Fields = self.GMAFeature.Fields
@@ -116,6 +106,37 @@ class PlotFUtils:
             self.Label = self._COMBLabel(FieldName, Connector)
             
         return self.Label 
+    
+    def _GetLimit(self, CALFUN = 'Area', Select = [0]):
+        '''获取标注几何体的 ID'''
+    
+        if isinstance(Select, Iterable):
+            Select = [s for s in Select if isinstance(s, int)]
+        elif isinstance(Select, int):
+            Select = [Select]
+        else:
+            Select = [0]
+  
+        Select = list(set(range(len(self.ELECollection))) & set(Select))
+
+        if CALFUN == 'Area':
+            FUN = Shoelace
+        else:
+            FUN = LinearDistance
+        
+        if Select == []:
+            Select = [0]
+            
+        CalValue = []
+        for ELE in self.ELECollection:
+            CalValue.append(FUN(ELE))
+            
+        IDLOC = np.argsort(CalValue)[::-1]
+    
+        LabelID = IDLOC[Select]
+    
+        return LabelID
+        
     
     def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
                   FieldName = None, Connector = '',
@@ -154,14 +175,13 @@ class PlotFPolygon(PlotFUtils):
         
         PlotFUtils.__init__(self, GMAFeature, Axes, **kwargs)
         
-    def Plot(self, FaceColor = None, EdgeColor = None, Hatch = None, 
-             LineStyle = None, LineWidth = None, ADBoundary = True, 
+    def Plot(self, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, 
              Label = None, FieldName = None, Connector = '', **kwargs):
         '''绘图'''
         kwargs = self._PopP(**kwargs)
 
         FaceColor, EdgeColor, Hatch, LineStyle, LineWidth = PlotOptions(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
-        
+
         Collection = clt.PolyCollection(self.ELECollection, 
                                         facecolor = FaceColor, 
                                         edgecolor = EdgeColor, 
@@ -169,51 +189,47 @@ class PlotFPolygon(PlotFUtils):
                                         linestyle = LineStyle,
                                         linewidth = LineWidth,
                                         **kwargs)  
-        
+
         self.Axes.add_collection(Collection)
         
         # 更新标注和绘图集
         self.Label = self._GetLabel(Label, FieldName, Connector)
         self.Artist = Collection
 
-        self._SetLIM(ADBoundary)   
-
         return Collection
 
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
-                 Limit = 0.001, **kwargs): 
-        '''标注图层'''
+                 Select = 0, Font = 'Times New Roman', **kwargs): 
+        '''标注'''
         FUN = GetPOSFUN(Position)
         Label = self._GetLabel(Label, FieldName, Connector)
-        CALFUN = Shoelace
 
         Text = []
-        for ELE in self.ELECollection:
-            ELE = np.array(ELE)[:, :2]
-            if ELE[0] == []:
-                continue
-            LIMV = CALFUN(ELE)
-            if LIMV < Limit:
-                continue
             
+        Limit = self._GetLimit('Area', Select)
+        
+        for i in Limit:
+            ELE = self.ELECollection[i]
+        
             X, Y = FUN(ELE)
-            
-            T = self.Axes.text(X, Y, Label, family = 'simsun', 
+
+            T = self.Axes.text(X, Y, Label, family = Font, 
                                ha = 'center',
-                               va = 'center', 
+                               va = 'center',
+                               clip_on = True,
                                **kwargs)
             Text.append(T)
-            
+        
         return Text  
     
 class PlotFLine(PlotFUtils):
-    '''绘制多边形'''
+    '''绘制线'''
     def __init__(self, GMAFeature, Axes = None, **kwargs):
         
-        PlotFUtils.__init__(self, GMAFeature, Axes, **kwargs)
+        PlotFUtils.__init__(self, GMAFeature, Axes,  **kwargs)
         
 
-    def Plot(self, EdgeColor = None, LineStyle = None, LineWidth = None, ADBoundary = True,
+    def Plot(self, EdgeColor = None, LineStyle = None, LineWidth = None,
              Label = None, FieldName = None, Connector = '', **kwargs):
         '''绘制线'''
         kwargs = self._PopP(**kwargs)
@@ -233,23 +249,19 @@ class PlotFLine(PlotFUtils):
         # 更新标注和绘图集
         self.Label = self._GetLabel(Label, FieldName, Connector)
         self.Artist = Collection
-     
-        self._SetLIM(ADBoundary)  
         
         return Collection
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
                  Limit = 0.001, **kwargs): 
-        '''标注图层'''
+        '''标注'''
         FUN = GetPOSFUN(Position)
         Label = self._GetLabel(Label, FieldName, Connector)
         CALFUN = Shoelace
 
         Text = []
         for ELE in self.ELECollection:
-            ELE = np.array(ELE)[:, :2]
-            if ELE[0] == []:
-                continue
+
             LIMV = CALFUN(ELE)
             if LIMV < Limit:
                 continue
@@ -259,6 +271,7 @@ class PlotFLine(PlotFUtils):
             T = self.Axes.text(X, Y, Label, family = 'simsun', 
                                ha = 'center',
                                va = 'center',
+                               clip_on = True,
                                **kwargs)
             Text.append(T)
             
@@ -270,8 +283,8 @@ class PlotFPoint(PlotFUtils):
         
         PlotFUtils.__init__(self, GMAFeature, Axes, **kwargs)    
     
-    def Plot(self, Color = None, Size = None, Marker = None, ADBoundary = True,
-             Label = None, FieldName = None, Connector = '', **kwargs):
+    def Plot(self, Color = None, Size = None, Marker = None, Label = None, 
+             FieldName = None, Connector = '', **kwargs):
         '''绘制点'''
         for k in ['c', 's', 'marker']:
             if k in kwargs:
@@ -280,7 +293,7 @@ class PlotFPoint(PlotFUtils):
         Color = [GetColor(Color)]
         Size = GetPointSize(Size)
         Marker = GetMarker(Marker)
-            
+ 
         Collection = self.Axes.scatter(*np.array(self.Points2D).T, 
                                        c = Color,
                                        s = Size, 
@@ -289,9 +302,7 @@ class PlotFPoint(PlotFUtils):
         
         # 更新标注和绘图集
         self.Label = self._GetLabel(Label, FieldName, Connector)
-        self.Artist = Collection
-        
-        self._SetLIM(ADBoundary)   
+        self.Artist = Collection  
         
         return Collection   
     
@@ -302,15 +313,14 @@ class PlotFPoint(PlotFUtils):
 
         Text = []
         for i, ELE in enumerate(self.ELECollection):
-            if ELE[0] == []:
-                continue
-            
+
             for (X, Y) in ELE:
 
                 T = self.Axes.text(X, Y, Label, family = 'simsun', 
                                    ha = 'center',
                                    va = 'center', 
+                                   clip_on = True,
                                    **kwargs)
-                Text.append(T)
-            
+                Text.append(T)  
+
         return Text    

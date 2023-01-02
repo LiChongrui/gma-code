@@ -1,54 +1,15 @@
 # -*- coding: utf-8 -*-
 from .plotlayer import *
 
-
-class Plots:
+class Utils:
     
-    def __init__(self, Axes = None, **kwargs):
+    def __init__(self, Axes = None, BaseMapProj = None, **kwargs):
         '''初始化子图'''
-        self.Axes = INITAxes(Axes = None, **kwargs)
+        self.Axes = INITAxes(Axes, **kwargs)
         self.PlotX = []
-        self.XLIM, self.YLIM = [], [] 
-        
-    def AddLayer(self, GMALayer, Boundary = None, FID = None, FaceColor = '#BED2FF', 
-                 EdgeColor = '#B2B2B2', Hatch = None, LineStyle = None, LineWidth = 0.5,
-                 Size = None, Marker = None, Labels = None, FieldName = None, 
-                 Connector = '', **kwargs):
-       
-        '''添加一个图层'''
-        if isinstance(GMALayer, Layer):
-            pass
-        elif isinstance(GMALayer, ogr.Layer):
-            GMALayer = Layer(GMALayer)
-        else:
-            raise TypeError('Please enter the gma layer.') 
-            
-        LType = GMALayer.GeomType.lower()
-
-        if 'polygon' in LType:
-            PlotL = PlotLPolygon(GMALayer, self.Axes, Boundary, FID)
-            PlotL.Plot(FaceColor, EdgeColor, Hatch, LineStyle, 
-                       LineWidth, Labels, FieldName, Connector, **kwargs)
-        elif 'line' in LType:
-            PlotL = PlotLLine(GMALayer, self.Axes, Boundary, FID)
-            PlotL.Plot(EdgeColor, LineStyle, LineWidth, Labels, FieldName, 
-                       Connector, **kwargs)
-        else:
-            PlotL = PlotLPoint(GMALayer, self.Axes, Boundary, FID)
-            PlotL.Plot(FaceColor, Size, Marker, Labels, FieldName, Connector, **kwargs)            
-
-        self.PlotX.append(PlotL)
-        self.XLIM.append(PlotL.XLIM)
-        self.YLIM.append(PlotL.YLIM)
-        self._SetLIM()
-
-        return PlotL
-    
-    def _SetLIM(self):
-        '''自动设置视图范围'''
-        XLIM, YLIM = np.array(self.XLIM), np.array(self.YLIM)  
-        self.Axes.set_xlim(XLIM[:, 0].min(), XLIM[:, 1].max())
-        self.Axes.set_ylim(YLIM[:, 0].min(), YLIM[:, 1].max())
+        self.LLefts, self.LBottoms, self.LRights, self.LTops = [], [], [], []
+        # 绘图坐标系
+        self.BaseMapProj = BaseMapProj
         
     def _GetArtistLabelsPOptions(self):
         '''获取全部图例绘制项'''
@@ -107,8 +68,8 @@ class Plots:
                           if Bool if LAB[i] != '']
                     LL = sorted(set(LL),key = LL.index)
                     
-                    if len(LL) > 3:
-                        LL = LL[:3] + ['...']
+                    if len(LL) > 2:
+                        LL = LL[:2] + ['...']
 
                     LLBs.append('/'.join(LL))            
                 
@@ -134,7 +95,63 @@ class Plots:
                 Labels = [str(ALabels)] * NUM
  
         return Artist, Labels
+
+
+class Plots(Utils):
     
+    def __init__(self, Axes = None, **kwargs):
+        '''初始化子图'''
+        super().__init__(Axes, **kwargs)
+        
+    def AddLayer(self, GMALayer, Boundary = None, FID = None, FaceColor = '#BED2FF', 
+                 EdgeColor = '#B2B2B2', Hatch = None, LineStyle = None, LineWidth = 0.5,
+                 Size = None, Marker = None, Labels = None, FieldName = None, 
+                 Connector = '', **kwargs):
+       
+        '''添加一个图层'''
+        if isinstance(GMALayer, Layer):
+            pass
+        elif isinstance(GMALayer, ogr.Layer):
+            GMALayer = Layer(GMALayer)
+        else:
+            raise TypeError('Please enter the gma layer.') 
+            
+        LType = GMALayer.GeomType.lower()
+
+        if 'polygon' in LType:
+            PlotL = PlotLPolygon(GMALayer, self.Axes, Boundary, FID, self.BaseMapProj)
+            PlotL.Plot(FaceColor, EdgeColor, Hatch, LineStyle, 
+                       LineWidth, Labels, FieldName, Connector, **kwargs)
+            
+        elif 'line' in LType:
+            
+            PlotL = PlotLLine(GMALayer, self.Axes, Boundary, FID, self.BaseMapProj)
+            PlotL.Plot(EdgeColor, LineStyle, LineWidth, Labels, FieldName, 
+                       Connector, **kwargs)
+        else:
+            PlotL = PlotLPoint(GMALayer, self.Axes, Boundary, FID, self.BaseMapProj)
+            PlotL.Plot(FaceColor, Size, Marker, Labels, FieldName, Connector, **kwargs)
+            
+        if len(self.PlotX) == 0:
+            
+            if PlotL.AxisProj is not None: 
+                self.BaseMapProj = PlotL.AxisProj
+            elif PlotL.BaseMapProj is not None:
+                self.BaseMapProj = PlotL.BaseMapProj
+            else:
+                self.BaseMapProj = PlotL.LayerProj
+
+        self.PlotX.append(PlotL)
+        
+        self.LLefts.append(PlotL.Left)
+        self.LBottoms.append(PlotL.Bottom)
+        self.LRights.append(PlotL.Right)
+        self.LTops.append(PlotL.Top)
+        
+        SetExtent(self.Axes)  
+
+        return PlotL
+     
     def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
                   LabelFont = None, LabelFontSize = 7, LabelFontPROP = {},
                   LabelColor = 'black', 
@@ -165,5 +182,60 @@ class Plots:
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleLignment
         Legend._legend_box.sep = TitleSEQ
+              
+        return Legend
+    
+    def AddGridLines(self, XRange = (-180, 180, 15), YRange = (-90, 90, 15), 
+                     LineColor = 'gray', LineStyle = (0, (6, 6)), LineWidth = 0.5):
+        '''添加经纬网''' 
+        # 生成网格点
+        RUS = 1000
         
-        return Legend        
+        XLine = np.linspace([-179.99, 0], [179.99, 0], RUS)
+        YLine = np.linspace([0, -89], [0, 89], RUS)
+        
+        XLOC = np.arange(XRange[0], (XRange[1] + (XRange[1] -  XRange[0]) % XRange[2]), XRange[2])
+        YLOC = np.arange(YRange[0], (YRange[1] + (YRange[1] -  YRange[0]) % YRange[2]), YRange[2])
+        
+        XPoints = []
+        for x in XLOC:
+            YL = YLine.copy()
+            YL[:, 0] = x
+            XPoints.append(YL)
+            
+        YPoints = []
+        for y in YLOC:
+            XL = XLine.copy()
+            XL[:, 1] = y
+            YPoints.append(XL)
+        
+        FeatureDefn = ogr.FeatureDefn()
+        FeatureDefn.SetGeomType(ogr.wkbMultiLineString)
+    
+        def PlotGridLines(GridPoints):
+            Lines = ogr.Feature(FeatureDefn)
+            ML = ogr.Geometry(ogr.wkbMultiLineString)
+            for Points in GridPoints:
+                GEOM = CreateLine(Points)
+                ML.AddGeometry(GEOM) 
+                
+            Lines.SetGeometry(ML)
+            GridF = Feature(Lines)
+            GridF.Projection = 'WGS84'
+            GridF = GridF.Reproject(self.BaseMapProj)
+
+            # 绘制 XY 网格
+            GP = PlotFLine(GridF, self.Axes)
+            GP.Plot(LineColor, LineStyle, LineWidth)            
+            
+            return GP
+        
+        XLines = PlotGridLines(XPoints)
+        YLines = PlotGridLines(YPoints)
+        
+        self.Axes.set_xlim(self.LLefts[0], self.LRights[0])
+        self.Axes.set_ylim(self.LBottoms[0], self.LTops[0])
+        
+        self.Axes.set_axis_off() 
+        
+        return [XLines, YLines]

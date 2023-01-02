@@ -85,6 +85,13 @@ def RecursionEuclidean(Points):
 
     return d
 
+def LinearDistance(Points):
+    '''计算折线的平面距离'''
+    d = np.sum(RecursionEuclidean(Points))
+
+    return d
+
+
 def Shoelace(Points):
     '''计算多边形面积(鞋带公式)'''
     Points = INITPoint(Points)
