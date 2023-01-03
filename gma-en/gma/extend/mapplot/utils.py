@@ -85,7 +85,8 @@ def GetLOC(LOC):
         raise ValueError(RM) from None
         
     return LOC
- 
+
+## 多边形参数
 def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
     '''格式化绘图参数'''
     FaceColor = GetColor(FaceColor)
@@ -105,6 +106,7 @@ def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1
     Color = CMap(np.linspace(Min, Max, N), alpha = Alpha).tolist()
     return Color
 
+################################################ Layer的参数
 def iGetElement(i, Elements):
     '''获取元素'''
     if isinstance(i, int) is False:
@@ -173,7 +175,6 @@ def iGetLineStyle(i, LineStyle):
         
     return LS
 
-
 def GetPointOptions(i, Color = None, Size = None, Marker = None, **kwargs):
     '''获取点参数'''
   
@@ -185,35 +186,42 @@ def GetPointOptions(i, Color = None, Size = None, Marker = None, **kwargs):
 
     return C, S, M
 
-
 def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
     '''获取几何体参数'''
-  
     FC = iGetColor(i, FaceColor)
     EC = iGetColor(i, EdgeColor)
-    
     H = iGetElement(i, Hatch)
-   
-    LS = iGetLineStyle(i, LineStyle)        
-        
+    LS = iGetLineStyle(i, LineStyle)            
     LW = iGetElement(i, LineWidth)            
-    
     return PlotOptions(FC, EC, H, LS, LW)
 
+def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}):
+    '''获取第 i 个字体参数'''
+    if isinstance(FontPROP, dict) is False:
+        FontPROP = iGetElement(i, FontPROP)
+    Font = iGetElement(i, Font)
+    FontSize = iGetElement(i, FontSize)
+    iFPT = GetFontPROP(Font, FontSize, FontPROP)
+    return  iFPT
 
-def GetFontProperties(family = None, style = None, variant = None, weight = None, 
-                      stretch = None, size = None, fname = None, math_fontfamily = None,
-                      **kwargs):
+############################################
+def GetFontPROP(Font = None, FontSize = None, FontPROP = {}):
     '''获取字体参数'''
-    try:
-        FPT = fmg.FontProperties(family, style, variant, weight, stretch, 
-                                 size, fname, math_fontfamily)
-    except Exception as E:
-        raise ValueError(str(E)) from None
-    
-    return FPT
-    
+    if isinstance(FontPROP, fmg.FontProperties):
+            return FontPROP
 
+    if isinstance(FontPROP, dict) is False:
+        FontPROP = {}
+    FontPROP['family'] = Font
+    FontPROP['size'] = FontSize
+    try:
+        FPT = fmg.FontProperties(**FontPROP)
+    except Exception as E:
+        print('There is an error in FontProperties! All FontProperties have been reset to their initial values.')
+        FPT = fmg.FontProperties()
+    return FPT  
+
+#####################################
 def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = {},
                         LabelColor = 'black',
                         TitleFont = None, TitleFontSize = None, TitleFontPROP = {},
@@ -222,15 +230,10 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
                         HandleLength = None, HandleHeight = None, HandleTextPad = None,
                         MarkerFirst = True, NColumns = 2, 
                         **kwargs):
-    
+    '''获取图例参数'''
     LegendProperties = {}
     
-    if isinstance(LabelFontPROP, dict) is False:
-        LabelFontPROP = {}
-    LabelFontPROP['family'] = LabelFont
-    LabelFontPROP['size'] = LabelFontSize
-    LegendProperties['prop'] = GetFontProperties(**LabelFontPROP)
-    
+    LegendProperties['prop'] = GetFontPROP(LabelFont, LabelFontSize, LabelFontPROP)
     if isinstance(LabelColor, (list, tuple, set, np.ndarray)) is False:
         LabelColor = [LabelColor]
     LegendProperties['labelcolor'] = [GetColor(L) for L in LabelColor]
@@ -250,11 +253,7 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
     if NColumns is not None:
         LegendProperties['ncol'] = ValueType(NColumns, 'pint') 
         
-    if isinstance(TitleFontPROP, dict) is False:
-        TitleFontPROP = {}
-    TitleFontPROP['family'] = TitleFont
-    TitleFontPROP['size'] = TitleFontSize
-    TFP = GetFontProperties(**TitleFontPROP)
+    TFP = GetFontPROP(TitleFont, TitleFontSize, TitleFontPROP)
     TitleColor = GetColor(TitleColor)
     if TitleLignment not in ['left', 'right', 'center']:
         TitleLignment = 'right'

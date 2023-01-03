@@ -31,20 +31,18 @@ class PlotFUtils:
     def __init__(self, GMAFeature, Axes = None, **kwargs):
             
         if isinstance(GMAFeature, Feature):
-            self.GMAFeature = GMAFeature
-        elif isinstance(GMAFeature, ogr.Feature):
-            self.GMAFeature = Feature(GMAFeature)
+            self.PlotFeature = GMAFeature
         else:
             raise TypeError('Please enter the gma Feature.')
 
         self.Axes = INITAxes(Axes, **kwargs)
 
-        self.FUProjection = GMAFeature.Projection
+        self.FeatureProj = GMAFeature.Projection
         self._INITProjection()
         
         self.ELECollection = []
         
-        for ELE in self.GMAFeature._ELEGeometry():
+        for ELE in self.PlotFeature._ELEGeometry():
 
             T = np.array(ELE)[:, :2]
 
@@ -57,17 +55,17 @@ class PlotFUtils:
     def _INITProjection(self):  
         '''统一 Axis 和数据的坐标系'''
         try:
-            self.AxisProj = self.Axes.projection.to_wkt()
+            self.BaseMapProj = self.Axes.projection.to_wkt()
         except:
-            self.AxisProj = None
+            self.BaseMapProj = None
     
         try:      
-            self.FUProjection = CreateWKTProj(self.FUProjection)
+            self.FeatureProj = CreateWKTProj(self.FeatureProj)
         except:
-            self.FUProjection = None
+            self.FeatureProj = None
 
-        if self.AxisProj is not None and self.FUProjection is not None:
-            self.GMAFeature = self.GMAFeature.Reproject(self.AxisProj)
+        if self.BaseMapProj is not None and self.FeatureProj is not None:
+            self.PlotFeature = self.PlotFeature.Reproject(self.BaseMapProj)
                
     def _PopP(self, **kwargs):
         '''删除重复参数'''
@@ -78,7 +76,7 @@ class PlotFUtils:
           
     def _COMBLabel(self, FieldName, Connector = ''):
         '''组合标注'''
-        Fields = self.GMAFeature.Fields
+        Fields = self.PlotFeature.Fields
         
         if isinstance(FieldName, str):
             FieldName = [FieldName] 
@@ -136,8 +134,7 @@ class PlotFUtils:
         LabelID = IDLOC[Select]
     
         return LabelID
-        
-    
+
     def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
                   FieldName = None, Connector = '',
                   LabelFont = None, LabelFontSize = 9, LabelFontPROP = {},
@@ -199,25 +196,28 @@ class PlotFPolygon(PlotFUtils):
         return Collection
 
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
-                 Select = 0, Font = 'Times New Roman', **kwargs): 
+                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, **kwargs): 
         '''标注'''
+        PROP = GetFontPROP(Font, FontSize, FontPROP)
+        Color = GetColor(Color)
         FUN = GetPOSFUN(Position)
         Label = self._GetLabel(Label, FieldName, Connector)
 
         Text = []
-            
+        
         Limit = self._GetLimit('Area', Select)
         
         for i in Limit:
             ELE = self.ELECollection[i]
-        
+
             X, Y = FUN(ELE)
 
-            T = self.Axes.text(X, Y, Label, family = Font, 
+            T = self.Axes.text(X, Y, Label, 
                                ha = 'center',
                                va = 'center',
                                clip_on = True,
-                               **kwargs)
+                               font = PROP, 
+                               color = Color)
             Text.append(T)
         
         return Text  
@@ -252,27 +252,30 @@ class PlotFLine(PlotFUtils):
         
         return Collection
     
-    def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
-                 Limit = 0.001, **kwargs): 
+    def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Geometric', 
+                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, **kwargs): 
         '''标注'''
+        PROP = GetFontPROP(Font, FontSize, FontPROP)
+        Color = GetColor(Color)
+
         FUN = GetPOSFUN(Position)
         Label = self._GetLabel(Label, FieldName, Connector)
         CALFUN = Shoelace
 
-        Text = []
-        for ELE in self.ELECollection:
+        Limit = self._GetLimit('Distance', Select)
 
-            LIMV = CALFUN(ELE)
-            if LIMV < Limit:
-                continue
-            
+        Text = []
+        for i in Limit:
+            ELE = self.ELECollection[i]
             X, Y = FUN(ELE)
             
-            T = self.Axes.text(X, Y, Label, family = 'simsun', 
+            T = self.Axes.text(X, Y, Label, 
                                ha = 'center',
                                va = 'center',
                                clip_on = True,
-                               **kwargs)
+                               font = PROP, 
+                               color = Color)
+
             Text.append(T)
             
         return Text
@@ -294,7 +297,7 @@ class PlotFPoint(PlotFUtils):
         Size = GetPointSize(Size)
         Marker = GetMarker(Marker)
  
-        Collection = self.Axes.scatter(*np.array(self.Points2D).T, 
+        Collection = self.Axes.scatter(*np.array(self.PlotFeature.Points2D)[:, :2].T, 
                                        c = Color,
                                        s = Size, 
                                        marker = Marker,
@@ -306,8 +309,11 @@ class PlotFPoint(PlotFUtils):
         
         return Collection   
     
-    def AddLabel(self, Label = None, FieldName = None, Connector = '', **kwargs): 
+    def AddLabel(self, Label = None, FieldName = None, Connector = '', Color = 'black', 
+                          Font = None,  FontSize = 9, FontPROP = {}, **kwargs): 
         '''标注图层'''
+        PROP = GetFontPROP(Font, FontSize, FontPROP)
+        Color = GetColor(Color)
 
         Label = self._GetLabel(Label, FieldName, Connector)
 
@@ -316,11 +322,13 @@ class PlotFPoint(PlotFUtils):
 
             for (X, Y) in ELE:
 
-                T = self.Axes.text(X, Y, Label, family = 'simsun', 
+                T = self.Axes.text(X, Y, Label,
                                    ha = 'center',
                                    va = 'center', 
                                    clip_on = True,
-                                   **kwargs)
+                                   font = PROP, 
+                                   color = Color)
+
                 Text.append(T)  
 
         return Text    

@@ -5,7 +5,7 @@ from .dataio import *
 from ..spmis.poly import *
 
 LONRange = [-179.99, 179.99]
-LATRange = [-89, 89]
+LATRange = [-89.99, 89.99]
 
 def CreateWKTProj(Projection):
     '''创建 WKT 坐标系'''

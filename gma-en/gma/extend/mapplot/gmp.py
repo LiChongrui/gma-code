@@ -105,7 +105,7 @@ class Plots(Utils):
         
     def AddLayer(self, GMALayer, Boundary = None, FID = None, FaceColor = '#BED2FF', 
                  EdgeColor = '#B2B2B2', Hatch = None, LineStyle = None, LineWidth = 0.5,
-                 Size = None, Marker = None, Labels = None, FieldName = None, 
+                 PointSize = None, PointMarker = None, Labels = None, FieldName = None, 
                  Connector = '', **kwargs):
        
         '''添加一个图层'''
@@ -130,13 +130,10 @@ class Plots(Utils):
                        Connector, **kwargs)
         else:
             PlotL = PlotLPoint(GMALayer, self.Axes, Boundary, FID, self.BaseMapProj)
-            PlotL.Plot(FaceColor, Size, Marker, Labels, FieldName, Connector, **kwargs)
+            PlotL.Plot(FaceColor, PointSize, PointMarker, Labels, FieldName, Connector, **kwargs)
             
         if len(self.PlotX) == 0:
-            
-            if PlotL.AxisProj is not None: 
-                self.BaseMapProj = PlotL.AxisProj
-            elif PlotL.BaseMapProj is not None:
+            if PlotL.BaseMapProj is not None:
                 self.BaseMapProj = PlotL.BaseMapProj
             else:
                 self.BaseMapProj = PlotL.LayerProj
@@ -189,13 +186,13 @@ class Plots(Utils):
                      LineColor = 'gray', LineStyle = (0, (6, 6)), LineWidth = 0.5):
         '''添加经纬网''' 
         # 生成网格点
-        RUS = 1000
+        RUS = [1000, 500]
         
-        XLine = np.linspace([-179.99, 0], [179.99, 0], RUS)
-        YLine = np.linspace([0, -89], [0, 89], RUS)
+        XLine = np.linspace([-179.99, 0], [179.99, 0], RUS[0])
+        YLine = np.linspace([0, -89], [0, 89], RUS[1])
         
-        XLOC = np.arange(XRange[0], (XRange[1] + (XRange[1] -  XRange[0]) % XRange[2]), XRange[2])
-        YLOC = np.arange(YRange[0], (YRange[1] + (YRange[1] -  YRange[0]) % YRange[2]), YRange[2])
+        XLOC = np.arange(XRange[0] + XRange[2], (XRange[1] + (XRange[1] -  XRange[0]) % XRange[2]), XRange[2])
+        YLOC = np.arange(YRange[0] + YRange[2], (YRange[1] + (YRange[1] -  YRange[0]) % YRange[2]), YRange[2])
         
         XPoints = []
         for x in XLOC:
@@ -232,9 +229,9 @@ class Plots(Utils):
         
         XLines = PlotGridLines(XPoints)
         YLines = PlotGridLines(YPoints)
-        
-        self.Axes.set_xlim(self.LLefts[0], self.LRights[0])
-        self.Axes.set_ylim(self.LBottoms[0], self.LTops[0])
+        if self.LLefts != []:
+            self.Axes.set_xlim(self.LLefts[0], self.LRights[0])
+            self.Axes.set_ylim(self.LBottoms[0], self.LTops[0])
         
         self.Axes.set_axis_off() 
         

@@ -9,8 +9,6 @@ class PlotLUtils:
         
         if isinstance(GMALayer, Layer):
             self.GMALayer = GMALayer
-        elif isinstance(GMALayer, ogr.Layer):
-            self.GMALayer = Layer(GMALayer)
         else:
             raise TypeError('Please enter the gma layer.')
             
@@ -46,48 +44,39 @@ class PlotLUtils:
         self.Artist = [] 
         self.Labels = [''] * self.DrawFeatureCount
         self.POptions = []
-        
+        self.Texts = []
+
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
         try:
-            self.AxisProj = CreateWKTProj(self.Axes.projection.to_wkt())
+            self.BaseMapProj = CreateWKTProj(self.Axes.projection.to_wkt())
         except:
-            self.AxisProj = None
-            
-        try:
-            self.BaseMapProj = CreateWKTProj(self.BaseMapProj)
-        except:
-            self.BaseMapProj = None 
-            
+            try:
+                self.BaseMapProj = CreateWKTProj(self.BaseMapProj)
+            except:
+                self.BaseMapProj = None 
+
         try:
             self.LayerProj = CreateWKTProj(self.GMALayer.Projection)
         except:
             self.LayerProj = None 
      
-        # 图层坐标系不存在，无法转换则直接跳过
         if self.LayerProj is None:
-            self.AxisProj = None
+            # 图层坐标系不存在，无法转换则直接跳过
             self.BaseMapProj = None
             return
-
-        if self.AxisProj is not None:
-            # 轴坐标系存在，则转换到轴
-            self.BaseMapProj = self.AxisProj
-
-        elif self.BaseMapProj is not None:
-            # 轴坐标系不存在，基础坐标存在，则转换到基础坐标
-            self.AxisProj = self.BaseMapProj    
-        else:
-            # 任何坐标都不存在，无法转换则直接跳过
-            return
+        elif self.BaseMapProj is None:
+            # 统一底图坐标和图层坐标
+            self.BaseMapProj = self.LayerProj
+            return 
 
         TRANC = Miscellaneous([[self.Left, self.Bottom], [self.Right, self.Top]],
-                              self.LayerProj).TRANCoordinate(self.AxisProj)
+                              self.LayerProj).TRANCoordinate(self.BaseMapProj)
         
         self.Left, self.Bottom, self.Right, self.Top = *TRANC[0], *TRANC[1]
         
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            NewFeature = FU.Reproject(self.AxisProj)
+            NewFeature = FU.Reproject(self.BaseMapProj)
             
             self.DrawFeatureInfo[i] = [FID, NewFeature] 
        
@@ -234,39 +223,40 @@ class PlotLPolygon(PlotLUtils):
              LineStyle = None, LineWidth = 0.5, Labels = None, FieldName = None, 
              Connector = '', **kwargs):
         '''绘制'''
-        self.POptions = [GetPOptions(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
-                        for i in range(len(self.DrawFeatureInfo))]
-     
+
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            FC, EC, H, LS, LW = self.POptions[i]
+            FC, EC, H, LS, LW = GetPOptions(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
 
             PlotF = PlotFPolygon(FU, self.Axes)
             
             ART = PlotF.Plot(FaceColor = FC, EdgeColor = EC, Hatch = H, LineStyle = LS, 
                              LineWidth = LW, **kwargs)
-            
+          
+            self.POptions.append([FC, EC, H, LS, LW])
             self.Artist.append(ART)
         
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
         
         SetExtent(self.Axes)  
         
-        return self.Axes
+        return self.Artist
 
-    def AddLabel(self, FieldName, Connector = '', Select = 0, **kwargs):
+    def AddLabel(self, FieldName, Connector = '', Select = 0, Color = 'black', 
+                    Font = None,  FontSize = 9, FontPROP = {}, **kwargs):
         '''标注图层'''
         self.Labels = self.GetLabelFromField(FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            
+            iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
             PlotF = PlotFPolygon(FU, self.Axes)
-            PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, 
-                           Select = Select, **kwargs)
-        
+            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, Color = iGetColor(i, Color),
+                             Select = Select, FontPROP = iFontP, **kwargs)
+            self.Texts.append(T)
+
         SetExtent(self.Axes)  
             
-        return self.Axes   
+        return self.Texts
     
 class PlotLLine(PlotLUtils):
     '''绘制多边形图层'''
@@ -278,42 +268,42 @@ class PlotLLine(PlotLUtils):
              Labels = None, FieldName = None, Connector = '', **kwargs):
         
         '''绘制'''
-        
-        self.POptions = [GetPOptions(i, None, EdgeColor, None, LineStyle, LineWidth) 
-                         for i in range(len(self.DrawFeatureInfo))]
-     
+   
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            FC, EC, H, LS, LW = self.POptions[i]
+            FC, EC, H, LS, LW = GetPOptions(i, None, EdgeColor, None, LineStyle, LineWidth) 
 
             PlotF = PlotFLine(FU, self.Axes)
             
             ART = PlotF.Plot(EdgeColor = EC, LineStyle = LS, LineWidth = LW, **kwargs)
-            
+
+            self.POptions.append([FC, EC, H, LS, LW])  
             self.Artist.append(ART)
         
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
         
         SetExtent(self.Axes)  
         
-        return self.Axes
+        return self.Artist
     
-    def AddLabel(self, FieldName, Connector = '', Limit = [0, 1], **kwargs):
+    def AddLabel(self, FieldName, Connector = '', Limit = [0, 1], Color = None,
+                           Font = None, FontSize = 9, FontPROP = {}, **kwargs):
         '''标注图层'''
         self.Labels = self.GetLabelFromField(FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            
+            iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
             PlotF = PlotFLine(FU, self.Axes)
-            PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, 
-                           Limit = Limit, **kwargs)
+            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, FontPROP = iFontP, 
+                                         Color = iGetColor(i, Color), **kwargs)
+            self.Texts.append(T)
 
         SetExtent(self.Axes)  
             
-        return self.Axes  
+        return self.Texts
     
 class PlotLPoint(PlotLUtils):
-    '''绘制多边形图层'''
+    '''绘制点图层'''
     def __init__(self, GMALayer, Axes = None, Boundary = None, FID = None, BaseMapProj = None, **kwargs):
         
         PlotLUtils.__init__(self, GMALayer, Axes, Boundary, FID, BaseMapProj, **kwargs)
@@ -321,36 +311,35 @@ class PlotLPoint(PlotLUtils):
     def Plot(self, Color = None, Size = None, Marker = None, Labels = None,
              FieldName = None, Connector = '',**kwargs):
         '''绘制点'''
-        self.POptions = [GetPointOptions(i, Color, Size, Marker)
-                         for i in range(len(self.DrawFeatureInfo))]
-
+            
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            C, S, M = self.POptions[i]
+            C, S, M = GetPointOptions(i, Color, Size, Marker)
 
             PlotF = PlotFPoint(FU, self.Axes)
 
             ART = PlotF.Plot(Color = C, Size = S, Marker = M, **kwargs)
-            
+
+            self.POptions.append([C, S, M])  
             self.Artist.append(ART)
         
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
         
         SetExtent(self.Axes)  
         
-        return self.Axes   
+        return self.Artist 
 
-    def AddLabel(self, FieldName, Connector = '', **kwargs):
+    def AddLabel(self, FieldName, Connector = '', Font = None,  FontSize = 9, FontPROP = {}, Color = None, **kwargs):
         '''标注图层'''
         self.Labels = self.GetLabelFromField(FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            
+            iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
             PlotF = PlotFPoint(FU, self.Axes)
-            PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, 
-                           **kwargs)
-
+            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, Color = iGetColor(i, Color), 
+                                         FontPROP = iFontP, **kwargs)
+            self.Texts.append(T)	
         SetExtent(self.Axes)  
             
-        return self.Axes  
+        return self.Texts
     
