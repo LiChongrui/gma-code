@@ -208,7 +208,7 @@ def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}):
 def GetFontPROP(Font = None, FontSize = None, FontPROP = {}):
     '''获取字体参数'''
     if isinstance(FontPROP, fmg.FontProperties):
-            return FontPROP
+        return FontPROP
 
     if isinstance(FontPROP, dict) is False:
         FontPROP = {}

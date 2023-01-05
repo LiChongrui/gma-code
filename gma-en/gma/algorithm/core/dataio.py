@@ -504,7 +504,7 @@ class Feature:
         '''
         GeomsP = self.Points
 
-        if GeomsP == []:
+        if GeomsP in [[], [[]]]:
             return [[[]]]
         elif isinstance(GeomsP[0], list) is False:
             return [[GeomsP]]
@@ -526,6 +526,14 @@ class Feature:
         GeomsP = self._ELEGeometry()
         P2D = sum(GeomsP, [])
         return P2D
+
+    @property
+    def Boundary(self):
+        '''The left, bottom, right, and top borders of the Feature.'''
+        Points2D = self.Points2D
+        Left, Bottom = np.min(Points2D, axis = 0)[:2]
+        Right, Top = np.max(Points2D, axis = 0)[:2]
+        return Left, Bottom, Right, Top
         
     @property
     def GeometricCenter(self):
@@ -550,8 +558,8 @@ class Feature:
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
         FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         
-        if OutSpat.IsSame(FEATSpat) == 1:
-            return self
+        # if OutSpat.IsSame(FEATSpat) == 1:
+        #    return self
         Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
         NewGeometry = self._Geometry.Clone()     
 
@@ -571,10 +579,20 @@ class Feature:
                     continue
                 
                 PointNew.append(Ps)
-    
-            JSONP = {"type":self.GeomType, "coordinates": PointNew}
             
+            # 创建一个几何体
+            JSONP = {"type":self.GeomType, "coordinates": PointNew}
             NewGeometry = ogr.CreateGeometryFromJson(str(JSONP))
+            if NewGeometry is None:
+                for i in range(3):
+                    PointNew = [PointNew]
+                    JSONP["coordinates"] = PointNew
+                    NewGeometry= ogr.CreateGeometryFromJson(str(JSONP))
+                    
+                    if NewGeometry is not None:
+                        break
+                if NewGeometry is None:
+                    raise RuntimeError('Unable to create input points as Feature!')          
         
         # 创建一个几何体
         FeatureDefn = ogr.FeatureDefn()
@@ -596,15 +614,19 @@ class Feature:
             
             MFeature = MFeature.Reproject(self.Projection)
             
-            if self._Geometry.Intersects(MFeature._Geometry) is False:
-                return self
+            MFGeom = MFeature._Geometry
+            FGeom = self._Geometry
             
-            if self._Geometry.Contains(MFeature._Geometry):
-                GEOM = MFeature._Geometry
-            elif MFeature._Geometry.Contains(self._Geometry):
+            if FGeom.Intersects(MFGeom) is False:
+                GEOM = MFGeom.Clone()  
+                GEOM.Empty()
+
+            if FGeom.Contains(MFGeom):
+                GEOM = MFGeom
+            elif MFGeom.Contains(FGeom):
                 return self
             else:
-                GEOM = self._Geometry.Intersection(MFeature._Geometry)
+                GEOM = FGeom.Intersection(MFGeom)
  
             FT = ogr.Feature(ogr.FeatureDefn()) 
             FT.SetGeometry(GEOM) 

@@ -4,9 +4,6 @@
 from .dataio import *
 from ..spmis.poly import *
 
-LONRange = [-179.99, 179.99]
-LATRange = [-89.99, 89.99]
-
 def CreateWKTProj(Projection):
     '''创建 WKT 坐标系'''
     InWKT = osr.GetUserInputAsWKT(Projection)
@@ -26,13 +23,27 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     FeatureDefn.SetGeomType(ogr.wkbPolygon)
     
     FT = ogr.Feature(FeatureDefn)
+    
+    JSONP = {"type":Type, "coordinates": Points}
+    GEOM = ogr.CreateGeometryFromJson(str(JSONP))
+    if GEOM is None:
         
-    if 'Polygon' in Type:
-        GEOM = CreatePolygon(Points)
-    elif 'Line' in Type:
-        GEOM = CreateLine(Points)
-    else:
-        GEOM = CreatePoint(Points)
+        for i in range(3):
+            Points = [Points]
+            JSONP["coordinates"] = Points
+            GEOM = ogr.CreateGeometryFromJson(str(JSONP))
+            
+            if GEOM is not None:
+                break
+        if GEOM is None:
+            raise RuntimeError('Unable to create input points as Feature!')   
+
+    # if 'Polygon' in Type:
+    #     GEOM = CreatePolygon(Points)
+    # elif 'Line' in Type:
+    #     GEOM = CreateLine(Points)
+    # else:
+    #     GEOM = CreatePoint(Points)
 
     FT.SetGeometry(GEOM)   
     NewF = Feature(FT)

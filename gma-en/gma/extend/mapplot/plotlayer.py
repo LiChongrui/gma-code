@@ -5,7 +5,7 @@ from .plotfeature import *
 class PlotLUtils:
     '''通用图层绘制'''
     
-    def __init__(self, GMALayer, Axes = None, Boundary = None, FID = None, BaseMapProj = None, **kwargs):
+    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
         
         if isinstance(GMALayer, Layer):
             self.GMALayer = GMALayer
@@ -14,16 +14,8 @@ class PlotLUtils:
             
         self.Axes = INITAxes(Axes, **kwargs)
         self.BaseMapProj = BaseMapProj
-            
-        BBox = self.GMALayer.Boundary
-
-        if Boundary is None:
-            self.Left = BBox[0] - (BBox[2] - BBox[0]) * 0.05
-            self.Bottom = BBox[1] - (BBox[3] - BBox[1]) * 0.05
-            self.Right = BBox[2] + (BBox[2] - BBox[0]) * 0.05
-            self.Top = BBox[3] + (BBox[3] - BBox[1]) * 0.05
-        else:
-            self.Left, self.Bottom, self.Right, self.Top = INITBoundary(Boundary)
+        
+        self._INITProjInfo()
             
         # 记录需要绘制
         if FID is None:
@@ -32,13 +24,15 @@ class PlotLUtils:
             FID = ToNumericArray(FID)
             self.FID = np.unique(FID[np.where((FID >= 0)&(FID <= self.GMALayer.FeatureCount - 1), 
                                     True, False)])
-            
-        self.BoundaryFeature = self._CreateBFeature()
+        
+        self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
+
+        self.Left, self.Bottom, self.Right, self.Top = self.LayerProj.AeraOfUse
+        
         self.DrawFeatureInfo = list(self._FeatureIterator())    
             
         # 统一 Axis 和数据
-        self._INITProjInfo()
-
+    
         self.DrawFeatureCount = len(self.DrawFeatureInfo)
         
         self.Artist = [] 
@@ -48,69 +42,42 @@ class PlotLUtils:
 
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
-        try:
-            self.BaseMapProj = CreateWKTProj(self.Axes.projection.to_wkt())
-        except:
+        if isinstance(self.BaseMapProj, PlotSpat):
+            pass
+        else:
             try:
-                self.BaseMapProj = CreateWKTProj(self.BaseMapProj)
+                self.BaseMapProj = PlotSpat(self.Axes.projection.to_wkt())
             except:
-                self.BaseMapProj = None 
+                try:
+                    self.BaseMapProj = PlotSpat(self.BaseMapProj)
+                except:
+                    self.BaseMapProj = None 
 
         try:
-            self.LayerProj = CreateWKTProj(self.GMALayer.Projection)
+            self.LayerProj = PlotSpat(self.GMALayer.Projection)
         except:
             self.LayerProj = None 
-     
-        if self.LayerProj is None:
-            # 图层坐标系不存在，无法转换则直接跳过
-            self.BaseMapProj = None
-            return
-        elif self.BaseMapProj is None:
-            # 统一底图坐标和图层坐标
-            self.BaseMapProj = self.LayerProj
-            return 
-
-        TRANC = Miscellaneous([[self.Left, self.Bottom], [self.Right, self.Top]],
-                              self.LayerProj).TRANCoordinate(self.BaseMapProj)
-        
-        self.Left, self.Bottom, self.Right, self.Top = *TRANC[0], *TRANC[1]
-        
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            NewFeature = FU.Reproject(self.BaseMapProj)
             
-            self.DrawFeatureInfo[i] = [FID, NewFeature] 
-       
-    def _CreateBFeature(self):
-        '''创建一个视图范围内的要素'''
-        
-        PNumber = 1000
-        
-        PLeft = np.linspace([self.Left, self.Top],
-                            [self.Left, self.Bottom], PNumber)
-        PBottom = np.linspace([self.Left, self.Bottom],
-                              [self.Right, self.Bottom], PNumber)
-        PRight = np.linspace([self.Right, self.Bottom],
-                             [self.Right, self.Top], PNumber)          
-        PTop = np.linspace([self.Right, self.Top],
-                           [self.Left, self.Top], PNumber)              
-        Points = np.concatenate([PLeft, PBottom, PRight, PTop])
-        
-        BFeature = CreateFeature(Points, 'Polygon', self.GMALayer.Projection)
-        
-        # 世界边界
-        WorldFeature = CreateWorldFeature()
-        
-        # 与世界边界的交集是视图范围
-        BF = BFeature.Intersection(WorldFeature)
-     
-        return BF
+        if self.LayerProj is None:
+            if self.BaseMapProj is None:
+                self.LayerProj = PlotSpat('WGS84')
+                self.BaseMapProj = PlotSpat('WGS84')
+            else:
+                self.LayerProj = self.BaseMapProj      
+        else:
+            if self.BaseMapProj is None:
+                self.BaseMapProj = self.LayerProj
 
     def _FeatureIterator(self):
         '''要素迭代器'''
+        
         for FID in self.FID:
-            FUOld = self.GMALayer.GetFeature(FID)   
-            if FUOld._Geometry.Intersects(self.BoundaryFeature._Geometry):
-                FU = FUOld.Intersection(self.BoundaryFeature)
+            FUOld = self.GMALayer.GetFeature(FID)  
+            FU = FUOld.Intersection(self.WorldFeature)
+
+            FU = FU.Reproject(self.BaseMapProj.Export())
+            
+            if FU.Points2D != [[]]:
                 yield [FID, FU] #, Feature(FEA)
 
     def GetLabelFromField(self, FieldName, Connector = ''):
@@ -215,9 +182,9 @@ class PlotLUtils:
     
 class PlotLPolygon(PlotLUtils):
     '''绘制多边形图层'''
-    def __init__(self, GMALayer, Axes = None, Boundary = None, FID = None, BaseMapProj = None, **kwargs):
-        
-        PlotLUtils.__init__(self, GMALayer, Axes, Boundary, FID, BaseMapProj, **kwargs)
+    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
+
+        PlotLUtils.__init__(self, GMALayer, Axes, FID, BaseMapProj, **kwargs)
     
     def Plot(self, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2', Hatch = None,
              LineStyle = None, LineWidth = 0.5, Labels = None, FieldName = None, 
@@ -260,22 +227,22 @@ class PlotLPolygon(PlotLUtils):
     
 class PlotLLine(PlotLUtils):
     '''绘制多边形图层'''
-    def __init__(self, GMALayer, Axes = None, Boundary = None, FID = None, BaseMapProj = None, **kwargs):
+    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
         
-        PlotLUtils.__init__(self, GMALayer, Axes, Boundary, FID, BaseMapProj, **kwargs)
+        PlotLUtils.__init__(self, GMALayer, Axes, FID, BaseMapProj, **kwargs)
         
-    def Plot(self, EdgeColor = '#B2B2B2', LineStyle = None, LineWidth = 0.5, 
+    def Plot(self, LineColor = '#B2B2B2', LineStyle = None, LineWidth = 0.5, 
              Labels = None, FieldName = None, Connector = '', **kwargs):
         
         '''绘制'''
    
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            FC, EC, H, LS, LW = GetPOptions(i, None, EdgeColor, None, LineStyle, LineWidth) 
+            FC, EC, H, LS, LW = GetPOptions(i, None, LineColor, None, LineStyle, LineWidth) 
 
             PlotF = PlotFLine(FU, self.Axes)
             
-            ART = PlotF.Plot(EdgeColor = EC, LineStyle = LS, LineWidth = LW, **kwargs)
+            ART = PlotF.Plot(LineColor = EC, LineStyle = LS, LineWidth = LW, **kwargs)
 
             self.POptions.append([FC, EC, H, LS, LW])  
             self.Artist.append(ART)
@@ -304,9 +271,9 @@ class PlotLLine(PlotLUtils):
     
 class PlotLPoint(PlotLUtils):
     '''绘制点图层'''
-    def __init__(self, GMALayer, Axes = None, Boundary = None, FID = None, BaseMapProj = None, **kwargs):
+    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
         
-        PlotLUtils.__init__(self, GMALayer, Axes, Boundary, FID, BaseMapProj, **kwargs)
+        PlotLUtils.__init__(self, GMALayer, Axes, FID, BaseMapProj, **kwargs)
     
     def Plot(self, Color = None, Size = None, Marker = None, Labels = None,
              FieldName = None, Connector = '',**kwargs):

@@ -48,7 +48,7 @@ class PlotFUtils:
 
             if T.shape[-1] == 2:
                 self.ELECollection.append(T)
-         
+  
         self.Artist = ''
         self.Label = ''
         
@@ -128,10 +128,12 @@ class PlotFUtils:
         CalValue = []
         for ELE in self.ELECollection:
             CalValue.append(FUN(ELE))
-            
+
         IDLOC = np.argsort(CalValue)[::-1]
-    
-        LabelID = IDLOC[Select]
+        if IDLOC.size != 0:
+            LabelID = IDLOC[Select]
+        else:
+            LabelID = np.empty(0)
     
         return LabelID
 
@@ -211,11 +213,12 @@ class PlotFPolygon(PlotFUtils):
             ELE = self.ELECollection[i]
 
             X, Y = FUN(ELE)
+            if ~np.isfinite([X, Y]).any():
+                continue
 
             T = self.Axes.text(X, Y, Label, 
                                ha = 'center',
                                va = 'center',
-                               clip_on = True,
                                font = PROP, 
                                color = Color)
             Text.append(T)
@@ -229,17 +232,17 @@ class PlotFLine(PlotFUtils):
         PlotFUtils.__init__(self, GMAFeature, Axes,  **kwargs)
         
 
-    def Plot(self, EdgeColor = None, LineStyle = None, LineWidth = None,
+    def Plot(self, LineColor = None, LineStyle = None, LineWidth = None,
              Label = None, FieldName = None, Connector = '', **kwargs):
         '''绘制线'''
         kwargs = self._PopP(**kwargs)
         
-        EdgeColor = GetColor(EdgeColor)
+        LineColor = GetColor(LineColor)
         LineWidth = GetLineWidth(LineWidth)
         LineStyle = GetLineStyle(LineStyle)
 
         Collection = clt.LineCollection(self.ELECollection, 
-                                        edgecolor = EdgeColor, 
+                                        edgecolor = LineColor, 
                                         linestyle = LineStyle,
                                         linewidth = LineWidth,
                                         **kwargs)  
@@ -272,7 +275,6 @@ class PlotFLine(PlotFUtils):
             T = self.Axes.text(X, Y, Label, 
                                ha = 'center',
                                va = 'center',
-                               clip_on = True,
                                font = PROP, 
                                color = Color)
 
@@ -325,7 +327,6 @@ class PlotFPoint(PlotFUtils):
                 T = self.Axes.text(X, Y, Label,
                                    ha = 'center',
                                    va = 'center', 
-                                   clip_on = True,
                                    font = PROP, 
                                    color = Color)
 

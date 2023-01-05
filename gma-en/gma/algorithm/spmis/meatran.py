@@ -96,6 +96,9 @@ def Shoelace(Points):
     '''计算多边形面积(鞋带公式)'''
     Points = INITPoint(Points)
     
+    if len(Points) <= 2:
+        return 0.0
+    
     if (Points[0] != Points[-1]).any():
         Points = np.append(Points, Points[[0]], axis = 0)
     
