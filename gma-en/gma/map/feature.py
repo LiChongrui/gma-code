@@ -3,9 +3,9 @@ import matplotlib.collections as clt
 
 from functools import partial
 
-from ...algorithm.core.dataio import *
-from ...algorithm.spmis.meatran import *
-from ...algorithm.spmis.poly import CreatePolygon, CreateLine
+from ..algorithm.core.dataio import *
+from ..algorithm.spmis.meatran import *
+from ..algorithm.spmis.poly import CreatePolygon, CreateLine
 from .utils import *
 from .tools import *
 
@@ -36,9 +36,6 @@ class PlotFUtils:
             raise TypeError('Please enter the gma Feature.')
 
         self.Axes = INITAxes(Axes, **kwargs)
-
-        self.FeatureProj = GMAFeature.Projection
-        self._INITProjection()
         
         self.ELECollection = []
         
@@ -51,28 +48,6 @@ class PlotFUtils:
   
         self.Artist = ''
         self.Label = ''
-        
-    def _INITProjection(self):  
-        '''统一 Axis 和数据的坐标系'''
-        try:
-            self.BaseMapProj = self.Axes.projection.to_wkt()
-        except:
-            self.BaseMapProj = None
-    
-        try:      
-            self.FeatureProj = CreateWKTProj(self.FeatureProj)
-        except:
-            self.FeatureProj = None
-
-        if self.BaseMapProj is not None and self.FeatureProj is not None:
-            self.PlotFeature = self.PlotFeature.Reproject(self.BaseMapProj)
-               
-    def _PopP(self, **kwargs):
-        '''删除重复参数'''
-        for k in ['facecolor', 'edgecolor', 'hatch', 'linestyle', 'linewidth', 'ls', 'lw', 'ec', 'fc']:
-            if k in kwargs:
-                kwargs.pop(k)
-        return kwargs
           
     def _COMBLabel(self, FieldName, Connector = ''):
         '''组合标注'''
@@ -136,37 +111,7 @@ class PlotFUtils:
             LabelID = np.empty(0)
     
         return LabelID
-
-    def AddLegend(self, LegendName = 'Lenged', LOC = 'best', Labels = None, 
-                  FieldName = None, Connector = '',
-                  LabelFont = None, LabelFontSize = 9, LabelFontPROP = {},
-                  LabelColor = 'black', 
-                  TitleFont = None, TitleFontSize = 12, TitleFontPROP = {},
-                  TitleColor = 'black', TitleLignment = 'center', TitleSEQ = 7, 
-                  MarkerFirst = True,
-                  NColumns = 1):
-        '''绘制图例'''
-        LGP, TGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
-                                       LabelColor, TitleFont, TitleFontSize, 
-                                       TitleFontPROP, TitleColor, TitleLignment, TitleSEQ,
-                                       MarkerFirst = MarkerFirst, 
-                                       NColumns = NColumns)        
-        
-        TFP, TitleColor, TitleLignment, TitleSEQ = TGP
-        
-        self.Label = self._GetLabel(Labels, FieldName, Connector)
-
-        Legend = self.Axes.legend([self.Artist], [self.Label], 
-                                  loc = GetLOC(LOC),
-                                  title = LegendName,
-                                  frameon = False,
-                                  **LGP)
-
-        Legend.get_title().set(fontproperties = TFP, color = TitleColor)
-        Legend._legend_box.align = TitleLignment
-        Legend._legend_box.sep = TitleSEQ
-        
-        return Legend
+    
 
 class PlotFPolygon(PlotFUtils):
     '''绘制多边形'''
@@ -175,9 +120,9 @@ class PlotFPolygon(PlotFUtils):
         PlotFUtils.__init__(self, GMAFeature, Axes, **kwargs)
         
     def Plot(self, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, 
-             Label = None, FieldName = None, Connector = '', **kwargs):
+             Label = None, FieldName = None, Connector = '', Zorder = None):
         '''绘图'''
-        kwargs = self._PopP(**kwargs)
+        Zorder = GetZorder(Zorder)
 
         FaceColor, EdgeColor, Hatch, LineStyle, LineWidth = PlotOptions(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
 
@@ -187,7 +132,7 @@ class PlotFPolygon(PlotFUtils):
                                         hatch = Hatch,
                                         linestyle = LineStyle,
                                         linewidth = LineWidth,
-                                        **kwargs)  
+                                        zorder = None)  
 
         self.Axes.add_collection(Collection)
         
@@ -198,8 +143,9 @@ class PlotFPolygon(PlotFUtils):
         return Collection
 
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
-                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, **kwargs): 
+                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
         '''标注'''
+        Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
         Color = GetColor(Color)
         FUN = GetPOSFUN(Position)
@@ -220,7 +166,8 @@ class PlotFPolygon(PlotFUtils):
                                ha = 'center',
                                va = 'center',
                                font = PROP, 
-                               color = Color)
+                               color = Color,
+                               zorder = Zorder)
             Text.append(T)
         
         return Text  
@@ -233,9 +180,9 @@ class PlotFLine(PlotFUtils):
         
 
     def Plot(self, LineColor = None, LineStyle = None, LineWidth = None,
-             Label = None, FieldName = None, Connector = '', **kwargs):
+             Label = None, FieldName = None, Connector = '', Zorder = None):
         '''绘制线'''
-        kwargs = self._PopP(**kwargs)
+        Zorder = GetZorder(Zorder)
         
         LineColor = GetColor(LineColor)
         LineWidth = GetLineWidth(LineWidth)
@@ -245,7 +192,7 @@ class PlotFLine(PlotFUtils):
                                         edgecolor = LineColor, 
                                         linestyle = LineStyle,
                                         linewidth = LineWidth,
-                                        **kwargs)  
+                                        zorder = Zorder)  
         
         self.Axes.add_collection(Collection)
         
@@ -256,8 +203,9 @@ class PlotFLine(PlotFUtils):
         return Collection
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Geometric', 
-                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, **kwargs): 
+                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
         '''标注'''
+        Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
         Color = GetColor(Color)
 
@@ -272,11 +220,15 @@ class PlotFLine(PlotFUtils):
             ELE = self.ELECollection[i]
             X, Y = FUN(ELE)
             
+            if ~np.isfinite([X, Y]).any():
+                continue
+            
             T = self.Axes.text(X, Y, Label, 
                                ha = 'center',
                                va = 'center',
                                font = PROP, 
-                               color = Color)
+                               color = Color,
+                               zorder = Zorder)
 
             Text.append(T)
             
@@ -289,11 +241,9 @@ class PlotFPoint(PlotFUtils):
         PlotFUtils.__init__(self, GMAFeature, Axes, **kwargs)    
     
     def Plot(self, Color = None, Size = None, Marker = None, Label = None, 
-             FieldName = None, Connector = '', **kwargs):
+             FieldName = None, Connector = '', Zorder = None):
         '''绘制点'''
-        for k in ['c', 's', 'marker']:
-            if k in kwargs:
-                kwargs.pop(k)
+        Zorder = GetZorder(Zorder)
 
         Color = [GetColor(Color)]
         Size = GetPointSize(Size)
@@ -303,7 +253,7 @@ class PlotFPoint(PlotFUtils):
                                        c = Color,
                                        s = Size, 
                                        marker = Marker,
-                                       **kwargs)
+                                       zorder = Zorder)
         
         # 更新标注和绘图集
         self.Label = self._GetLabel(Label, FieldName, Connector)
@@ -312,8 +262,9 @@ class PlotFPoint(PlotFUtils):
         return Collection   
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Color = 'black', 
-                          Font = None,  FontSize = 9, FontPROP = {}, **kwargs): 
+                          Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
         '''标注图层'''
+        Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
         Color = GetColor(Color)
 
@@ -323,12 +274,15 @@ class PlotFPoint(PlotFUtils):
         for i, ELE in enumerate(self.ELECollection):
 
             for (X, Y) in ELE:
+                if ~np.isfinite([X, Y]).any():
+                    continue
 
                 T = self.Axes.text(X, Y, Label,
                                    ha = 'center',
                                    va = 'center', 
                                    font = PROP, 
-                                   color = Color)
+                                   color = Color,
+                                   zorder = Zorder)
 
                 Text.append(T)  
 

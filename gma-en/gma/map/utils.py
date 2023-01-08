@@ -6,8 +6,20 @@ import matplotlib.patches as ptc
 import matplotlib.markers as mk 
 import matplotlib.font_manager as fmg
 
-from ...relation.initialize import *
+from ..relation.initialize import *
 from collections import Iterable
+
+
+def GetZorder(Zorder):
+    '''获取图层序号'''
+    Zorder = 0
+    if isinstance(Zorder, int):
+        if Zorder >= 0:
+            Zorder = Zorder
+    
+    return Zorder
+
+#######################
 
 def GetColor(Color):
     '''获取颜色'''

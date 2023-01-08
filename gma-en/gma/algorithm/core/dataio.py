@@ -448,7 +448,6 @@ class Layer:
                 raise RuntimeError(f'Unable to read {FID} feature!')
         
         FEAT = Feature(FT)  
-        FEAT.Projection = self.Projection
         
         return FEAT   
     
@@ -457,10 +456,12 @@ class Feature:
     def __init__(self, GMAFeature):
         
         if isinstance(GMAFeature, ogr.Feature):
-            self._Feature = GMAFeature
-            self._Geometry = self._Feature.GetGeometryRef()
-            self._GeomJson = self._Feature.ExportToJson(as_object = True)
-            
+            try:  
+                self.Projection = GMAFeature.GetGeometryRef().GetSpatialReference().ExportToWkt()
+            except:
+                self.Projection = 'WGS84'
+            self._GeomJson = GMAFeature.ExportToJson(as_object = True)
+    
         else:
             raise RuntimeError(f'Does not support {GMAFeature} to feature!')
 
@@ -474,11 +475,22 @@ class Feature:
                     self.Points.append(D['coordinates'])
             else:
                 self.Points = self._GeomDict['coordinates']
-                
+                           
         except:
-            self._GeomDict = {'type': '', 'coordinates': [[[]]]}
-            self.GeomType = ''
-            self.Points = []
+            raise RuntimeError('Feature is empty!') from None
+            
+        self._GeomDict['crs']  = {'type':'name', "properties":{ "name": self.Projection} }   
+        self._Geometry = ogr.CreateGeometryFromJson(str(self._GeomDict))
+        
+        if self._Geometry is not None:
+            
+            if self._Geometry.IsValid() is False: 
+    
+                if 'polygon' in self.GeomType.lower():
+                    self._Geometry.CloseRings()
+                ValidGeom = self._Geometry.MakeValid()
+                if isinstance(ValidGeom, ogr.Geometry):
+                    self._Geometry = ValidGeom       
             
         PK = self._GeomJson.keys()
         self.Fields = {}
@@ -489,7 +501,9 @@ class Feature:
             if 'id' == k:
                 self.FID = self._GeomJson['id']  
 
-        self.Projection = ''    
+
+
+        
             
     ###########################   新增
     def _ELEGeometry(self):
@@ -544,29 +558,30 @@ class Feature:
     
     def Reproject(self, OutProjection = 'WGS84'):
         '''Project Feature to another projection.'''
-
-        InProject = osr.GetUserInputAsWKT(self.Projection)
+        
+        InProj = osr.GetUserInputAsWKT(self.Projection)
         OutProjection = osr.GetUserInputAsWKT(OutProjection)
         
-        if InProject in [5, 6]:
-            return self
-        elif OutProjection in [5, 6]:
+        if OutProjection in [5, 6]:
             raise ValueError(f'Unsupported target coordinate system!')
 
         OutSpat = osr.SpatialReference(OutProjection)
-        FEATSpat = osr.SpatialReference(InProject)
+        FEATSpat = osr.SpatialReference(InProj)
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
         FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         
         # if OutSpat.IsSame(FEATSpat) == 1:
         #    return self
         Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
+        
+        if self._Geometry is None:
+            return self
+        
         NewGeometry = self._Geometry.Clone()     
 
         Info = NewGeometry.Transform(Tran)
         
         if Info != 0: 
-
             PointNew = []
             for ELE in self._ELEGeometry():
                 
@@ -576,33 +591,35 @@ class Feature:
                 
                 Ps = Ps[LOC].tolist()
                 if Ps in [[], [[]]]:
-                    continue
-                
+                    continue                  
                 PointNew.append(Ps)
             
             # 创建一个几何体
             JSONP = {"type":self.GeomType, "coordinates": PointNew}
+            JSONP['crs']  = {'type':'name', "properties":{ "name": self.Projection} }  
             NewGeometry = ogr.CreateGeometryFromJson(str(JSONP))
-            if NewGeometry is None:
+
+            if NewGeometry.IsEmpty():
+            
                 for i in range(3):
                     PointNew = [PointNew]
                     JSONP["coordinates"] = PointNew
                     NewGeometry= ogr.CreateGeometryFromJson(str(JSONP))
                     
-                    if NewGeometry is not None:
+                    if NewGeometry.IsEmpty() is False:
                         break
                 if NewGeometry is None:
-                    raise RuntimeError('Unable to create input points as Feature!')          
-        
+                    raise RuntimeError('Unable to create input points as Feature!')         
+ 
         # 创建一个几何体
-        FeatureDefn = ogr.FeatureDefn()
-        FeatureDefn.SetGeomType(ogr.wkbUnknown)
-        FU = ogr.Feature(FeatureDefn) 
+        # FeatureDefn = ogr.FeatureDefn()
+        # FeatureDefn.SetGeomType(ogr.wkbUnknown)
+        FU = ogr.Feature(ogr.FeatureDefn())
                
-        FU.SetGeometry(NewGeometry)    
+        FU.SetGeometry(NewGeometry)
         
         NFeature = Feature(FU)
-        NFeature.Projection = OutProjection
+
         NFeature.Fields = self.Fields
         NFeature.FID = self.FID
         
@@ -610,35 +627,33 @@ class Feature:
     
     def Intersection(self, MFeature):
         '''Generates a new feature which is the region of intersection of the two features.'''
-        try:
-            
-            MFeature = MFeature.Reproject(self.Projection)
-            
-            MFGeom = MFeature._Geometry
-            FGeom = self._Geometry
-            
-            if FGeom.Intersects(MFGeom) is False:
-                GEOM = MFGeom.Clone()  
-                GEOM.Empty()
 
-            if FGeom.Contains(MFGeom):
-                GEOM = MFGeom
-            elif MFGeom.Contains(FGeom):
-                return self
-            else:
-                GEOM = FGeom.Intersection(MFGeom)
+        MFeature = MFeature.Reproject(self.Projection)
+        
+        MFGeom = MFeature._Geometry.Clone()
+        FGeom = self._Geometry.Clone()
+
+        if FGeom.Intersects(MFGeom) is False:
+            # GEOM = MFGeom.Clone()  
+            # GEOM.Empty()
+            raise RuntimeError('The intersection is empty!') from None
+
+        if FGeom.Contains(MFGeom):
+            GEOM = MFGeom
+        elif MFGeom.Contains(FGeom):
+            GEOM = FGeom
+        else:
+            GEOM = FGeom.Intersection(MFGeom)
  
-            FT = ogr.Feature(ogr.FeatureDefn()) 
-            FT.SetGeometry(GEOM) 
-            
-            NFeature = Feature(FT)
-            NFeature.Projection = self.Projection
-            NFeature.Fields = self.Fields
-            NFeature.FID = self.FID
-            return NFeature
-        except:
-            raise RuntimeError('Unknown error! Please check the validity of the geometry first!')
-            
+        FT = ogr.Feature(ogr.FeatureDefn()) 
+        FT.SetGeometry(GEOM) 
+
+        NFeature = Feature(FT)
+
+        NFeature.Fields = self.Fields
+        NFeature.FID = self.FID
+        
+        return NFeature
 
     ###########################          
 

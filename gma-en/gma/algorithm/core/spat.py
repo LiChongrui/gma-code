@@ -22,19 +22,19 @@ class SpatialReference:
         # 其他    
         if Info != 0:
             Proj = str(Proj)
-            ProjMethods = ['Wkt', 'Proj4', 'ERM', 'ESRI', 'MICoordSys', 'Ozi', 'PCI', 'USGS', 'Url', 'XML']
-            for M in ProjMethods:
-                try:
-                    Info = eval(f'self._Spat.ImportFrom{M}(Proj)') 
-                except:
-                    pass
-                if Info == 0:
-                    break  
+            InWKT = str(osr.GetUserInputAsWKT(Proj))
+            Info = self._Spat.ImportFromWkt(InWKT)            
             if Info != 0:
-                InWKT = str(osr.GetUserInputAsWKT(Proj))
-                Info = self._Spat.ImportFromWkt(InWKT)
-                if Info != 0:
-                    raise ValueError(f'Unsupported coordinate system: {Proj}!') 
+                ProjMethods = ['Wkt', 'Proj4', 'ERM', 'ESRI', 'MICoordSys', 'Ozi', 'PCI', 'USGS', 'Url', 'XML']
+                for M in ProjMethods:
+                    try:
+                        Info = eval(f'self._Spat.ImportFrom{M}(Proj)') 
+                    except:
+                        pass
+                    if Info == 0:
+                        break  
+            if Info != 0:
+                raise ValueError(f'Unsupported coordinate system: {Proj}!') 
             try:
                 self.EPSG = eval(self._Spat.ExportToPROJJSON())['id']['code']
             except:
@@ -99,13 +99,23 @@ class SpatialReference:
             North = AOU.north_lat_degree
         except:
             CLONG = self._GetCentralLongitude()
-            Epsilon = 1e-10
-            West = -179.9 + CLONG
-            East = 179.9 + CLONG
-            if CLONG > 0:
-                West -= Epsilon
-            elif CLONG < 0:
-                East += Epsilon
+            # Epsilon = 1e-10
+            # West = -179.9 + CLONG
+            # East = 179.9 + CLONG
+            # if CLONG > 0:
+            #     West -= Epsilon
+            # elif CLONG < 0:
+            #     East += Epsilon
+            if CLONG < -0.1:
+                West = CLONG + 180 + 0.1
+                East = CLONG + 180 - 0.1
+            elif CLONG > 0.1:
+                West = CLONG - 180 + 0.1
+                East = CLONG - 180 - 0.1
+            else:
+                West = -179.9
+                East = 179.9             
+            
             South = -90
             North = 90
         

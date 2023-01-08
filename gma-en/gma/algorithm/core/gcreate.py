@@ -3,21 +3,13 @@
 
 from .dataio import *
 from ..spmis.poly import *
-
-def CreateWKTProj(Projection):
-    '''创建 WKT 坐标系'''
-    InWKT = osr.GetUserInputAsWKT(Projection)
-
-    if InWKT in [5, 6]:
-        raise ValueError(f'Unsupported coordinate system: {Projection}!')
-    
-    return InWKT
-
+from .spat import SpatialReference
 
 def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     '''创建多边形'''
     
-    Proj = CreateWKTProj(Projection)
+    Spat = SpatialReference(Projection)
+    Proj = Spat.Export()
     
     FeatureDefn = ogr.FeatureDefn()
     FeatureDefn.SetGeomType(ogr.wkbPolygon)
@@ -25,6 +17,7 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     FT = ogr.Feature(FeatureDefn)
     
     JSONP = {"type":Type, "coordinates": Points}
+    JSONP['crs']  = {'type':'name', "properties":{ "name": Projection} }   
     GEOM = ogr.CreateGeometryFromJson(str(JSONP))
     if GEOM is None:
         
@@ -38,16 +31,8 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
         if GEOM is None:
             raise RuntimeError('Unable to create input points as Feature!')   
 
-    # if 'Polygon' in Type:
-    #     GEOM = CreatePolygon(Points)
-    # elif 'Line' in Type:
-    #     GEOM = CreateLine(Points)
-    # else:
-    #     GEOM = CreatePoint(Points)
-
     FT.SetGeometry(GEOM)   
     NewF = Feature(FT)
-    NewF.Projection = Proj
     
     return NewF
 
