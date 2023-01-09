@@ -11,7 +11,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
     '''
 
     RUS = [360, 180]
-    Offset = 0.001
+    Offset = 0.01
     
     UsedProj = SpatRef('WGS84')
             
@@ -127,7 +127,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     TBOU = CreateFeature(PBOUPs, Type = 'Polygon', Projection = TargetProj.Proj)
     
     # 5.生成图框边界
-    Frame = TBOU.Intersection(TargetProj.GetUseFTInWGS84ByCentral())    
+    Frame = TBOU.Intersection(TargetProj.GetUseFeature())    
     
     # 6.生成去除日期变更线的边界 / 用于裁剪图层
     World = TBOU.Intersection(WorMAX)  

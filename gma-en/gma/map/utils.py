@@ -286,6 +286,7 @@ def INITAxes(Axes = None, **kwargs):
         Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
         Axes.set_aspect('equal')
         Axes.ticklabel_format(style = 'plain')
+        Axes.set_axis_off() 
 
     elif 'Axes' not in str(Axes) and isinstance(Axes, str) is False:
         raise TypeError('Please enter the matplotlib subplot.')

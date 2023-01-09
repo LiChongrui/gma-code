@@ -15,12 +15,18 @@ class SpatRef(SpatialReference):
         self.Proj = self.Export()
         
         
-    def GetUseFTInWGS84ByCentral(self):
+    def GetUseFeature(self):
         ''''''
-
-        Central = self._GetCentralLongitude()
-        Left, Bottom, Right, Top = Central - 179.99, -89.99, Central + 179.999, 89.99
-        
+        Left, Bottom, Right, Top = self.AeraOfUse
+        if Left >= Right:
+            ADis = (Left - Right)
+            Right = Left + 360 - (Left - Right)
+        elif Left == Right:
+            Right = Right + 0.01
+            Left = Right + 359.99
+            
+        # Central = self._GetCentralLongitude()
+        # Bottom, Top = np.clip([Bottom, Top], -89.99, 89.99)
         WGSBD = self._GetOriginalBoundary(Left, Bottom, Right, Top)
  
         return WGSBD.Reproject(self.Proj)
