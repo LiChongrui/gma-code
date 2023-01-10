@@ -124,15 +124,15 @@ class PlotFPolygon(PlotFUtils):
         '''绘图'''
         Zorder = GetZorder(Zorder)
 
-        FaceColor, EdgeColor, Hatch, LineStyle, LineWidth = PlotOptions(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
+        PolygonPROP = GetPolygonPROP(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
 
         Collection = clt.PolyCollection(self.ELECollection, 
-                                        facecolor = FaceColor, 
-                                        edgecolor = EdgeColor, 
-                                        hatch = Hatch,
-                                        linestyle = LineStyle,
-                                        linewidth = LineWidth,
-                                        zorder = None)  
+                                        facecolor = PolygonPROP[0], 
+                                        edgecolor = PolygonPROP[1], 
+                                        hatch = PolygonPROP[2],
+                                        linestyle = PolygonPROP[3],
+                                        linewidth = PolygonPROP[4],
+                                        zorder = Zorder)  
 
         self.Axes.add_collection(Collection)
         
@@ -184,9 +184,7 @@ class PlotFLine(PlotFUtils):
         '''绘制线'''
         Zorder = GetZorder(Zorder)
         
-        LineColor = GetColor(LineColor)
-        LineWidth = GetLineWidth(LineWidth)
-        LineStyle = GetLineStyle(LineStyle)
+        LineColor, LineStyle, LineWidth = GetLinePROP(LineColor, LineStyle, LineWidth)
 
         Collection = clt.LineCollection(self.ELECollection, 
                                         edgecolor = LineColor, 
@@ -245,9 +243,7 @@ class PlotFPoint(PlotFUtils):
         '''绘制点'''
         Zorder = GetZorder(Zorder)
 
-        Color = [GetColor(Color)]
-        Size = GetPointSize(Size)
-        Marker = GetMarker(Marker)
+        Color, Size,  Marker = GetPointPROP(Color, Size, Marker)
  
         Collection = self.Axes.scatter(*np.array(self.PlotFeature.Points2D)[:, :2].T, 
                                        c = Color,

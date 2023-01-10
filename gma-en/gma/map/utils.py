@@ -98,27 +98,12 @@ def GetLOC(LOC):
         
     return LOC
 
-## 多边形参数
-def PlotOptions(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
-    '''格式化绘图参数'''
-    FaceColor = GetColor(FaceColor)
-    
-    EdgeColor = GetColor(EdgeColor)
-
-    Hatch = GetHatch(Hatch)
-    
-    LineStyle = GetLineStyle(LineStyle)
-            
-    LineWidth = GetLineWidth(LineWidth)
-
-    return FaceColor, EdgeColor, Hatch, LineStyle, LineWidth
-
 def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1):
     CMap = plt.get_cmap(Name)
     Color = CMap(np.linspace(Min, Max, N), alpha = Alpha).tolist()
     return Color
 
-################################################ Layer的参数
+#### 获取第 i 个参数 ######################
 def iGetElement(i, Elements):
     '''获取元素'''
     if isinstance(i, int) is False:
@@ -187,8 +172,27 @@ def iGetLineStyle(i, LineStyle):
         
     return LS
 
-def GetPointOptions(i, Color = None, Size = None, Marker = None, **kwargs):
-    '''获取点参数'''
+#### 获取第 i 组参数 ######################
+def iGetPolygonPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+    '''获取第 i 个多边形参数'''
+    FC = iGetColor(i, FaceColor)
+    EC = iGetColor(i, EdgeColor)
+    H = iGetElement(i, Hatch)
+    LS = iGetLineStyle(i, LineStyle)            
+    LW = iGetElement(i, LineWidth)    
+        
+    return GetPolygonPROP(FC, EC, H, LS, LW)
+
+def iGetLinePROP(i, LineColor = None, LineStyle = None, LineWidth = None):
+    '''获取第 i 个线参数'''
+    LC = iGetColor(i, LineColor)
+    LS = iGetLineStyle(i, LineStyle)            
+    LW = iGetElement(i, LineWidth)    
+ 
+    return GetLinePROP(LC, LS, LW)
+
+def iGetPointPROP(i, Color = None, Size = None, Marker = None):
+    '''获取第 i 个点参数'''
   
     C = GetColor(iGetColor(i, Color))
     
@@ -197,15 +201,6 @@ def GetPointOptions(i, Color = None, Size = None, Marker = None, **kwargs):
     M = GetMarker(iGetElement(i, Marker))
 
     return C, S, M
-
-def GetPOptions(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
-    '''获取几何体参数'''
-    FC = iGetColor(i, FaceColor)
-    EC = iGetColor(i, EdgeColor)
-    H = iGetElement(i, Hatch)
-    LS = iGetLineStyle(i, LineStyle)            
-    LW = iGetElement(i, LineWidth)            
-    return PlotOptions(FC, EC, H, LS, LW)
 
 def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}):
     '''获取第 i 个字体参数'''
@@ -216,7 +211,7 @@ def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}):
     iFPT = GetFontPROP(Font, FontSize, FontPROP)
     return  iFPT
 
-############################################
+#### 获取参数 #################
 def GetFontPROP(Font = None, FontSize = None, FontPROP = {}):
     '''获取字体参数'''
     if isinstance(FontPROP, fmg.FontProperties):
@@ -232,6 +227,32 @@ def GetFontPROP(Font = None, FontSize = None, FontPROP = {}):
         print('There is an error in FontProperties! All FontProperties have been reset to their initial values.')
         FPT = fmg.FontProperties()
     return FPT  
+
+def GetPolygonPROP(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+    '''多边形参数'''
+    FaceColor = GetColor(FaceColor)
+    EdgeColor = GetColor(EdgeColor)
+    Hatch = GetHatch(Hatch)
+    LineStyle = GetLineStyle(LineStyle)    
+    LineWidth = GetLineWidth(LineWidth)
+
+    return FaceColor, EdgeColor, Hatch, LineStyle, LineWidth
+
+def GetLinePROP(LineColor = None, LineStyle = None, LineWidth = None):
+    '''线参数'''
+    LineColor = GetColor(LineColor)
+    LineStyle = GetLineStyle(LineStyle)        
+    LineWidth = GetLineWidth(LineWidth)
+
+    return LineColor, LineStyle, LineWidth
+
+def GetPointPROP(PointColor = None, PointSize = None, PointMarker = None):
+    '''点参数'''
+    PointColor = GetColor(PointColor)
+    PointSize = GetPointSize(PointSize)        
+    PointMarker = GetMarker(PointMarker)
+
+    return PointColor, PointSize, PointMarker
 
 #####################################
 def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = {},

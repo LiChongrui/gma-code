@@ -78,7 +78,7 @@ class PlotLUtils:
         for FID in self.FID:
             FUOld = self.GMALayer.GetFeature(FID)
             try:
-                FU = FUOld.Intersection(self.WorldFeature)
+                FU = FUOld.Intersection(self.WorldFeature)                
                 FU = FU.Reproject(self.BaseMapProj.Export())
                 yield [FID, FU]
             except:
@@ -141,7 +141,7 @@ class PlotLPolygon(PlotLUtils):
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            FC, EC, H, LS, LW = GetPOptions(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
+            FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
 
             PlotF = PlotFPolygon(FU, self.Axes)
             
@@ -186,13 +186,13 @@ class PlotLLine(PlotLUtils):
    
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            FC, EC, H, LS, LW = GetPOptions(i, None, LineColor, None, LineStyle, LineWidth) 
+            LC, LS, LW = iGetLinePROP(i, LineColor, LineStyle, LineWidth) 
 
             PlotF = PlotFLine(FU, self.Axes)
             
-            ART = PlotF.Plot(LineColor = EC, LineStyle = LS, LineWidth = LW, Zorder = Zorder)
+            ART = PlotF.Plot(LineColor = LC, LineStyle = LS, LineWidth = LW, Zorder = Zorder)
 
-            self.POptions.append([FC, EC, H, LS, LW])  
+            self.POptions.append([LC, LS, LW])  
             self.Artist.append(ART)
         
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
@@ -229,7 +229,7 @@ class PlotLPoint(PlotLUtils):
             
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
-            C, S, M = GetPointOptions(i, Color, Size, Marker)
+            C, S, M = iGetPointPROP(i, Color, Size, Marker)
 
             PlotF = PlotFPoint(FU, self.Axes)
 

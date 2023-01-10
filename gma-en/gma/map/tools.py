@@ -6,28 +6,12 @@ from ..algorithm.spmis.meatran import Miscellaneous
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
     '''生成经纬网网格。
-    UsedProj: 用来限制经纬网使用区域
-    
+    UsedProj: 用来限制经纬网使用区域 
     '''
-
     RUS = [360, 180]
-    Offset = 0.01
+    Offset = 0.000000001
+    AeraOfUse = -180, -90, 180, 90
     
-    UsedProj = SpatRef('WGS84')
-            
-    AeraOfUse = UsedProj.AeraOfUse
-    Central = UsedProj._GetCentralLongitude()
-    if UsedProj.EPSG != 0:
-        pass
-    elif Central != 0:
-        AeraOfUse[0] = AeraOfUse[0] - Central
-        AeraOfUse[2] = AeraOfUse[2] - Central
-        
-    if AeraOfUse[0] == -180:
-        AeraOfUse[0] = AeraOfUse[0] + Offset
-    if AeraOfUse[2] == 180:
-        AeraOfUse[2] = AeraOfUse[2] - Offset
-
     try:
         LR = ~np.isfinite(LONRange)
         if LR.any() or len(LR) != 3:
@@ -47,8 +31,8 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
 
     # 生成 X 网格线
     XLOC = np.arange(LONRange[0], LONRange[1], LONRange[2])
-    if XLOC[0] == -180:
-        XLOC[0] = XLOC[0] + Offset
+    # if XLOC[0] == -180:
+    #     XLOC[0] = XLOC[0] + Offset
     XLOC = XLOC[(XLOC >= AeraOfUse[0])&(XLOC <= AeraOfUse[2])]
     
     XPoints = []

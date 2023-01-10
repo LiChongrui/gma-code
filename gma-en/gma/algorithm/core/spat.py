@@ -99,22 +99,16 @@ class SpatialReference:
             North = AOU.north_lat_degree
         except:
             CLONG = self._GetCentralLongitude()
-            # Epsilon = 1e-10
-            # West = -179.9 + CLONG
-            # East = 179.9 + CLONG
-            # if CLONG > 0:
-            #     West -= Epsilon
-            # elif CLONG < 0:
-            #     East += Epsilon
+
             if CLONG < -0.1:
-                West = CLONG + 180 + 0.1
-                East = CLONG + 180 - 0.1
+                West = CLONG + 180 + 0.01
+                East = CLONG + 180 - 0.01
             elif CLONG > 0.1:
-                West = CLONG - 180 + 0.1
-                East = CLONG - 180 - 0.1
+                West = CLONG - 180 + 0.01
+                East = CLONG - 180 - 0.01
             else:
-                West = -179.9
-                East = 179.9             
+                West = -179.99
+                East = 179.99           
             
             South = -90
             North = 90

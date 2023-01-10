@@ -636,7 +636,8 @@ class Feature:
         if FGeom.Intersects(MFGeom) is False:
             # GEOM = MFGeom.Clone()  
             # GEOM.Empty()
-            raise RuntimeError('The intersection is empty!') from None
+            return None
+            # raise RuntimeError('The intersection is empty!') from None
 
         if FGeom.Contains(MFGeom):
             GEOM = MFGeom
