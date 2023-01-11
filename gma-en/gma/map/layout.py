@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from .layer import *
+from .adjust import *
 
 class Utils:
     
@@ -7,7 +8,6 @@ class Utils:
         '''初始化子图'''
         self.Axes = INITAxes(Axes, **kwargs)
         self.PlotX = []
-        self.LLefts, self.LBottoms, self.LRights, self.LTops = [], [], [], []
         
         # 绘图坐标系
         if isinstance(BaseMapProj, SpatRef):
@@ -79,60 +79,33 @@ class Utils:
     def _CreateGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
         '''生成经纬网网格。'''
         
-        LONLines, LATLines = CreateGridFLines(LONRange, LATRange)
+        LONLines, LATLines = CreateGridFLines(LONRange, LATRange, TargetProj = self.BaseMapProj)
 
         ## 调整网格范围
-        self.LONLines = LONLines.Intersection(self.WorldFeature).Reproject(self.ProjWKT)
-        self.LATLines = LATLines.Intersection(self.WorldFeature).Reproject(self.ProjWKT)
+        self.LONLines = LONLines.Intersection(self.FrameFeature)
+        self.LATLines = LATLines.Intersection(self.FrameFeature)
 
         return self.LONLines, self.LATLines
     
     
     def _GetTickLOCP(self, TickLength, LabelTickPad):
         '''获取刻度位置点'''
-        LONPoints = self.LONLines.Points
-        LATPoints = self.LATLines.Points
-
-        def _GetP(Points):
-            '''获取端点'''
-            ST, EN = [], []
-            for p in Points:
-                if len(p) > 2:
-                    ST.append(p[:2])
-                    EN.append(p[-2:][::-1])
-            return ST, EN
-        
-        def GetTicksAndLLOC(Points, Length, TickPad):
-            '''获取刻度和标注点'''
-            P0 = Points[0]
-            P_1 = Points[1]
-
-            # 按照两点计算延长点
-            A, B = P0[0] - P_1[0], P0[1] - P_1[1]
-            C = (A ** 2 + B ** 2) ** 0.5
-
-            ## 刻度点
-            P1 = [Length * (A / C) + P0[0], Length * (B / C) + P0[1]]
-            P2 = [TickPad * (A / C) + P1[0], TickPad * (B / C) + P1[1]]
+        if self.LONLines is None:
+            LONPoints = []
+        else:
+            LONPoints = self.LONLines.Points
+            if self.LONLines.GeometryCount == 0:
+                LONPoints = [LONPoints]
             
-            # 角度
-            Angle = np.rad2deg(np.arcsin(abs(B) / C))
-
-            if A < 0:
-                if B >= 0: # 第四象限
-                    Angle = 180 - Angle
-                else: # 第三象限
-                    Angle = Angle + 180
-            else:
-                if B <= 0: # 第二象限
-                    Angle = 360 - Angle
-                else: # 第一象限
-                    pass               
-
-            return [*P0, *P1, *P2, Angle]  
+        if self.LATLines is None:
+            LATPoints = []
+        else:
+            LATPoints = self.LATLines.Points
+            if self.LATLines.GeometryCount == 0:
+                LATPoints = [LATPoints] 
     
-        Bottom, Top = _GetP(LONPoints)
-        Left, Right = _GetP(LATPoints)
+        Bottom, Top = GetSTENPoints(LONPoints)
+        Left, Right = GetSTENPoints(LATPoints)
         
         Columns = ['Location', 'LON0', 'LAT0', 'LON1', 'LAT1', 'LON2', 'LAT2', 'Angle']
         TickLOCP = pd.DataFrame(columns = Columns)
@@ -149,7 +122,7 @@ class Utils:
         for p in Top:
             TickLOCP.loc[i, Columns] = ['Top'] + GetTicksAndLLOC(p, TickLength, LabelTickPad)
             i += 1
-        
+
         return TickLOCP
     
             
@@ -159,10 +132,10 @@ class MapFrame(Utils):
         '''初始化子图'''
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
         
-    def AddLayer(self, GMALayer, FID = None, FaceColor = '#BED2FF', 
-                 EdgeColor = '#B2B2B2', Hatch = None, LineStyle = None, LineWidth = 0.5,
-                 PointSize = None, PointMarker = None, Labels = None, FieldName = None, 
-                 Connector = '', **kwargs):
+    def AddLayer(self, GMALayer, FID = None, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
+                 Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
+                 PointColor = '#BED2FF', PointSize = None, PointMarker = None, Labels = None,
+                 FieldName = None, Connector = '', **kwargs):
        
         '''添加一个图层'''
         if isinstance(GMALayer, Layer):
@@ -182,19 +155,14 @@ class MapFrame(Utils):
             
             PlotL = PlotLLine(GMALayer, self.Axes, FID, self.BaseMapProj, 
                               ExtentFeature = self.WorldFeature)
-            PlotL.Plot(EdgeColor, LineStyle, LineWidth, Labels, FieldName, 
+            PlotL.Plot(LineColor, LineStyle, LineWidth, Labels, FieldName, 
                        Connector)
         else:
             PlotL = PlotLPoint(GMALayer, self.Axes, FID, self.BaseMapProj, 
                                ExtentFeature = self.WorldFeature)
-            PlotL.Plot(FaceColor, PointSize, PointMarker, Labels, FieldName, Connector)
+            PlotL.Plot(PointColor, PointSize, PointMarker, Labels, FieldName, Connector)
             
         self.PlotX.append(PlotL)
-        
-        self.LLefts.append(PlotL.Left)
-        self.LBottoms.append(PlotL.Bottom)
-        self.LRights.append(PlotL.Right)
-        self.LTops.append(PlotL.Top)
         
         SetExtent(self.Axes)  
 
@@ -246,28 +214,40 @@ class MapFrame(Utils):
 
         LONLines, LATLines = self._CreateGridLines(LONRange, LATRange)
         
-        if ShowLON is True:
+        if ShowLON is True and LONLines is not None:
             XGrid = PlotFLine(self.LONLines, self.Axes)
             XGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 100)  
             
-        if ShowLAT is True:
+        if ShowLAT is True and LATLines is not None:
             YGrid = PlotFLine(self.LATLines, self.Axes)
             YGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 100)
             
         self.Axes.autoscale()
         
-        return [XGrid, YGrid]
+        return [LONLines, LATLines]
     
-    def SetFrame(self, ShowFrame = True, ShowLeft = True, ShowBottom = True, ShowRight = True, ShowTop = True, 
-                 FrameColor = 'black', FrameWidth = 0.3, TickColor = 'black', TickLength = 0.01, TickWidth = 0.3,
-                 LabelTickPad = 0.005,Precision = 2, Format = 'N',Uint = 'D', UseWESN = True,
-                 LabelFont = None, LabelFontSize = 7, LabelFontPROP = {}, LabelColor = 'black'):
+    def SetFrame(self, FrameColor = 'black', FrameWidth = 0.6, ShowFrame = True, ShowLeft = True, ShowBottom = True,
+                 ShowRight = True, ShowTop = True, TickColor = 'black', TickLength = 0.01, TickWidth = 0.4,
+                 LabelTickPad = 0.005, Precision = 0, Uint = 'D', UseWESN = True, LabelFont = None,
+                 LabelFontSize = 5, LabelFontPROP = {}, LabelColor = 'black'):
         
         '''设置地图框'''
-        if self.LONLines is None:
-            return 
-        if self.LATLines is None:
-            return
+        
+        # 初始化参数
+        FrameColor, _, FrameWidth = GetLinePROP(FrameColor, None, FrameWidth)
+        TickColor, _, TickWidth = GetLinePROP(TickColor, None, TickWidth)
+
+        TickLength = ValueType(TickLength, 'prnumber')
+        LabelTickPad = ValueType(LabelTickPad, 'prnumber')
+        Precision = ValueType(Precision, 'uint')
+        
+        FontPROP = GetFontPROP(LabelFont, LabelFontSize, LabelFontPROP)
+        LabelColor = GetColor(LabelColor)
+
+        
+        # 步骤一：添加地图框
+        Frame = PlotFLine(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
+        Frame.Plot(LineColor = FrameColor, LineWidth = FrameWidth, Zorder = 100)
         
         MapBoundary = self.FrameFeature.Boundary
         TickLength = (MapBoundary[2] - MapBoundary[0]) * TickLength
@@ -276,38 +256,58 @@ class MapFrame(Utils):
         # 生成 刻度和标签位置
         TickLOCP = self._GetTickLOCP(TickLength, LabelTickPad)
         
-        # 预处理1：格式化标注
+        # 步骤二：添加刻度和标注
+        ## 0 配置可见性
+        Visible = []
+        if ShowLeft:
+            Visible.append('Left')
+        if ShowBottom:
+            Visible.append('Bottom')
+        if ShowRight:
+            Visible.append('Right')
+        if ShowTop:
+            Visible.append('Top')
         
-        ### 将刻度点坐标转到 WGS 84 用于标注
-        TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
-        ### 记录一下经度网和纬度网的标注值
-        TLATLOC = TickLOCP['Location'].isin(['Left', 'Right'])
-        TickLOCP.loc[TLATLOC, 'Label'] = TLabel[TLATLOC][:,1].round(Precision)
-        TLONLOC = TickLOCP['Location'].isin(['Bottom', 'Top'])
-        TickLOCP.loc[TLONLOC, 'Label'] = TLabel[TLONLOC][:,0].round(Precision)
-        
-        
-        def _CALHV(Angle):
-            if (135 >= Angle >= 45):
-                Horizontal = 'center'
-                Vertical = 'bottom'
-            elif (225 > Angle > 135):
-                Horizontal = 'right'
-                Vertical = 'center'   
-            elif (315 >= Angle >= 225):
-                Horizontal = 'center'
-                Vertical = 'top'
-            else:
-                Horizontal = 'left'
-                Vertical = 'center'  
-            return [Horizontal, Vertical]        
-        
-        # 预处理2：确定文本标注方向
-        HAVE = TickLOCP['Angle'].apply(_CALHV)
-        TickLOCP[['Horizontal','Vertical']] = HAVE.to_list()
+        TickLOCP = TickLOCP.loc[TickLOCP['Location'].isin(Visible)]
 
-        # 处理重复
-        # TickLOCP = TickLOCP.drop_duplicates(['Location', 'Label'])
+        if TickLOCP.empty:
+            self.Axes.autoscale()
+            return Frame
+
+        ## 1 将刻度点坐标转到 WGS 84 用于标注
+        TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
+        TickLOCP.loc[:, ['LabelLON', 'LabelLAT']] = TLabel
+
+        ## 2 配置度分秒
+        TLATLOC = TickLOCP['Location'].isin(['Left', 'Right'])
+        TickValuesLAT = TickLOCP.loc[TLATLOC, 'LabelLAT'].values
+        TickLOCP.loc[TLATLOC, 'Label'] = [FormatGridLabel(V, Uint, Precision) for V in TickValuesLAT]
+
+        TLONLOC = TickLOCP['Location'].isin(['Bottom', 'Top'])
+        TickValuesLON = TickLOCP.loc[TLONLOC, 'LabelLON'].values
+        
+        TickLOCP.loc[TLONLOC, 'Label'] = [FormatGridLabel(V, Uint, Precision) for V in TickValuesLON]
+
+        ## 3 配置格式
+        if UseWESN is True:
+            for i, D in TickLOCP.iterrows():
+                Label = D['Label']
+                if D['Location'] in ['Bottom', 'Top']:
+                    if Label[:1] == '-':
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' W'
+                    elif Label[:1] == '+':
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' E'
+                else:
+                    if Label[:1] == '-':
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' S'
+                    elif Label[:1] == '+':
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' N'
+        else:
+           TickLOCP['Label'] = TickLOCP['Label'].apply(lambda x: x[1:] if '+' == x[:1] else x)
+        
+        # 4 确定文本标注方向
+        HAVE = TickLOCP['Angle'].apply(HorVerAdjust)
+        TickLOCP[['Horizontal','Vertical']] = HAVE.to_list()
         
         # 根据格式配置，调整标注到新格式
         for i, D in TickLOCP.iterrows():
@@ -316,15 +316,13 @@ class MapFrame(Utils):
                
             # 添加文本
             self.Axes.text(D['LON2'],D['LAT2'], D['Label'],
-                          fontsize = 5,
-                          ha = D['Horizontal'], va = D['Vertical'])
+                           font = FontPROP,
+                           color = LabelColor, 
+                           ha = D['Horizontal'], va = D['Vertical'])
 
-        Frame = PlotFLine(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
-        Frame.Plot(LineColor = FrameColor, LineWidth = FrameWidth, Zorder = 100)  
-        
         self.Axes.autoscale()
         
-        return Frame, TickLOCP
+        return TickLOCP
     
     
     

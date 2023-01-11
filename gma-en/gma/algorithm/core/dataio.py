@@ -501,9 +501,6 @@ class Feature:
             if 'id' == k:
                 self.FID = self._GeomJson['id']  
 
-
-
-        
             
     ###########################   新增
     def _ELEGeometry(self):
@@ -570,16 +567,28 @@ class Feature:
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
         FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         
-        # if OutSpat.IsSame(FEATSpat) == 1:
-        #    return self
         Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
         
         if self._Geometry is None:
+            return self
+        elif OutSpat.IsSame(FEATSpat) == 1:
             return self
         
         NewGeometry = self._Geometry.Clone()     
 
         Info = NewGeometry.Transform(Tran)
+        
+        def TryCreateFeature(PointNew):
+            for i in range(3):
+                PointNew = [PointNew]
+                JSONP["coordinates"] = PointNew
+                NewGeometry= ogr.CreateGeometryFromJson(str(JSONP))
+                
+                if NewGeometry.IsEmpty() is False:
+                    break
+                
+            return NewGeometry  
+        
         
         if Info != 0: 
             PointNew = []
@@ -598,18 +607,16 @@ class Feature:
             JSONP = {"type":self.GeomType, "coordinates": PointNew}
             JSONP['crs']  = {'type':'name', "properties":{ "name": self.Projection} }  
             NewGeometry = ogr.CreateGeometryFromJson(str(JSONP))
-
-            if NewGeometry.IsEmpty():
             
-                for i in range(3):
-                    PointNew = [PointNew]
-                    JSONP["coordinates"] = PointNew
-                    NewGeometry= ogr.CreateGeometryFromJson(str(JSONP))
-                    
-                    if NewGeometry.IsEmpty() is False:
-                        break
-                if NewGeometry is None:
-                    raise RuntimeError('Unable to create input points as Feature!')         
+            if NewGeometry is None:
+                NewGeometry = TryCreateFeature(PointNew)
+                
+            elif NewGeometry.IsEmpty():
+                
+                NewGeometry = TryCreateFeature(PointNew)
+
+            if NewGeometry is None:
+                raise RuntimeError('Unable to create input points as Feature!')         
  
         # 创建一个几何体
         # FeatureDefn = ogr.FeatureDefn()

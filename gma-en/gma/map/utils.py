@@ -26,7 +26,8 @@ def GetColor(Color):
     try:
         Color = cor.to_rgba(Color)
     except:
-        Color = '#BED2FF'  
+        # Color = '#BED2FF'  
+        Color = np.random.uniform(size = 4)
         
     return Color
 
@@ -296,21 +297,22 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
 
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''
+    PAR = {'font.sans-serif': 'Times New Roman',
+           'axes.unicode_minus': False
+           }
+    plt.rcParams.update(PAR)
+    
     if Axes is None:
-        PAR = {'font.sans-serif': 'Times New Roman',
-               'axes.unicode_minus': False
-               }
-        plt.rcParams.update(PAR)
-
         plt.figure(figsize = (6.4, 6.4), dpi = 300)
-        Axes = plt.subplot(**kwargs) 
-        Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
-        Axes.set_aspect('equal')
-        Axes.ticklabel_format(style = 'plain')
-        Axes.set_axis_off() 
+        Axes = plt.subplot(**kwargs)  
 
     elif 'Axes' not in str(Axes) and isinstance(Axes, str) is False:
         raise TypeError('Please enter the matplotlib subplot.')
+          
+    Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
+    Axes.set_aspect('equal')
+    Axes.ticklabel_format(style = 'plain')
+    Axes.set_axis_off()   
         
     return Axes
     

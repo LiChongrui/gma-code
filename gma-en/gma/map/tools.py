@@ -4,15 +4,22 @@ from .rcs import *
 from ..algorithm.spmis.utils import INITBoundary
 from ..algorithm.spmis.meatran import Miscellaneous
     
-def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
+def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
     '''生成经纬网网格。
     UsedProj: 用来限制经纬网使用区域 
     '''
     RUS = [360, 180]
-    Offset = 0.000000001
-    AeraOfUse = -180, -90, 180, 90
     
+    if isinstance(TargetProj, SpatRef):
+        pass
+    else:
+        TargetProj = SpatRef(TargetProj)
+
+    ### 获取目标坐标系边界
+    Left, Bottom, Right, Top = TargetProj.AeraOfUse
+
     try:
+        LONRange = np.array(LONRange)
         LR = ~np.isfinite(LONRange)
         if LR.any() or len(LR) != 3:
             raise
@@ -20,46 +27,53 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
         LONRange = [-180, 180, 15]
   
     try:
+        LATRange = np.array(LATRange)
         BT = ~np.isfinite(LATRange)
         if BT.any() or len(BT) != 3:
             raise
     except:
         LATRange = [-90, 90, 15]
 
-    XLine = np.linspace([AeraOfUse[0], 0], [AeraOfUse[2], 0], RUS[0])
-    YLine = np.linspace([0, AeraOfUse[1]], [0, AeraOfUse[3]], RUS[1])
+    # 滑动经度边界
+    if Left < LONRange[0]:
+        LONRange[0] = Left - (Left - LONRange[0]) % LONRange[2]
+    if Right > LONRange[1]:
+        LONRange[1] = Right
+
+    XLine = np.linspace([Left, 0], [Right, 0], RUS[0])
+    YLine = np.linspace([0, Bottom], [0, Top], RUS[1])
 
     # 生成 X 网格线
     XLOC = np.arange(LONRange[0], LONRange[1], LONRange[2])
-    # if XLOC[0] == -180:
-    #     XLOC[0] = XLOC[0] + Offset
-    XLOC = XLOC[(XLOC >= AeraOfUse[0])&(XLOC <= AeraOfUse[2])]
-    
+    XLOC = XLOC[(XLOC >= Left)&(XLOC <= Right)]
+
     XPoints = []
     for x in XLOC:
         YL = YLine.copy()
         YL[:, 0] = x
+        YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         XPoints.append(YL.tolist()) 
     
-    XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLineString', Projection = 'WGS84')
+    XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLineString', Projection = TargetProj.Proj)
         
     # 生成 Y 网格线
     YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
-    YLOC = YLOC[(YLOC >= AeraOfUse[1])&(YLOC <= AeraOfUse[3])]               
+    YLOC = YLOC[(YLOC >= Bottom)&(YLOC <= Top)]               
 
     YPoints = []
     for y in YLOC:
         XL = XLine.copy()
         XL[:, 1] = y
+        XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         YPoints.append(XL.tolist())
 
-    YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLineString', Projection = 'WGS84')
+    YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLineString', Projection = TargetProj.Proj)
     
     return XLineFeatrue, YLineFeatrue    
           
 def _CreatExtextBOU(Left, Bottom, Right, Top):
     '''生成边界范围坐标'''
-
+    PNumber = 500
     # 将四个顶点转到目标坐标系
     DUDIInTAG = [[Left, Top],
                  [Left, Bottom], 

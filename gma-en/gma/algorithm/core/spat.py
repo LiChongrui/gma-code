@@ -3,8 +3,6 @@
 
 from osgeo import osr
 
-LONRange = [-179.9, 179.9]
-LATRange = [-89.9, 89.9]
 
 class SpatialReference:
     '''Coordinate system!'''
@@ -97,22 +95,22 @@ class SpatialReference:
             East = AOU.east_lon_degree
             South = AOU.south_lat_degree
             North = AOU.north_lat_degree
+            if West > East:
+                East = 180 + East - (-180)
+  
         except:
             CLONG = self._GetCentralLongitude()
-
-            if CLONG < -0.1:
-                West = CLONG + 180 + 0.01
-                East = CLONG + 180 - 0.01
-            elif CLONG > 0.1:
-                West = CLONG - 180 + 0.01
-                East = CLONG - 180 - 0.01
-            else:
-                West = -179.99
-                East = 179.99           
-            
+            West = CLONG - 180
+            East = CLONG + 180          
             South = -90
             North = 90
-        
+
+        if East - West == 360:
+            East = East - 0.01
+            West = West + 0.01
+        South = max([South, -89.99])
+        North = min([North, 89.99])
+
         return [West, South, East, North]
         
     @property 
@@ -144,6 +142,7 @@ class SpatialReference:
         if self._Spat.IsProjected() == 0:
             CLONG = float(list(self.PRIMEM.values())[0])
         else:
+            CLONG = 112
             ProjParms = self.GetProjParms()
             CLONGNames = ['Longitude of natural origin',
                           'Longitude of projection centre',
@@ -153,7 +152,8 @@ class SpatialReference:
             for n in CLONGNames:
                 if n in ProjParms:
                     CLONG = ProjParms[n]['value']
-                    
+            
+ 
         return CLONG     
 
 

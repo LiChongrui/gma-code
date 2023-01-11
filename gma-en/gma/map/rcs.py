@@ -5,7 +5,7 @@ from ..algorithm.core.spat import SpatialReference
 import numpy as np
 np.seterr(all = 'ignore')
 
-PNumber = 500
+
 
 class SpatRef(SpatialReference):
     '''Coordinate system!'''
@@ -14,26 +14,18 @@ class SpatRef(SpatialReference):
         super().__init__(Proj)
         self.Proj = self.Export()
         
-        
     def GetUseFeature(self):
         ''''''
         Left, Bottom, Right, Top = self.AeraOfUse
-        if Left >= Right:
-            ADis = (Left - Right)
-            Right = Left + 360 - (Left - Right)
-        elif Left == Right:
-            Right = Right + 0.01
-            Left = Right + 359.99
-            
-        # Central = self._GetCentralLongitude()
-        # Bottom, Top = np.clip([Bottom, Top], -89.99, 89.99)
+
         WGSBD = self._GetOriginalBoundary(Left, Bottom, Right, Top)
  
         return WGSBD.Reproject(self.Proj)
         
     def _GetOriginalBoundary(self, Left, Bottom, Right, Top):
         '''Get the world boundary of the coordinate system.'''
-        
+
+        PNumber = 500        
         PLeft = np.linspace([Left, Top], [Left, Bottom], PNumber)
         PBottom = np.linspace([Left, Bottom], [Right, Bottom], PNumber)
         PRight = np.linspace([Right, Bottom], [Right, Top], PNumber)          
@@ -49,26 +41,33 @@ class SpatRef(SpatialReference):
         '''Get the use boundary of the coordinate system.'''
 
         Left, Bottom, Right, Top = self.AeraOfUse
+        LONMax = 180
+        LONMin = -180
         
-        if self.EPSG != 0 or Left < Right:
+        if Left >= -180 and Right <= 180:
+            Left = max([Left, LONMin])
+            Right = min([Right, LONMax])
             WorldFeature = self._GetOriginalBoundary(Left, Bottom, Right, Top)
-
         else:
-            # 中央经线不在 0 处: Left > Right
-            # Central = self._GetCentralLongitude()
-            # 左
-            PL = int((Right + 180) / 0.1)
-            PLeftL = np.linspace([-180, Top], [-180, Bottom], PL)
-            PBottomL = np.linspace([-180, Bottom],[Right, Bottom], PL)
-            PRightL = np.linspace([Right, Bottom],[Right, Top], PL)
-            PTopL = np.linspace([Right, Top], [-180, Top], PL) 
-            
-            # 右
-            PR = int((180 - Left) / 0.1)
+            if Left < -180: # 中央经线在西经
+                Left = Left + 360
+            else: # 中央经线在东经
+                Right = Right - 360
+
+            # 变更线左
+            PR = int((LONMax - Left) / 0.1)
             PLeftR = np.linspace([Left, Top], [Left, Bottom], PR)
-            PBottomR = np.linspace([Left, Bottom],[180, Bottom], PR)
-            PRight = np.linspace([180, Bottom],[180, Top], PR) 
-            PTopR = np.linspace([180, Top],[Left, Top], PR)                 
+            PBottomR = np.linspace([Left, Bottom],[LONMax, Bottom], PR)
+            PRight = np.linspace([LONMax, Bottom],[LONMax, Top], PR) 
+            PTopR = np.linspace([LONMax, Top],[Left, Top], PR)
+            
+            # 变更线右
+            PL = int((Right - LONMin) / 0.1)
+            PLeftL = np.linspace([LONMin, Top], [LONMin, Bottom], PL)
+            PBottomL = np.linspace([LONMin, Bottom],[Right, Bottom], PL)
+            PRightL = np.linspace([Right, Bottom],[Right, Top], PL)
+            PTopL = np.linspace([Right, Top], [LONMin, Top], PL) 
+ 
             
             WorldBOUL = np.concatenate([PLeftL, PBottomL, PRightL, PTopL]).tolist()
             WorldBOUR = np.concatenate([PLeftR, PBottomR, PRight, PTopR]).tolist()   

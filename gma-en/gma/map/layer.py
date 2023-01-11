@@ -29,9 +29,7 @@ class PlotLUtils:
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature
         else:
-            self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()  
-
-        self.Left, self.Bottom, self.Right, self.Top = self.LayerProj.AeraOfUse
+            self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
         
         self.DrawFeatureInfo = list(self._FeatureIterator())    
             
