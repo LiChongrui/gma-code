@@ -227,8 +227,8 @@ class MapFrame(Utils):
         
         return [LONLines, LATLines]
     
-    def AddBackground(self, Color = '#BEE8FF'):
-        '''Add Background'''
+    def SetBackground(self, Color = '#BEE8FF'):
+        '''Set background color.'''
         
         PlotL = PlotFPolygon(self.FrameFeature, self.Axes)
         PlotL.Plot(Color, None, None, None, 0, Zorder = -10)   
