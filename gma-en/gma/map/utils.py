@@ -62,7 +62,7 @@ def GetLineWidth(LineWidth):
     try:
         LineWidth = ValueType(LineWidth, 'pnumber')
     except:
-        LineWidth = None
+        LineWidth = 0
     
     return LineWidth
 
@@ -71,7 +71,7 @@ def GetPointSize(PointSize):
     try:
         PointSize = ValueType(PointSize, 'pnumber')
     except:
-        PointSize = None
+        PointSize = 0
     
     return PointSize
 
