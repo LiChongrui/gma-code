@@ -6,7 +6,6 @@ import numpy as np
 np.seterr(all = 'ignore')
 
 
-
 class SpatRef(SpatialReference):
     '''Coordinate system!'''
     
@@ -98,3 +97,24 @@ def CreateWGS84Feature(Left, Bottom, Right, Top):
         
     return WorldFeature
         
+def AlbersEqualArea(CentralLongitude = 112, CentralLatitude = 34, FalseEasting = 0.0,
+                    FalseNorthing = 0.0, StandardParallels = (25, 47)):
+    
+    Base = '+proj=aea +lat_0=%s +lon_0=%s +lat_1=%s +lat_2=%s +x_0=%s +y_0=%s ' + \
+            '+ellps=WGS84 +units=m +no_defs +type=crs'
+    
+    Albers = Base % (CentralLatitude, CentralLongitude, *StandardParallels, FalseEasting,
+                     FalseNorthing)
+
+    return SpatRef(Albers)
+
+    
+def PlateCarree(CentralLongitude = 112):
+
+    Base = '+proj=eqc +lat_ts=0 +lat_0=0 +lon_0=%s +x_0=0 +y_0=0 +ellps=WGS84 ' + \
+            '+to_meter=111319.490793274 +no_defs +type=crs'
+    
+    PlateCarree = Base % (CentralLongitude)
+    
+    return SpatRef(PlateCarree)    
+    

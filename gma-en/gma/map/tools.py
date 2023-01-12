@@ -1,13 +1,10 @@
 # -*- coding: utf-8 -*-
 
 from .rcs import *
-from ..algorithm.spmis.utils import INITBoundary
 from ..algorithm.spmis.meatran import Miscellaneous
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
-    '''生成经纬网网格。
-    UsedProj: 用来限制经纬网使用区域 
-    '''
+    '''生成经纬网网格。'''
     RUS = [360, 180]
     
     if isinstance(TargetProj, SpatRef):
@@ -102,7 +99,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
         if LR.any() or len(LR) != 4:
             raise
         Left, Bottom, Right, Top = Extent
-
+        AreaOfUse = TargetProj.AeraOfUse
     except:
         Left, Bottom, Right, Top = [-179.99, -89.99, 179.99, 89.99]
  
@@ -119,7 +116,10 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     
     # 2、用目标坐标系在 WGS84 下的范围裁剪(保证不会超过边界)
     OInBOU = OInBOU.Intersection(WorMAX)  
-    
+    if OInBOU is None:
+        print('Out of range of coordinate system supported, modified to coordinate system range!')
+        OInBOU = WorMAX
+
     ################## 正确
     
     # 3、确定新范围

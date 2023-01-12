@@ -12,10 +12,12 @@ from collections import Iterable
 
 def GetZorder(Zorder):
     '''获取图层序号'''
-    Zorder = 0
     if isinstance(Zorder, int):
-        if Zorder >= 0:
-            Zorder = Zorder
+        pass
+        # if Zorder < 0:
+        #     Zorder = None
+    else:
+        Zorder = None
     
     return Zorder
 
@@ -144,7 +146,7 @@ def iGetColor(i, Color):
             C = Color[ii]
     else:
         C = None
-    return C
+    return GetColor(C)
 
 def iGetLineStyle(i, LineStyle):
     '''获取i线样式'''
@@ -171,7 +173,7 @@ def iGetLineStyle(i, LineStyle):
     else:
         LS = None   
         
-    return LS
+    return GetLineStyle(LS)
 
 #### 获取第 i 组参数 ######################
 def iGetPolygonPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):

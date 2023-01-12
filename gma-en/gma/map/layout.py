@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from .layer import *
 from .adjust import *
+from .appearance import *
 
 class Utils:
     
@@ -135,7 +136,7 @@ class MapFrame(Utils):
     def AddLayer(self, GMALayer, FID = None, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
                  Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
                  PointColor = '#BED2FF', PointSize = None, PointMarker = None, Labels = None,
-                 FieldName = None, Connector = '', **kwargs):
+                 FieldName = None, Connector = '', Zorder = None, **kwargs):
        
         '''添加一个图层'''
         if isinstance(GMALayer, Layer):
@@ -149,18 +150,18 @@ class MapFrame(Utils):
             PlotL = PlotLPolygon(GMALayer, self.Axes, FID, self.BaseMapProj,
                                  ExtentFeature = self.WorldFeature)
             PlotL.Plot(FaceColor, EdgeColor, Hatch, LineStyle, 
-                       LineWidth, Labels, FieldName, Connector)
+                       LineWidth, Labels, FieldName, Connector, Zorder)
             
         elif 'line' in LType:
             
             PlotL = PlotLLine(GMALayer, self.Axes, FID, self.BaseMapProj, 
                               ExtentFeature = self.WorldFeature)
             PlotL.Plot(LineColor, LineStyle, LineWidth, Labels, FieldName, 
-                       Connector)
+                       Connector, Zorder)
         else:
             PlotL = PlotLPoint(GMALayer, self.Axes, FID, self.BaseMapProj, 
                                ExtentFeature = self.WorldFeature)
-            PlotL.Plot(PointColor, PointSize, PointMarker, Labels, FieldName, Connector)
+            PlotL.Plot(PointColor, PointSize, PointMarker, Labels, FieldName, Connector, Zorder)
             
         self.PlotX.append(PlotL)
         
@@ -225,6 +226,14 @@ class MapFrame(Utils):
         self.Axes.autoscale()
         
         return [LONLines, LATLines]
+    
+    def AddBackground(self, Color = '#BEE8FF'):
+        '''Add Background'''
+        
+        PlotL = PlotFPolygon(self.FrameFeature, self.Axes)
+        PlotL.Plot(Color, None, None, None, 0, Zorder = -10)   
+        
+        return PlotL
     
     def SetFrame(self, FrameColor = 'black', FrameWidth = 0.6, ShowFrame = True, ShowLeft = True, ShowBottom = True,
                  ShowRight = True, ShowTop = True, TickColor = 'black', TickLength = 0.01, TickWidth = 0.4,
@@ -324,5 +333,35 @@ class MapFrame(Utils):
         
         return TickLOCP
     
-    
+    def AddCompass(self, LOC = (0.85, 0.85), Width = 0.05, Font = None, FontSize = None, FontPROP = {}, Color = 'black'):
+        '''添加指北针'''
+        if isinstance(LOC, str):
+            LOC = (0.85, 0.85)
+        elif isinstance(LOC, Iterable) is False:
+            LOC = (0.85, 0.85) 
+
+        LOC = GetLOC(LOC)
+        
+        Width = ValueType(Width, 'prnumber')
+        
+        if FontSize is None:
+            FontSize = Width * 150
+            
+        Left, Bottom, Right, Top = self.FrameFeature.Boundary
+        WID = (Right - Left)
+        HEI = (Top - Bottom)
+        
+        Center = (Left + WID * LOC[0], Bottom + HEI * LOC[1])
+        Width = Width * WID
+
+        Style = CreateCompass(Center, Width, Font, FontSize, FontPROP, Color)
+        
+        Polygon, Text = Style.GMACompass1()
+        
+        self.Axes.add_patch(Polygon)
+        self.Axes.add_artist(Text)
+        
+        return Polygon, Text
+        
+        
     
