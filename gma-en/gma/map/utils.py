@@ -27,7 +27,7 @@ def GetColor(Color):
         Color = cor.to_rgba(Color)
     except:
         # Color = '#BED2FF'  
-        Color = np.random.uniform(size = 4)
+        Color = tuple(np.random.uniform(size = 4))
         
     return Color
 

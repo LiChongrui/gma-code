@@ -95,17 +95,27 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     if isinstance(TargetProj, SpatRef):
         pass
     else:
-        TargetProj = SpatRef(TargetProj) 
-        
-    Left, Bottom, Right, Top = INITBoundary(Extent)  
+        TargetProj = SpatRef(TargetProj)
+    try:
+        Extent = np.array(Extent, dtype = np.float32)
+        LR = ~np.isfinite(Extent)
+        if LR.any() or len(LR) != 4:
+            raise
+        Left, Bottom, Right, Top = Extent
+
+    except:
+        Left, Bottom, Right, Top = [-179.99, -89.99, 179.99, 89.99]
+ 
     ## 使用区域和目标区域
     Target = TargetProj.GetUseFeatureInWGS84()
     Used = UsedProj.GetUseFeatureInWGS84()
     WorMAX = Target.Intersection(Used)
     
     # 1、生成一个原始的边框
-    PBOUPoints = np.concatenate(_CreatExtextBOU(Left, Bottom, Right, Top)).tolist()
-    OInBOU = CreateFeature(PBOUPoints, Type = 'Polygon', Projection = UsedProj.Proj)
+    if Left <= Right:
+        OInBOU = CreateOriginalFeature(Left, Bottom, Right, Top)
+    else:
+        OInBOU = CreateWGS84Feature(Left, Bottom, Right, Top)
     
     # 2、用目标坐标系在 WGS84 下的范围裁剪(保证不会超过边界)
     OInBOU = OInBOU.Intersection(WorMAX)  

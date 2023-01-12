@@ -654,7 +654,8 @@ class Feature:
             GEOM = FGeom.Intersection(MFGeom)
  
         FT = ogr.Feature(ogr.FeatureDefn()) 
-        FT.SetGeometry(GEOM) 
+        FT.SetGeometry(GEOM)
+
 
         NFeature = Feature(FT)
 
