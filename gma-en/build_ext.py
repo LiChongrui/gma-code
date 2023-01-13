@@ -35,6 +35,7 @@ config_model_name = glob.glob('**/*.luo', recursive=True)
 # 剔除前次生成的-pyd文件夹下的.py文件
 BuildFile = [f for f in pyd_model_name + init_model_name + config_model_name if '-pyd' not in f]
 
+
 for pm in BuildFile:
 
     if '.pyd' in pm:
@@ -55,7 +56,8 @@ for pm in BuildFile:
 
     if os.path.exists(NewFolder) is False:
         os.makedirs(NewFolder)
-
+        
+    ## 移动或复制文件
     if os.path.exists(NewLOC):
         os.remove(NewLOC)
     if '__init__' in pm or '.luo' in pm:
@@ -63,3 +65,9 @@ for pm in BuildFile:
             shutil.copy(NewName, NewLOC)
     else:
         shutil.move(NewName, NewLOC)
+        
+## 复制 shp 文件
+SourcePath = 'gma/map/data'
+TargetPath = 'gma-pyd/gma/map/data'
+
+shutil.copytree(SourcePath, TargetPath)
