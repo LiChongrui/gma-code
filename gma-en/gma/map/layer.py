@@ -157,7 +157,51 @@ class PlotLPolygon(PlotLUtils):
 
     def AddLabel(self, Labels = None, FieldName = None, Connector = '', Select = 0, Color = 'black', 
                     Font = None,  FontSize = 9, FontPROP = {}, Zorder = None):
-        '''标注图层'''
+        '''
+        Label the polygon layer.
+
+        **Optional
+        ----------
+        Labels = str or None. Default None.
+            Manually set the feature labels. The number should be the same as the number of layer features.
+            Otherwise, the shortfall will be assigned as null. Default(None) no labels.
+        
+        FieldName = list, str or None. Default None.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Default(None) no labels.
+        
+        Connector = str. Default ''.
+            If 'FieldName' configures more than one field, the fields are connected with this symbol.
+
+        Select = list or int. Default 0.
+            If there are multiple geometries in an feature. Then label in these geometry.(Sorted by
+            area in descending order.)
+
+        Color = str, list, tuple or None. Default 'black'.
+            The label color. If it is a list, assign a different color to each label. If None,
+            a random color will be generated. For more, see matplotlib.
+
+        Font = str, list or None. Default None.
+            The font of the label. If it is a list, assign a different font to each label.
+            Default(None) depends on the matplotlib setting.
+        
+        FontSize = float or list. Default 9.
+            The font size of the label. If it is a list, assign a different font size to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+
+        FontPROP = dict or list. Default {}.
+            The other font properties of the label. If it is a list, assign a different properties to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+             
+        Zorder = int or None. Default None.
+            The layer order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+            
+        Returns
+        ----------
+        A list of matplotlib.text.Text.
+
+        '''
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
@@ -199,9 +243,49 @@ class PlotLLine(PlotLUtils):
         
         return self.Artist
     
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Limit = [0, 1], Color = None,
+    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Color = None,
                  Font = None, FontSize = 9, FontPROP = {}, Zorder = None):
-        '''标注图层'''
+        '''
+        Label the line layer.
+
+        **Optional
+        ----------
+        Labels = str or None. Default None.
+            Manually set the feature labels. The number should be the same as the number of layer features.
+            Otherwise, the shortfall will be assigned as null. Default(None) no labels.
+        
+        FieldName = list, str or None. Default None.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Default(None) no labels.
+        
+        Connector = str. Default ''.
+            If 'FieldName' configures more than one field, the fields are connected with this symbol.
+
+        Color = str, list, tuple or None. Default 'black'.
+            The label color. If it is a list, assign a different color to each label. If None,
+            a random color will be generated. For more, see matplotlib.
+
+        Font = str, list or None. Default None.
+            The font of the label. If it is a list, assign a different font to each label.
+            Default(None) depends on the matplotlib setting.
+        
+        FontSize = float or list. Default 9.
+            The font size of the label. If it is a list, assign a different font size to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+
+        FontPROP = dict or list. Default {}.
+            The other font properties of the label. If it is a list, assign a different properties to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+             
+        Zorder = int or None. Default None.
+            The layer order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+            
+        Returns
+        ----------
+        A list of matplotlib.text.Text.
+
+        '''
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
@@ -242,9 +326,49 @@ class PlotLPoint(PlotLUtils):
         
         return self.Artist 
 
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Font = None,  FontSize = 9,
-                 FontPROP = {}, Color = None, Zorder = None):
-        '''标注图层'''
+    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Color = None, Font = None,
+                 FontSize = 9, FontPROP = {}, Zorder = None):
+        '''
+        Label the point layer.
+
+        **Optional
+        ----------
+        Labels = str or None. Default None.
+            Manually set the feature labels. The number should be the same as the number of layer features.
+            Otherwise, the shortfall will be assigned as null. Default(None) no labels.
+        
+        FieldName = list, str or None. Default None.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Default(None) no labels.
+        
+        Connector = str. Default ''.
+            If 'FieldName' configures more than one field, the fields are connected with this symbol.
+
+        Color = str, list, tuple or None. Default 'black'.
+            The label color. If it is a list, assign a different color to each label. If None,
+            a random color will be generated. For more, see matplotlib.
+
+        Font = str, list or None. Default None.
+            The font of the label. If it is a list, assign a different font to each label.
+            Default(None) depends on the matplotlib setting.
+        
+        FontSize = float or list. Default 9.
+            The font size of the label. If it is a list, assign a different font size to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+
+        FontPROP = dict or list. Default {}.
+            The other font properties of the label. If it is a list, assign a different properties to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+             
+        Zorder = int or None. Default None.
+            The layer order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+            
+        Returns
+        ----------
+        A list of matplotlib.text.Text.
+        
+        '''
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
@@ -257,3 +381,7 @@ class PlotLPoint(PlotLUtils):
             
         return self.Texts
     
+
+
+
+

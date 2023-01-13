@@ -130,7 +130,26 @@ class Utils:
 class MapFrame(Utils):
     
     def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
-        '''初始化子图'''
+        '''
+        Initialize a map frame for plotting a map!
+
+        **Optional
+        ----------
+        Axes = None or matplotlib.~.AxesSubplot. Default None.
+            A matplotlib subplot. If None, a default Axes will be created. 
+
+        BaseMapProj = str, int or SpatRef. Default 'WGS84'.
+            Base map coordinate system. All data that added to this frame will be reprojected
+            to this coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters or SpatRef(gma space reference) class.
+
+        Extent = list or None. Default None.
+            Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map
+            frame will be clipped to this extent. Default(None) is the maximum extent supported
+            by the base map coordinate system.
+
+        '''
+
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
         
     def AddLayer(self, GMALayer, FID = None, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
@@ -138,7 +157,81 @@ class MapFrame(Utils):
                  PointColor = '#BED2FF', PointSize = None, PointMarker = None, Labels = None,
                  FieldName = None, Connector = '', Zorder = None, **kwargs):
        
-        '''添加一个图层'''
+        '''
+        Add a layer to the map frame.
+
+        Parameters
+        ----------
+        GMALayer: gma.algorithm.core.dataio.Layer.
+            A vector layer opened by gma.Open(.GetLayer).
+
+        **Optional
+        ----------
+        FID = list or None. Default None.
+            The feature ID of the vector to plot. Default(None) all feature.
+            For more, see gma.~.Layer.
+
+        FaceColor = str, tuplt, list or None. Default '#BED2FF'.
+            The polygon fill color. Only for 'Polygon' layers. If None, a random color will
+            be generated. If it is a list, assign a different color to each feature. For more,
+            see matplotlib.
+        
+        EdgeColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The polygon edge color. Only for 'Polygon' layers. If None, a random color will
+            be generated. If it is a list, assign a different color to each feature.
+            For more, see matplotlib.
+
+        Hatch = str, list or None. Default None.
+            Filling style. May be {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'} or a
+            combination thereof. Only for 'Polygon' layers. Default(None) no filling style.
+            If it is a list, assign a different hatch to each feature. For more, see matplotlib.
+
+        LineStyle = str, list, tuple, or None. Default None.
+            Line style. May be {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}.If it is a list,
+            assign a different line style to each feature. Default(None) no line style.
+            For more, see matplotlib.
+
+        LineWidth = float or list. Default 0.5.
+            Line width. In font-size units. If it is a list, assign a different
+            line width to each feature. 
+        
+        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The line color. Only for 'Line' layers. If None, a random color will be generated.If
+            it is a list, assign a different color to each feature. For more, see matplotlib.
+
+        PointColor = str, tuplt, list or None. Default '#BED2FF'.
+            The point color. Only for 'Point' layers. If None, a random color will be generated.
+            If it is a list, assign a different color to each feature. For more, see matplotlib.
+        
+        PointSize = float, list or None. Default None.
+            The point size. Only for 'Point' layers. If it is a list, assign a different size to each feature.
+            Default(None) depends on the matplotlib setting.
+            
+        PointMarker = str, list or None. Default None.
+            The point marker. Only for 'Point' layers. Default(None) depends on the matplotlib setting.
+            If it is a list, assign a different marker to each feature.
+
+        Labels = str or None. Default None.
+            Manually set the feature labels. The number should be the same as the number of layer features.
+            Otherwise, the shortfall will be assigned as null. Default(None) no labels.
+        
+        FieldName = list, str or None. Default None.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Default(None) no labels.
+        
+        Connector = str. Default ''.
+            If 'FieldName' configures more than one field, the fields are connected with this symbol.
+        
+        Zorder = int or None. Default None.
+            The layer order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        gma.~.PlotLPolygon/PlotLLine/PlotLPoint.
+
+
+        '''
         if isinstance(GMALayer, Layer):
             pass
         else:
@@ -173,11 +266,91 @@ class MapFrame(Utils):
                   LabelFont = None, LabelFontSize = 7, LabelFontPROP = {},
                   LabelColor = 'black', 
                   TitleFont = None, TitleFontSize = 9, TitleFontPROP = {},
-                  TitleColor = 'black', TitleLignment = 'center', TitleSEQ = 7, 
+                  TitleColor = 'black', TitleAlignment = 'center', TitleSEQ = 7, 
                   VerticalInterval = None, HorizontalInterval = None,
                   HandleLength = 3, HandleHeight = 2, HandleTextPad = 0.8,
                   MarkerFirst = True, NColumns = 1, PlotID = None):
-        '''添加图例'''
+        '''
+        Adds a legend to the layer(s).
+
+        **Optional
+        ----------
+        LegendName = str. Default 'Lenged'.
+            Legend Name.
+        
+        LOC = int, str or tuple. Default 'best'.
+            Legend location. Default best position. For more, see matplotlib.legend.loc. 
+
+        LabelFont = str, list or None. Default None.
+            The font of the label. If it is a list, assign a different font to each label.
+            Default(None) depends on the matplotlib setting.
+        
+        LabelFontSize = float or list. Default 7.
+            The font size of the label. If it is a list, assign a different font size to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+
+        LabelFontPROP = dict or list. Default {}.
+            The other font properties of the label. If it is a list, assign a different properties to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+
+        LabelColor = str, list, tuple or None. Default 'black'.
+            The label color. If it is a list, assign a different color to each label. If None,
+            a random color will be generated. For more, see matplotlib.
+                  
+        TitleFont = str or None. Default None.
+            The font of the title. Default(None) depends on the matplotlib setting.
+
+        TitleFontSize = float. Default 9.
+            The font size of the title. For more, see matplotlib.font_manager.FontProperties.
+        
+        TitleFontPROP = dict. Default {},
+            The other font properties of the label. For more, see matplotlib.font_manager.FontProperties.
+        
+        TitleColor =  str. Default 'black',
+            The title color. If None, a random color will be generated. For more, see matplotlib.
+        
+        TitleAlignment = str. Default 'center'.
+            The alignment of the legend title and the box of entries. May be 'center', 'left' or 'right'.
+            The entries are aligned as a single block, so that markers always lined up.
+
+        TitleSEQ = float. Default 7.
+            Distance between legend content and title.
+        
+        VerticalInterval = float or None. Default None.
+            The vertical space between the legend entries, in font-size units. Default(None) depends on
+            the matplotlib setting.
+            
+        HorizontalInterval = float or None. Default None.
+            The spacing between columns, in font-size units. Default(None) depends on the matplotlib setting.
+
+        HandleLength = float. Default 3.
+            The length of the legend handles, in font-size units.
+            
+        HandleHeight = float. Default 2.
+            The height of the legend handles, in font-size units.
+        
+        HandleTextPad = float. Default 0.8.
+            The pad between the legend handle and text, in font-size units.
+
+        MarkerFirst = bool. Default True.
+            If *True*, legend marker is placed to the left of the legend label.
+            If *False*, legend marker is placed to the right of the legend label.
+            
+        NColumns = int. Default 1.
+            The number of columns that the legend has.
+            
+        PlotID = list or None. Default True.
+            Sequential list of layers/datasets added in order of precedence. Default(None) adds
+            legends to all Layers/Datasets.
+            
+            Note: Duplicate styles will only keep the first one.
+
+        Returns
+        ----------
+        matplotlib.Figure.legend.
+
+
+        '''
         if PlotID is None:
             self.PLengendID = list(range(len(self.PlotX)))
         elif isinstance(PlotID, Iterable):
@@ -185,7 +358,7 @@ class MapFrame(Utils):
 
         LGP, TGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
                                        LabelColor, TitleFont, TitleFontSize, 
-                                       TitleFontPROP, TitleColor, TitleLignment, TitleSEQ,
+                                       TitleFontPROP, TitleColor, TitleAlignment, TitleSEQ,
                                        VerticalInterval, HorizontalInterval,
                                        HandleLength, HandleHeight, HandleTextPad,
                                        MarkerFirst, NColumns)        
@@ -202,36 +375,78 @@ class MapFrame(Utils):
         
 
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
-        Legend._legend_box.align = TitleLignment
+        Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
               
         self.Axes.add_artist(Legend)
+        
+        SetExtent(self.Axes) 
         
         return Legend
     
     def AddGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), ShowLON = True,
                      ShowLAT = True, LineColor = 'gray', LineStyle = (0, (6, 6)), LineWidth = 0.3):
-        '''添加经纬网''' 
+        '''
+        Add longitude and latitude grid.
+        
+        **Optional
+        ----------
+        LONRange = tuple. Default (-180, 180, 15).
+            Starting longitude, ending longitude and interval.
+        
+        LATRange = tuple. Default (-90, 90, 15).
+            Start latitude, end latitude and interval.
+
+        ShowLON = bool. Default True.
+            Whether to show the longitude grid.
+
+        ShowLAT = bool. Default True.
+            Whether to show the latitude grid.
+        
+        LineColor = str, tuplt or None. Default 'gray'.
+            Grid line color. If None, a random color will be generated. For more, see matplotlib.
+
+        LineStyle = str or tuple. Default (0, (6, 6)).
+            Grid line style. May be {'-', '--', '-.', ':', '', (offset, on-off-seq), ...} or a tuple.
+            For more, see matplotlib.
+    
+        LineWidth = float. Default 0.3.
+            Grid line width. In font-size units. 
+
+        Returns
+        ----------
+        A list of longitude and latitude grids.
+        
+
+        ''' 
 
         LONLines, LATLines = self._CreateGridLines(LONRange, LATRange)
         
         if ShowLON is True and LONLines is not None:
             XGrid = PlotFLine(self.LONLines, self.Axes)
-            XGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 100)  
+            XGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 50)  
             
         if ShowLAT is True and LATLines is not None:
             YGrid = PlotFLine(self.LATLines, self.Axes)
-            YGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 100)
+            YGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 50)
             
-        self.Axes.autoscale()
+        SetExtent(self.Axes) 
         
         return [LONLines, LATLines]
     
     def SetBackground(self, Color = '#BEE8FF'):
-        '''Set background color.'''
+        '''
+        Set background color.
+
+        **Optional
+        ----------
+        Color = str, tuplt or None. Default '#BEE8FF'.
+            Background color. If None, a random color will be generated. For more, see matplotlib.        
+        
+        '''
         
         PlotL = PlotFPolygon(self.FrameFeature, self.Axes)
-        PlotL.Plot(Color, None, None, None, 0, Zorder = -10)   
+        PlotL.Plot(Color, None, None, None, 0, Zorder = -1)   
         
         return PlotL
     
@@ -239,8 +454,70 @@ class MapFrame(Utils):
                  ShowRight = True, ShowTop = True, TickColor = 'black', TickLength = 0.01, TickWidth = 0.4,
                  LabelTickPad = 0.005, Precision = 0, Uint = 'D', UseWESN = True, LabelFont = None,
                  LabelFontSize = 5, LabelFontPROP = {}, LabelColor = 'black'):
+        '''
+        Set map frame.
+
+        **Optional
+        ----------
+        FrameColor = str, tuplt or None. Default 'black'.
+            Frame color. If None, a random color will be generated. For more, see matplotlib.
+
+        FrameWidth= float. Default 0.6.
+            Frame width. In font-size units. 
+    
+        ShowFrame = bool. Default True.
+            Whether to show the frame.
+            
+        ShowLeft = bool. Default True.
+            Whether to show the left ticks and labels.
+            
+        ShowBottom = bool. Default True.
+            Whether to show the bottom ticks and labels.
         
-        '''设置地图框'''
+        ShowRight = bool. Default True.
+            Whether to show the right ticks and labels.
+            
+        ShowTop = bool. Default True.
+            Whether to show the top ticks and labels.
+            
+        TickColor = str, tuplt or None. Default 'black'.
+            Ticks color. If None, a random color will be generated. For more, see matplotlib.
+        
+        TickLength = float. Default 0.01.
+            Ticks length. It is a multiple of the length of the X-axis relative to the map frame.
+        
+        TickWidth = float. Default 0.4.
+            Ticks width. In font-size units. 
+        
+        LabelTickPad = float. Default 0.005.
+            Spacing of label and tick. It is a multiple of the length of the X-axis relative to the map frame.
+        
+        Precision = int. Default 0.  
+            The number of decimal places reserved when labeling the degrees of the latitude and longitude grid.
+
+        Uint = str. Default 'D'.
+            The unit of the tick value. May be 'D'(degree), 'DM'(degree minute), or 'DMS'(degree minute second).
+        
+        UseWESN = bool. Default True.
+            Whether to use 'W', 'E', 'N', 'S' after longitude or latitude.
+        
+        LabelFont = str, None. Default None.
+            The font of the label. Default(None) depends on the matplotlib setting.
+        
+        LabelFontSize = float. Default 5.
+            The font size of the label. For more, see matplotlib.font_manager.FontProperties.
+
+        LabelFontPROP = dict. Default {}.
+            The other font properties of the label. For more, see matplotlib.font_manager.FontProperties.
+
+        LabelColor = str, tuple or None. Default 'black'.
+            The label color. If None, a random color will be generated. For more, see matplotlib.
+
+        Returns
+        ----------
+        A DataFrame of plot info.            
+        
+        '''
         
         # 初始化参数
         FrameColor, _, FrameWidth = GetLinePROP(FrameColor, None, FrameWidth)
@@ -256,7 +533,7 @@ class MapFrame(Utils):
         
         # 步骤一：添加地图框
         Frame = PlotFLine(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
-        Frame.Plot(LineColor = FrameColor, LineWidth = FrameWidth, Zorder = 100)
+        Frame.Plot(LineColor = FrameColor, LineWidth = FrameWidth, Zorder = 51)
         
         MapBoundary = self.FrameFeature.Boundary
         TickLength = (MapBoundary[2] - MapBoundary[0]) * TickLength
@@ -303,38 +580,68 @@ class MapFrame(Utils):
                 Label = D['Label']
                 if D['Location'] in ['Bottom', 'Top']:
                     if Label[:1] == '-':
-                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' W'
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + 'W'
                     elif Label[:1] == '+':
-                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' E'
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + 'E'
                 else:
                     if Label[:1] == '-':
-                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' S'
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + 'S'
                     elif Label[:1] == '+':
-                        TickLOCP.loc[i, 'Label'] = Label[1:] + ' N'
+                        TickLOCP.loc[i, 'Label'] = Label[1:] + 'N'
         else:
            TickLOCP['Label'] = TickLOCP['Label'].apply(lambda x: x[1:] if '+' == x[:1] else x)
         
         # 4 确定文本标注方向
         HAVE = TickLOCP['Angle'].apply(HorVerAdjust)
         TickLOCP[['Horizontal','Vertical']] = HAVE.to_list()
-        
-        # 根据格式配置，调整标注到新格式
+
+        # 绘制刻度并添加文本
         for i, D in TickLOCP.iterrows():
-            # 添加刻度
+            
             self.Axes.plot([D['LON0'],D['LON1']], [D['LAT0'],D['LAT1']], lw = TickWidth, c = TickColor)
-               
-            # 添加文本
+
             self.Axes.text(D['LON2'],D['LAT2'], D['Label'],
                            font = FontPROP,
                            color = LabelColor, 
                            ha = D['Horizontal'], va = D['Vertical'])
 
-        self.Axes.autoscale()
+        SetExtent(self.Axes) 
         
         return TickLOCP
     
-    def AddCompass(self, LOC = (0.85, 0.85), Width = 0.05, Font = None, FontSize = None, FontPROP = {}, Color = 'black'):
-        '''添加指北针'''
+    def AddCompass(self, LOC = (0.8, 0.8), Width = 0.05, Font = None, FontSize = None, FontPROP = {}, Color = 'black', Style = 'Compass1'):
+        '''
+        Adds a compass.
+
+        **Optional
+        ----------
+        LOC = tuple. Default (0.8, 0.8).
+            The location of the compass. Relative to the map frame.
+
+        Width = float. Default 0.05.
+            Compass width. It is a multiple of the length of the X-axis relative to the map frame.
+
+        Font = str, None. Default None.
+            The font of the 'N'. Default(None) depends on the matplotlib setting.
+        
+        FontSize = float or Nonr. Default None.
+            The font size of the 'N'. Default(None) automatically scales according to the size of the compass.
+
+        FontPROP = dict. Default {}.
+            The other font properties of the 'N'. For more, see matplotlib.font_manager.FontProperties.
+
+        Color = str, tuple or None. Default 'black'.
+            The color of 'N'. If None, a random color will be generated. For more, see matplotlib.
+
+        Style = str. Default 'Compass1'.
+            The style of the compass. Currently only supported 'Compass1'.
+
+        Returns
+        ----------
+        A list of compass shapes and texts.            
+        
+
+        '''
         if isinstance(LOC, str):
             LOC = (0.85, 0.85)
         elif isinstance(LOC, Iterable) is False:
@@ -351,17 +658,111 @@ class MapFrame(Utils):
         WID = (Right - Left)
         HEI = (Top - Bottom)
         
-        Center = (Left + WID * LOC[0], Bottom + HEI * LOC[1])
+        Corner = (Left + WID * LOC[0], Bottom + HEI * LOC[1])
         Width = Width * WID
 
-        Style = CreateCompass(Center, Width, Font, FontSize, FontPROP, Color)
+        Create = CreateCompass(Corner, Width, Font, FontSize, FontPROP, Color)
+
+        ## 获取指北针形状和字体
+        Compasses, Texts = Create.GMACompass1()
         
-        Polygon, Text = Style.GMACompass1()
+        for Compass in Compasses:
+            self.Axes.add_collection(Compass)
+        for Text in Texts:    
+            self.Axes.add_artist(Text)
+
+        SetExtent(self.Axes) 
         
-        self.Axes.add_patch(Polygon)
-        self.Axes.add_artist(Text)
+        return Compasses, Texts
+
+    def AddScaleBar(self, LOC = (0.1, 0.1), Width = 0.2, BarUnit = 'km', Precision = 0, Font = None, FontSize = None, FontPROP = {},
+                    Color = 'black', SpindleWidth = 0.5, ScaleHeight = 0.05, SubSCAScaling = 0.5, Style = 'ScaleBar1'):
+        '''
+        Adds a scale bar.
+
+        **Optional
+        ----------
+        LOC = tuple. Default (0.1, 0.1).
+            The location of the compass. Relative to the map frame.
         
-        return Polygon, Text
+        Width = float. Default 0.2.
+            Scale bar width. It is a multiple of the length of the X-axis relative to the map frame.
+
+        BarUnit = str. Default 'km'.
+            Scale bar unit. May be 'km' or 'm'. For more, see gma.relation.constants.Length(Not all support).
+
+        Precision = int. Default 0.  
+            The number of decimal places reserved when labeling the scale bar label.
+
+        Font = str, None. Default None.
+            The font of the label. Default(None) depends on the matplotlib setting.
         
+        FontSize = float or Nonr. Default None.
+            The font size of the label. Default(None) automatically scales according to the size of the compass.
+
+        FontPROP = dict. Default {}.
+            The other font properties of the label. For more, see matplotlib.font_manager.FontProperties.
+
+        Color = str, tuple or None. Default 'black'.
+            The color of label. If None, a random color will be generated. For more, see matplotlib. 
+
+        SpindleWidth = float. Default 0.5.
+            Spindle width. In font-size units.
+             
+        ScaleHeight = float. Default 0.05.
+            Scale height. It is a multiple of the length of the scale bar Width.
+
+        SubSCAScaling = float. Default 0.5.
+            The scaling value of the subscale relative to the main scale.
+
+        Style = str. Default 'ScaleBar1'.
+            The style of the compass. Currently only supported 'ScaleBar1'.
+
+        Returns
+        ----------
+        A list of bar shapes and texts.
+
+        '''
+        if isinstance(LOC, str):
+            LOC = (0.85, 0.85)
+        elif isinstance(LOC, Iterable) is False:
+            LOC = (0.85, 0.85) 
+
+        LOC = GetLOC(LOC)
         
+        Width = ValueType(Width, 'prnumber')
+        
+        if FontSize is None:
+            FontSize = Width * 30
+            
+        Left, Bottom, Right, Top = self.FrameFeature.Boundary
+        WID = (Right - Left)
+        HEI = (Top - Bottom)
+        
+        Corner = (Left + WID * LOC[0], Bottom + HEI * LOC[1])
+        Width = Width * WID
+
+        Create = CreateScaleBar(Corner, Width, self.ProjWKT, BarUnit, Precision,
+                                Font, FontSize, FontPROP, Color)
+        
+        ## 获取比例尺形状和字体
+        Bars, Texts = Create.GMAScaleBar1(SpindleWidth, ScaleHeight, SubSCAScaling)
+        for Bar in Bars:
+            self.Axes.add_collection(Bar)
+        for Text in Texts:    
+            self.Axes.add_artist(Text)
+
+        SetExtent(self.Axes) 
+        
+        return Bars, Texts
     
+        
+def GetWorldDataSource():
+    '''Get gma default world layer.'''
+    MapDir = os.path.dirname(os.path.abspath(__file__))
+    
+    WorldPath = f'{MapDir}/data/world/VTD_PG_World_Country.shp'
+
+    WorldDS = VectorOpen(WorldPath)
+
+    return WorldDS    

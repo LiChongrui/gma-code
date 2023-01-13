@@ -77,10 +77,14 @@ def FormatGridLabel(Value, Unit = 'D', Precision = 0):
     if Unit == 'DM':
         Minute = round(Minute, Precision)
         if Minute == 60:
-            Degree = Degree + 1
+            Degree = str(Degree + 1)
             Minute = 0
-        Minute = '{:g}'.format(Minute)
+        Minute = str(Minute).rstrip('0').rstrip('.')
+        Second = "0"
+        Degree = str(Degree)
+
         V = f'{Degree}°{Minute}′'
+        
     elif Unit == 'DMS':
         Second = round((Minute - int(Minute)) * 60, Precision)
         if Second == 60:
@@ -88,23 +92,27 @@ def FormatGridLabel(Value, Unit = 'D', Precision = 0):
             Second = 0
         else:
             Minute = int(Minute)   
-            Second = '{:g}'.format(Second)
+            # Second = str(Second).rstrip('0').rstrip('.')
         
         if Minute == 60:
             Degree = Degree + 1
             Minute = 0
+            
+        Degree = str(Degree)
+        Second = str(Second).rstrip('0').rstrip('.')
+        Minute = str(Minute)
         
         V = f'{Degree}°{Minute}′{Second}″'
 
     else:
-        Degree = round(Value, Precision)
-        Minute = 0
-        Second = 0
-        V = '{:g}'.format(Degree)
+        Degree = str(round(Value, Precision)).rstrip('0').rstrip('.')
+        Minute = "0"
+        Second = "0"
+        V = Degree + '°'
         
-    if Degree == Minute == Second == 0:
+    if Degree == Minute == Second == "0":
         pass
-    elif Degree == 180 and Minute == Second == 0:
+    elif Degree == "180" and Minute == Second == "0":
         pass
     else:
         V = X + V  
@@ -112,7 +120,7 @@ def FormatGridLabel(Value, Unit = 'D', Precision = 0):
     return V
 
 
-
+    
 
     
 

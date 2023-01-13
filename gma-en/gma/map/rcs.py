@@ -109,12 +109,11 @@ def AlbersEqualArea(CentralLongitude = 112, CentralLatitude = 34, FalseEasting =
     return SpatRef(Albers)
 
     
-def PlateCarree(CentralLongitude = 112):
+def CustomGCS(CentralLongitude = 112):
 
-    Base = '+proj=eqc +lat_ts=0 +lat_0=0 +lon_0=%s +x_0=0 +y_0=0 +ellps=WGS84 ' + \
-            '+to_meter=111319.490793274 +no_defs +type=crs'
+    Base = '+proj=longlat +ellps=WGS84 +pm=%s +no_defs'
     
-    PlateCarree = Base % (CentralLongitude)
+    CustomGCS = Base % (CentralLongitude)
     
-    return SpatRef(PlateCarree)    
+    return SpatRef(CustomGCS)    
     

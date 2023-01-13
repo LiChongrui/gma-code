@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as ptc
 import matplotlib.markers as mk 
 import matplotlib.font_manager as fmg
+import matplotlib.collections as clt
 
 from ..relation.initialize import *
 from collections import Iterable
@@ -261,7 +262,7 @@ def GetPointPROP(PointColor = None, PointSize = None, PointMarker = None):
 def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = {},
                         LabelColor = 'black',
                         TitleFont = None, TitleFontSize = None, TitleFontPROP = {},
-                        TitleColor = 'black', TitleLignment = 'center', TitleSEQ = 7,  
+                        TitleColor = 'black', TitleAlignment = 'center', TitleSEQ = 7,  
                         VerticalInterval = None, HorizontalInterval = None,   
                         HandleLength = None, HandleHeight = None, HandleTextPad = None,
                         MarkerFirst = True, NColumns = 2, 
@@ -291,11 +292,11 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
         
     TFP = GetFontPROP(TitleFont, TitleFontSize, TitleFontPROP)
     TitleColor = GetColor(TitleColor)
-    if TitleLignment not in ['left', 'right', 'center']:
-        TitleLignment = 'right'
+    if TitleAlignment not in ['left', 'right', 'center']:
+        TitleAlignment = 'right'
     TitleSEQ = ValueType(TitleSEQ, 'rnumber')     
         
-    return LegendProperties, (TFP, TitleColor, TitleLignment, TitleSEQ)
+    return LegendProperties, (TFP, TitleColor, TitleAlignment, TitleSEQ)
 
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''

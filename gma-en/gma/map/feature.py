@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import matplotlib.collections as clt
 
 from functools import partial
 

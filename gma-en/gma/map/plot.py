@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 
 
-from .layout import MapFrame
+from .layout import MapFrame, GetWorldDataSource
 
 from .tools import SpatRef
 
-from .utils import GetColorFromCMap
 
