@@ -96,10 +96,38 @@ def CreateWGS84Feature(Left, Bottom, Right, Top):
         WorldFeature = CreateFeature([[WorldBOUL], [WorldBOUR]], Type = 'MultiPolygon', Projection = 'WGS84')
         
     return WorldFeature
-        
+
 def AlbersEqualArea(CentralLongitude = 112, CentralLatitude = 34, FalseEasting = 0.0,
                     FalseNorthing = 0.0, StandardParallels = (25, 47)):
+    '''
+    An Albers Equal Area projection.
     
+    **Optional
+    ----------    
+    CentralLongitude = float. Default 112.
+        The central longitude.
+        
+    CentralLatitude = float. Default 34.
+        The central latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin in metres.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin in metres.
+
+    CentralLongitude = float. Default 112.
+        The central longitude.
+
+    StandardParallels = tuple. Default (25, 47).
+        The one or two latitudes of correct scale.       
+    
+    Returns
+    ----------
+    SpatRef. 
+    
+    '''    
+
     Base = '+proj=aea +lat_0=%s +lon_0=%s +lat_1=%s +lat_2=%s +x_0=%s +y_0=%s ' + \
             '+ellps=WGS84 +units=m +no_defs +type=crs'
     
@@ -110,6 +138,19 @@ def AlbersEqualArea(CentralLongitude = 112, CentralLatitude = 34, FalseEasting =
 
     
 def CustomGCS(CentralLongitude = 112):
+    '''
+    Customized geographic coordinate system.
+    
+    **Optional
+    ----------    
+    CentralLongitude = float. Default 112.
+        The central longitude.
+    
+    Returns
+    ----------
+    SpatRef. 
+    
+    '''
 
     Base = '+proj=longlat +ellps=WGS84 +pm=%s +no_defs'
     
@@ -117,3 +158,44 @@ def CustomGCS(CentralLongitude = 112):
     
     return SpatRef(CustomGCS)    
     
+def Mollweide(CentralLongitude = 112):
+    '''
+    A Mollweide projection.
+    
+    **Optional
+    ----------    
+    CentralLongitude = float. Default 112.
+        The central longitude.
+    
+    Returns
+    ----------
+    SpatRef. 
+    
+    '''
+
+    Base = '+proj=moll +lon_0=%s +x_0=0 +y_0=0 +R=6378137 +units=m +no_defs +type=crs'
+    
+    MollW = Base % (CentralLongitude)
+    
+    return SpatRef(MollW)  
+
+def Robinson(CentralLongitude = 112):
+    '''
+    A Robinson projection.
+    
+    **Optional
+    ----------    
+    CentralLongitude = float. Default 112.
+        The central longitude.
+    
+    Returns
+    ----------
+    SpatRef. 
+    
+    '''
+
+    Base = '+proj=robin +lon_0=%s +x_0=0 +y_0=0 +R=6378137 +units=m +no_defs +type=crs'
+    
+    Rob = Base % (CentralLongitude)
+    
+    return SpatRef(Rob)     

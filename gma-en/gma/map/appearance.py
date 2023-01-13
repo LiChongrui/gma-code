@@ -31,7 +31,7 @@ class CreateCompass:
         North = clt.PolyCollection([[P0, P1, P2, P3]],
                                    facecolor =  self.FaceColor,
                                    linewidth = 0,
-                                   zorder = 100)
+                                   zorder = 50)
         
         # 标记
         PText = [P1[0], P1[1] + Y * 0.1]
@@ -99,12 +99,12 @@ class CreateScaleBar:
         Major = clt.LineCollection([[self.PST, self.PEN]] + Scale,
                                      edgecolor = self.LineColor,
                                      linewidth = SpindleWidth,
-                                     zorder = 100)
+                                     zorder = 50)
                  
         Sub = clt.LineCollection(SubScale,
                                  edgecolor = self.LineColor,
                                  linewidth = SubWidth,
-                                 zorder = 100)           
+                                 zorder = 50)           
 
         # 标记
         PText0 = [Scale[0][1][0], Scale[0][1][1] + Height * 0.01]

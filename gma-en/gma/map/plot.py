@@ -3,6 +3,6 @@
 
 from .layout import MapFrame, GetWorldDataSource
 
-from .tools import SpatRef
+from .rcs import SpatRef, AlbersEqualArea, CustomGCS, Mollweide, Robinson
 
 
