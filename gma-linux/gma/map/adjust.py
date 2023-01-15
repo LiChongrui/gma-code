@@ -1,0 +1,127 @@
+# -*- coding: utf-8 -*-
+
+import numpy as np
+    
+def GetSTENPoints(Points):
+    '''获取端点'''
+    ST, EN = [], []
+    for p in Points:
+        if len(p) > 2:
+            ST.append(p[:2])
+            EN.append(p[-2:][::-1])
+    return ST, EN
+
+def GetTicksAndLLOC(Points, Length, TickPad):
+    '''获取刻度和标注点'''
+
+    P0 = Points[0]
+    P_1 = Points[1]
+
+    # 按照两点计算延长点
+    A, B = P0[0] - P_1[0], P0[1] - P_1[1]
+    C = (A ** 2 + B ** 2) ** 0.5
+
+    ## 刻度点
+    P1 = [Length * (A / C) + P0[0], Length * (B / C) + P0[1]]
+    P2 = [TickPad * (A / C) + P1[0], TickPad * (B / C) + P1[1]]
+
+    # 角度
+    Angle = np.rad2deg(np.arcsin(abs(B) / C))
+
+    if A < 0:
+        if B >= 0: # 第四象限
+            Angle = 180 - Angle
+        else: # 第三象限
+            Angle = Angle + 180
+    else:
+        if B <= 0: # 第二象限
+            Angle = 360 - Angle
+        else: # 第一象限
+            pass               
+
+    return [*P0, *P1, *P2, Angle] 
+    
+    
+def HorVerAdjust(Angle):
+    '''根据角度计算调整方式'''
+    if (135 >= Angle >= 45):
+        Horizontal = 'center'
+        Vertical = 'bottom'
+    elif (225 > Angle > 135):
+        Horizontal = 'right'
+        Vertical = 'center'   
+    elif (315 >= Angle >= 225):
+        Horizontal = 'center'
+        Vertical = 'top'
+    else:
+        Horizontal = 'left'
+        Vertical = 'center'  
+    return [Horizontal, Vertical]  
+
+def FormatGridLabel(Value, Unit = 'D', Precision = 0):
+    '''格式化网格标注'''
+    # 转换单位
+    if Value == -180:
+        Value == 180
+
+    if Value < 0:
+        X = '-'
+    elif Value > 0:
+        X = '+'
+    else:
+        X = ''
+        
+    Value = abs(Value)    
+    Degree = int(Value)
+    Minute = (Value - Degree) * 60
+    if Unit == 'DM':
+        Minute = round(Minute, Precision)
+        if Minute == 60:
+            Degree = str(Degree + 1)
+            Minute = 0
+        Minute = str(Minute).rstrip('0').rstrip('.')
+        Second = "0"
+        Degree = str(Degree)
+
+        V = f'{Degree}°{Minute}′'
+        
+    elif Unit == 'DMS':
+        Second = round((Minute - int(Minute)) * 60, Precision)
+        if Second == 60:
+            Minute = int(Minute) + 1
+            Second = 0
+        else:
+            Minute = int(Minute)   
+            # Second = str(Second).rstrip('0').rstrip('.')
+        
+        if Minute == 60:
+            Degree = Degree + 1
+            Minute = 0
+            
+        Degree = str(Degree)
+        Second = str(Second).rstrip('0').rstrip('.')
+        Minute = str(Minute)
+        
+        V = f'{Degree}°{Minute}′{Second}″'
+
+    else:
+        Degree = str(round(Value, Precision)).rstrip('0').rstrip('.')
+        Minute = "0"
+        Second = "0"
+        V = Degree + '°'
+        
+    if Degree == Minute == Second == "0":
+        pass
+    elif Degree == "180" and Minute == Second == "0":
+        pass
+    else:
+        V = X + V  
+
+    return V
+
+
+    
+
+    
+
+    

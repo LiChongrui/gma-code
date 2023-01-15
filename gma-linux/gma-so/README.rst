@@ -33,6 +33,14 @@ Climate and meteorology (climet)
 
 * Other.SolarRadiationFluxOA: Calculate extraatmospheric solar radiation flux (MJ/m2) based on the method recommended by FAO-56.
 
+* Diagnosis.MKMutationTest: Mutation test for time series data based on Mann-Kendall method.
+
+* Diagnosis.Buishand: Checks homogeneity test using Buishand's methods proposed in T. A. Buishand (1982).
+
+* Diagnosis.SNHT: Checks homogeneity test using H. Alexandersson (1986) method.
+
+* Diagnosis.Pettitt: Checks homogeneity test using A. N. Pettitt's (1979) method.
+
 Remote sensing index (rsvi)
 ----------------------------
 
@@ -140,6 +148,8 @@ Raster analysis (raa)
 
 * Extraction.Isopleth: Generate a smooth curve formed by connecting points with equal quantity index values.
 
+* Extraction.Reclassify: Reclassifies (or changes) the values in a raster.
+
 Raster processing (rasp)
 ---------------------------
 
@@ -207,6 +217,20 @@ Vector processing (vesp)
 * Simplify: Simplify features in the vector.
 
 * FixGeometry: Fix invalid geometric features in the vector.
+
+Map Related(map)
+----------------------------
+
+* MapFrame: A geographic mapping class. Provide layer drawing. Add legends, compasses, scales, labels, etc.
+
+* SpatRef: A spatial reference class. Used to provide coordinate system and projection related functions.
+
+* AlbersEqualArea, CustomGCS, Mollweide, Robinson: Create four types of custom coordinate systems.
+
+Other
+----------------------------
+
+* Open: Open a vector or raster file.
 
 Thanks
 --------

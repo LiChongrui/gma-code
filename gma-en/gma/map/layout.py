@@ -761,7 +761,7 @@ def GetWorldDataSource():
     '''Get gma default world layer.'''
     MapDir = os.path.dirname(os.path.abspath(__file__))
     
-    WorldPath = f'{MapDir}/data/world/GMA_World_Country.shp'
+    WorldPath = f'{MapDir}/data/world/GMA_World.shp'
 
     WorldDS = VectorOpen(WorldPath)
 

@@ -8,7 +8,10 @@ from ..mathematics import *
 
 def INITBoundary(Boundary):
     '''初始化边界'''
-    if len(Boundary) != 4:
+    try:
+        if len(Boundary) != 4:
+            raise ValueError('Interpolation boundary must have 4 elements!')
+    except:
         raise ValueError('Interpolation boundary must have 4 elements!')
 
     Left, Bottom, Right, Top = [ValueType(b, 'rnumber') for b in Boundary]
@@ -46,7 +49,7 @@ def INITPoint(*Points):
 def INITCoordinatePoint(Points):
     '''初始化坐标点数据。正确的坐标定义将返回数组'''
     try:
-        Points = ToNumericArray(Points).squeeze()
+        Points = ToNumericArray(Points).squeeze().astype(float)
     except:
         raise ValueError("The format of the input point coordinates is wrong!") from None
 

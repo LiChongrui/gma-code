@@ -4,7 +4,7 @@ from .algorithm.climet import clindex as _CI
 from .algorithm.climet import cmana as _CANA
 from .algorithm.climet import et0 as _ET0
 
-def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 1, Distribution = 'LogLogistic'):
     '''
     Calculate the Standardized Precipitation Evapotranspiration Index. 
     
@@ -24,7 +24,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
     Scale = int. Default 1.
         Time scale. For example: 1, 3 or others.
     
-    Periodicity = int. Default 12. 
+    Periodicity = int. Default 1. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
         
     Distribution = str. Default 'LogLogistic'.
@@ -54,7 +54,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
     return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity, Distribution)
     
 
-def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 1, Distribution = 'Gamma'):
     '''
     Calculate the Standardized Precipitation Index.
     
@@ -71,7 +71,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     Scale = int. Default 1.
         Time scale. For example: 1, 3 or others.
     
-    Periodicity = int. Default 12. 
+    Periodicity = int. Default 1. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
         
     Distribution = str. Default 'Gamma'.
@@ -99,7 +99,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
 
     return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution)
 
-def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
+def PAP(PRE, Axis = None, Scale = 1, Periodicity = 1):
     '''
     Calculate fluctuation of precipitation to multi-year averages.
     
@@ -116,7 +116,7 @@ def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     Scale = int. Default 1.
         Time scale. For example: 1, 3 or others.
     
-    Periodicity = int. Default 12. 
+    Periodicity = int. Default 1. 
         Periodicity of data. For example: the monthly scale can have a period of 12.
     
     *Note: Scale, Periodicity are based on calculated axis!

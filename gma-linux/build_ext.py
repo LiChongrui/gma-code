@@ -63,3 +63,10 @@ for pm in BuildFile:
             shutil.copy(NewName, NewLOC)
     else:
         shutil.move(NewName, NewLOC)
+        
+        
+## 复制 shp 文件
+SourcePath = 'gma/map/data'
+TargetPath = 'gma-so/gma/map/data'
+
+shutil.copytree(SourcePath, TargetPath)
