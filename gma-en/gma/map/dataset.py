@@ -1,0 +1,233 @@
+# -*- coding: utf-8 -*-
+
+from ..algorithm.core.dataio import *
+from .utils import *
+from .rcs import SpatRef
+
+class PlotDSUtils:
+    '''通用图层绘制'''
+    
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
+        
+        if isinstance(GMADataSet, DataSet):
+            self.GMADataSet = GMADataSet
+        else:
+            raise TypeError('Please enter the gma DataSet.')
+            
+        self.Axes = INITAxes(Axes)
+        self.BaseMapProj = BaseMapProj
+        
+        self._INITProjInfo()
+            
+        # 记录需要波段, 超过4个波段则仅取前4个波段
+        DSBands = self.GMADataSet.Bands
+        if Bands is None:
+            self.BandsID = list(range(DSBands))[:4]
+        elif isinstance(Bands, Iterable):
+            self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
+        else:
+            raise TypeError('Please enter a list of bands ID.')
+  
+        # 记录
+        self.Artist = []
+        self.Labels = ['']
+        self.POptions = ['']
+        self.GeomType = 'ConRaster'
+
+        self.Extent = Extent
+
+    def _INITProjInfo(self):  
+        '''统一 Axis 和数据的坐标系'''
+        if isinstance(self.BaseMapProj, SpatRef):
+            pass
+        else:
+            try:
+                self.BaseMapProj = SpatRef(self.BaseMapProj)
+            except:
+                self.BaseMapProj = None 
+
+        try:
+            self.DataSetProj = SpatRef(self.GMADataSet.Projection)
+        except:
+            self.DataSetProj = None 
+            
+        if self.DataSetProj is None:
+            if self.BaseMapProj is None:
+                self.DataSetProj = SpatRef('WGS84')
+                self.BaseMapProj = SpatRef('WGS84')
+            else:
+                self.DataSetProj = self.BaseMapProj      
+        else:
+            if self.BaseMapProj is None:
+                self.BaseMapProj = self.DataSetProj
+
+    def _GetPaletteFromColorTable(self):
+        '''从色彩映射表生成调色板！'''
+        GDALDataSet = self.GMADataSet.GetGDALDataset()
+        CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
+        
+        if CTable is not None: ## 将色彩色彩映射表转换为 matplolib 色带
+            P = []
+            for i in range(CTable.GetCount()):
+                P.append(CTable.GetColorEntry(i))
+
+            P = np.array(P) / 255
+        
+            Palette = cor.ListedColormap(P)
+        else:
+            Palette = None
+
+        return Palette
+    
+class PlotDataSet(PlotDSUtils):
+    
+    '''绘制栅格数据集'''
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extend = None):
+
+        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, Extend)
+
+
+    def _CreatePalette(self, CMap):
+        '''根据数据生成调色板！'''
+        # 调色板优先级 CMap > ColorTable
+
+        ## 步骤1：先初始化色带
+        if CMap is None:      
+            Palette = None                
+        elif isinstance(CMap, str):
+            Palette = cor.Colormap(CMap).name
+        elif isinstance(CMap, Iterable):
+            Palette = cor.ListedColormap(np.array(CMap) / 255)
+        elif isinstance(CMap, cor.Colormap):
+            pass
+        else:
+            Palette = None
+
+        ## 步骤2：更新色带
+        if len(self.BandsID) == 1 and Palette is None: # 波段只有一个且调色板未配置
+            Palette = self._GetPaletteFromColorTable()
+        if isinstance(Palette, cor.Colormap) is False:
+            Palette = plt.get_cmap(Palette)
+
+        return Palette
+
+    def _ForcedZoom(self):
+        '''强制缩放数据！'''
+        AxesX = self.Axes.figure.figbbox.xmax
+        AxesY = self.Axes.figure.figbbox.ymax
+
+        # 配置范围
+        GEOT = self.GMADataSet.GeoTransform
+        Columns = self.GMADataSet.Columns
+        Rows = self.GMADataSet.Rows
+  
+        XZoom = Columns // AxesX
+        YZoom = Rows // AxesY
+        Resolution = GEOT[1] * max([XZoom, YZoom, 1])
+
+        ## 缩放数据
+        ZoomDataSet = gdal.Warp("", self.GMADataSet.GetGDALDataset(),
+                                format = 'MEM',
+                                xRes = Resolution,
+                                yRes = Resolution)
+
+        return DataSet(ZoomDataSet)
+
+    def _Reproject(self, ZoomDataSet):
+        '''重投影'''
+
+        # 重投影数据
+        NoData = ZoomDataSet.NoData
+        if NoData is None:
+            DT = ZoomDataSet.DataType
+            NoData = DefaultNDVLookup[DT]
+        
+        REDataSet = DataSet(gdal.Warp("", ZoomDataSet.GetGDALDataset(),
+                                      format = 'MEM',
+                                      dstNodata = NoData,
+                                      dstSRS = self.BaseMapProj.Proj))
+
+        GEOT = REDataSet.GeoTransform
+        C = REDataSet.Columns
+        R = REDataSet.Rows
+        ExtGDAL = [GEOT[0], GEOT[3] + GEOT[-1] * R,
+                   GEOT[0] + GEOT[1] * C, GEOT[3]]
+
+        ExtGDAL = [max([ExtGDAL[0], self.Extent[0]]), max([ExtGDAL[1], self.Extent[1]]),
+                   min([ExtGDAL[2], self.Extent[2]]), min([ExtGDAL[3], self.Extent[3]])]
+
+        REDataSet = gdal.Warp("", REDataSet.GetGDALDataset(),
+                              format = 'MEM',
+                              outputBounds = ExtGDAL)
+
+        return DataSet(REDataSet)
+
+    
+    def Plot(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
+        '''绘制数据集'''
+        Palette = self._CreatePalette(CMap)
+
+        # 1.缩放数据
+        if ForcedZoom:
+            DrawDS = self._ForcedZoom()
+        else:
+            DrawDS = self.GMADataSet
+            
+        # 2.重投影并控制范围
+        DrawDS = self._Reproject(DrawDS)
+
+        DrawData = DrawDS.ToArray(BandList = self.BandsID)
+
+        if len(self.BandsID) > 1:
+            self.Palette = None
+            DrawData = np.transpose(DrawData, [1,2,0])
+
+        ## 配置数据范围
+        if UseDataRange is True:
+            # 掩膜 NoData
+            NoData = DrawDS.NoData
+                
+            if NoData is not None:
+                if np.isnan(NoData):
+                    DrawData = np.ma.masked_invalid(DrawData, copy = False)
+                else:
+                    DrawData = np.ma.masked_values(DrawData, NoData)
+            VMin = DrawData.min()
+            VMax = DrawData.max()
+        else:
+            DT = DrawData.dtype
+            if np.issubsctype(DT, np.integer):
+                IInfo = np.iinfo(DT)
+                VMin = IInfo.min
+                VMax = IInfo.max
+            elif np.issubsctype(DT, np.floating):
+                FInfo = np.finfo(DT)
+                VMin = FInfo.min
+                VMax = FInfo.max
+            else:
+                VMin = VMax = None
+                
+        GEOT = DrawDS.GeoTransform
+        C = DrawDS.Columns
+        R = DrawDS.Rows
+        Extent = [GEOT[0], GEOT[0] + GEOT[1] * C,
+                  GEOT[3] + GEOT[-1] * R, GEOT[3]]
+        print(Extent)
+        IM = self.Axes.imshow(DrawData,
+                              cmap = Palette,
+                              extent = Extent,
+                              vmin = VMin,
+                              vmax = VMax, 
+                              zorder = Zorder,
+                              interpolation = 'none')
+        
+        self.Artist.append(Palette)
+        
+        return IM
+
+
+
+
+
+
+

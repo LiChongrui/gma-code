@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from .layer import *
+from .dataset import *
 from .adjust import *
 from .appearance import *
 
@@ -755,7 +756,18 @@ class MapFrame(Utils):
         SetExtent(self.Axes) 
         
         return Bars, Texts
-    
+
+
+    def AddDataSet(self, GMADataSet, CMap = None, Bands = None, UseDataRange = True, ForcedZoom = True, Zorder = None):
+        '''添加数据集！'''
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+
+        IM = PlotD.Plot(CMap, Zorder, UseDataRange, ForcedZoom)
+        
+        self.PlotX.append(PlotD)
+
+        return IM
+        
         
 def GetWorldDataSource():
     '''Get gma default world layer.'''

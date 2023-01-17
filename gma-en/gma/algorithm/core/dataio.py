@@ -3,6 +3,7 @@
 from osgeo import gdal, ogr, osr
 import pandas as pd
 import numpy as np
+from .dtype import *
 from ...relation import driver
 import os
 
@@ -190,13 +191,13 @@ class DataSet:
         '''Affine transformation.'''
         return self._RasterTran.GetGeoTransform()
 
-    def ToArray(self, LeftRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
+    def ToArray(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
         '''
         Reads the raster dataset as a Numpy array.
         
         **Optional
         ----------
-        LeftRow = int. Default 0.
+        TopRow = int. Default 0.
             The starting row of the data to be read.
         
         LeftColumn = int. Default 0.
@@ -244,10 +245,10 @@ class DataSet:
             except:
                 raise ValueError(f'Width ({Size}) must be non-negative!') from None            
                           
-        LeftRow = TestStart(LeftRow, Rows)
+        TopRow = TestStart(TopRow, Rows)
         LeftColumn = TestStart(LeftColumn, Columns)
         if RowSize is None:
-            RowSize = Rows - LeftRow
+            RowSize = Rows - TopRow
         else:
             RowSize = TestSize(RowSize, Rows)
         if ColumnSize is None:
@@ -256,25 +257,22 @@ class DataSet:
             ColumnSize = TestSize(ColumnSize, Columns)
 
         ColumnSize = min([ColumnSize, Columns - LeftColumn])
-        RowSize = min([RowSize, Rows - LeftRow])        
+        RowSize = min([RowSize, Rows - TopRow])        
     
         if BandList is None:
             pass
         else:
             if isinstance(BandList, list) is False:
                 BandList = [BandList]
-            for BL in BandList:
-                if isinstance(BL, int) is False:
-                    raise ValueError(f'Band ({BandList}) must be a positive integer or a list of positive integers!') 
-                elif BL < 1:
-                    raise ValueError(f'Band ({BandList}) must be a positive integer or a list of positive integers!')
+                
             Bands = self._RasterTran.RasterCount
-            WrongBandList = [B for B in BandList if B > Bands]
-            if WrongBandList != []:
-                raise ValueError(f'Band {WrongBandList} exceeds the maximum number of bands allowed ({Bands})!')
+            BandList = list(set(range(Bands)) & set(BandList))         
+            if BandList == []:
+                raise ValueError(f'All values are not in the allowed frequency band 0~{Bands - 1}!')
+            BandList = [B + 1 for B in BandList]
 
         return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
-                                            yoff = LeftRow, 
+                                            yoff = TopRow, 
                                             xsize = ColumnSize, 
                                             ysize= RowSize, 
                                             band_list = BandList)
@@ -282,7 +280,12 @@ class DataSet:
     @property
     def DataType(self):
         '''Raster data type.'''
-        return self._RasterTran.GetRasterBand(1).DataType
+        DTCode = self._RasterTran.GetRasterBand(1).DataType
+        DT = 'Float32'
+        for k,v in RasterDataType.items():
+            if v == DTCode:
+                DT = k
+        return DT
 
     @property
     def NoData(self):
