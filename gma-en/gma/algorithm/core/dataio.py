@@ -260,22 +260,23 @@ class DataSet:
         RowSize = min([RowSize, Rows - TopRow])        
     
         if BandList is None:
-            pass
+            BandListN = None
         else:
             if isinstance(BandList, list) is False:
                 BandList = [BandList]
                 
             Bands = self._RasterTran.RasterCount
-            BandList = list(set(range(Bands)) & set(BandList))         
-            if BandList == []:
+            BandListN = list(set(range(Bands)) & set(BandList))
+            BandListN.sort(key = BandList.index)         
+            if BandListN == []:
                 raise ValueError(f'All values are not in the allowed frequency band 0~{Bands - 1}!')
-            BandList = [B + 1 for B in BandList]
+            BandListN = [B + 1 for B in BandListN]
 
         return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
                                             yoff = TopRow, 
                                             xsize = ColumnSize, 
                                             ysize= RowSize, 
-                                            band_list = BandList)
+                                            band_list = BandListN)
 
     @property
     def DataType(self):

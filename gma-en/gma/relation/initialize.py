@@ -13,7 +13,7 @@ class InTypeError(Exception):
 
     def __str__(self):
 
-        if self.Type in ['str', 'uint', 'int', 'pint', 'rnumber', 'pnumber', 'prnumber', 'bool']:
+        if self.Type in ['str', 'uint', 'int', 'pint', 'ureal', 'preal', 'real', 'bool']:
             return f'The parameter "{self.Values}" must be {self.Type}！'
         elif self.Type == 'path':
             return f'The path "{self.Values}" does not exist!'
@@ -106,19 +106,29 @@ def ValueType(Value, Type):
         if isinstance(Value, bool) is False:
             raise InTypeError(Value, Type)
     # 实数类
-    elif Type in ['unfinite', 'rnumber', 'pnumber', 'prnumber']:
+    elif Type in ['unfinite', 'rnumber', 'pnumber', 'prnumber',
+                  'ureal', 'preal', 'real']:
+        
+        ## 放弃旧的定义，使用新的，但旧的依旧可用
+        if Type == 'rnumber':
+            Type = 'real'
+        elif Type == 'prnumber':
+            Type = 'ureal'
+        elif Type == 'pnumber':
+            Type = 'preal'
+        
         if isinstance(Value, (int, float)) is False:
             raise InTypeError(Value, Type)
         if np.isfinite(Value):
-            if Type == 'pnumber':
+            if Type == 'preal': # 正数
                 if Value <= 0:
                     raise InTypeError(Value, Type)
-            elif Type == 'prnumber':
+            elif Type == 'ureal': # 非负实数
                 if Value < 0:
                     raise InTypeError(Value, Type)
-        elif Type == 'unfinite':
+        elif Type == 'unfinite': # 包含无效值 nan 或 inf
             pass
-        else:
+        else: # 实数
             raise InTypeError(Value, Type)
     # 其他
     else:

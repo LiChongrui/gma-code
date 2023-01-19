@@ -2,10 +2,11 @@
 
 from ..algorithm.core.dataio import *
 from .utils import *
+from .adjust import StretchA, CorrectionA
 from .rcs import SpatRef
 
 class PlotDSUtils:
-    '''通用图层绘制'''
+    '''通用数据集绘制'''
     
     def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
         
@@ -161,10 +162,18 @@ class PlotDataSet(PlotDSUtils):
                               outputBounds = ExtGDAL)
 
         return DataSet(REDataSet)
-
     
-    def Plot(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
-        '''绘制数据集'''
+    # def Unique(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
+        '''绘制唯一值数据集！'''
+        
+
+    # def Classify(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
+        '''绘制重分类数据集！'''
+        
+
+    def Discrete(self, CMap = None, ForcedZoom = True, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
+                 UseDataRange = True, Zorder = None):
+        '''绘制离散数据集！'''
         Palette = self._CreatePalette(CMap)
 
         # 1.缩放数据
@@ -175,9 +184,23 @@ class PlotDataSet(PlotDSUtils):
             
         # 2.重投影并控制范围
         DrawDS = self._Reproject(DrawDS)
+        NoData = DrawDS.NoData
 
         DrawData = DrawDS.ToArray(BandList = self.BandsID)
 
+        # 3.数据拉伸
+        if Stretch is not None:
+            if 'IgnoreValue' not in StretchPROP:
+                StretchPROP['IgnoreValue'] = NoData
+                
+            DrawData = StretchA(DrawData, Stretch, StretchPROP)
+            
+        # 4.拉伸后矫正
+        if Correction is not None:
+            if 'IgnoreValue' not in CorrectionPROP:
+                CorrectionPROP['IgnoreValue'] = NoData
+            DrawData = CorrectionA(DrawData, Correction, CorrectionPROP)
+        
         if len(self.BandsID) > 1:
             self.Palette = None
             DrawData = np.transpose(DrawData, [1,2,0])
@@ -212,7 +235,7 @@ class PlotDataSet(PlotDSUtils):
         R = DrawDS.Rows
         Extent = [GEOT[0], GEOT[0] + GEOT[1] * C,
                   GEOT[3] + GEOT[-1] * R, GEOT[3]]
-        print(Extent)
+
         IM = self.Axes.imshow(DrawData,
                               cmap = Palette,
                               extent = Extent,
@@ -224,10 +247,4 @@ class PlotDataSet(PlotDSUtils):
         self.Artist.append(Palette)
         
         return IM
-
-
-
-
-
-
 

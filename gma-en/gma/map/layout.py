@@ -757,17 +757,44 @@ class MapFrame(Utils):
         
         return Bars, Texts
 
-
-    def AddDataSet(self, GMADataSet, CMap = None, Bands = None, UseDataRange = True, ForcedZoom = True, Zorder = None):
-        '''添加数据集！'''
+    def AddDataSetDiscrete(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
+                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
+                   Zorder = None):
+        '''添加离散数据集！'''
         PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
 
-        IM = PlotD.Plot(CMap, Zorder, UseDataRange, ForcedZoom)
+        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+                            UseDataRange, Zorder)
         
         self.PlotX.append(PlotD)
 
         return IM
+    
+    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
+                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
+                   Zorder = None):
+        '''添加重分类数据集！'''
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+
+        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+                            UseDataRange, Zorder)
         
+        self.PlotX.append(PlotD)
+
+        return IM
+    
+    def AddDataSetUnique(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
+                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
+                   Zorder = None):
+        '''添加唯一值数据集！'''
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+
+        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+                            UseDataRange, Zorder)
+        
+        self.PlotX.append(PlotD)
+
+        return IM        
         
 def GetWorldDataSource():
     '''Get gma default world layer.'''
