@@ -3,6 +3,7 @@
 from .algorithm import mathematics as _gmams
 from .algorithm.arrmt import kernel as _kn
 from .algorithm.arrmt import filter as _fl
+from .algorithm.arrmt import enhance as _eh
 
 def ToNumericArray(Data):
     '''
@@ -336,3 +337,240 @@ class Kernel:
         '''
         
         return _fl.FOperation(Data, KernelSize, NoData, Axis, EdgeEXPMode).GaussFilter(Sigma, NSRange)
+
+class Stretch:
+
+    def Percentage(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, MinPER = 5, MaxPER = 95):
+        '''
+        Truncates the array based on the percentage interval entered.
+        Then stretch it to the specified range.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be stretched.
+
+        **Optional
+        ----------
+        MinLabel = float or None. Default None. 
+            Minimum value after stretching. Default(None) is the minimum value of the input data(ignore IgnoreValue).
+        
+        MaxLabel = float or None. Default None. 
+            Maximum value after stretching. Default(None) is the maximum value of the input data(ignore IgnoreValue).
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+
+        MinPER = float. Default 5.
+            Specify the percentage of the low values to exclude from the stretch, which must be between 0 and 100.
+
+        MaxPER = float. Default 5.
+            Specify the percentage of the high values to exclude from the stretch, which must be between 0 and 100.
+
+        Returns
+        ----------
+        Type: array.
+            
+        '''
+
+        return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).Percentage(MinPER, MaxPER)
+
+
+    def STD(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, NUMofSTD = 2):
+        '''
+        Standard deviation stretch. This method is used to emphasize how much feature values vary from the mean value;
+        it is best when used on normally distributed data.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be stretched.
+
+        **Optional
+        ----------
+        MinLabel = float or None. Default None. 
+            Minimum value after stretching. Default(None) is the minimum value of the input data(ignore IgnoreValue).
+        
+        MaxLabel = float or None. Default None. 
+            Maximum value after stretching. Default(None) is the maximum value of the input data(ignore IgnoreValue).
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+
+        NUMofSTD = float. Default 2.
+            Number of standard deviation.
+
+        Returns
+        ----------
+        Type: array.
+            
+        '''
+
+        return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).STD(NUMofSTD)
+
+    
+    def MaxMin(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, MinV = None, MaxV = None):
+        '''
+        Standard deviation stretch. This method is used to emphasize how much feature values vary from the mean value;
+        it is best when used on normally distributed data.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be stretched.
+
+        **Optional
+        ----------
+        MinLabel = float or None. Default None. 
+            Minimum value after stretching. Default(None) is the minimum value of the input data(ignore IgnoreValue).
+        
+        MaxLabel = float or None. Default None. 
+            Maximum value after stretching. Default(None) is the maximum value of the input data(ignore IgnoreValue).
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+
+        MinV = float or None. Default None.
+            Minimum value. Default(None) is the minimum value of the input data(ignore IgnoreValue).
+
+        MaxV = float or None. Default None.
+            Maximum value. Default(None) is the minimum value of the input data(ignore IgnoreValue).
+
+        Returns
+        ----------
+        Type: array.
+            
+        '''
+
+        return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).MaxMin(MinV, MaxV)
+    
+
+    def HistEqualize(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, Bins = 256):
+        '''
+        Standard deviation stretch. This method is used to emphasize how much feature values vary from the mean value;
+        it is best when used on normally distributed data.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be stretched.
+
+        **Optional
+        ----------
+        MinLabel = float or None. Default None. 
+            Minimum value after stretching. Default(None) is the minimum value of the input data(ignore IgnoreValue).
+        
+        MaxLabel = float or None. Default None. 
+            Maximum value after stretching. Default(None) is the maximum value of the input data(ignore IgnoreValue).
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+
+        Bins = int. Default 256.
+            Number of histogram bins.
+
+        Returns
+        ----------
+        Type: array.
+            
+        '''
+
+        return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).HistEqualize(Bins)
+
+
+class Correction:
+
+    def Gamma(Data, Constant = 1, IgnoreValue = None, GammaV = 1):
+        '''
+        Gamma transform.
+        Reference equation: Out = Constant * ((Data - Min) / RangeV) ** GammaV) * RangeV.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be corrected.
+
+        **Optional
+        ----------
+        Constant = float. Default 1. 
+            The constant term of the correction factor.
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+            
+        GammaV = float. Default 1.
+            Gamma value.
+
+        **Note
+        ----------
+        If the input data type is uint8, the data will be transformed between 0 ~ 255.
+        Otherwise, it will transform between the maximum and minimum values of the input array.
+
+        Returns
+        ----------
+        Type: array.
+        
+
+        '''
+        return _eh.Correction(Data, Constant, IgnoreValue).Gamma(GammaV)
+
+    def Log(Data, Constant = 1, IgnoreValue = None, Inverse = False):
+        '''
+        Logarithmic transformation.
+        Reference equation: Out = log2(1 + (Data - Min) / RangeV) * RangeV * Constant.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be corrected.
+
+        **Optional
+        ----------
+        Constant = float. Default 1. 
+            The constant term of the correction factor.
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+            
+        Inverse = bool. Default False.
+            Whether to perform the inverse change.
+
+        Returns
+        ----------
+        Type: array.
+        
+
+        '''
+        return _eh.Correction(Data, Constant, IgnoreValue).Log(Inverse)
+
+    def Sigmoid(Data, Constant = 1, IgnoreValue = None, Inverse = False, Cutoff = 0.5):
+        '''
+        Logarithmic transformation.
+        Reference equation: Out = 1 / (1 + exp(Constant * (Cutoff - (Data - Min) / RangeV))) * RangeV.
+
+        Parameters
+        ----------
+        Data: array.
+            The data to be corrected.
+
+        **Optional
+        ----------
+        Constant = float. Default 1. 
+            The constant term of the correction factor.
+
+        IgnoreValue = float or None. Default None.
+            The value that is not involved in the calculation.
+            
+        Inverse = bool. Default False.
+            Whether to perform the inverse change.
+
+        Cutoff = bool. Default 0.5.
+            The intercept point of the S-curve. The default is the midpoint (0.5).
+
+        Returns
+        ----------
+        Type: array.
+        
+
+        '''
+        return _eh.Correction(Data, Constant, IgnoreValue).Sigmoid(Inverse, Cutoff)
