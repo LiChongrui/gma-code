@@ -129,6 +129,7 @@ class Utils:
     
             
 class MapFrame(Utils):
+    '''Like ArcGIS, create a layout to draw a map.'''
     
     def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
         '''
@@ -142,7 +143,7 @@ class MapFrame(Utils):
         BaseMapProj = str, int or SpatRef. Default 'WGS84'.
             Base map coordinate system. All data that added to this frame will be reprojected
             to this coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters or SpatRef(gma space reference) class.
+            characters or SpatRef(gma spatial reference) class.
 
         Extent = list or None. Default None.
             Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map

@@ -8,7 +8,7 @@ import matplotlib.font_manager as fmg
 import matplotlib.collections as clt
 
 from ..relation.initialize import *
-from collections import Iterable
+from collections.abc import Iterable
 
 
 def GetZorder(Zorder):
