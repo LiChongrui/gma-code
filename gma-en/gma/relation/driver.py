@@ -11,7 +11,7 @@ class RasterFormatInfo:
     '''Raster format info.'''
     def __init__(self):
 
-        PARLFile = _os.path.join(_ConfigPath, 'configure\\rainfo.luo')
+        PARLFile = _os.path.join(_ConfigPath, 'configure/rainfo.luo')
         try:
             RAConfig = _pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
@@ -155,7 +155,7 @@ class GetRasterFormat:
     
 def GetRACreationOption(Format):
     '''Gets creation information supported by a raster driver.--> DataFrame'''
-    PARLFile = _os.path.join(_ConfigPath, 'configure\\racreationoption.luo')
+    PARLFile = _os.path.join(_ConfigPath, 'configure/racreationoption.luo')
     try:
         RACOption = _pd.read_csv(PARLFile, encoding = 'utf-8')
     except:
@@ -190,7 +190,7 @@ class VectorFormatInfo:
     '''Vextor format info.'''
     def __init__(self):
 
-        PARLFile = _os.path.join(_ConfigPath, 'configure\\veinfo.luo')
+        PARLFile = _os.path.join(_ConfigPath, 'configure/veinfo.luo')
         try:
             VEConfig = _pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
@@ -306,7 +306,7 @@ class GetVectorFormat:
 
 def GetVELayerCreationOption(Format):
     '''Gets creation information supported by a vector driver.--> DataFrame'''
-    PARLFile = _os.path.join(_ConfigPath, 'configure\\velayercreationoption.luo')
+    PARLFile = _os.path.join(_ConfigPath, 'configure/velayercreationoption.luo')
     try:
         RACOption = _pd.read_csv(PARLFile, encoding = 'utf-8')
     except:
