@@ -281,7 +281,11 @@ class MapFrame(Utils):
             Legend Name.
         
         LOC = int, str or tuple. Default 'best'.
-            Legend location. Default best position. For more, see matplotlib.legend.loc. 
+            Legend location. Default best position. For more, see matplotlib.legend.loc.
+
+        Labels = str or None. Default None.
+            The label of the legend item. The default (None) uses the layer labels. Otherwise,
+            the layer labels are updated with these values.
 
         LabelFont = str, list or None. Default None.
             The font of the label. If it is a list, assign a different font to each label.
