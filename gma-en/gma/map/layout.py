@@ -194,8 +194,7 @@ class MapFrame(Utils):
             For more, see matplotlib.
 
         LineWidth = float or list. Default 0.5.
-            Line width. In font-size units. If it is a list, assign a different
-            line width to each feature. 
+            Line width. In font-size units. If it is a list, assign a different line width to each feature. 
         
         LineColor = str, tuplt, list or None. Default '#B2B2B2'.
             The line color. Only for 'Line' layers. If None, a random color will be generated.If
@@ -210,8 +209,10 @@ class MapFrame(Utils):
             Default(None) depends on the matplotlib setting.
             
         PointMarker = str, list or None. Default None.
-            The point marker. Only for 'Point' layers. Default(None) depends on the matplotlib setting.
-            If it is a list, assign a different marker to each feature.
+            The point marker. Only for 'Point' layers. May be {'.', ',', 'o', 'v', '^', '<', '>', '1', '2',
+            '3', '4', '8', 's', 'p', 'P', '*', 'h', 'H', '+', 'x', 'X', 'D', 'd', '|', '_', 0, 1, 2, 3, 4,
+            5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
+            setting.If it is a list, assign a different marker to each feature. For more, see matplotlib.
 
         Labels = str or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
@@ -312,7 +313,7 @@ class MapFrame(Utils):
         TitleFontPROP = dict. Default {},
             The other font properties of the label. For more, see matplotlib.font_manager.FontProperties.
         
-        TitleColor =  str. Default 'black',
+        TitleColor =  str or tuple. Default 'black',
             The title color. If None, a random color will be generated. For more, see matplotlib.
         
         TitleAlignment = str. Default 'center'.
@@ -409,7 +410,7 @@ class MapFrame(Utils):
         ShowLAT = bool. Default True.
             Whether to show the latitude grid.
         
-        LineColor = str, tuplt or None. Default 'gray'.
+        LineColor = str or tuple, tuplt or None. Default 'gray'.
             Grid line color. If None, a random color will be generated. For more, see matplotlib.
 
         LineStyle = str or tuple. Default (0, (6, 6)).
