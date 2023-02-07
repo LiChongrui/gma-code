@@ -231,7 +231,7 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        gma.~.PlotLPolygon/PlotLLine/PlotLPoint.
+        gma.map.layer.PlotLPolygon/PlotLLine/PlotLPoint.
 
 
         '''
@@ -450,14 +450,20 @@ class MapFrame(Utils):
         Color = str, tuplt or None. Default '#BEE8FF'.
             Background color. If None, a random color will be generated. For more, see matplotlib.        
         
+        Returns
+        ----------
+        gma.map.layer.PlotFPolygon
+        
         '''
         
         PlotL = PlotFPolygon(self.FrameFeature, self.Axes)
-        PlotL.Plot(Color, None, None, None, 0, Zorder = -1)   
-        
+        PlotL.Plot(Color, None, None, None, 0, Zorder = -1)
+        XMin, YMin, XMax, YMax = self.FrameFeature.Boundary
+        self.Axes.set(xlim = (XMin, XMax), ylim = (YMin, YMax))
+
         return PlotL
     
-    def SetFrame(self, FrameColor = 'black', FrameWidth = 0.6, ShowFrame = True, ShowLeft = True, ShowBottom = True,
+    def SetFrame(self, FrameColor = 'black', FrameWidth = 0.6, ShowLeft = True, ShowBottom = True,
                  ShowRight = True, ShowTop = True, TickColor = 'black', TickLength = 0.01, TickWidth = 0.4,
                  LabelTickPad = 0.005, Precision = 0, Uint = 'D', UseWESN = True, LabelFont = None,
                  LabelFontSize = 5, LabelFontPROP = {}, LabelColor = 'black'):
@@ -469,11 +475,10 @@ class MapFrame(Utils):
         FrameColor = str, tuplt or None. Default 'black'.
             Frame color. If None, a random color will be generated. For more, see matplotlib.
 
-        FrameWidth= float. Default 0.6.
+        FrameWidth = float. Default 0.6.
             Frame width. In font-size units. 
     
-        ShowFrame = bool. Default True.
-            Whether to show the frame.
+        *Note: The following parameters will take effect only after the "AddGridLines".
             
         ShowLeft = bool. Default True.
             Whether to show the left ticks and labels.
@@ -565,7 +570,7 @@ class MapFrame(Utils):
 
         if TickLOCP.empty:
             self.Axes.autoscale()
-            return Frame
+            return TickLOCP
 
         ## 1 将刻度点坐标转到 WGS 84 用于标注
         TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
