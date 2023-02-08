@@ -44,7 +44,7 @@ class SpatialReference:
         self.AngularUnitsName = self._Spat.GetAngularUnitsName()
 
         self.AxesCount = self._Spat.GetAxesCount()
-        self.InvFlattening = self._Spat.GetAxesCount()
+        self.InvFlattening = self._Spat.GetInvFlattening()
         self.LinearUnits = self._Spat.GetLinearUnits()
         self.LinearUnitsName = self._Spat.GetLinearUnitsName()
         self.Name = self._Spat.GetName()
@@ -53,7 +53,7 @@ class SpatialReference:
         
     @property 
     def PRIMEM(self):
-        '''The difference between the zero meridian and the Greenwich meridian'''     
+        '''The difference between the zero meridian and the Greenwich meridian.'''     
         Name = self._Spat.GetAttrValue('PRIMEM', 0)
         Value = self._Spat.GetAttrValue('PRIMEM', 1)
         return {Name: float(Value)}

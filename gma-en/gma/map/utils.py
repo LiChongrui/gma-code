@@ -301,7 +301,7 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''
     PAR = {'font.sans-serif': 'Times New Roman',
-           'axes.unicode_minus': False
+           'axes.unicode_minus': False,
            }
     plt.rcParams.update(PAR)
     

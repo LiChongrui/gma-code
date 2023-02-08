@@ -126,8 +126,7 @@ class Utils:
             i += 1
 
         return TickLOCP
-    
-            
+        
 class MapFrame(Utils):
     '''Like ArcGIS, create a layout to draw a map.'''
     
@@ -362,7 +361,8 @@ class MapFrame(Utils):
             self.PLengendID = list(range(len(self.PlotX)))
         elif isinstance(PlotID, Iterable):
             self.PLengendID = list(set(range(len(self.PlotX))) & set(PlotID))
-
+        if self.PLengendID == []:
+            return None
         LGP, TGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
                                        LabelColor, TitleFont, TitleFontSize, 
                                        TitleFontPROP, TitleColor, TitleAlignment, TitleSEQ,
@@ -374,11 +374,11 @@ class MapFrame(Utils):
         
         Artist, Labels = self._GetLegendAL(Labels)
 
-        Legend = self.Axes.legend(Artist, Labels, 
-                                  loc = GetLOC(LOC),
-                                  title = LegendName,
-                                  frameon = False,
-                                  **LGP)
+        Legend = plt.legend(Artist, Labels,
+                            loc = GetLOC(LOC),
+                            title = LegendName,
+                            frameon = False,
+                            **LGP)
         
 
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
@@ -386,8 +386,10 @@ class MapFrame(Utils):
         Legend._legend_box.sep = TitleSEQ
               
         self.Axes.add_artist(Legend)
-        
-        SetExtent(self.Axes) 
+
+        SetExtent(self.Axes)
+
+        plt.tight_layout()
         
         return Legend
     
@@ -771,13 +773,65 @@ class MapFrame(Utils):
     def AddDataSetDiscrete(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
                    StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
                    Zorder = None):
-        '''添加离散数据集！'''
+        '''
+        Add a discrete dataset to the map frame.
+
+        Parameters
+        ----------
+        GMADataSet: gma.algorithm.core.dataio.DataSet.
+            A raster DataSet opened by gma.Open.
+
+        **Optional
+        ----------
+        Bands = list or None. Default None.
+            The list of band serial numbers to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA)
+            bands are supported for selection. Default is the first four bands.
+
+        CMap = str, list, matplotlib.color.Colormap or None. Default None.
+            Color map. For more, see matplotlib.color.Colormap.
+            
+            *Note:
+                1. If CMap is a list, the list must be in the format (R, G, B) or (R, G, B, A) (unlike matplotlib)!
+                    Otherwise, create your own matplotlib cmap!
+                2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
+                    color table will be ignored. Color priority: CMap > ColorTable.
+
+        ForcedZoom = bool. Default True.
+            Whether to perform forced scaling.
+        
+        Stretch = str or None. Default True.
+            Data stretching method. The default is not stretched (None). Fore more, see gma.math.Stretch.
+
+        StretchPROP = dict. Default {}.
+            Data stretching parameters (Depends on Stretch method). Fore more, see gma.math.Stretch.
+
+        Correction = str or None. Default True.
+            Data correction method. The default is not corrected (None). Fore more, see gma.math.Correction.
+
+        CorrectionPROP = dict. Default {}.
+            Data correction parameters (Depends on Correction method). Fore more, see gma.math.Correction.
+
+        UseDataRange = bool. Default True.
+           Use the maximum and minimum values of the data set as the color range (True), or use the maximum and minimum
+           values supported by the data type as the color range (False).         
+
+        Zorder = int or None. Default None.
+            The DataSet layar order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        matplotlib.image.AxesImage.
+
+
+        '''
+        
         PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
         
-        self.PlotX.append(PlotD)
+        # self.PlotX.append(PlotD)
 
         return IM
     
@@ -805,8 +859,8 @@ class MapFrame(Utils):
         
         self.PlotX.append(PlotD)
 
-        return IM        
-        
+        return IM
+       
 def GetWorldDataSource():
     '''Get gma default world layer.'''
     MapDir = os.path.dirname(os.path.abspath(__file__))
