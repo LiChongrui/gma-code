@@ -384,12 +384,14 @@ class MapFrame(Utils):
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
+
+        # Legend.set_in_layout(True)
               
         self.Axes.add_artist(Legend)
+        self.Axes.set_in_layout(Legend)
+        # SetExtent(self.Axes)
 
-        SetExtent(self.Axes)
-
-        plt.tight_layout()
+        # plt.tight_layout()
         
         return Legend
     

@@ -427,10 +427,10 @@ class Layer:
         
         FieldNames = FU.keys()
 
-        AT.at[0, FieldNames] = FU.items().values()
+        AT.loc[0, FieldNames] = FU.items().values()
         for F in range(1 + FFID, FeatureCount + FFID):
             FU = self._Layer.GetFeature(F)
-            AT.at[F - FFID, FieldNames] = list(FU.items().values())
+            AT.loc[F - FFID, FieldNames] = list(FU.items().values())
 
         FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames] 
         AT = AT.astype(dict(zip(FieldNames, FeildTypes)))

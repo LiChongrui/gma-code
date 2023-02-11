@@ -411,8 +411,7 @@ class Stretch:
     
     def MaxMin(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, MinV = None, MaxV = None):
         '''
-        Standard deviation stretch. This method is used to emphasize how much feature values vary from the mean value;
-        it is best when used on normally distributed data.
+        Use linear stretching with the minimum and maximum output pixel values as the endpoints of the histogram.
 
         Parameters
         ----------
@@ -447,8 +446,7 @@ class Stretch:
 
     def HistEqualize(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, Bins = 256):
         '''
-        Standard deviation stretch. This method is used to emphasize how much feature values vary from the mean value;
-        it is best when used on normally distributed data.
+        Apply non-linear contrast stretching, where the values are distributed within the bit depth range.
 
         Parameters
         ----------
@@ -545,7 +543,7 @@ class Correction:
 
     def Sigmoid(Data, Constant = 1, IgnoreValue = None, Inverse = False, Cutoff = 0.5):
         '''
-        Logarithmic transformation.
+        S-shaped curve function transformation.
         Reference equation: Out = 1 / (1 + exp(Constant * (Cutoff - (Data - Min) / RangeV))) * RangeV.
 
         Parameters
