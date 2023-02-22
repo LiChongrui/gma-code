@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from .layer import *
+from .dataset import *
 from .adjust import *
 from .appearance import *
 
@@ -125,9 +126,9 @@ class Utils:
             i += 1
 
         return TickLOCP
-    
-            
+        
 class MapFrame(Utils):
+    '''Like ArcGIS, create a layout to draw a map.'''
     
     def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
         '''
@@ -141,7 +142,7 @@ class MapFrame(Utils):
         BaseMapProj = str, int or SpatRef. Default 'WGS84'.
             Base map coordinate system. All data that added to this frame will be reprojected
             to this coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters or SpatRef(gma space reference) class.
+            characters or SpatRef(gma spatial reference) class.
 
         Extent = list or None. Default None.
             Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map
@@ -192,8 +193,7 @@ class MapFrame(Utils):
             For more, see matplotlib.
 
         LineWidth = float or list. Default 0.5.
-            Line width. In font-size units. If it is a list, assign a different
-            line width to each feature. 
+            Line width. In font-size units. If it is a list, assign a different line width to each feature. 
         
         LineColor = str, tuplt, list or None. Default '#B2B2B2'.
             The line color. Only for 'Line' layers. If None, a random color will be generated.If
@@ -208,8 +208,10 @@ class MapFrame(Utils):
             Default(None) depends on the matplotlib setting.
             
         PointMarker = str, list or None. Default None.
-            The point marker. Only for 'Point' layers. Default(None) depends on the matplotlib setting.
-            If it is a list, assign a different marker to each feature.
+            The point marker. Only for 'Point' layers. May be {'.', ',', 'o', 'v', '^', '<', '>', '1', '2',
+            '3', '4', '8', 's', 'p', 'P', '*', 'h', 'H', '+', 'x', 'X', 'D', 'd', '|', '_', 0, 1, 2, 3, 4,
+            5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
+            setting.If it is a list, assign a different marker to each feature. For more, see matplotlib.
 
         Labels = str or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
@@ -228,7 +230,7 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        gma.~.PlotLPolygon/PlotLLine/PlotLPoint.
+        gma.map.layer.PlotLPolygon/PlotLLine/PlotLPoint.
 
 
         '''
@@ -279,7 +281,11 @@ class MapFrame(Utils):
             Legend Name.
         
         LOC = int, str or tuple. Default 'best'.
-            Legend location. Default best position. For more, see matplotlib.legend.loc. 
+            Legend location. Default best position. For more, see matplotlib.legend.loc.
+
+        Labels = str or None. Default None.
+            The label of the legend item. The default (None) uses the layer labels. Otherwise,
+            the layer labels are updated with these values.
 
         LabelFont = str, list or None. Default None.
             The font of the label. If it is a list, assign a different font to each label.
@@ -306,7 +312,7 @@ class MapFrame(Utils):
         TitleFontPROP = dict. Default {},
             The other font properties of the label. For more, see matplotlib.font_manager.FontProperties.
         
-        TitleColor =  str. Default 'black',
+        TitleColor =  str or tuple. Default 'black',
             The title color. If None, a random color will be generated. For more, see matplotlib.
         
         TitleAlignment = str. Default 'center'.
@@ -355,7 +361,8 @@ class MapFrame(Utils):
             self.PLengendID = list(range(len(self.PlotX)))
         elif isinstance(PlotID, Iterable):
             self.PLengendID = list(set(range(len(self.PlotX))) & set(PlotID))
-
+        if self.PLengendID == []:
+            return None
         LGP, TGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
                                        LabelColor, TitleFont, TitleFontSize, 
                                        TitleFontPROP, TitleColor, TitleAlignment, TitleSEQ,
@@ -367,20 +374,24 @@ class MapFrame(Utils):
         
         Artist, Labels = self._GetLegendAL(Labels)
 
-        Legend = self.Axes.legend(Artist, Labels, 
-                                  loc = GetLOC(LOC),
-                                  title = LegendName,
-                                  frameon = False,
-                                  **LGP)
+        Legend = plt.legend(Artist, Labels,
+                            loc = GetLOC(LOC),
+                            title = LegendName,
+                            frameon = False,
+                            **LGP)
         
 
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
+
+        # Legend.set_in_layout(True)
               
         self.Axes.add_artist(Legend)
-        
-        SetExtent(self.Axes) 
+        self.Axes.set_in_layout(Legend)
+        # SetExtent(self.Axes)
+
+        # plt.tight_layout()
         
         return Legend
     
@@ -403,7 +414,7 @@ class MapFrame(Utils):
         ShowLAT = bool. Default True.
             Whether to show the latitude grid.
         
-        LineColor = str, tuplt or None. Default 'gray'.
+        LineColor = str or tuple, tuplt or None. Default 'gray'.
             Grid line color. If None, a random color will be generated. For more, see matplotlib.
 
         LineStyle = str or tuple. Default (0, (6, 6)).
@@ -443,14 +454,20 @@ class MapFrame(Utils):
         Color = str, tuplt or None. Default '#BEE8FF'.
             Background color. If None, a random color will be generated. For more, see matplotlib.        
         
+        Returns
+        ----------
+        gma.map.layer.PlotFPolygon
+        
         '''
         
         PlotL = PlotFPolygon(self.FrameFeature, self.Axes)
-        PlotL.Plot(Color, None, None, None, 0, Zorder = -1)   
-        
+        PlotL.Plot(Color, None, None, None, 0, Zorder = -1)
+        XMin, YMin, XMax, YMax = self.FrameFeature.Boundary
+        self.Axes.set(xlim = (XMin, XMax), ylim = (YMin, YMax))
+
         return PlotL
     
-    def SetFrame(self, FrameColor = 'black', FrameWidth = 0.6, ShowFrame = True, ShowLeft = True, ShowBottom = True,
+    def SetFrame(self, FrameColor = 'black', FrameWidth = 0.6, ShowLeft = True, ShowBottom = True,
                  ShowRight = True, ShowTop = True, TickColor = 'black', TickLength = 0.01, TickWidth = 0.4,
                  LabelTickPad = 0.005, Precision = 0, Uint = 'D', UseWESN = True, LabelFont = None,
                  LabelFontSize = 5, LabelFontPROP = {}, LabelColor = 'black'):
@@ -462,11 +479,10 @@ class MapFrame(Utils):
         FrameColor = str, tuplt or None. Default 'black'.
             Frame color. If None, a random color will be generated. For more, see matplotlib.
 
-        FrameWidth= float. Default 0.6.
+        FrameWidth = float. Default 0.6.
             Frame width. In font-size units. 
     
-        ShowFrame = bool. Default True.
-            Whether to show the frame.
+        *Note: The following parameters will take effect only after the "AddGridLines".
             
         ShowLeft = bool. Default True.
             Whether to show the left ticks and labels.
@@ -558,7 +574,7 @@ class MapFrame(Utils):
 
         if TickLOCP.empty:
             self.Axes.autoscale()
-            return Frame
+            return TickLOCP
 
         ## 1 将刻度点坐标转到 WGS 84 用于标注
         TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
@@ -755,8 +771,98 @@ class MapFrame(Utils):
         SetExtent(self.Axes) 
         
         return Bars, Texts
-    
+
+    def AddDataSetDiscrete(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
+                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
+                   Zorder = None):
+        '''
+        Add a discrete dataset to the map frame.
+
+        Parameters
+        ----------
+        GMADataSet: gma.algorithm.core.dataio.DataSet.
+            A raster DataSet opened by gma.Open.
+
+        **Optional
+        ----------
+        Bands = list or None. Default None.
+            The list of band serial numbers to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA)
+            bands are supported for selection. Default is the first four bands.
+
+        CMap = str, list, matplotlib.color.Colormap or None. Default None.
+            Color map. For more, see matplotlib.color.Colormap.
+            
+            *Note:
+                1. If CMap is a list, the list must be in the format (R, G, B) or (R, G, B, A) (unlike matplotlib)!
+                    Otherwise, create your own matplotlib cmap!
+                2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
+                    color table will be ignored. Color priority: CMap > ColorTable.
+
+        ForcedZoom = bool. Default True.
+            Whether to perform forced scaling.
         
+        Stretch = str or None. Default True.
+            Data stretching method. The default is not stretched (None). Fore more, see gma.math.Stretch.
+
+        StretchPROP = dict. Default {}.
+            Data stretching parameters (Depends on Stretch method). Fore more, see gma.math.Stretch.
+
+        Correction = str or None. Default True.
+            Data correction method. The default is not corrected (None). Fore more, see gma.math.Correction.
+
+        CorrectionPROP = dict. Default {}.
+            Data correction parameters (Depends on Correction method). Fore more, see gma.math.Correction.
+
+        UseDataRange = bool. Default True.
+           Use the maximum and minimum values of the data set as the color range (True), or use the maximum and minimum
+           values supported by the data type as the color range (False).         
+
+        Zorder = int or None. Default None.
+            The DataSet layar order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        matplotlib.image.AxesImage.
+
+
+        '''
+        
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+
+        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+                            UseDataRange, Zorder)
+        
+        # self.PlotX.append(PlotD)
+
+        return IM
+    
+    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
+                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
+                   Zorder = None):
+        '''添加重分类数据集！'''
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+
+        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+                            UseDataRange, Zorder)
+        
+        self.PlotX.append(PlotD)
+
+        return IM
+    
+    def AddDataSetUnique(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
+                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
+                   Zorder = None):
+        '''添加唯一值数据集！'''
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+
+        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+                            UseDataRange, Zorder)
+        
+        self.PlotX.append(PlotD)
+
+        return IM
+       
 def GetWorldDataSource():
     '''Get gma default world layer.'''
     MapDir = os.path.dirname(os.path.abspath(__file__))

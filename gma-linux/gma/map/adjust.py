@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
+from functools import partial
+from ..algorithm.arrmt.enhance import Stretch, Correction
     
 def GetSTENPoints(Points):
     '''获取端点'''
@@ -119,9 +121,138 @@ def FormatGridLabel(Value, Unit = 'D', Precision = 0):
 
     return V
 
-
+################### 数组拉伸和矫正
+def StretchA(Data, Method = 'Percentage', StretchPROP = {}):
+    '''拉伸数组！'''
     
+    Ms = ['Percentage', 'STD', 'HistEqualize', 'MaxMin']
+    if Method not in Ms:
+        raise ValueError(f'Please select one method from {", ".join(Ms)}')    
+        
+    # 类初始化参数
+    if 'MinLabel' in StretchPROP:
+        MinLabel = StretchPROP['MinLabel']
+    else:
+        MinLabel = None
+        
+    if 'MaxLabel' in StretchPROP:
+        MaxLabel = StretchPROP['MaxLabel']
+    else:
+        MaxLabel = None
 
+    if 'IgnoreValue' in StretchPROP:
+        IgnoreValue = StretchPROP['IgnoreValue']
+    else:
+        IgnoreValue = None
+
+    # 方法参数
+    if Method == 'Percentage':
+        if 'MinPER' in StretchPROP:
+            MinPER = StretchPROP['MinPER']
+        else:
+            MinPER = 5
+        if 'MaxPER' in StretchPROP:
+            MaxPER = StretchPROP['MaxPER']
+        else:
+            MaxPER = 95
+        PAR = dict(MinPER = MinPER,MaxPER = MaxPER)
+    elif Method == 'STD':
+        if 'NUMofSTD' in StretchPROP:
+            NUMofSTD = StretchPROP['NUMofSTD']
+        else:
+            NUMofSTD = 2
+        PAR = dict(NUMofSTD = NUMofSTD)
+    elif Method == 'MaxMin':   
+        if 'MinV' in StretchPROP:
+            MinV = StretchPROP['MinV']
+        else:
+            MinV = None
+        if 'MaxV' in StretchPROP:
+            MaxV = StretchPROP['MaxV']
+        else:
+            MaxV = None
+        PAR = dict(MinV = MinV, MaxV = MaxV)
+    else:
+        if 'Bins' in StretchPROP:
+            Bins = StretchPROP['Bins']
+        else:
+            Bins = 256
+        PAR = dict(Bins = Bins)
+
+    PMethod = partial(Stretch, MinLabel = MinLabel, MaxLabel = MaxLabel,
+                      IgnoreValue = IgnoreValue)
+
+    if Data.ndim == 2:
+        Out = np.array([Data])
+    else:
+        Out = Data.copy()
+
+    for i in range(len(Out)):
+
+        SM = eval(f'PMethod(Out[i]).{Method}(**{PAR})')
+        Out[i] = SM
+
+    Out = Out.squeeze()
+
+    return Out
+        
+def CorrectionA(Data, Method = 'Gamma', CorrectionPROP = {}):
+    '''数据矫正。'''
+    Ms = ['Gamma', 'Log', 'Sigmoid']
+    if Method not in Ms:
+        raise ValueError(f'Please select one method from {", ".join(Ms)}.')           
     
+    # 类初始化参数
+    if 'Constant' in CorrectionPROP:
+        Constant = CorrectionPROP['Constant']
+    else:
+        Constant = 1
 
+    if 'IgnoreValue' in CorrectionPROP:
+        IgnoreValue = CorrectionPROP['IgnoreValue']
+    else:
+        IgnoreValue = None
+    
+    # 方法参数
+    if Method == 'Gamma':
+        if 'GammaV' in CorrectionPROP:
+            GammaV = CorrectionPROP['GammaV']
+        else:
+            GammaV = 1
+        PAR = dict(GammaV = GammaV)
+    elif Method == 'Log':
+        if 'Inverse' in CorrectionPROP:
+            Inverse = CorrectionPROP['Inverse']
+        else:
+            Inverse = 1
+        PAR = dict(Inverse = Inverse)
+
+    else:
+        if 'Inverse' in CorrectionPROP:
+            Inverse = CorrectionPROP['Inverse']
+        else:
+            Inverse = 1
+        if 'Cutoff' in CorrectionPROP:
+            Cutoff = CorrectionPROP['Cutoff']
+        else:
+            Cutoff = 1
+        PAR = dict(Inverse = Inverse, Cutoff = Cutoff)
+
+    PMethod = partial(Correction, Constant = Constant, IgnoreValue = IgnoreValue)
+
+    if Data.ndim == 2:
+        Out = np.array([Data])
+    else:
+        Out = Data.copy()
+        
+    for i in range(len(Out)):
+
+        SM = eval(f'PMethod(Out[i]).{Method}(**{PAR})')
+        Out[i] = SM
+
+    Out = Out.squeeze()
+
+    return Out
+
+        
     

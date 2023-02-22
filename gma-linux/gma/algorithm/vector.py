@@ -80,7 +80,7 @@ class VEProcessing(VEFORProcessing):
                     OutLayerName = Feature.GetFieldAsString(OutNameField)
                     OutName = LYName + OutLayerName
 
-            OutFilePath = f"{OutPath}\\{OutName}{EXT}"
+            OutFilePath = f"{OutPath}/{OutName}{EXT}"
             while os.path.exists(OutFilePath):
                 OutFilePath = OutFilePath.replace(EXT, "_1" + EXT)
 
