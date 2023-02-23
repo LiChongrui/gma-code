@@ -2,7 +2,7 @@
 
 from ..algorithm.core.dataio import *
 from .utils import *
-from .adjust import StretchA, CorrectionA
+from .adjust import *
 from .rcs import SpatRef
 
 class PlotDSUtils:
@@ -167,10 +167,6 @@ class PlotDataSet(PlotDSUtils):
         '''绘制唯一值数据集！'''
         
 
-    # def Classify(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
-        '''绘制重分类数据集！'''
-        
-
     def Discrete(self, CMap = None, ForcedZoom = True, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
                  UseDataRange = True, Zorder = None):
         '''绘制离散数据集！'''
@@ -247,4 +243,32 @@ class PlotDataSet(PlotDSUtils):
         self.Artist.append(Palette)
         
         return IM
+
+    def Classify(self, CMap = None, ForcedZoom = True, Remap = None, UseDataRange = True, Zorder = None):
+        '''绘制重分类数据集！'''
+        Palette = self._CreatePalette(CMap)
+
+        # 1.缩放数据
+        if ForcedZoom:
+            DrawDS = self._ForcedZoom()
+        else:
+            DrawDS = self.GMADataSet
+            
+        # 2.重投影并控制范围
+        DrawDS = self._Reproject(DrawDS)
+        NoData = DrawDS.NoData
+
+        DrawData = DrawDS.ToArray(BandList = self.BandsID)
+
+        # 3.重分类
+        if Remap is None:
+            pass
+        else:
+            CondList, Values = RemapRange(Remap, NoData, 'Classify')
+            DrawData = eval(f'np.select([{CondList}], [{Values}], default = NoData)')
+
+
+
+
+            
 
