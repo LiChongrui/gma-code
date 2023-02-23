@@ -87,6 +87,20 @@ Mathematical Calculations (math)
 
 * Kernel.GaussFilter: Apply a gaussian filter to an array.
 
+* Stretch.Percentage: Truncates the array based on the percentage interval entered.
+
+* Stretch.STD: Standard deviation stretch. 
+
+* Stretch.MaxMin: Use linear stretching with the minimum and maximum output pixel values as the endpoints of the histogram.
+
+* Stretch.HistEqualize: Apply non-linear contrast stretching, where the values are distributed within the bit depth range.
+
+* Correction.Gamma: Gamma transform.
+
+* Correction.Log: Logarithmic transformation.
+
+* Correction.Sigmoid: S-shaped curve function transformation.
+
 System interaction (osf)
 ---------------------------
 

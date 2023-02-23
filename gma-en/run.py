@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-为 Python 3.8 ~ 3.10 批量生成对应的 whl。
+为 Python 3.8 ~ 3.11 批量生成对应的 whl。
 """
 
 import os

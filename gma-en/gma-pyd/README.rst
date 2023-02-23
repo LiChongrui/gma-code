@@ -101,7 +101,7 @@ Mathematical Calculations (math)
 
 * Correction.Sigmoid: S-shaped curve function transformation.
 
-* System interaction (osf)
+System interaction (osf)
 ---------------------------
 
 * GetPath: Get all folder and file paths that satisfy the condition under the target path or path collection.

@@ -14,7 +14,7 @@ class SpatRef(SpatialReference):
         self.Proj = self.Export()
         
     def GetUseFeature(self):
-        ''''''
+        '''Get the use boundary Feature.'''
         Left, Bottom, Right, Top = self.AeraOfUse
 
         WGSBD = CreateOriginalFeature(Left, Bottom, Right, Top)
@@ -22,7 +22,7 @@ class SpatRef(SpatialReference):
         return WGSBD.Reproject(self.Proj)
         
     def GetUseFeatureInWGS84(self):        
-        '''Get the use boundary of the coordinate system.'''
+        '''Get the use boundary Feature in WGS84.'''
 
         Left, Bottom, Right, Top = self.AeraOfUse
         
