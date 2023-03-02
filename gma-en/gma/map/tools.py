@@ -32,9 +32,9 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         LATRange = [-90, 90, 15]
 
     # 滑动经度边界
-    if Left < LONRange[0]:
+    if Left > LONRange[0]:
         LONRange[0] = Left - (Left - LONRange[0]) % LONRange[2]
-    if Right > LONRange[1]:
+    if Right < LONRange[1]:
         LONRange[1] = Right
 
     XLine = np.linspace([Left, 0], [Right, 0], RUS[0])
