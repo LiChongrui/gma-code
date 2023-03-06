@@ -167,6 +167,18 @@ class DataSet:
         return self._RasterTran.GetMetadata_Dict()
 
     @property
+    def Boundary(self):
+        '''Boundary.'''
+        
+        GEOT = self.GeoTransform
+        C = self.Columns
+        R = self.Rows
+        Boundary = [GEOT[0], GEOT[3] + GEOT[-1] * R,
+                    GEOT[0] + GEOT[1] * C, GEOT[3]]
+        
+        return Boundary
+
+    @property
     def Bands(self):
         '''The number of raster bands.'''
         return self._RasterTran.RasterCount

@@ -828,7 +828,7 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
@@ -837,31 +837,19 @@ class MapFrame(Utils):
 
         return IM
     
-    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
-                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
-                   Zorder = None):
-        '''添加重分类数据集！'''
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Remap = None,
+                           Method = 'Range', Zorder = None):
 
-        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
-                            UseDataRange, Zorder)
+        '''添加重分类数据集！'''
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT)
+
+        IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Zorder)
         
-        self.PlotX.append(PlotD)
+        # self.PlotX.append(PlotD)
 
         return IM
     
-    def AddDataSetUnique(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
-                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
-                   Zorder = None):
-        '''添加唯一值数据集！'''
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
 
-        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
-                            UseDataRange, Zorder)
-        
-        self.PlotX.append(PlotD)
-
-        return IM
        
 def GetWorldDataSource():
     '''Get gma default world layer.'''

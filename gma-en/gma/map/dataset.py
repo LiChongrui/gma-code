@@ -148,20 +148,26 @@ class PlotDataSet(PlotDSUtils):
                                       dstNodata = NoData,
                                       dstSRS = self.BaseMapProj.Proj))
 
-        GEOT = REDataSet.GeoTransform
-        C = REDataSet.Columns
-        R = REDataSet.Rows
-        ExtGDAL = [GEOT[0], GEOT[3] + GEOT[-1] * R,
-                   GEOT[0] + GEOT[1] * C, GEOT[3]]
+        return REDataSet
+        BOU = DrawDS.Boundary
+        ExtGDAL = [BOU[0], BOU[2], BOU[1], BOU[3]]
 
-        ExtGDAL = [max([ExtGDAL[0], self.Extent[0]]), max([ExtGDAL[1], self.Extent[1]]),
-                   min([ExtGDAL[2], self.Extent[2]]), min([ExtGDAL[3], self.Extent[3]])]
+        
+        
+        # GEOT = REDataSet.GeoTransform
+        # C = REDataSet.Columns
+        # R = REDataSet.Rows
+        # ExtGDAL = [GEOT[0], GEOT[3] + GEOT[-1] * R,
+        #           GEOT[0] + GEOT[1] * C, GEOT[3]]
 
-        REDataSet = gdal.Warp("", REDataSet.GetGDALDataset(),
-                              format = 'MEM',
-                              outputBounds = ExtGDAL)
+        # ExtGDAL = [max([ExtGDAL[0], self.Extent[0]]), max([ExtGDAL[1], self.Extent[1]]),
+        #           min([ExtGDAL[2], self.Extent[2]]), min([ExtGDAL[3], self.Extent[3]])]
 
-        return DataSet(REDataSet)
+        # REDataSet = gdal.Warp("", REDataSet.GetGDALDataset(),
+        #                       format = 'MEM',
+        #                       outputBounds = ExtGDAL)
+
+        # return DataSet(REDataSet)
     
     # def Unique(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
         '''绘制唯一值数据集！'''
@@ -204,8 +210,6 @@ class PlotDataSet(PlotDSUtils):
         ## 配置数据范围
         if UseDataRange is True:
             # 掩膜 NoData
-            NoData = DrawDS.NoData
-                
             if NoData is not None:
                 if np.isnan(NoData):
                     DrawData = np.ma.masked_invalid(DrawData, copy = False)
@@ -226,11 +230,8 @@ class PlotDataSet(PlotDSUtils):
             else:
                 VMin = VMax = None
                 
-        GEOT = DrawDS.GeoTransform
-        C = DrawDS.Columns
-        R = DrawDS.Rows
-        Extent = [GEOT[0], GEOT[0] + GEOT[1] * C,
-                  GEOT[3] + GEOT[-1] * R, GEOT[3]]
+        BOU = DrawDS.Boundary
+        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
 
         IM = self.Axes.imshow(DrawData,
                               cmap = Palette,
@@ -240,11 +241,11 @@ class PlotDataSet(PlotDSUtils):
                               zorder = Zorder,
                               interpolation = 'none')
         
-        self.Artist.append(Palette)
+        # self.Artist.append(Palette)
         
         return IM
 
-    def Classify(self, CMap = None, ForcedZoom = True, Remap = None, UseDataRange = True, Zorder = None):
+    def Classify(self, CMap = None, ForcedZoom = True, Remap = None, Method = 'Range', Zorder = None):
         '''绘制重分类数据集！'''
         Palette = self._CreatePalette(CMap)
 
@@ -258,17 +259,36 @@ class PlotDataSet(PlotDSUtils):
         DrawDS = self._Reproject(DrawDS)
         NoData = DrawDS.NoData
 
-        DrawData = DrawDS.ToArray(BandList = self.BandsID)
+        DrawData = DrawDS.ToArray(BandList = self.BandsID[:1])
 
         # 3.重分类
         if Remap is None:
             pass
         else:
-            CondList, Values = RemapRange(Remap, NoData, 'Classify')
+            CondList, Values = RemapRange(Remap, NoData, Method)
+            CondList = CondList.replace('Data', 'DrawData')
             DrawData = eval(f'np.select([{CondList}], [{Values}], default = NoData)')
+            
+            # 根据重分类表数目提取颜色组成新色带
+            Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))
 
+        if NoData is not None:
+            if np.isnan(NoData):
+                DrawData = np.ma.masked_invalid(DrawData, copy = False)
+            else:
+                DrawData = np.ma.masked_values(DrawData, NoData)
 
+        BOU = DrawDS.Boundary
+        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
+        
+        IM = self.Axes.imshow(DrawData,
+                              cmap = Palette,
+                              extent = Extent,
+                              zorder = Zorder,
+                              interpolation = 'none')
 
+        return IM
+        
 
             
 

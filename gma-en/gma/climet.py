@@ -140,10 +140,10 @@ class ET0:
         Parameters
         ----------
         PRS: float or array. 
-            Daily average air pressure (hPa).
+            Daily mean air pressure (hPa).
     
         WIN: float or array. 
-            Daily average wind speed of 10m (m/s).
+            Average daily wind speed of 10m (m/s).
     
         TMAX: float or array. 
             Daily maximum temperature (℃).
@@ -152,7 +152,7 @@ class ET0:
             Daily minimum temperature (℃).
     
         RHU: float or array. 
-            Daily average relative humidity (%).
+            Average daily relative humidity (%).
     
         SSH: float or array.
             Hours of sunshine (hr).
