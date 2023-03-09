@@ -79,6 +79,9 @@ class SpatialReference:
                     ParmsList = eval(self._Spat.ExportToPROJJSON())['components'][0]['conversion']['parameters']
                 except:
                     pass
+        else:
+            ParmsList = []
+            
         for p in ParmsList:
             if 'name' in p:
                 Name = p.pop('name')

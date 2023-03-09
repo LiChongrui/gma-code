@@ -363,11 +363,11 @@ class Layer:
     
     def __init__(self, GMALayer):
         
-        if isinstance(GMALayer, ogr.Layer):
-            self._Layer = GMALayer
-        else:
+        if isinstance(GMALayer, ogr.Layer) is False:
             raise RuntimeError(f'Does not support {GMALayer} to Layer!')
-            
+        
+        self._Layer = GMALayer
+        
     @property
     def Metadata(self):
         '''Layer metadata.'''
@@ -734,6 +734,8 @@ class Feature:
         Geom = eval(f'self._Geometry.ExportTo{Type}()')
 
         return Geom
+        
+    
 
 def _ToDFType(DataType):
     

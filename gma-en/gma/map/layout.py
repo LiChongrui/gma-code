@@ -828,7 +828,7 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.WorldFeature.Boundary)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
@@ -838,14 +838,86 @@ class MapFrame(Utils):
         return IM
     
     def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Remap = None,
-                           Method = 'Range', Zorder = None):
+                           Method = 'Range', Labels = None, Zorder = None):
 
-        '''添加重分类数据集！'''
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT)
+        '''
+        Add a classify dataset to the map frame.
 
-        IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Zorder)
+        Parameters
+        ----------
+        GMADataSet: gma.algorithm.core.dataio.DataSet.
+            A raster DataSet opened by gma.Open.
+
+        **Optional
+        ----------
+        Bands = list or None. Default None.
+            The list of band serial numbers to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA)
+            bands are supported for selection. Default is the first four bands.
+
+        CMap = str, list, matplotlib.color.Colormap or None. Default None.
+            Color map. For more, see matplotlib.color.Colormap.
+            
+            *Note:
+                1. If CMap is a list, the list must be in the format (R, G, B) or (R, G, B, A) (unlike matplotlib)!
+                    Otherwise, create your own matplotlib cmap!
+                2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
+                    color table will be ignored. Color priority: CMap > ColorTable.
+
+        ForcedZoom = bool. Default True.
+            Whether to perform forced scaling.
         
-        # self.PlotX.append(PlotD)
+        Remap: list.
+            Remap object. Used to remap an input value or range definition to a new value. 
+            The format is [[mapping1, value1], [mapping2, value2],...].
+            
+            Note: Items containing NAN will be rejected directly.
+
+        Method = str. Default 'Range'.
+            Specifies how to reclassify the values of the input raster. May be: 'Range' or 'Unique'.
+            
+            'Range': The data in the range will be mapped.
+                
+            'Unique': Mapped strictly on a one-to-one basis.
+            
+            For example:
+                Remap = [[1000, 1],
+                         [2000, 2],
+                         [3000, 3]]
+                
+                1. Method = 'Range'.
+                    Data <= 1000: --> 1
+                    1000 < Data <= 1000: --> 2
+                    2000 < Data <= 3000: --> 3
+                    Data > 3000: --> NoData
+                
+                2. Method = 'Unique'.
+                    Data == 1000: --> 1
+                    Data == 2000: --> 2   
+                    Data == 3000: --> 3 
+                    Other values: --> NoData
+
+        Labels = str or None. Default None.
+            Define labels for each range of values after reclassification, the number should be the same as
+            the number of values after reclassification! The default is (None) empty labels.
+
+        Zorder = int or None. Default None.
+            The DataSet layar order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        matplotlib.image.AxesImage.
+
+
+        '''
+        
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
+
+        IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
+        
+        self.PlotX.append(PlotD)
+
+        SetExtent(self.Axes) 
 
         return IM
     

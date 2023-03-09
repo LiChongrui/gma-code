@@ -6,7 +6,7 @@ from osgeo import gdal, ogr
 import numpy as np
 from ..relation import key, initialize
 from .core.format import VEFORProcessing, RAFORProcessing
-from .core import dataio
+from .core import dataio, dtype
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
@@ -177,34 +177,27 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
     LY = InDataSet.GetLayer(0)
     
     if Attribute is None:
-        outputType = 1
-        burnValues = 1
+        OutPutType = 1
+        BurnValues = 1
         OutNoData = 0
-    elif Attribute not in LY.FieldNames:
+    elif Attribute not in LY.FieldsInfo['Field Name'].to_list():
         raise ValueError(f'The input vector field does not contain {Attribute}!')
     else:
-        FieldDType = LY.FieldDataTypes[Attribute]
-        TypeCOM = {0:4, 2:6, 12:5}
-        if FieldDType in TypeCOM.keys():
-            outputType = TypeCOM[FieldDType]
-        else:
-            outputType = 0
-        
-        if OutNoData == None:
-            OutNoData = np.inf
+        OutPutType = 6
             
-        burnValues = None
+        BurnValues = None
+
         
     RCOptions = key.GenRCOptions(OutFormat)
 
     Options = gdal.RasterizeOptions(format = OutFormat,
-                                    outputType = outputType,
+                                    outputType = OutPutType,
                                     xRes = Resolution,
                                     yRes = Resolution,
                                     creationOptions = RCOptions,
                                     attribute = Attribute,
                                     noData = OutNoData,
-                                    burnValues = burnValues)
+                                    burnValues = BurnValues)
     
     gdal.Rasterize(OutFile, InFile, options = Options)
 

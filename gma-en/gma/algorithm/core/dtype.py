@@ -55,4 +55,135 @@ DefaultNDVLookup = {'Byte': 255,
                     'CFloat64': 1.7976931348623158E+308+0j,                    
                     }
 
+####### gma 和 numpy 数据类型互转
+def GMAToNumpyDT(GMADT):
+    '''返回 numpy 数据类型'''
+    if GMADT == 'Byte':
+        return np.uint8
+    elif GMADT == 'UInt16':
+        return np.uint16
+    elif GMADT == 'Int16':
+        return np.int16
+    elif GMADT == 'UInt32':
+        return np.uint32
+    elif GMADT == 'Int32':
+        return np.int32
+    elif GMADT == 'Float32':
+        return np.float32
+    elif GMADT in ['Float64', 'Unknown']:
+        return np.float64
+    else:
+        return np.complex64    
 
+
+def NumpyToGMADT(NumPyDT):
+    '''返回 gma 数据类型'''
+    NumPyDT = str(NumPyDT)
+    if NumPyDT == 'int8':
+        return 'Byte'
+    elif NumPyDT == 'uint16':
+        return 'UInt16'
+    elif NumPyDT == 'int16':
+        return 'Int16'
+    elif NumPyDT == 'uint32':
+        return 'UInt32'
+    elif NumPyDT == 'int32':
+        return 'Int32'
+    elif NumPyDT == 'float32':
+        return 'Float32'
+    elif NumPyDT == 'float64':
+        return 'Float64'
+    elif 'complex' in NumPyDT:
+        return 'CFloat32'
+    elif 'uint' in NumPyDT:
+        return 'UInt32'
+    elif 'int' in NumPyDT:
+        return 'Int32'
+    else:
+        return 'Float32'
+
+####### gma 和 gdal 数据类型互转
+def GMADTToGDALCode(GMADT):
+    '''gma 数据类型到 gdal 数据类型代码！'''
+    if GMADT == 'Byte':
+        return 1
+    elif GMADT == 'UInt16':
+        return 2
+    elif GMADT == 'Int16':
+        return 3
+    elif GMADT == 'UInt32':
+        return 4
+    elif GMADT == 'Int32':
+        return 5
+    elif GMADT == 'Float32':
+        return 6
+    elif GMADT == 'Float64':
+        return 7
+    elif GMADT == 'CInt16':
+        return 8
+    elif GMADT == 'CInt32':
+        return 9
+    elif GMADT == 'CFloat32':
+        return 10
+    elif GMADT == 'CFloat64':
+        return 11
+    else:
+        return 0
+
+def GDALCodeToGMA(GDALDTCode):
+    '''gdal 数据类型代码到 gma 数据类型！'''
+    if GDALDTCode == 1:
+        return 'Byte'
+    elif GMADT == 2:
+        return 'UInt16'
+    elif GMADT == 3:
+        return 'Int16'
+    elif GMADT == 4:
+        return 'UInt32'
+    elif GMADT == 5:
+        return 'Int32'
+    elif GMADT == 6:
+        return 'Float32'
+    elif GMADT == 7:
+        return 'Float64'
+    elif GMADT == 8:
+        return 'CInt16'
+    elif GMADT == 9:
+        return 'CInt32'
+    elif GMADT == 10:
+        return 'CFloat32'
+    elif GMADT == 11:
+        return 'CFloat64'
+    else:
+        return 0   
+
+
+#### ogr 和 pandas 数据类型互转
+
+def OGRToPandasDT(OGRDT):
+    
+    if OGRDT in ['Int',0]:
+        return 'Int32'
+    elif OGRDT in ['Int64', 12]:
+        return 'Int64'
+    elif OGRDT in ['DateTime', 11]: 
+        return 'datetime64[ns]'
+    elif OGRDT in ['Real', 2]: 
+        return 'float64'
+    elif OGRDT in [3, 7, 13]:
+        return 'category'
+    else:
+        return 'object'
+          
+
+
+
+def GetDefaultNoDataValue(DT):
+    '''返回数据默认对应的无效值'''
+    
+    if DT in DefaultNDVLookup:
+        return DefaultNDVLookup[DT]
+    else:
+        raise ValueError(f'Undefined data type: {DT}! Please select one from {", ".join(DefaultNDVLookup)}.')
+
+        
