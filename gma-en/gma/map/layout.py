@@ -785,9 +785,9 @@ class MapFrame(Utils):
 
         **Optional
         ----------
-        Bands = list or None. Default None.
-            The list of band serial numbers to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA)
-            bands are supported for selection. Default is the first four bands.
+        Bands = int, list or None. Default None.
+            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA) bands are
+            supported for selection. Duplicate bands will only keep one. Default is the first four bands.
 
         CMap = str, list, matplotlib.color.Colormap or None. Default None.
             Color map. For more, see matplotlib.color.Colormap.
@@ -835,7 +835,7 @@ class MapFrame(Utils):
         
         # self.PlotX.append(PlotD)
 
-        return IM
+        return PlotD
     
     def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Remap = None,
                            Method = 'Range', Labels = None, Zorder = None):
@@ -850,9 +850,9 @@ class MapFrame(Utils):
 
         **Optional
         ----------
-        Bands = list or None. Default None.
-            The list of band serial numbers to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA)
-            bands are supported for selection. Default is the first four bands.
+        Bands = int, list or None. Default None.
+            The band ID to be plotted. For multi-band data, only 1 bands are supported for selection.
+            Duplicate bands will only keep one. Default is the first one band.
 
         CMap = str, list, matplotlib.color.Colormap or None. Default None.
             Color map. For more, see matplotlib.color.Colormap.
@@ -914,21 +914,14 @@ class MapFrame(Utils):
         PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
 
         IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
+
+        ## 裁剪超出部分
+        ## IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
         self.PlotX.append(PlotD)
 
         SetExtent(self.Axes) 
 
-        return IM
+        return PlotD
     
 
-       
-def GetWorldDataSource():
-    '''Get gma default world layer.'''
-    MapDir = os.path.dirname(os.path.abspath(__file__))
-    
-    WorldPath = f'{MapDir}/data/world/GMA_World.shp'
-
-    WorldDS = VectorOpen(WorldPath)
-
-    return WorldDS    

@@ -22,12 +22,16 @@ class PlotDSUtils:
             
         # 记录需要波段, 超过4个波段则仅取前4个波段
         DSBands = self.GMADataSet.Bands
+
         if Bands is None:
-            self.BandsID = list(range(DSBands))[:4]
-        elif isinstance(Bands, Iterable):
-            self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
-        else:
-            raise TypeError('Please enter a list of bands ID.')
+            Bands = list(range(DSBands))[:4]
+        elif isinstance(Bands, Iterable) is False:
+            Bands = [Bands]            
+
+        self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
+        if self.BandsID == []:
+            raise TypeError(f'Please make sure at least one band ID <= {DSBands - 1}!')
+        
   
         # 记录
         self.Artist = []
@@ -97,6 +101,21 @@ class PlotDSUtils:
             Labels = Labels[:Len]
 
         return Labels
+
+    def _GetShowRange(self, NumPyDT):
+        '''根据 数据类型生成 imshow 中 vmin、vmax 范围！'''
+        if np.issubsctype(NumPyDT, np.integer):
+            IInfo = np.iinfo(NumPyDT)
+            VMin = IInfo.min
+            VMax = IInfo.max
+        elif np.issubsctype(NumPyDT, np.floating):
+            FInfo = np.finfo(NumPyDT)
+            VMin = FInfo.min
+            VMax = FInfo.max
+        else:
+            VMin = VMax = None
+
+        return VMin, VMax
                 
     
 class PlotDataSet(PlotDSUtils):
@@ -208,27 +227,18 @@ class PlotDataSet(PlotDSUtils):
             DrawData = np.transpose(DrawData, [1,2,0])
 
         ## 配置数据范围
+        if NoData is not None:
+            if np.isnan(NoData):
+                DrawData = np.ma.masked_invalid(DrawData, copy = False)
+            else:
+                DrawData = np.ma.masked_values(DrawData, NoData)
+
         if UseDataRange is True:
-            # 掩膜 NoData
-            if NoData is not None:
-                if np.isnan(NoData):
-                    DrawData = np.ma.masked_invalid(DrawData, copy = False)
-                else:
-                    DrawData = np.ma.masked_values(DrawData, NoData)
-            VMin = DrawData.min()
-            VMax = DrawData.max()
+            VMin = None # DrawData.min()
+            VMax = None # DrawData.max()
         else:
             DT = DrawData.dtype
-            if np.issubsctype(DT, np.integer):
-                IInfo = np.iinfo(DT)
-                VMin = IInfo.min
-                VMax = IInfo.max
-            elif np.issubsctype(DT, np.floating):
-                FInfo = np.finfo(DT)
-                VMin = FInfo.min
-                VMax = FInfo.max
-            else:
-                VMin = VMax = None
+            VMin, VMax = self._GetShowRange(DT)
                 
         BOU = DrawDS.Boundary
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
@@ -270,8 +280,7 @@ class PlotDataSet(PlotDSUtils):
             DrawData = eval(f'np.select([{CondList}], [{Values}], default = NoData)')
             
             # 根据重分类表数目提取颜色组成新色带
-            Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))
-            
+            Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
 
         if NoData is not None:
             if np.isnan(NoData):
@@ -279,23 +288,45 @@ class PlotDataSet(PlotDSUtils):
             else:
                 DrawData = np.ma.masked_values(DrawData, NoData)
 
+        
+        GDALDataSet = self.GMADataSet.GetGDALDataset()
+        CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
+        
+        if CMap is None and Palette.name != 'viridis':
+            # 检测到了色彩映射表色带
+            DT = DrawData.dtype
+            VMin, VMax = self._GetShowRange(DT)            
+        else:
+            VMin = None # DrawData.min()
+            VMax = None # DrawData.max()
+
+        
         BOU = DrawDS.Boundary
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
+
         
+        # 4.绘图
         IM = self.Axes.imshow(DrawData,
                               cmap = Palette,
                               extent = Extent,
+                              vmin = VMin,
+                              vmax = VMax, 
                               zorder = Zorder,
                               interpolation = 'none')
+            
+        
 
-        # 4.生成图例参数以供绘制
-        self.Artist = CreateArtists(Palette.colors)
-        self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
-
-        if Labels is not None:
-            self.Labels = self._GetLabelList(Labels)
+        ### 生成图例参数以供绘制
+        if isinstance(Palette, cor.LinearSegmentedColormap):
+            pass
         else:
-            self.Labels = [''] * len(self.Artist)
+            self.Artist = CreateArtists(Palette.colors)
+            self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
+
+            if Labels is not None:
+                self.Labels = self._GetLabelList(Labels)
+            else:
+                self.Labels = [''] * len(self.Artist)
 
         return IM
         

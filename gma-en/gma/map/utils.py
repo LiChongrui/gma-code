@@ -318,6 +318,7 @@ def CreateArtists(Colors, Type = 'Polygon'):
         
     return DSCArtists
 
+
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''
     PAR = {'font.sans-serif': 'Times New Roman',
