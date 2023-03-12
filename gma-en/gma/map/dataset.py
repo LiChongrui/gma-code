@@ -185,7 +185,7 @@ class PlotDataSet(PlotDSUtils):
                               format = 'MEM',
                               dstNodata = NoData,
                               dstSRS = self.BaseMapProj.Proj,
-                              # outputBounds = self.Extent,
+                              outputBounds = self.Extent,
                               # outputBoundsSRS = 'WGS84'
                               )
         
@@ -314,8 +314,6 @@ class PlotDataSet(PlotDSUtils):
                               zorder = Zorder,
                               interpolation = 'none')
             
-        
-
         ### 生成图例参数以供绘制
         if isinstance(Palette, cor.LinearSegmentedColormap):
             pass

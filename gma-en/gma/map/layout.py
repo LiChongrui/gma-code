@@ -828,10 +828,12 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.WorldFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
+        
+        # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
         # self.PlotX.append(PlotD)
 
@@ -916,11 +918,11 @@ class MapFrame(Utils):
         IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
 
         ## 裁剪超出部分
-        ## IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
+        # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
         self.PlotX.append(PlotD)
 
-        SetExtent(self.Axes) 
+        # SetExtent(self.Axes) 
 
         return PlotD
     
