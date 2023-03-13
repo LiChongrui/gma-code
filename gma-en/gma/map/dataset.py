@@ -252,6 +252,7 @@ class PlotDataSet(PlotDSUtils):
                               interpolation = 'none')
         
         # self.Artist.append(Palette)
+        self.IM = IM
         
         return IM
 
