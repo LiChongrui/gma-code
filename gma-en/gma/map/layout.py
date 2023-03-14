@@ -213,7 +213,7 @@ class MapFrame(Utils):
             5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
             setting.If it is a list, assign a different marker to each feature. For more, see matplotlib.
 
-        Labels = str or None. Default None.
+        Labels = list or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
             Otherwise, the shortfall will be assigned as null. Default(None) no labels.
         
@@ -283,7 +283,7 @@ class MapFrame(Utils):
         LOC = int, str or tuple. Default 'best'.
             Legend location. Default best position. For more, see matplotlib.legend.loc.
 
-        Labels = str or None. Default None.
+        Labels = list or None. Default None.
             The label of the legend item. The default (None) uses the layer labels. Otherwise,
             the layer labels are updated with these values.
 
@@ -823,7 +823,7 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        matplotlib.image.AxesImage.
+        gma.map.dataset.PlotDataSet.
 
 
         '''
@@ -898,7 +898,7 @@ class MapFrame(Utils):
                     Data == 3000: --> 3 
                     Other values: --> NoData
 
-        Labels = str or None. Default None.
+        Labels = list or None. Default None.
             Define labels for each range of values after reclassification, the number should be the same as
             the number of values after reclassification! The default is (None) empty labels.
 
@@ -908,7 +908,7 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        matplotlib.image.AxesImage.
+        gma.map.dataset.PlotDataSet.
 
 
         '''
