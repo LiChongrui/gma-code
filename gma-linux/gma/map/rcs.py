@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..algorithm.core.gcreate import CreateFeature
+from ..algorithm.core.gcreate import *
 from ..algorithm.core.spat import SpatialReference
 import numpy as np
 np.seterr(all = 'ignore')

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-
+import numpy as np
 
 RasterDataType = {'Unknown': 0,
                   'Byte': 1,
@@ -134,25 +134,25 @@ def GDALCodeToGMA(GDALDTCode):
     '''gdal 数据类型代码到 gma 数据类型！'''
     if GDALDTCode == 1:
         return 'Byte'
-    elif GMADT == 2:
+    elif GDALDTCode == 2:
         return 'UInt16'
-    elif GMADT == 3:
+    elif GDALDTCode == 3:
         return 'Int16'
-    elif GMADT == 4:
+    elif GDALDTCode == 4:
         return 'UInt32'
-    elif GMADT == 5:
+    elif GDALDTCode == 5:
         return 'Int32'
-    elif GMADT == 6:
+    elif GDALDTCode == 6:
         return 'Float32'
-    elif GMADT == 7:
+    elif GDALDTCode == 7:
         return 'Float64'
-    elif GMADT == 8:
+    elif GDALDTCode == 8:
         return 'CInt16'
-    elif GMADT == 9:
+    elif GDALDTCode == 9:
         return 'CInt32'
-    elif GMADT == 10:
+    elif GDALDTCode == 10:
         return 'CFloat32'
-    elif GMADT == 11:
+    elif GDALDTCode == 11:
         return 'CFloat64'
     else:
         return 0   

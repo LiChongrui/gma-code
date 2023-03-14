@@ -213,7 +213,7 @@ class MapFrame(Utils):
             5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
             setting.If it is a list, assign a different marker to each feature. For more, see matplotlib.
 
-        Labels = str or None. Default None.
+        Labels = list or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
             Otherwise, the shortfall will be assigned as null. Default(None) no labels.
         
@@ -283,7 +283,7 @@ class MapFrame(Utils):
         LOC = int, str or tuple. Default 'best'.
             Legend location. Default best position. For more, see matplotlib.legend.loc.
 
-        Labels = str or None. Default None.
+        Labels = list or None. Default None.
             The label of the legend item. The default (None) uses the layer labels. Otherwise,
             the layer labels are updated with these values.
 
@@ -785,9 +785,9 @@ class MapFrame(Utils):
 
         **Optional
         ----------
-        Bands = list or None. Default None.
-            The list of band serial numbers to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA)
-            bands are supported for selection. Default is the first four bands.
+        Bands = int, list or None. Default None.
+            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA) bands are
+            supported for selection. Duplicate bands will only keep one. Default is the first four bands.
 
         CMap = str, list, matplotlib.color.Colormap or None. Default None.
             Color map. For more, see matplotlib.color.Colormap.
@@ -823,52 +823,107 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        matplotlib.image.AxesImage.
+        gma.map.dataset.PlotDataSet.
 
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
+        
+        # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
         # self.PlotX.append(PlotD)
 
-        return IM
+        return PlotD
     
-    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
-                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
-                   Zorder = None):
-        '''添加重分类数据集！'''
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
+    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Remap = None,
+                           Method = 'Range', Labels = None, Zorder = None):
 
-        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
-                            UseDataRange, Zorder)
+        '''
+        Add a classify dataset to the map frame.
+
+        Parameters
+        ----------
+        GMADataSet: gma.algorithm.core.dataio.DataSet.
+            A raster DataSet opened by gma.Open.
+
+        **Optional
+        ----------
+        Bands = int, list or None. Default None.
+            The band ID to be plotted. For multi-band data, only 1 bands are supported for selection.
+            Duplicate bands will only keep one. Default is the first one band.
+
+        CMap = str, list, matplotlib.color.Colormap or None. Default None.
+            Color map. For more, see matplotlib.color.Colormap.
+            
+            *Note:
+                1. If CMap is a list, the list must be in the format (R, G, B) or (R, G, B, A) (unlike matplotlib)!
+                    Otherwise, create your own matplotlib cmap!
+                2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
+                    color table will be ignored. Color priority: CMap > ColorTable.
+
+        ForcedZoom = bool. Default True.
+            Whether to perform forced scaling.
+        
+        Remap: list.
+            Remap object. Used to remap an input value or range definition to a new value. 
+            The format is [[mapping1, value1], [mapping2, value2],...].
+            
+            Note: Items containing NAN will be rejected directly.
+
+        Method = str. Default 'Range'.
+            Specifies how to reclassify the values of the input raster. May be: 'Range' or 'Unique'.
+            
+            'Range': The data in the range will be mapped.
+                
+            'Unique': Mapped strictly on a one-to-one basis.
+            
+            For example:
+                Remap = [[1000, 1],
+                         [2000, 2],
+                         [3000, 3]]
+                
+                1. Method = 'Range'.
+                    Data <= 1000: --> 1
+                    1000 < Data <= 1000: --> 2
+                    2000 < Data <= 3000: --> 3
+                    Data > 3000: --> NoData
+                
+                2. Method = 'Unique'.
+                    Data == 1000: --> 1
+                    Data == 2000: --> 2   
+                    Data == 3000: --> 3 
+                    Other values: --> NoData
+
+        Labels = list or None. Default None.
+            Define labels for each range of values after reclassification, the number should be the same as
+            the number of values after reclassification! The default is (None) empty labels.
+
+        Zorder = int or None. Default None.
+            The DataSet layar order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        gma.map.dataset.PlotDataSet.
+
+
+        '''
+        
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
+
+        IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
+
+        ## 裁剪超出部分
+        # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
         self.PlotX.append(PlotD)
 
-        return IM
+        # SetExtent(self.Axes) 
+
+        return PlotD
     
-    def AddDataSetUnique(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
-                   StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
-                   Zorder = None):
-        '''添加唯一值数据集！'''
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.FrameFeature.Boundary)
 
-        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
-                            UseDataRange, Zorder)
-        
-        self.PlotX.append(PlotD)
-
-        return IM
-       
-def GetWorldDataSource():
-    '''Get gma default world layer.'''
-    MapDir = os.path.dirname(os.path.abspath(__file__))
-    
-    WorldPath = f'{MapDir}/data/world/GMA_World.shp'
-
-    WorldDS = VectorOpen(WorldPath)
-
-    return WorldDS    

@@ -1,1 +1,1 @@
-recursive-include gma *.pyd *.luo *.dbf *.prj *.shp *.shx *.so
+recursive-include gma *.pyd *.luo *.dbf *.prj *.shp *.shx *.so *.tif

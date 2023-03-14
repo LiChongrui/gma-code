@@ -79,19 +79,19 @@ class PenmanMonteith:
         LATShape = self.LAT.shape
         FACShape = self.PRS.shape
         ErrorInfo = '%s must be a single number or an array type data with the same shape as the input element! Input latitude data shape %s, input element data shape %s !'
-        if LATShape == FACShape or LATShape == ():
+        if LATShape == FACShape or LATShape == (1,):
             pass
         else:
             raise ValueError(ErrorInfo % ('Latitude', LATShape, FACShape))
         ### 2.日序检查
         DayShape = self.Day.shape
-        if DayShape == () or DayShape == FACShape:
+        if DayShape == (1,) or DayShape == FACShape:
             pass
         else:
             raise ValueError(ErrorInfo % ('Doy', DayShape, FACShape))
         ### 3.高程检查
         EleShape = self.ELE.shape
-        if EleShape == () or EleShape == FACShape:
+        if EleShape == (1,) or EleShape == FACShape:
             pass
         else:
             raise ValueError(ErrorInfo % ('Elevation', EleShape, FACShape))

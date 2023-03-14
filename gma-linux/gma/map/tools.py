@@ -32,10 +32,13 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         LATRange = [-90, 90, 15]
 
     # 滑动经度边界
-    if Left < LONRange[0]:
-        LONRange[0] = Left - (Left - LONRange[0]) % LONRange[2]
-    if Right > LONRange[1]:
-        LONRange[1] = Right
+    if LONRange[1] == 180:
+        if Right > LONRange[1]:
+            LONRange[1] = Right
+    # if Left < LONRange[0]:
+    #     LONRange[0] = Left - (Left - LONRange[0]) % LONRange[2]
+    # if Right > LONRange[1]:
+    #    LONRange[1] = Right
 
     XLine = np.linspace([Left, 0], [Right, 0], RUS[0])
     YLine = np.linspace([0, Bottom], [0, Top], RUS[1])
@@ -143,4 +146,42 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     return Frame, World
     
     
+def FeatureToMaskDataSet(Feature, Resolution):
+    '''Rasterize Feature to dataset.'''
+    # DTCode = GMADTToGDALCode(DataType)
+
+    # 1.初始化分辨率
+    if isinstance(Resolution, (int, float)):
+        if Resolution <= 0:
+           raise ValueError('Resolution must be a positive real number!') 
+    else:
+        raise ValueError('Resolution must be a positive real number!')
+
+    ## 1.1 计算 Rows 和 Columns, 并构造仿射变换
+    BOU = Feature.Boundary
+    Rows = int((BOU[2] - BOU[0]) / Resolution + 1)
+    Columns = int((BOU[3] - BOU[1]) / Resolution + 1)
+    GeoT = (BOU[0], Resolution, 0, BOU[3], 0, -Resolution)
+
+    OutNoData = 0
+    burnValues = [1]
+
+    # 3.创建变化目标
+    TRLayer = CreateLayer(Projection = Feature.Projection)
     
+
+    TRDataset = CreateDataSet(1, Rows, Columns, DataType = 0,
+                              Transform = GeoT, Projection = Feature.Projection)
+
+
+    Options = gdal.RasterizeOptions(noData = OutNoData,
+                                    xRes = Resolution,
+                                    yRes = Resolution,
+                                    burnValues = burnValues)
+
+    gdal.RasterizeLayer(TRDataset.GetGDALDataset(), [1],
+                        TRLayer._Layer, burn_values=[1])
+
+    del TRLayer
+
+    return DataSet(TRDataset)

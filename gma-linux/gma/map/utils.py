@@ -91,7 +91,7 @@ def GetLOC(LOC):
         pass
     else:
         if isinstance(LOC, Iterable):
-            if len(LOC) >=2:
+            if len(LOC) >= 2:
                 try:
                     L0 = ValueType(LOC[0], 'rnumber')
                     L1 = ValueType(LOC[1], 'rnumber')
@@ -297,6 +297,27 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
     TitleSEQ = ValueType(TitleSEQ, 'rnumber')     
         
     return LegendProperties, (TFP, TitleColor, TitleAlignment, TitleSEQ)
+
+########################### 其他
+
+def CreateArtists(Colors, Type = 'Polygon'):
+    '''生成空 Artists, 以供绘制图例'''
+    if isinstance(Colors, str):
+        Colors = [Colors]
+    elif isinstance(Colors, Iterable):
+        Colors = list(Colors)
+    else:
+        Colors = [str(Colors)]
+        
+    if Type == 'Polygon':
+        DSCArtists = [clt.PolyCollection([[[0,0]]], facecolor = GetColor(c)) for c in Colors]
+    elif Type == 'Line':
+        DSCArtists = [clt.LineCollection([[[0,0]]], edgecolor = GetColor(c)) for c in Colors]
+    else:
+        DSCArtists = [clt.PathCollection([[[0,0]]], facecolor = GetColor(c)) for c in Colors]
+        
+    return DSCArtists
+
 
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''

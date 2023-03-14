@@ -161,7 +161,7 @@ def _API(WBInScale, Axis):
 def _Compute(Data, Axis, Scale, Periodicity, Distribution):
     '''自动计算'''   
     Periodicity = ValueType(Periodicity, 'pint')
-    Distribution = GetDistribution(Distribution)
+    
     # 0.数据准备
     DP = DataPreparation(Data, Axis) 
     Data = DP.Data
@@ -190,6 +190,7 @@ def _Compute(Data, Axis, Scale, Periodicity, Distribution):
 #################################### SPEI
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
     '''计算SPEI'''
+    Distribution = GetDistribution(Distribution)
     PRE, PET = INITArray(PRE, PET)
 
     WB = np.subtract(PRE, PET, dtype = PRE.dtype)
@@ -201,6 +202,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
 #################################### SPI
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     '''计算 SPI'''
+    Distribution = GetDistribution(Distribution)
     SPIInScale = _Compute(PRE, Axis, Scale, Periodicity, Distribution)
     
     return SPIInScale

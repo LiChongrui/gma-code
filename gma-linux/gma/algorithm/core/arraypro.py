@@ -68,6 +68,34 @@ def NumpyToGMADT(DT):
         return 'Float32'
         # raise TypeError(f'Unsupported data type: {DataType}!')
 
+def GMADTToGDALCode(DT):
+    '''gma 数据类型到 gdal 数据类型代码！'''
+    DT = str(DT)
+    if DT in ['Byte', 1]:
+        return 1
+    elif DT in ['UInt16', 2]:
+        return 2
+    elif DT in ['Int16', 3]:
+        return 3
+    elif DT in ['UInt32', 4]:
+        return 4
+    elif DT in ['Int32', 5]:
+        return 5
+    elif DT in ['Float32', 6]:
+        return 6
+    elif DT in ['Float64', 7]:
+        return 7
+    elif DT in ['CInt16', 8]:
+        return 8
+    elif DT in ['CInt32', 9]:
+        return 9
+    elif DT in ['CFloat32', 10]:
+        return 10
+    elif DT in ['CFloat64', 11]:
+        return 11
+    else:
+        return 0  
+
 def GetDefaultNoDataValue(DT):
     '''返回数据默认对应的无效值'''
     

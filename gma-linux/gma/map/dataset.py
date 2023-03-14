@@ -2,7 +2,7 @@
 
 from ..algorithm.core.dataio import *
 from .utils import *
-from .adjust import StretchA, CorrectionA
+from .adjust import *
 from .rcs import SpatRef
 
 class PlotDSUtils:
@@ -22,17 +22,21 @@ class PlotDSUtils:
             
         # 记录需要波段, 超过4个波段则仅取前4个波段
         DSBands = self.GMADataSet.Bands
+
         if Bands is None:
-            self.BandsID = list(range(DSBands))[:4]
-        elif isinstance(Bands, Iterable):
-            self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
-        else:
-            raise TypeError('Please enter a list of bands ID.')
+            Bands = list(range(DSBands))[:4]
+        elif isinstance(Bands, Iterable) is False:
+            Bands = [Bands]            
+
+        self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
+        if self.BandsID == []:
+            raise TypeError(f'Please make sure at least one band ID <= {DSBands - 1}!')
+        
   
         # 记录
         self.Artist = []
-        self.Labels = ['']
-        self.POptions = ['']
+        self.Labels = []
+        self.POptions = []
         self.GeomType = 'ConRaster'
 
         self.Extent = Extent
@@ -79,13 +83,47 @@ class PlotDSUtils:
             Palette = None
 
         return Palette
+
+    def _GetLabelList(self, Labels):
+        '''生成标签列表'''
+        Len = len(self.Artist)
+
+        if isinstance(Labels, str):
+            Labels = [Labels]
+        elif isinstance(Labels, Iterable):
+            Labels = list(Labels)
+        else:
+            Labels = [str(Labels)]
+
+        if len(Labels) < Len:
+            Labels = Labels + [''] * (Len - len(Labels))
+        else:
+            Labels = Labels[:Len]
+
+        return Labels
+
+    def _GetShowRange(self, NumPyDT):
+        '''根据 数据类型生成 imshow 中 vmin、vmax 范围！'''
+        if np.issubsctype(NumPyDT, np.integer):
+            IInfo = np.iinfo(NumPyDT)
+            VMin = IInfo.min
+            VMax = IInfo.max
+        elif np.issubsctype(NumPyDT, np.floating):
+            FInfo = np.finfo(NumPyDT)
+            VMin = FInfo.min
+            VMax = FInfo.max
+        else:
+            VMin = VMax = None
+
+        return VMin, VMax
+                
     
 class PlotDataSet(PlotDSUtils):
     
     '''绘制栅格数据集'''
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extend = None):
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
 
-        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, Extend)
+        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, Extent)
 
 
     def _CreatePalette(self, CMap):
@@ -142,34 +180,17 @@ class PlotDataSet(PlotDSUtils):
         if NoData is None:
             DT = ZoomDataSet.DataType
             NoData = DefaultNDVLookup[DT]
-        
-        REDataSet = DataSet(gdal.Warp("", ZoomDataSet.GetGDALDataset(),
-                                      format = 'MEM',
-                                      dstNodata = NoData,
-                                      dstSRS = self.BaseMapProj.Proj))
 
-        GEOT = REDataSet.GeoTransform
-        C = REDataSet.Columns
-        R = REDataSet.Rows
-        ExtGDAL = [GEOT[0], GEOT[3] + GEOT[-1] * R,
-                   GEOT[0] + GEOT[1] * C, GEOT[3]]
-
-        ExtGDAL = [max([ExtGDAL[0], self.Extent[0]]), max([ExtGDAL[1], self.Extent[1]]),
-                   min([ExtGDAL[2], self.Extent[2]]), min([ExtGDAL[3], self.Extent[3]])]
-
-        REDataSet = gdal.Warp("", REDataSet.GetGDALDataset(),
+        REDataSet = gdal.Warp("", ZoomDataSet.GetGDALDataset(),
                               format = 'MEM',
-                              outputBounds = ExtGDAL)
-
-        return DataSet(REDataSet)
-    
-    # def Unique(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
-        '''绘制唯一值数据集！'''
+                              dstNodata = NoData,
+                              dstSRS = self.BaseMapProj.Proj,
+                              outputBounds = self.Extent,
+                              # outputBoundsSRS = 'WGS84'
+                              )
         
 
-    # def Classify(self, CMap = None, Zorder = None, UseDataRange = True, ForcedZoom = True):
-        '''绘制重分类数据集！'''
-        
+        return DataSet(REDataSet)        
 
     def Discrete(self, CMap = None, ForcedZoom = True, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
                  UseDataRange = True, Zorder = None):
@@ -206,35 +227,21 @@ class PlotDataSet(PlotDSUtils):
             DrawData = np.transpose(DrawData, [1,2,0])
 
         ## 配置数据范围
+        if NoData is not None:
+            if np.isnan(NoData):
+                DrawData = np.ma.masked_invalid(DrawData, copy = False)
+            else:
+                DrawData = np.ma.masked_values(DrawData, NoData)
+
         if UseDataRange is True:
-            # 掩膜 NoData
-            NoData = DrawDS.NoData
-                
-            if NoData is not None:
-                if np.isnan(NoData):
-                    DrawData = np.ma.masked_invalid(DrawData, copy = False)
-                else:
-                    DrawData = np.ma.masked_values(DrawData, NoData)
-            VMin = DrawData.min()
-            VMax = DrawData.max()
+            VMin = None # DrawData.min()
+            VMax = None # DrawData.max()
         else:
             DT = DrawData.dtype
-            if np.issubsctype(DT, np.integer):
-                IInfo = np.iinfo(DT)
-                VMin = IInfo.min
-                VMax = IInfo.max
-            elif np.issubsctype(DT, np.floating):
-                FInfo = np.finfo(DT)
-                VMin = FInfo.min
-                VMax = FInfo.max
-            else:
-                VMin = VMax = None
+            VMin, VMax = self._GetShowRange(DT)
                 
-        GEOT = DrawDS.GeoTransform
-        C = DrawDS.Columns
-        R = DrawDS.Rows
-        Extent = [GEOT[0], GEOT[0] + GEOT[1] * C,
-                  GEOT[3] + GEOT[-1] * R, GEOT[3]]
+        BOU = DrawDS.Boundary
+        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
 
         IM = self.Axes.imshow(DrawData,
                               cmap = Palette,
@@ -244,7 +251,84 @@ class PlotDataSet(PlotDSUtils):
                               zorder = Zorder,
                               interpolation = 'none')
         
-        self.Artist.append(Palette)
+        # self.Artist.append(Palette)
+        self.IM = IM
         
         return IM
+
+    def Classify(self, CMap = None, ForcedZoom = True, Remap = None, Method = 'Range', Labels = None, Zorder = None):
+        '''绘制重分类数据集！'''
+        Palette = self._CreatePalette(CMap)
+
+        # 1.缩放数据
+        if ForcedZoom:
+            DrawDS = self._ForcedZoom()
+        else:
+            DrawDS = self.GMADataSet
+            
+        # 2.重投影并控制范围
+        DrawDS = self._Reproject(DrawDS)
+        NoData = DrawDS.NoData
+
+        DrawData = DrawDS.ToArray(BandList = self.BandsID[:1])
+
+        # 3.重分类
+        if Remap is None:
+            pass
+        else:
+            CondList, Values = RemapRange(Remap, NoData, Method)
+            CondList = CondList.replace('Data', 'DrawData')
+            DrawData = eval(f'np.select([{CondList}], [{Values}], default = NoData)')
+            
+            # 根据重分类表数目提取颜色组成新色带
+            Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
+
+        if NoData is not None:
+            if np.isnan(NoData):
+                DrawData = np.ma.masked_invalid(DrawData, copy = False)
+            else:
+                DrawData = np.ma.masked_values(DrawData, NoData)
+
+        
+        GDALDataSet = self.GMADataSet.GetGDALDataset()
+        CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
+        
+        if CMap is None and Palette.name != 'viridis':
+            # 检测到了色彩映射表色带
+            DT = DrawData.dtype
+            VMin, VMax = self._GetShowRange(DT)            
+        else:
+            VMin = None # DrawData.min()
+            VMax = None # DrawData.max()
+
+        
+        BOU = DrawDS.Boundary
+        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
+
+        
+        # 4.绘图
+        IM = self.Axes.imshow(DrawData,
+                              cmap = Palette,
+                              extent = Extent,
+                              vmin = VMin,
+                              vmax = VMax, 
+                              zorder = Zorder,
+                              interpolation = 'none')
+            
+        ### 生成图例参数以供绘制
+        if isinstance(Palette, cor.LinearSegmentedColormap):
+            pass
+        else:
+            self.Artist = CreateArtists(Palette.colors)
+            self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
+
+            if Labels is not None:
+                self.Labels = self._GetLabelList(Labels)
+            else:
+                self.Labels = [''] * len(self.Artist)
+
+        return IM
+        
+
+            
 

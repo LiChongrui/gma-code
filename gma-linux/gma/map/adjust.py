@@ -3,6 +3,7 @@
 import numpy as np
 from functools import partial
 from ..algorithm.arrmt.enhance import Stretch, Correction
+from ..algorithm.core.arraypro import ToNumericArray
     
 def GetSTENPoints(Points):
     '''获取端点'''
@@ -254,5 +255,29 @@ def CorrectionA(Data, Method = 'Gamma', CorrectionPROP = {}):
 
     return Out
 
-        
-    
+
+def RemapRange(Remap, NoData, Method):
+    '''生成分段函数'''
+    Remap = ToNumericArray(Remap)
+
+    if Remap.ndim != 2 or Remap.shape[1] != 2:
+        raise ValueError('The remap object must be a 2-D array (n × 2).')
+
+    Remap = Remap[~np.isnan(Remap[:, 0])] 
+
+    if Method == 'Range':
+        Remap = np.sort(Remap, axis = 0)
+        Symbol = '<='
+    elif Method == 'Unique':
+        Symbol = '=='
+    else:
+        raise ValueError(f'Undefined method: {Method}. Please select one from Range, Unique!')
+
+    CD = [f'Data=={NoData}'] + [f'Data{Symbol}{i}' if np.isfinite(i) else f'Data{Symbol}np.{str(i)}' 
+          for i in Remap[:, 0]]
+    CondList = ', '.join(CD) 
+
+    V = [str(NoData)] + [str(i) if np.isfinite(i) else f'np.{str(i)}' for i in Remap[:, 1]]
+    Values = ', '.join(V)    
+
+    return CondList, Values   

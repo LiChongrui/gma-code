@@ -6,6 +6,7 @@ import numpy as np
 from ..relation import key, initialize
 from .. import osf, config, math
 from .core import dataio
+from .core import dtype
 from .core.format import VEFORProcessing, RAFORProcessing, _Open
 import xml.etree.ElementTree as ET
 
@@ -388,7 +389,7 @@ class RAProcessing(RAFORProcessing):
         # 初始化数据类型
         FSCDataType = self._FormatSet.CreationDataType
         if DataType not in FSCDataType.values():
-            DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
+            DTCodeValue = {v:k for k,v in dtype.SupportedDataType.RasterDataType.items()}
             SDT = ', '.join(list(FSCDataType.keys()))
             raise TypeError(f'Output format {self.Format} only supports data of type {SDT}. Configuration type: {DTCodeValue[DataType]}!')
         
@@ -707,9 +708,8 @@ def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     
     if SUPCTDataType == {}:
         raise TypeError(f"Input file driver {Drive} does not support color tables!")
-    elif DataType not in SUPCTDataType.values():
-        DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
-        SetedDT = DTCodeValue[DataType]
+    elif DataType not in SUPCTDataType.keys():
+        SetedDT = dtype.RasterDataType[DataType]
         raise TypeError(f"Input file drive {Drive} only {', '.join(SUPCTDataType.keys())} "+
                         f"type of data support color mapping table. Configuration type: {SetedDT}!")
     
