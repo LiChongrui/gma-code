@@ -145,7 +145,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     
     return Frame, World
     
-    
+########################################################## 内核崩溃，弃用    
 def FeatureToMaskDataSet(Feature, Resolution):
     '''Rasterize Feature to dataset.'''
     # DTCode = GMADTToGDALCode(DataType)

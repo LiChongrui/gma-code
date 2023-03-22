@@ -99,7 +99,8 @@ class PlotLUtils:
 
         for FID, FU in self.DrawFeatureInfo:
             Fields = FU.Fields
-            Label = str(Connector).join([str(Fields[F]) for F in FieldName])
+            Label = str(Connector).join([str(Fields[F]) if Fields[F] is not None else ''
+                                         for F in FieldName])
             LS.append(Label)    
             
         return LS

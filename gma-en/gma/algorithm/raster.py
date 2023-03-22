@@ -14,6 +14,9 @@ import xml.etree.ElementTree as ET
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
+CallBack = gdal.TermProgress_nocb
+CallBackData = None
+
     
 class RAProcessing(RAFORProcessing):
     
@@ -33,7 +36,8 @@ class RAProcessing(RAFORProcessing):
 
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(OutFile, VRTXML, options = Options) 
         
@@ -71,7 +75,8 @@ class RAProcessing(RAFORProcessing):
             Options = gdal.TranslateOptions(format = self.Format,
                                             creationOptions = self.RCOptions,
                                             bandList = [b],
-                                            callback = gdal.TermProgress_nocb)
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)
 
             gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
 
@@ -126,7 +131,8 @@ class RAProcessing(RAFORProcessing):
                                    cutlineLayer = LayerName,
                                    cropToCutline = True,
                                    cutlineWhere = FID,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
 
         gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
@@ -142,7 +148,8 @@ class RAProcessing(RAFORProcessing):
 
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
         
@@ -168,7 +175,8 @@ class RAProcessing(RAFORProcessing):
                                    creationOptions = self.RCOptions,
                                    warpOptions = WO,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
         gdal.Warp(OutFile, GDALDataSets, options = Options)
         
@@ -197,7 +205,8 @@ class RAProcessing(RAFORProcessing):
 
         gdal.GetDriverByName(self.Format).CreateCopy(OutFile, VRTXML, False,
                                                      self.RCOptions,
-                                                     callback = gdal.TermProgress_nocb)
+                                                     callback = CallBack, 
+                                                     callback_data = CallBackData)
         
     def Reproject(self, InFile, OutFile, OutProjection, InNoData = None, OutNoData = None):
         '''
@@ -227,7 +236,8 @@ class RAProcessing(RAFORProcessing):
                                    transformerOptions = TFO,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
         gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
         
@@ -265,7 +275,8 @@ class RAProcessing(RAFORProcessing):
                                    resampleAlg = ResampleMethod,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
     
         gdal.Warp(OutFile, GDALDataSets, options = Options)
         
@@ -303,7 +314,8 @@ class RAProcessing(RAFORProcessing):
                                    resampleAlg = Resample,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
         gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
         
@@ -322,7 +334,8 @@ class RAProcessing(RAFORProcessing):
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
                                         outputType = DataType,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(OutFile, GDALDataSet, options = Options)        
 
@@ -564,7 +577,8 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
                                             creationOptions = RCOptions,
                                             bandList = [b],
                                             outputSRS = Projection,
-                                            callback = gdal.TermProgress_nocb)
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)
 
             gdal.Translate(OutFile, SubDataset, options = Options)
 
@@ -630,7 +644,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     oLayer.CreateField(oFieldID)
 
     LCOptions = key.GenVLCOptions(OutFormat)
-    gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = gdal.TermProgress_nocb, options = LCOptions)
+    gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = CallBack, options = LCOptions)
     oDS.SyncToDisk()
 
 def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resample = 'NEAREST', BlockSize = 128):
@@ -691,7 +705,8 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
 
         GDALDataSet.BuildOverviews(resampling = Resample,
                                    overviewlist = OverviewList,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
         
         
 def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
@@ -862,7 +877,8 @@ class Fusion:
      
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(self.OutFile, VRTXml, options = Options)
 

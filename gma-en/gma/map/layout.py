@@ -47,7 +47,7 @@ class Utils:
             TempD['POptions'] = [str(P) for P in PlotL.POptions]
             TempD['GType'] = PlotL.GeomType
 
-            Items = Items.append(TempD)
+            Items = pd.concat([Items, TempD])
         
         NonDupItems = Items.drop_duplicates(['GType', 'POptions'])
 
@@ -108,7 +108,7 @@ class Utils:
     
         Bottom, Top = GetSTENPoints(LONPoints)
         Left, Right = GetSTENPoints(LATPoints)
-        
+
         Columns = ['Location', 'LON0', 'LAT0', 'LON1', 'LAT1', 'LON2', 'LAT2', 'Angle']
         TickLOCP = pd.DataFrame(columns = Columns)
         i = 0

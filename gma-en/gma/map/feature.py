@@ -148,6 +148,7 @@ class PlotFPolygon(PlotFUtils):
         PROP = GetFontPROP(Font, FontSize, FontPROP)
         Color = GetColor(Color)
         FUN = GetPOSFUN(Position)
+                
         Label = self._GetLabel(Label, FieldName, Connector)
 
         Text = []
@@ -261,6 +262,7 @@ class PlotFPoint(PlotFUtils):
         '''标注图层'''
         Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
+
         Color = GetColor(Color)
 
         Label = self._GetLabel(Label, FieldName, Connector)
