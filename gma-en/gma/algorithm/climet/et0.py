@@ -162,8 +162,10 @@ class Thornthwaite:
             if Shape == list(self.LAT.shape) or self.LAT.size == 1:
                 pass
             else:
-                raise ValueError('The non-calculated axial monthly temperature data should have the same shape as the latitude data!')
-  
+                InERR1 = 'The non-calculated axial monthly temperature data should have the same shape as the latitude data! '
+                InERR2 = 'Furthermore, the latitude data must be one dimension lower than the temperature data or a single value.'
+                raise ValueError(InERR1 + InERR2)
+            
             self.LAT = self.LAT.flatten()    
             
         if isinstance(self.StartMonth, int) is False:
@@ -281,10 +283,13 @@ class Hargreaves:
         Shape = list(self.SHP)
         Shape.pop(self.Axis)
         self.LAT = ToNumericArray(self.LAT)
+
         if Shape == list(self.LAT.shape) or self.LAT.size == 1:
             pass
         else:
-            raise ValueError('The non-calculated axial monthly temperature data should have the same shape as the latitude data!')
+            InERR1 = 'The non-calculated axial monthly temperature data should have the same shape as the latitude data! '
+            InERR2 = 'Furthermore, the latitude data must be one dimension lower than the temperature data or a single value.'
+            raise ValueError(InERR1 + InERR2)
 
         self.LAT = self.LAT.flatten()
         
@@ -322,11 +327,12 @@ class Hargreaves:
         for S in range(0, self.SHP[self.Axis], Slice):
             
             # 将纬度平铺
-            if self.LAT.size == 1:
-                LL = self.LAT
-            else:
-                LL = self.LAT[S:S+Slice]
-            
+            # if self.LAT.size == 1:
+            #     LL = self.LAT
+            # else:
+            #    LL = self.LAT[S:S+Slice]
+            LL = self.LAT
+
             RA = GeneralLAT(DOYs[S:S+Slice], LL).SolarRadiationFluxOA()
 
             HGET0[S:S+Slice] = 0.0023 * (self.TMean[S:S+Slice] + 17.8) * (self.TMAX[S:S+Slice] - self.TMIN[S:S+Slice]) ** 0.5 * 0.408 * RA

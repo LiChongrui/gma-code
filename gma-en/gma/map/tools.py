@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .rcs import *
-from ..algorithm.spmis.meatran import Miscellaneous
+from ..algorithm.spmis.meatran import Miscellaneous, INITPoint
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
     '''生成经纬网网格。'''
@@ -144,6 +144,15 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     World = TBOU.Intersection(WorMAX)  
     
     return Frame, World
+
+def CreateLineFromPoints(Points, TargetProj = 'WGS84'):
+    '''获取地图框四边界线(优先方形)'''
+    Points = INITPoint(Points)
+    for i in range(len(Points - 1)):
+        P1 = Points[i]
+        P2 = Points[i + 1]
+    
+
     
 ########################################################## 内核崩溃，弃用    
 def FeatureToMaskDataSet(Feature, Resolution):
