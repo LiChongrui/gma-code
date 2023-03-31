@@ -7,6 +7,8 @@ from .poly import *
 from .meatran import *
 from .krige import variogram
 from .krige.core import *
+from ..core import spat
+
 from scipy.optimize import curve_fit,least_squares
 from scipy.interpolate import bisplrep, bisplev
 from scipy.spatial import cKDTree
@@ -22,12 +24,9 @@ class IPolate(SPINT):
  
     def _INITData(self, InProjection):
         '''根据坐标系确定距离矫正方式'''
-        self.InWKT = osr.GetUserInputAsWKT(InProjection)
-        
-        if self.InWKT in [5, 6]:
-            raise ValueError(f'Unsupported coordinate system: {InProjection}!')
-        
-        self.InSpat = osr.SpatialReference(self.InWKT)
+
+        self.InSpat = spat.SpatialReference(InProjection)._Spat
+        self.InWKT = self.InSpat.ExportToWkt()
         
         if self.InSpat.IsProjected() == 0:
             # 非投影坐标系
@@ -213,8 +212,7 @@ class Kriging(IPolate):
                  SearchRadius = 12, 
                  KMethod = 'Ordinary',
                  **kwargs):
-        
-        
+
         if KMethod not in ['Universal', 'Ordinary']:
             raise ValueError("Undefined Kriging method. Please select 'Universal' or 'Ordinary'!")
         else:

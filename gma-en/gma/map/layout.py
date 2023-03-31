@@ -936,7 +936,7 @@ class MapFrame(Utils):
         Parameters
         ----------
         GMAfeature: gma.algorithm.core.dataio.Feature.
-            A vector feature opened by gma.Open(.GetLayer.GetFeature).
+            A gma vector feature.
 
         **Optional
         ----------

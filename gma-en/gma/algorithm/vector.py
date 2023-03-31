@@ -11,6 +11,9 @@ from .core import dataio, dtype, spat
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
+CallBack = gdal.TermProgress_nocb
+CallBackData = None
+
 class VEProcessing(VEFORProcessing):
     
     def __init__(self, Format):
@@ -109,7 +112,9 @@ class VEProcessing(VEFORProcessing):
 
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               dstSRS = Projection,
-                                              layerCreationOptions = self.VLCOptions)
+                                              layerCreationOptions = self.VLCOptions,
+                                              callback = CallBack, 
+                                              callback_data = CallBackData)
 
         gdal.VectorTranslate(OutFile, InFile, options = Options)
         
@@ -119,7 +124,9 @@ class VEProcessing(VEFORProcessing):
         initialize.SUPCNFilePath(OutFile, self.Format)
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               skipFailures = True,
-                                              layerCreationOptions = self.VLCOptions)
+                                              layerCreationOptions = self.VLCOptions,
+                                              callback = CallBack, 
+                                              callback_data = CallBackData)
 
         gdal.VectorTranslate(OutFile, InFile, options = Options)
         
@@ -135,7 +142,9 @@ class VEProcessing(VEFORProcessing):
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               geometryType = GTypes[GType],
                                               skipFailures = True,
-                                              layerCreationOptions = self.VLCOptions)
+                                              layerCreationOptions = self.VLCOptions,
+                                              callback = CallBack, 
+                                              callback_data = CallBackData)
     
         gdal.VectorTranslate(OutFile, InFile, options = Options)
         
@@ -197,7 +206,9 @@ def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, Ou
                                     creationOptions = RCOptions,
                                     attribute = Attribute,
                                     noData = OutNoData,
-                                    burnValues = BurnValues)
+                                    burnValues = BurnValues,
+                                    callback = CallBack, 
+                                    callback_data = CallBackData)
     
     gdal.Rasterize(OutFile, InFile, options = Options)
 

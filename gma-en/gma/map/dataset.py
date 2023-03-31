@@ -116,16 +116,7 @@ class PlotDSUtils:
             VMin = VMax = None
 
         return VMin, VMax
-                
     
-class PlotDataSet(PlotDSUtils):
-    
-    '''绘制栅格数据集'''
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
-
-        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, Extent)
-
-
     def _CreatePalette(self, CMap):
         '''根据数据生成调色板！'''
         # 调色板优先级 CMap > ColorTable
@@ -189,8 +180,15 @@ class PlotDataSet(PlotDSUtils):
                               # outputBoundsSRS = 'WGS84'
                               )
         
+        return DataSet(REDataSet)  
+                
+    
+class PlotDataSet(PlotDSUtils):
+    
+    '''绘制栅格数据集'''
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
 
-        return DataSet(REDataSet)        
+        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, Extent)
 
     def Discrete(self, CMap = None, ForcedZoom = True, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
                  UseDataRange = True, Zorder = None):

@@ -11,7 +11,6 @@ from .. import osf, config, math
 from .core import dataio, dtype, spat
 from .core.format import VEFORProcessing, RAFORProcessing, _Open
 
-
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 

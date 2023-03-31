@@ -9,7 +9,7 @@ def GetSTENPoints(Points):
     '''获取端点'''
     ST, EN = [], []
     for p in Points:
-        if len(p) >= 2:
+        if len(p) >= 3:
             ST.append(p[:2])
             EN.append(p[-2:][::-1])
     return ST, EN

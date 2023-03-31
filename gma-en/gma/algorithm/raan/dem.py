@@ -8,6 +8,9 @@ from ..core import dataio
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
+CallBack = gdal.TermProgress_nocb
+CallBackData = None
+
 class DEMProcessing(RAFORProcessing):
     
     
@@ -61,7 +64,8 @@ class DEMProcessing(RAFORProcessing):
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             band = Band,
-                                            callback = gdal.TermProgress_nocb)   
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)   
 
         gdal.DEMProcessing(OutFile, DataSet.GetGDALDataset(), "Roughness", options = Options) 
     
@@ -109,7 +113,8 @@ class DEMProcessing(RAFORProcessing):
                                             combined = Combined,
                                             alg = self.ALG,
                                             band = Band,
-                                            callback = gdal.TermProgress_nocb)   
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)   
 
         gdal.DEMProcessing(OutFile, DataSet.GetGDALDataset(), "hillshade", options = Options)
  
@@ -138,7 +143,8 @@ class DEMProcessing(RAFORProcessing):
                                             slopeFormat = slopeFormat,
                                             alg = self.ALG,
                                             band = Band,
-                                            callback = gdal.TermProgress_nocb)   
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)   
 
         gdal.DEMProcessing(OutFile, DataSet.GetGDALDataset(), "slope", options = Options)
 
@@ -169,7 +175,8 @@ class DEMProcessing(RAFORProcessing):
                                             band = Band,
                                             zeroForFlat = ZeroForFlat,
                                             trigonometric = Trigonometric,
-                                            callback = gdal.TermProgress_nocb)   
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)   
 
         gdal.DEMProcessing(OutFile, DataSet.GetGDALDataset(), "aspect", options = Options)
 
@@ -187,7 +194,8 @@ class DEMProcessing(RAFORProcessing):
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             band = Band,
-                                            callback = gdal.TermProgress_nocb)   
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)   
 
         gdal.DEMProcessing(OutFile, DataSet.GetGDALDataset(), "TRI", options = Options)       
 
@@ -205,6 +213,7 @@ class DEMProcessing(RAFORProcessing):
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             band = Band,
-                                            callback = gdal.TermProgress_nocb)   
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)   
 
         gdal.DEMProcessing(OutFile, DataSet.GetGDALDataset(), "TPI", options = Options)
