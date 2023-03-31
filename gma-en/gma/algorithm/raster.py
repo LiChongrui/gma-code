@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 
-import os, re
-from osgeo import gdal, ogr, osr, gdal_array
+import os #, re
+from osgeo import gdal, ogr, gdal_array #, osr
 import numpy as np
+import xml.etree.ElementTree as ET
+from collections.abc import Iterable
+
 from ..relation import key, initialize
 from .. import osf, config, math
-from .core import dataio
-from .core import dtype
+from .core import dataio, dtype, spat
 from .core.format import VEFORProcessing, RAFORProcessing, _Open
-import xml.etree.ElementTree as ET
 
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
@@ -213,7 +214,8 @@ class RAProcessing(RAFORProcessing):
         【重投影】。将空间数据从一种坐标系投影到另一种坐标系。
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
-        initialize.CheckGEOPAR(Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
+        OutProjection = spat.SpatialReference(OutProjection).Export()
+        initialize.CheckGEOPAR(InNoData = InNoData, OutNoData = OutNoData)
         
         DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
@@ -248,8 +250,11 @@ class RAProcessing(RAFORProcessing):
         【流程化处理】。完成镶嵌-裁剪-重采样-重投影-格式转换等其中一个或多个功能。
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
-        initialize.CheckGEOPAR(Resolution = Resolution, ResampleMethod = ResampleMethod,
-                               Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
+        if OutProjection is not None:
+            OutProjection = spat.SpatialReference(OutProjection).Export()
+        initialize.CheckGEOPAR(Resolution = Resolution, 
+                               ResampleMethod = ResampleMethod,
+                               InNoData = InNoData, OutNoData = OutNoData)
                
         GDALDataSets = RAProcessing._OpenFs(self, InFiles, AllHavePROJ = True)
         if len({GDS.RasterCount for GDS in GDALDataSets}) != 1:
@@ -544,31 +549,61 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     【多维数据转 GTiff】。将含有子数据集的多维数据提取为 GTiff。
     '''
     initialize.SUPCNDirPath(OutPath)
-    initialize.CheckGEOPAR(Variable = Variable, Dimension = Dimension, Projection = Projection)
+    # initialize.CheckGEOPAR(Variable = Variable, Dimension = Dimension, Projection = Projection)
     
-    def _SubDataSetToTif(SubDataset, Dimension):
-        
-        if Dimension is not None:
-            if isinstance(Dimension, list) is False:
-                Dimension = [Dimension]
-            Bands = set([dim for dim in Dimension if dim >= 1 and dim <= SubDataset.RasterCount])
-            if Bands == set():
-                raise TypeError(f'The configured dimensions {Dimension} all exceed the maximum dimension of '+
-                                'the input multidimensional data {SubDataset.RasterCount}!')
+    if Projection is not None:
+        Projection = spat.SpatialReference(Projection).Export()
+
+    def GetIDVar(SubInfo):
+        '''ID 和变量名'''
+        Vars = [SI[0].split(':')[-1] for SI in SubInfo]
+        if Variable is not None:
+            SetV = [Variable] if isinstance(Variable, str) else Variable
+            if isinstance(Variable, str):
+                SetV = [Variable]
+            elif isinstance(SetV, Iterable) is False:
+                SetV = [Variable]
         else:
-            Bands = range(1, SubDataset.RasterCount + 1)
+            SetV = Vars
+                
+        IDVar = [(i, v) for i, v in enumerate(Vars) if v in SetV]
+
+        if IDVar == []:
+            raise TypeError(f'The variable is empty. Please select variables from {str(Vars)}!')
+
+        return IDVar
+    
+    def GetExportBandID(Dataset):
+        '''获取设置的波段'''
+        Bands = list(range(1, Dataset.Bands + 1))
+        
+        if Dimension is None:
+            return Bands 
+        
+        if isinstance(Dimension, Iterable) is False:
+            SetBID = [Dimension]
+        else:
+            SetBID = Dimension
             
-        for b in Bands:
+        EBID = [i for i in SetBID if i in Bands]
+        
+        if EBID == []:
+            raise TypeError(f'The dimension is empty. Please select dimensions from {str(Bands)}!')
 
-            TranDataset = SubDataset.GetRasterBand(b)
-            Metadata = TranDataset.GetMetadata()
+        return EBID       
 
-            BaseName =  os.path.basename(InFile)
-            FileNameWithoutE = BaseName[:len(BaseName.split('.')[-1])]
-            VAL = [' '.join(V.split()[:3]) for V in Metadata.values()]
-            OutName = FileNameWithoutE + '_' + '_'.join(VAL) + '.tif'
-            OutName = re.sub(r"[\/\:\*\?\"\<\>\|\+]", "_", OutName).replace('/', '-per-')
-            OutFile = os.path.join(OutPath, OutName)
+    def SplitVariableToTif(Dataset, Var):
+        '''拆分变量到 GTiff 文件'''
+
+        EBID = GetExportBandID(Dataset)
+        
+        for b in EBID:
+            
+            SubDataSet = Dataset.GetGDALDataset()
+            
+            AddName = f'{Var}_{b}' if Var != '' else str(b)
+
+            OutFile = f'{OutPath}/{os.path.basename(InFile).split(".")[0]}_{AddName}.tif'
 
 
             RCOptions = key.GenRCOptions('GTiff')
@@ -580,37 +615,17 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
                                             callback = CallBack, 
                                             callback_data = CallBackData)
 
-            gdal.Translate(OutFile, SubDataset, options = Options)
+            gdal.Translate(OutFile, SubDataSet, options = Options)
 
-    Dataset = dataio.RasterOpen(InFile)
-    
-    if Projection is None:
-        Projection = Dataset.Projection
-        if Projection == '':
-            raise ValueError('Unable to read the coordinate system of the input scientific dataset!'+
-                             'Please define the coordinate system for the input scientific dataset!')
+    SDSDataSet = dataio.RasterOpen(InFile)
+    if isinstance(SDSDataSet, dataio.SubDataSet):
+        SubInfo = SDSDataSet.SubInfo
+        IDVar = GetIDVar(SubInfo)
+        for ID, Var in IDVar:
+            Dataset = SDSDataSet.GetSubDataSet(ID)
+            SplitVariableToTif(Dataset, Var)
     else:
-        Projection = osr.GetUserInputAsWKT(Projection)    
-
-    SDSDataset = Dataset.GetGDALDataset()
-
-    Subsets = SDSDataset.GetSubDatasets()
-
-    if Subsets:
-        for Subset in Subsets:
-            Var = Subset[0].split(':')[-1]
-            if Variable is not None:
-                if isinstance(Variable, list) is False:
-                    Variable = [Variable]
-                if Var in Variable:
-                    SubDataset = gdal.Open(Subset[0])
-                    _SubDataSetToTif(SubDataset, Dimension)
-            else:
-                SubDataset = gdal.Open(Subset[0])
-                _SubDataSetToTif(SubDataset, Dimension)
-
-    else:
-          _SubDataSetToTif(SDSDataset, Dimension)   
+        SplitVariableToTif(SDSDataSet, '')  
 
 def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = 'ESRI Shapefile'):
     '''

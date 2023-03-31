@@ -7,8 +7,7 @@ from . import dataio
 def _Open(InFile, Mode = 0):
     '''打开栅格'''
     DataSet = dataio.RasterOpen(InFile, Mode)
-    Subsets = DataSet.GetGDALDataset().GetSubDatasets()
-    if Subsets: 
+    if isinstance(DataSet, dataio.SubDataSet): 
         raise TypeError('Direct processing of multidimensional data containing sub-datasets is not supported! Please extract sub-datasets first!')
     else:
         return DataSet

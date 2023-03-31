@@ -243,10 +243,10 @@ class PlotFPoint(PlotFUtils):
         '''绘制点'''
         Zorder = GetZorder(Zorder)
 
-        Color, Size,  Marker = GetPointPROP(Color, Size, Marker)
+        Color, Size, Marker = GetPointPROP(Color, Size, Marker)
  
         Collection = self.Axes.scatter(*np.array(self.PlotFeature.Points2D)[:, :2].T, 
-                                       c = Color,
+                                       color = Color,
                                        s = Size, 
                                        marker = Marker,
                                        zorder = Zorder)

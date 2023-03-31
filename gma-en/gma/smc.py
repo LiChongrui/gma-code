@@ -18,11 +18,13 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
 
     **Optional
     ----------
-    InProjection = str. Default 'WGS84'.
-        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+    InProjection = str or int. Default 'WGS84'.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
-    OutProjection = str. Default 'EPSG:4490'.
-        The output coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+    OutProjection = str or int. Default 'EPSG:4490'.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
     Returns
     ----------
@@ -46,8 +48,9 @@ def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
         
     **Optional
     ----------
-    Projection = str. Default 'WGS84'.
-        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+    Projection = str or int. Default 'WGS84'.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
     Unit = str. Default 'meter'.
         The unit in which to calculate the distance result.
@@ -79,8 +82,9 @@ def CALArea(Points, Projection = 'WGS84', Unit = 'square meter'):
 
     **Optional
     ----------
-    Projection = str. Default 'WGS84'.
-        The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+    Projection = str or int. Default 'WGS84'.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
     Unit = str. Default 'square meter'.
         The unit in which to calculate the area result.
@@ -132,8 +136,9 @@ class Interpolate:
         SearchRadius = int. Default 12.
             Specifies the number of nearest input sample points to use to perform interpolation.
         
-        InProjection = str. Default 'WGS84'.
-            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+        InProjection = str or int. Default 'WGS84'.
+            The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
 
         Returns
         ----------
@@ -309,8 +314,9 @@ class Interpolate:
         SearchRadius = int. Default 12.
             Specifies the number of nearest input sample points to use to perform interpolation. 
         
-        InProjection = str. Default 'WGS84'.
-            The input coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+        InProjection = str or int. Default 'WGS84'.
+            The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
         
         VariogramModel = str. Default 'Linear'.
             Semivariogram model.

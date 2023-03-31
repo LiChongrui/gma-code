@@ -9,6 +9,11 @@ from .dtype import *
 def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     '''创建多边形'''
     
+    if Type not in GeometryType.keys():
+        raise ValueError(f'Please select one type from {str(list(GeometryType.keys()))}!') 
+        
+    Type = GeometryType[Type]
+    
     Spat = SpatialReference(Projection)
     Proj = Spat.Export()
     
@@ -20,17 +25,30 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     JSONP = {"type":Type, "coordinates": Points}
     JSONP['crs']  = {'type':'name', "properties":{ "name": Projection} }   
     GEOM = ogr.CreateGeometryFromJson(str(JSONP))
-    if GEOM is None:
-        
+    
+    def CGEOM(Points):
+
         for i in range(3):
             Points = [Points]
             JSONP["coordinates"] = Points
             GEOM = ogr.CreateGeometryFromJson(str(JSONP))
             
-            if GEOM is not None:
+            if GEOM is None:
+                continue
+            elif GEOM.IsEmpty() is False:
                 break
+
         if GEOM is None:
-            raise RuntimeError('Unable to create input points as Feature!')   
+            raise RuntimeError('Unable to create input points as Feature!')    
+        elif GEOM.IsEmpty():   
+            raise RuntimeError('Unable to create input points as Feature!')  
+
+        return GEOM
+    
+    if GEOM is None:
+        GEOM = CGEOM(Points)
+    elif GEOM.IsEmpty():
+        GEOM = CGEOM(Points)
 
     FT.SetGeometry(GEOM)   
     NewF = Feature(FT)

@@ -35,6 +35,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     if LONRange[1] == 180:
         if Right > LONRange[1]:
             LONRange[1] = Right
+
     # if Left < LONRange[0]:
     #     LONRange[0] = Left - (Left - LONRange[0]) % LONRange[2]
     # if Right > LONRange[1]:
@@ -54,7 +55,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         XPoints.append(YL.tolist()) 
     
-    XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLineString', Projection = TargetProj.Proj)
+    XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
         
     # 生成 Y 网格线
     YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
@@ -67,7 +68,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         YPoints.append(XL.tolist())
 
-    YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLineString', Projection = TargetProj.Proj)
+    YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
     
     return XLineFeatrue, YLineFeatrue    
           
@@ -145,15 +146,46 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     
     return Frame, World
 
-def CreateLineFromPoints(Points, TargetProj = 'WGS84'):
-    '''获取地图框四边界线(优先方形)'''
-    Points = INITPoint(Points)
-    for i in range(len(Points - 1)):
-        P1 = Points[i]
-        P2 = Points[i + 1]
-    
+def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
+    '''
+    Generate gma.Feature for plotting points, lines, or polygons.
 
+    Parameters
+    ----------
+    Points: list, tuple or array.
+        The X (longitude), Y (latitude) coordinates of the point (or multiple points).
+
+        For example： Points = [(130.1, 45.2), (131.5, 40.2)]
+
+    **Optional
+    ----------
+    Type = str. Default 'MultiPoint'.
+        The feature type. May be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
+        'MultiPolygon', 'Polygon'.
     
+    Projection = str or int. Default 'WGS84'.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
+    
+    '''
+    Points = INITPoint(Points)
+    
+    if Type in ['Point', 'MultiPoint']:
+        PsNew = Points.tolist()
+    else:    
+        ## 每两个点之间生成 100 个点，以保证空间平滑
+        PNumber = 100
+        PsNew = []
+        for i in range(len(Points) - 1):
+            P1 = Points[i]
+            P2 = Points[i + 1]
+            PsNew0 = np.linspace(P1, P2, PNumber).tolist()
+            PsNew = PsNew + PsNew0
+            
+    PlotFeature = CreateFeature(PsNew, Type = Type, Projection = Projection) 
+       
+    return PlotFeature 
+        
 ########################################################## 内核崩溃，弃用    
 def FeatureToMaskDataSet(Feature, Resolution):
     '''Rasterize Feature to dataset.'''

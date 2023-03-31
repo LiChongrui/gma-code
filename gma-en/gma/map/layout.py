@@ -926,4 +926,134 @@ class MapFrame(Utils):
 
         return PlotD
     
+    def AddFeature(self, GMAFeature, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
+                   Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
+                   PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Label = None,
+                   FieldName = None, Connector = '', Zorder = None, **kwargs):
+        '''
+        Add a feature to the map frame.
+
+        Parameters
+        ----------
+        GMAfeature: gma.algorithm.core.dataio.Feature.
+            A vector feature opened by gma.Open(.GetLayer.GetFeature).
+
+        **Optional
+        ----------
+        FaceColor = str, tuplt, list or None. Default '#BED2FF'.
+            The polygon fill color. Only for 'Polygon' features. If None, a random color will
+            be generated. For more, see matplotlib.
+        
+        EdgeColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The polygon edge color. Only for 'Polygon' features. If None, a random color will
+            be generated. For more, see matplotlib.
+
+        Hatch = str or None. Default None.
+            Filling style. May be {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'} or a
+            combination thereof. Only for 'Polygon' layers. Default(None) no filling style.
+            For more, see matplotlib.
+
+        LineStyle = str, list, tuple, or None. Default None.
+            Line style. May be {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}. Default(None) no line style.
+            For more, see matplotlib.
+
+        LineWidth = float. Default 0.5.
+            Line width. In font-size units.
+        
+        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The line color. Only for 'Line' layers. If None, a random color will be generated. 
+            For more, see matplotlib.
+
+        PointColor = str, tuplt, list or None. Default '#BED2FF'.
+            The point color. Only for 'Point' features. If None, a random color will be generated.
+            For more, see matplotlib.
+        
+        PointSize = float or None. Default 0.5.
+            The point size. Only for 'Point' features. 
+            
+        PointMarker = str or None. Default None.
+            The point marker. Only for 'Point' features. May be {'.', ',', 'o', 'v', '^', '<', '>', '1', '2',
+            '3', '4', '8', 's', 'p', 'P', '*', 'h', 'H', '+', 'x', 'X', 'D', 'd', '|', '_', 0, 1, 2, 3, 4,
+            5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
+            setting. For more, see matplotlib.
+
+        Label = str or None. Default None.
+            Manually set the feature labels. Default(None) no labels.
+        
+        FieldName = list, str or None. Default None.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Default(None) no labels.
+        
+        Connector = str. Default ''.
+            If 'FieldName' configures more than one field, the fields are connected with this symbol.
+        
+        Zorder = int or None. Default None.
+            The layer order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        gma.map.feature.PlotFPolygon/PlotFLine/PlotFPoint.
+        
+        '''
+        
+        if isinstance(GMAFeature, Feature):
+            pass
+        else:
+            raise TypeError('Please enter the gma feature.') 
+  
+        # 裁剪
+        GMAFeature = GMAFeature.Intersection(self.WorldFeature)
+        if GMAFeature is None:
+            return
+        
+        # 重投影
+        GMAFeature = GMAFeature.Reproject(self.ProjWKT)
+            
+        FType = GMAFeature.GeomType.lower() 
+        
+        if 'polygon' in FType:
+
+            PlotF = PlotFPolygon(GMAFeature, self.Axes)
+            PlotF.Plot(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth, 
+                      Label, FieldName, Connector, Zorder)
+            
+        elif 'line' in FType:
+            
+            PlotF = PlotFLine(GMAFeature, self.Axes)
+            PlotF.Plot(LineColor, LineStyle, LineWidth,
+                       Label, FieldName, Connector, Zorder)
+        else:
+            PlotF = PlotFPoint(GMAFeature, self.Axes)
+            PlotF.Plot(PointColor, PointSize, PointMarker, Label, 
+                       FieldName, Connector, Zorder)
+            
+        # self.PlotX.append(PlotL)
+        
+        SetExtent(self.Axes)  
+
+        return PlotF        
+        
+        
+    # def AddLine(self, Points, Proj = 'WGS84', LineColor = None, LineStyle = None, LineWidth = 0.5, Zorder = None):
+    #     '''添加线段'''
+    #     LineFeature = CreatePlotFeature(Points, Type = 'MultiLine', TargetProj = 'WGS84')
+        
+    #     # 裁剪
+    #     LineFeature = LineFeature.Intersection(self.WorldFeature)
+    #     if LineFeature is None:
+    #         return
+        
+    #     # 重投影
+    #     LineFeature = LineFeature.Reproject(self.ProjWKT)
+        
+    #     PlotF = PlotFLine(LineFeature, self.Axes)
+        
+    #     LineCollection = PlotF.Plot(LineColor = LineColor, 
+    #                      LineStyle = LineStyle, 
+    #                      LineWidth = LineWidth, 
+    #                      Zorder = Zorder)
+
+    #     return PlotF
+
 

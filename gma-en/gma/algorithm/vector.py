@@ -6,7 +6,7 @@ from osgeo import gdal, ogr
 import numpy as np
 from ..relation import key, initialize
 from .core.format import VEFORProcessing, RAFORProcessing
-from .core import dataio, dtype
+from .core import dataio, dtype, spat
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
@@ -105,7 +105,7 @@ class VEProcessing(VEFORProcessing):
         '''矢量【重投影】'''
         dataio.VectorOpen(InFile)
         initialize.SUPCNFilePath(OutFile, self.Format)
-        initialize.CheckGEOPAR(Projection = Projection)
+        Projection = spat.SpatialReference(Projection).Export()
 
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               dstSRS = Projection,
