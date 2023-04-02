@@ -32,7 +32,6 @@ class PlotDSUtils:
         if self.BandsID == []:
             raise TypeError(f'Please make sure at least one band ID <= {DSBands - 1}!')
         
-  
         # 记录
         self.Artist = []
         self.Labels = []

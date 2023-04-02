@@ -122,10 +122,3 @@ class CreateScaleBar:
 
         return [Major, Sub], [Text0, Text1, Text2]
 
-
-
-
-
-
-
-                 

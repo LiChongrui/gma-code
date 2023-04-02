@@ -5,7 +5,7 @@ from ..algorithm.spmis.meatran import Miscellaneous, INITPoint
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
     '''生成经纬网网格。'''
-    RUS = [360, 180]
+    RUS = [3600, 1800]
     
     if isinstance(TargetProj, SpatRef):
         pass
