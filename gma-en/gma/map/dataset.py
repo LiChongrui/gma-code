@@ -275,8 +275,7 @@ class PlotDataSet(PlotDSUtils):
         else:
             CondList, Values = RemapRange(Remap, NoData, Method)
             CondList = CondList.replace('Data', 'DrawData')
-            DrawData = eval(f'np.select([{CondList}], [{Values}], default = NoData)')
-            
+            DrawData = eval(f'np.select([{CondList}], [{Values}], default = {NoData})')
             # 根据重分类表数目提取颜色组成新色带
             Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
 
@@ -295,8 +294,9 @@ class PlotDataSet(PlotDSUtils):
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)            
         else:
-            VMin = None # DrawData.min()
-            VMax = None # DrawData.max()
+            VNew = Values.split(',')
+            VMin = float(VNew[1])# None # DrawData.min()
+            VMax = float(VNew[-1])# None # DrawData.max()
 
         
         BOU = DrawDS.Boundary

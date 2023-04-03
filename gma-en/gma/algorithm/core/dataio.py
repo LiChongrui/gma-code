@@ -4,7 +4,9 @@ from osgeo import gdal, ogr, osr
 import pandas as pd
 import numpy as np
 from .dtype import *
+
 from ...relation import driver
+
 import os
 
 gdal.UseExceptions()
@@ -16,7 +18,7 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     Parameters
     ----------
     InFile: str.
-        The input raster file path.
+        The input file path.
 
     **Optional
     ----------
@@ -54,7 +56,7 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
         return RasterOpen(InFile, Mode)
   
     except Exception as E:
-        if str(E) == 'Update':
+        if str(E) == 'Read mode error!':
             raise RuntimeError(f'Raster file {InFile} does not support update!') from None
         else:
             pass
@@ -64,27 +66,45 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
         return VectorOpen(InFile, Mode)
         
     except Exception as E:
-        if str(E) == 'Update':
+        if str(E) == 'Read mode error!':
             raise RuntimeError(f'Vector file {InFile} does not support update!') from None
         else:
             raise RuntimeError(f'Unable to read {InFile}! Unsupported raster/vector data format!') from None
             
 def RasterOpen(InFile, Mode = 0):
+    '''
+    Open a raster data file.
     
+    Parameters
+    ----------
+    InFile: str.
+        The input raster file path.
+
+    **Optional
+    ----------
+    Mode = int. Default 0.
+        Read mode. It can be 0 (read-only) or 1 (writable mode). All other settings are considered to be 0.
+
+    Returns
+    ----------
+    Multi-dimensional raster: return SubDataSet.
+    Other raster: return DataSet.
+
+    '''
     # 尝试以矢量的方式打开
     if Mode == 1:
         UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
         try:
             Driver = gdal.Info(InFile, format = 'json')['driverShortName']
         except:
-            raise RuntimeError('Read') from None
+            raise RuntimeError('Read error!') from None
         if Driver not in UpdateFormat:
-            raise RuntimeError('Update') from None
+            raise RuntimeError('Read mode error!') from None
 
     try:
         RasterTran = gdal.Open(InFile, Mode)
     except:
-        raise RuntimeError('Read') from None
+        raise RuntimeError('Read error!') from None
 
     SubDS = RasterTran.GetSubDatasets()
     
@@ -95,19 +115,35 @@ def RasterOpen(InFile, Mode = 0):
 
 
 def VectorOpen(InFile, Mode = 0):
+    '''
+    Open a vector data file.
     
-    # 尝试以矢量的方式打开
+    Parameters
+    ----------
+    InFile: str.
+        The input vector file path.
+
+    **Optional
+    ----------
+    Mode = int. Default 0.
+        Read mode. It can be 0 (read-only) or 1 (writable mode). All other settings are considered to be 0.
+
+    Returns
+    ----------
+    Type: DataSource.
+    '''
+
     VectorTran = ogr.Open(InFile, Mode)
     
     if VectorTran is None:
         if Mode == 1: 
             VDS = ogr.Open(InFile)
             if VDS is not None:
-                raise RuntimeError('Update') from None
+                raise RuntimeError('Read mode error!') from None
             else:
-                raise RuntimeError('Read') from None
+                raise RuntimeError('Read error!') from None
         else:
-            raise RuntimeError('Read') from None    
+            raise RuntimeError('Read error!') from None    
     else:
         return DataSource(VectorTran)
 
@@ -444,7 +480,7 @@ class Layer:
             FU = self._Layer.GetFeature(F)
             AT.loc[F - FFID, FieldNames] = list(FU.items().values())
 
-        FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames] 
+        FeildTypes = [OGRToPandasDT(FU.GetFieldType(i)) for i in FieldNames] 
         AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
         return AT
     
@@ -735,24 +771,7 @@ class Feature:
 
         return Geom
         
-    
 
-def _ToDFType(DataType):
-    
-    if DataType in ['Int',0]:
-        DT = 'Int32'
-    elif DataType in ['Int64', 12]:
-        DT = 'Int64'
-    elif DataType in ['DateTime', 11]: 
-        DT = 'datetime64[ns]'
-    elif DataType in ['Real', 2]: 
-        DT = 'float64'
-    elif DataType in [3, 7, 13]:
-        DT = 'category'
-    else:
-        DT = 'object'
-        
-    return DT
 
 
  

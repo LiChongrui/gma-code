@@ -374,34 +374,12 @@ class RAProcessing(RAFORProcessing):
             else:
                 raise TypeError('The affine transformation must be a 6 data tuple!')
 
-
         if DataType is not None:
-            DataType = initialize.INITDataType(DataType)
+            DataType = dtype.GMADTToGDALCode(DataType)
         else:
-            DataArrayType = DataArray.dtype.name
-
-            if DataArrayType == 'int8':
-                DataType = 1
-            elif DataArrayType == 'uint16':
-                DataType = 2
-            elif DataArrayType == 'int16':
-                DataType = 3
-            elif DataArrayType == 'uint32':
-                DataType = 4
-            elif DataArrayType == 'int32':
-                DataType = 5
-            elif DataArrayType == 'float32':
-                DataType = 6
-            elif DataArrayType == 'float64':
-                DataType = 7
-            elif 'complex' in DataArrayType:
-                DataType = 11
-            elif 'uint' in DataArrayType:
-                DataType = 4
-            elif 'int' in DataArrayType:
-                DataType = 5
-            else:
-                raise TypeError(f'Unsupported data type: {DataArrayType}!')
+            NPDataType = DataArray.dtype.name
+            GMADataType = dtype.NumpyToGMADT(NPDataType)
+            DataType = dtype.GMADTToGDALCode(GMADataType)
                 
         # 初始化数据类型
         FSCDataType = self._FormatSet.CreationDataType
