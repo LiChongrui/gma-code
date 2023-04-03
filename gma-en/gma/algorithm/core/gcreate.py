@@ -4,31 +4,13 @@
 from .dataio import *
 from ..spmis.poly import *
 from .spat import SpatialReference
-from .dtype import *
+from .format import VEFORProcessing, RAFORProcessing
+from . import dtype
+from ...relation.driver import RasterFormatInfo, VectorFormatInfo
+from ...relation import initialize
 
 def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
-    '''
-    Create a gma Feature.
-    
-    Parameters
-    ----------
-    Points,: list.
-        The input points. Must be a list!
-
-    **Optional
-    ----------
-    Type = str. Default 'Polygon'.
-        Feature type! It can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 'MultiPolygon' or 'Polygon'.
-    
-    Projection = str or int. Default 'WGS84'.
-        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters.
-    
-    Returns
-    ----------
-    Type: Feature.
-    
-    '''
+    '''创建 Feature!'''
     
     if Type not in GeometryType.keys():
         raise ValueError(f'Please select one type from {str(list(GeometryType.keys()))}!') 
@@ -76,114 +58,213 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     
     return NewF
 
+def CreatMaskDataSetFromFeature(GMAFeature, Resolution = 1):
+    
+    '''根据输入 Feature 生成掩膜数组！'''
+    if isinstance(GMAFeature, Feature) is False:
+        raise TypeError('Please enter the gma feature.') 
+        
+    initialize.CheckGEOPAR(Resolution = Resolution)
+        
+    Projection = GMAFeature.Projection    
+    InSpat = SpatialReference(Projection)._Spat    
+    GType = GMAToOGRCode(GMAFeature.GeomType)
 
-def CreateLayer(Name = '',  Projection = 'WGS84'):
-    
-    # 初始化坐标系
-    InSpat = SpatialReference(Projection)._Spat
-    
     # 创建图层
-    Driver = ogr.GetDriverByName('GPKG')
+    Driver = ogr.GetDriverByName('Memory')
     DS = Driver.CreateDataSource('')
-    LY = DS.CreateLayer(str(Name), srs = InSpat, geom_type = ogr.wkbUnknown)
+    LY = DS.CreateLayer('', srs = InSpat, geom_type = GType)
     
-    return Layer(LY)
-
-# def CreateDataSet(Bands, Rows, Columns, DataType = 'Float32', Transform = None, Projection = None):
-#    '''创建栅格数据集'''
-#
-#    DTCode = GMADTToGDALCode(DataType)
-#    
-#    # 创建图层
-#    Driver = gdal.GetDriverByName('MEM')
-#
-#    GDALDataset = Driver.Create("", Columns, Rows, Bands, DTCode)
-#
-#    if Projection is not None:
-#        Projection = SpatialReference(Projection).Export()
-#        GDALDataset.SetProjection(Projection)
-#    if Transform is not None:
-#        GDALDataset.SetGeoTransform(Transform)
-#    
-#    return DataSet(GDALDataset)
-
-
-def ReadArrayAsDataSet(Array, DataType = 'Float32', Transform = None, Projection = None, NoData = None):
-    '''
-    Read NumPy arrays as gma DataSet.
+    # 定义要素
+    FeatureDefn = ogr.FeatureDefn()
+    FeatureDefn.SetGeomType(GType)
     
-    Parameters
-    ----------
-    Points,: list.
-        The input points. Must be a list!
-
-    **Optional
-    ----------
-    DataType = int or str. Default None.
-        A code or string tag for the output raster data type. The default is determined 
-        according to the data type of the written array (None). For other types, 
-        see rasp.ChangeDataType.
-
-    Transform = tuple. Default None.
-        Affine transformation of the output raster. The affine transformation is not 
-        specified by default (None).
-
-    Projection = str or int. Default 'WGS84'.
-        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters. The default is no coordinate system!
-
-    NoData = float. Default None.
-        Invalid value for output raster. The default is not specified (None).
+    # 写入要素    
+    FU = ogr.Feature(FeatureDefn)
+    FU.SetGeometry(GMAFeature._Geometry)
+    LY.CreateFeature(FU)
     
-    Returns
-    ----------
-    Type: DataSet.
+
+    # 计算 X, Y 分辨率
+    XMin, YMin, XMax, Ymax = GMAFeature.Boundary
+    SH = Resolution * 0.5
+    XLON = int(np.ceil((XMax - XMin + SH) / Resolution))
+    YLAT = int(np.ceil((Ymax -SH - YMin) / Resolution))
     
-    '''
-    Array = ToNumericArray(Array).squeeze()
+    # 构建仿射变化
+    Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
 
-    Shape = Array.shape
-    if len(Shape) == 3:
-        Bands = Shape[0]
-    elif len(Shape) == 2:
-        Bands = 1
-    else:
-        raise TypeError(f'The output array must be 2-dimensional or 3-dimensional! Input dimension: {DataArray.ndim}!')
-    Columns = Shape[-1]
-    Rows = Shape[-2]
-
-    DTCode = GMADTToGDALCode(DataType)
-
-    if isinstance(NoData, (int, float)):
-        pass
-    else:
-        NoData = GetDefaultNoDataValue(DataType)
+    # 创建栅格数据集
+    MaskDataSet = gdal.GetDriverByName('MEM').Create('', XLON, YLAT, 1, 1)
+    MaskDataSet.SetProjection(Projection)
+    MaskDataSet.SetGeoTransform(Transform)   
     
-    # 创建数据集
-    Driver = gdal.GetDriverByName('MEM')
-    GDALDataSet = Driver.Create("", Columns, Rows, Bands, DTCode)
+    # 转换
+    gdal.RasterizeLayer(MaskDataSet, [1], LY, burn_values = [1]) 
+    
+    # 获取掩膜数组
+    # MaskArray = MaskDataSet.ReadAsArray().astype(np.bool8)
+    
+    return DataSet(MaskDataSet)
 
-    if Transform is not None:
-        Projection = SpatialReference(Projection).Export()
-        GDALDataSet.SetProjection(Projection)
-    if Transform is not None:
-        Transform = ToNumericArray(Transform)
-        if (Transform.ndim == 1)&(np.isnan(Transform).any() == False)&(Transform.size == 6):
-            Transform = tuple(Transform)
-        else:
-            raise TypeError('The affine transformation must be a 6 data tuple!')
-        GDALDataSet.SetGeoTransform(Transform)
 
-    for i in range(Bands):
-        # 写入数据
+class CreateLayer(VEFORProcessing):
+    '''内核崩溃！！！下一步需要重构 Layer 类！'''
+    def __init__(self, Format, OutFile):
+        super().__init__(Format)
         
-        GDALDataSet.GetRasterBand(i + 1).SetNoDataValue(NoData)
-        
-        if Bands == 1:
-            GDALDataSet.GetRasterBand(i + 1).WriteArray(Array)
+        self._CCreationFormat()
+        if self.Format == 'Memory':
+            self.OutFile = str(OutFile)
         else:
+            self.OutFile = initialize.SUPCNFilePath(OutFile, self.Format)   
+            
+    def _CCreationFormat(self):
+        '''创建格式检查'''
+        CFormat = VectorFormatInfo().CreatableFormats
+        # CFormat.remove('VRT')  
+        if self.Format not in CFormat:
+            CFormatS = ', '.join(list(CFormat))
+            raise ValueError(f'Does not support saving arrays as "{self.Format}" format! (Supported format to write out: {CFormatS})')
+    
+    def _CSpatRef(self, Projection):
+        '''坐标系'''    
+        CSpatRef = SpatialReference(Projection)
+
+        return CSpatRef
+            
+    def Create(self, *Features, Name = '', Projection = 'WGS84', Type = 'Polygon'):
+        '''创建图层'''
+        
+        Features = list(Features)
+
+        for i in range(len(Features) - 1, -1, -1):
+            F = Features[i]
+            if isinstance(F, Feature) is False:
+                Features.remove(F)
+                
+        if Features:
+            Driver = ogr.GetDriverByName(self.Format)
+            DS = Driver.CreateDataSource(self.OutFile)
+            
+            F0 = Features[0]
+            InSpat = self._CSpatRef(Projection)
+            
+            TypeCode = GMAToOGRCode(Type)
+
+            LY = DS.CreateLayer(str(Name), srs = InSpat._Spat, geom_type = TypeCode)
+            
+            FeatureDefn = ogr.FeatureDefn()
+            FeatureDefn.SetGeomType(TypeCode)
+            
+            for F in Features:
+                F = F.Reproject(InSpat.Export())
+                # 写入要素    
+                FU = ogr.Feature(FeatureDefn)
+                FU.SetGeometry(F._Geometry)
+                LY.CreateFeature(FU)
+        
+            return Layer(LY)
+        
+
+class CreateDataSet(RAFORProcessing):
+    
+    def __init__(self, Format, OutFile):
+        
+        super().__init__(Format)
+        
+        self._CCreationFormat()
+        if self.Format == 'MEM':
+            self.OutFile = str(OutFile)
+        else:
+            self.OutFile = initialize.SUPCNFilePath(OutFile, self.Format)   
+            
+    def _CCreationFormat(self):
+        '''创建格式检查'''
+        CFormat = RasterFormatInfo().CreatableFormats
+        CFormat.remove('VRT')  
+        if self.Format not in CFormat:
+            CFormatS = ', '.join(list(CFormat))
+            raise ValueError(f'Does not support saving arrays as "{self.Format}" format! (Supported format to write out: {CFormatS})')
+            
+            
+    def _CDataType(self, DataType, Array):
+        '''数据类型'''
+        if DataType is not None:
+            DTCode = dtype.GMADTToGDALCode(DataType)
+        else:
+            NPDataType = Array.dtype.name
+            DataType = dtype.NumpyToGMADT(NPDataType)
+            DTCode = dtype.GMADTToGDALCode(DataType)     
+            
+        return DTCode, DataType
+    
+    def _CTransform(self, Transform):
+        '''仿射变换'''
+        if Transform is not None:
+            Transform = ToNumericArray(Transform)
+            if (Transform.ndim == 1)&(np.isnan(Transform).any() == False)&(Transform.size == 6):
+                Transform = tuple(Transform)
+            else:
+                raise TypeError('The affine transformation must be a 6 data tuple!') 
+        else:
+            Transform = (0, 1, 0, 0, 0, -1)
+            
+        return Transform
+    
+    def _CProjection(self, Projection):
+        '''坐标系'''    
+        if Projection is not None:
+            Projection = SpatialReference(Projection).Export()
+        else:
+            Projection = ''
+        
+        return Projection
+    
+    
+    def _CNoData(self, NoData, DataType):
+        '''输出无效值'''      
+    
+        if isinstance(NoData, (int, float)):
+            pass
+        else:
+            NoData = GetDefaultNoDataValue(DataType)
+        
+        return NoData
+    
+    def Create(self, Array, DataType = None, Transform = None, Projection = None, NoData = None):
+        '''创建数据集'''
+        
+        Array = ToNumericArray(Array).squeeze()
+        
+        DTCode, DataType = self._CDataType(DataType, Array)
+        
+        Transform = self._CTransform(Transform)
+        
+        Projection = self._CProjection(Projection)
+        
+        NoData = self._CNoData(NoData, DataType)
+        
+        if Array.ndim not in [2, 3]:
+            raise TypeError(f'The output array must be 2-dimensional or 3-dimensional! Input dimension: {DataArray.ndim}!')
+        if Array.ndim == 2:
+            Array = np.expand_dims(Array, 0)
+
+        Bands, Rows, Columns = Array.shape    
+    
+        # 创建数据集
+        Driver = gdal.GetDriverByName(self.Format)
+        GDALDataSet = Driver.Create(self.OutFile, Columns, Rows, Bands, DTCode)
+        GDALDataSet.SetGeoTransform(Transform)   
+        GDALDataSet.SetProjection(Projection) 
+        
+        # 写入波段
+        for i in range(Bands):
+            # 写入数据
+            GDALDataSet.GetRasterBand(i + 1).SetNoDataValue(NoData)
             GDALDataSet.GetRasterBand(i + 1).WriteArray(Array[i])
-
-        GDALDataSet.GetRasterBand(i + 1).ComputeStatistics(False)
+            GDALDataSet.GetRasterBand(i + 1).ComputeStatistics(False)
+        GDALDataSet.FlushCache()
+        
+        return DataSet(GDALDataSet)
     
-    return DataSet(GDALDataSet)

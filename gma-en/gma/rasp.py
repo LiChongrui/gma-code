@@ -327,7 +327,7 @@ def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format 
     Format = str. Default 'GTiff'.
         Output file format. For other formats, see rasp.ToOtherFormat.
 
-    DataType = int or str. Default None.
+    DataType = str. Default None.
         A code or string tag for the output raster data type. The default is determined 
         according to the data type of the written array (None). For other types, 
         see rasp.ChangeDataType.

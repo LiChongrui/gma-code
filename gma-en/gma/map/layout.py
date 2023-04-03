@@ -935,7 +935,7 @@ class MapFrame(Utils):
 
         Parameters
         ----------
-        GMAfeature: gma.algorithm.core.dataio.Feature.
+        GMAFeature: gma.algorithm.core.dataio.Feature.
             A gma vector feature.
 
         **Optional

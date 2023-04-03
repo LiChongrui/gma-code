@@ -348,6 +348,7 @@ class RAProcessing(RAFORProcessing):
         '''
         【写出栅格】。将数组保存为栅格文件。
         '''
+        print('Warning: This function is no longer being updated and will be removed in a future version! Please use io.SaveArrayToRaster instead!')
         CFormat = config.RasterFormatInfo().CreatableFormats
         if self.Format not in CFormat:
             if 'VRT' in CFormat:
@@ -358,7 +359,7 @@ class RAProcessing(RAFORProcessing):
         initialize.CheckGEOPAR(Projection = Projection, OutNoData = NoData)
         initialize.SUPCNFilePath(OutFile, self.Format)
         
-        # 初始化数据
+        # # 初始化数据
         if isinstance(DataArray, np.ndarray) is False:
             raise TypeError('The output data must be an array!')       
         

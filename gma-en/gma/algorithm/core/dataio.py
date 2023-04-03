@@ -519,7 +519,7 @@ class Feature:
 
         try:
             self._GeomDict = self._GeomJson['geometry']
-            self.GeomType = self._GeomDict['type']
+            self.GeomType = OGRToGMADT(self._GeomDict['type'])
             if 'Collection' in self.GeomType:
                 TPD = self._GeomJson['geometries']
                 self.Points = []

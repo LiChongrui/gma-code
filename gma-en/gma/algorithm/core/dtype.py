@@ -158,7 +158,7 @@ def GDALCodeToGMA(GDALDTCode):
         return 0   
 
 
-#### ogr 和 pandas 数据类型互转
+#### ogr 字段数据类型 和 pandas 数据类型互转
 
 def OGRToPandasDT(OGRDT):
     
@@ -174,8 +174,44 @@ def OGRToPandasDT(OGRDT):
         return 'category'
     else:
         return 'object'
-          
 
+#### ogr 和 gma 数据类型互转
+
+def GMAToOGRCode(GMADT):
+    
+    if GMADT == 'Point':
+        return 1
+    elif GMADT == 'Line':
+        return 2
+    elif GMADT == 'Polygon':
+        return 3
+    elif GMADT == 'MultiPoint':
+        return 4
+    elif GMADT == 'MultiLine':
+        return 5
+    elif GMADT == 'MultiPolygon':
+        return 6
+    else:
+        return 0 
+    
+def OGRToGMADT(OGRDT):
+    OGRDT = str(OGRDT)
+    if OGRDT.upper() in ['POINT', '1']:
+        return 'Point'
+    elif OGRDT.upper() in ['LINESTRING', '2']:
+        return 'Line'
+    elif OGRDT.upper() in ['Polygon','3']:
+        return 'Polygon'
+    elif OGRDT.upper() in ['MultiPoint', '4']:
+        return 'MultiPoint'
+    elif OGRDT.upper() in ['MultiLine', '5']:
+        return 'MultiLine'
+    elif OGRDT.upper() in ['MultiPolygon', '6']:
+        return 'MultiPolygon'
+    else:
+        return OGRDT 
+    
+        
 
 def GetDefaultNoDataValue(DT):
     '''返回数据默认对应的无效值'''

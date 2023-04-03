@@ -14,7 +14,7 @@ def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
         The X (longitude), Y (latitude) coordinates (and Z (elevation), if any) of the point 
         (or multiple points) to be transformed.
 
-        For example： Points = [(130.1, 45.2), (131.5, 40.2)]
+        For example: Points = [(130.1, 45.2), (131.5, 40.2)]
 
     **Optional
     ----------
