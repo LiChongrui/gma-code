@@ -4,7 +4,49 @@ from .algorithm.core.dataio import Open, RasterOpen, VectorOpen
 
 from .algorithm.core import gcreate as _GCT
 
-def CreatMaskDataSetFromFeature(GMAFeature, Resolution = 1):
+def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None):
+    '''
+    Translate a gma Layer to a gma DataSet.
+
+    Parameters
+    ----------
+    GMALayer: gma.algorithm.core.dataio.Layer.
+        A gma vector layer.
+        
+    Resolution = float. Default '1'.
+        Resolution of the dataset.
+        
+    Attribute =str or None. Default None.
+        The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
+        
+    Returns
+    ----------
+    Type: DataSet.        
+    '''
+    return _GCT.TranslateLayerToDataSet(GMALayer, Resolution, Attribute)
+
+def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None):
+    '''
+    Translate a gma Feature to a gma DataSet.
+
+    Parameters
+    ----------
+    GMAFeature: gma.algorithm.core.dataio.Feature.
+        A gma vector feature.
+        
+    Resolution = float. Default '1'.
+        Resolution of the dataset.
+        
+    Attribute =str or None. Default None.
+        The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
+        
+    Returns
+    ----------
+    Type: DataSet.        
+    '''
+    return _GCT.TranslateFeatureToDataSet(GMAFeature, Resolution, Attribute)
+
+def CreatLayerFromFeature(*GMAFeature, Projection = 'WGS84', Type = 'Polygon'):
     '''
     Create a dataset consisting of 0 and 1.
 
@@ -16,14 +58,22 @@ def CreatMaskDataSetFromFeature(GMAFeature, Resolution = 1):
     Resolution = float. Default '1'.
         Resolution of the dataset.
         
+    Type = str. Default 'Polygon'.
+        Layer type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 'MultiPolygon' or 'Polygon'.
+        
     Returns
     ----------
     Type: DataSet.        
     '''
-    return _GCT.CreatMaskDataSetFromFeature(GMAFeature, Resolution)
+
+    CreateLY = _GCT.CreateLayerFromFeature('Memory', '')
+    
+    Layer = CreateLY.Create(*GMAFeature, '', Projection, Type)
+    
+    return Layer
     
 
-def ReadPointsAsFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
+def CreateFeatureFromPoints(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
     '''
     Read ponits as gma Feature.
     
@@ -42,7 +92,19 @@ def ReadPointsAsFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
     Projection = str or int. Default 'WGS84'.
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters.
-    
+        
+    FieldsDefn = dict. Default {}.
+        Definition of Field Format. The format is: 
+            
+            {
+                'Field Name':
+                {
+                    'Data Type Code': int,
+                    'Precision: int', 
+                    'Width': int
+                    }
+                }
+
     Returns
     ----------
     Type: Feature.
@@ -81,11 +143,7 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
     Type: DataSet.
     
     '''
-    CreateRA = _GCT.CreateDataSet('MEM', '')
-    
-    DataSet = CreateRA.Create(Array, DataType, Transform, Projection, NoData)
-  
-    return DataSet
+    return SaveArrayToRaster('', Array, Projection, Transform, DataType, NoData, 'MEM')
 
 def SaveArrayToRaster(OutFile, Array, Projection = None, Transform = None, DataType = None, NoData = None, Format = 'GTiff'):
     '''
@@ -120,7 +178,7 @@ def SaveArrayToRaster(OutFile, Array, Projection = None, Transform = None, DataT
         Output file format. For other formats, see rasp.ToOtherFormat.
     
     '''
-    CreateRA = _GCT.CreateDataSet(Format, OutFile)
+    CreateRA = _GCT.CreateDataSetFromArray(Format, OutFile)
     
     DataSet = CreateRA.Create(Array, DataType, Transform, Projection, NoData)
   

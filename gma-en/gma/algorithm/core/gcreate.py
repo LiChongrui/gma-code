@@ -9,26 +9,65 @@ from . import dtype
 from ...relation.driver import RasterFormatInfo, VectorFormatInfo
 from ...relation import initialize
 
-def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
-    '''创建 Feature!'''
+
+def _CreateFieldDefn(FieldsDefn = {}):
+    '''生成 OGR FieldDefn！'''
     
-    if Type not in GeometryType.keys():
-        raise ValueError(f'Please select one type from {str(list(GeometryType.keys()))}!') 
-        
-    Type = GeometryType[Type]
+    if isinstance(FieldsDefn, dict) is False:
+        FieldsDefn = {}    
+
+    OGRFieldsDefn = []
+    
+    for Name, Defn in FieldsDefn.items():
+        if isinstance(Defn, dict) is False:
+            continue
+
+        if 'Data Type Code' in Defn:
+            try:
+                FDefn = ogr.FieldDefn(Name, Defn['Data Type Code'])
+                
+                # FeatureDefn.AddFieldDefn(ogr.FieldDefn(Name, Defn['Data Type Code']))
+            except:
+                continue  
+        if 'Precision' in Defn:
+            try:
+                FDefn.SetPrecision(Defn['Precision'])
+            except:
+                pass    
+            
+        if 'Width' in Defn:
+            try:
+                FDefn.SetWidth(Defn['Width'])
+            except:
+                pass   
+        OGRFieldsDefn.append(FDefn)
+  
+    return OGRFieldsDefn
+
+def _CreateOGRFeature(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
+    '''创建 OGR Feature!'''
+
+    OGRFieldsDefn = _CreateFieldDefn(FieldsDefn)
+    
+    FeatureDefn = ogr.FeatureDefn()
+    for OGRFD in OGRFieldsDefn:
+        FeatureDefn.AddFieldDefn(OGRFD)
+    
+    
+    TypeCode = dtype.GMAToOGRCode(Type)
+    Type = GMAToOGRDT(Type)
+    
+    FeatureDefn.SetGeomType(TypeCode)
+
+    FT = ogr.Feature(FeatureDefn)
     
     Spat = SpatialReference(Projection)
     Proj = Spat.Export()
     
-    FeatureDefn = ogr.FeatureDefn()
-    FeatureDefn.SetGeomType(ogr.wkbPolygon)
-    
-    FT = ogr.Feature(FeatureDefn)
-    
     JSONP = {"type":Type, "coordinates": Points}
     JSONP['crs']  = {'type':'name', "properties":{ "name": Projection} }   
     GEOM = ogr.CreateGeometryFromJson(str(JSONP))
-    
+
     def CGEOM(Points):
 
         for i in range(3):
@@ -54,62 +93,115 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84'):
         GEOM = CGEOM(Points)
 
     FT.SetGeometry(GEOM)   
-    NewF = Feature(FT)
     
-    return NewF
+    return FT
 
-def CreatMaskDataSetFromFeature(GMAFeature, Resolution = 1):
+def _GMAFeatureToOGR(GMAFeature):
+    '''GMAFeature 转到 ogr Feature!'''
+    FieldsInfo = GMAFeature.FieldsInfo
     
-    '''根据输入 Feature 生成掩膜数组！'''
-    if isinstance(GMAFeature, Feature) is False:
-        raise TypeError('Please enter the gma feature.') 
+    DefnInfo = FieldsInfo[['Field Name', 'Data Type Code', 'Precision', 'Width']]
+    DefnInfo = DefnInfo.set_index('Field Name').T.to_dict()
+    
+    OGRFeature = _CreateOGRFeature(GMAFeature.Points, 
+                                   GMAFeature.GeomType, 
+                                   GMAFeature.Projection,
+                                   DefnInfo)
+    Fields = GMAFeature.Fields
+    for k, v in Fields.items():
+        OGRFeature.SetField(k, v)
         
+    return OGRFeature
+
+def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
+    '''创建 Feature!'''
+    OGRFT = _CreateOGRFeature(Points, Type, Projection, FieldsDefn)
+    NewF = Feature(OGRFT)
+    
+    return NewF    
+
+def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None):
+    '''将 Feature 转换为 DataSet！'''
+    CreateLY = CreateLayerFromFeature('Memory', '')
+    
+    GMALayer = CreateLY.Create(GMAFeature, '', None, None)
+    
+    return TranslateLayerToDataSet(GMALayer, Resolution, Attribute)
+    
+
+def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None):
+    '''将 Feature 转换为 DataSet！'''
+    if isinstance(GMALayer, Layer) is False:
+        raise TypeError('Please enter the gma Layer.') 
+
     initialize.CheckGEOPAR(Resolution = Resolution)
-        
-    Projection = GMAFeature.Projection    
-    InSpat = SpatialReference(Projection)._Spat    
-    GType = GMAToOGRCode(GMAFeature.GeomType)
-
-    # 创建图层
+    Projection = GMALayer.Projection
+    InSpat = SpatialReference(Projection)
+    TypeCode = dtype.GMAToOGRCode(GMALayer.GeomType)
+    
+    # 1. 转换 GMALayer ==> ogr.Layer
+    # 1.1 创建 ogr.Layer
     Driver = ogr.GetDriverByName('Memory')
     DS = Driver.CreateDataSource('')
-    LY = DS.CreateLayer('', srs = InSpat, geom_type = GType)
+    OGRLayer = DS.CreateLayer('', srs = InSpat._Spat, geom_type = TypeCode)
     
-    # 定义要素
-    FeatureDefn = ogr.FeatureDefn()
-    FeatureDefn.SetGeomType(GType)
+    # 1.2 将 GMLayer 字段配置更新到 ogr.Layer
+    FieldsInfo = GMALayer.FieldsInfo
+    DefnInfo = FieldsInfo[['Field Name', 'Data Type Code', 'Precision', 'Width']]
+    DefnInfo = DefnInfo.set_index('Field Name').T.to_dict()
+    OGRFieldsDefn = _CreateFieldDefn(DefnInfo)
     
-    # 写入要素    
-    FU = ogr.Feature(FeatureDefn)
-    FU.SetGeometry(GMAFeature._Geometry)
-    LY.CreateFeature(FU)
+    for OGRFD in OGRFieldsDefn:
+        OGRLayer.CreateField(OGRFD)
     
+    # 1.3 将 GMALayer 的 Feature 添加到 ogr.Layer
+    for FT in GMALayer._LayeriNFO['Features']:
+        if isinstance(FT, Feature):
+            FT = _GMAFeatureToOGR(GMAFeature)
 
-    # 计算 X, Y 分辨率
-    XMin, YMin, XMax, Ymax = GMAFeature.Boundary
+        OGRLayer.CreateFeature(FT)
+
+    # 2. 创建数据集
+    # 2.1 计算 X, Y 分辨率
+    XMin, YMin, XMax, Ymax = GMALayer.Boundary
     SH = Resolution * 0.5
     XLON = int(np.ceil((XMax - XMin + SH) / Resolution))
     YLAT = int(np.ceil((Ymax -SH - YMin) / Resolution))
     
-    # 构建仿射变化
+    # 2.2 构建仿射变化
     Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
-
-    # 创建栅格数据集
-    MaskDataSet = gdal.GetDriverByName('MEM').Create('', XLON, YLAT, 1, 1)
-    MaskDataSet.SetProjection(Projection)
-    MaskDataSet.SetGeoTransform(Transform)   
     
-    # 转换
-    gdal.RasterizeLayer(MaskDataSet, [1], LY, burn_values = [1]) 
-    
-    # 获取掩膜数组
-    # MaskArray = MaskDataSet.ReadAsArray().astype(np.bool8)
-    
-    return DataSet(MaskDataSet)
+    # 2.3 构建转换参数
+    if Attribute in FieldsInfo['Field Name'].values:
+        
+        OGRFDT = FieldsInfo.loc[FieldsInfo['Field Name'] == Attribute, 'Data Type'].to_list()[0]
+        GDALDTCode = dtype.OGRFieldDTToGDALCode(OGRFDT)
+        
+        GMADT = dtype.GDALCodeToGMA(GDALDTCode)
+        if GMADT == 0:
+            raise TypeError(f'Unsupported attribute data type {OGRFDT}!.') 
+            
+        # NoData = dtype.GetDefaultNoDataValue(GMADT)
+        Options = {'options': [f'ATTRIBUTE={Attribute}']}  
 
+    else:
+        # NoData = 0
+        Options = {'burn_values': [1]}
+        GDALDTCode = 1
 
-class CreateLayer(VEFORProcessing):
-    '''内核崩溃！！！下一步需要重构 Layer 类！'''
+    # 2.4 创建栅格数据集
+    GDALDataSet = gdal.GetDriverByName('MEM').Create('', XLON, YLAT, 1, GDALDTCode)
+    GDALDataSet.SetProjection(Projection)
+    GDALDataSet.SetGeoTransform(Transform) 
+    GDALDataSet.GetRasterBand(1).SetNoDataValue(0)
+    
+    # 3. 转换
+    gdal.RasterizeLayer(GDALDataSet, [1], OGRLayer, **Options) 
+    
+    return DataSet(GDALDataSet)
+    
+class CreateLayerFromFeature(VEFORProcessing):
+    '''从 Feature 创建 Layer！'''
     def __init__(self, Format, OutFile):
         super().__init__(Format)
         
@@ -132,10 +224,33 @@ class CreateLayer(VEFORProcessing):
         CSpatRef = SpatialReference(Projection)
 
         return CSpatRef
+    
+    def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = ''):
+        '''生成  Layer!'''
+        Driver = ogr.GetDriverByName(self.Format)
+        DS = Driver.CreateDataSource(self.OutFile)
+
+        OGRLayer = DS.CreateLayer(str(Name), srs = self.InSpat._Spat, 
+                                  geom_type = self.TypeCode) 
+        
+        for i, D in FieldsInfo.iterrows():
             
+            # 创建字段
+            FieldD = ogr.FieldDefn(D['Field Name'], D['Data Type Code'])
+            FieldD.SetPrecision(D['Precision'])
+            FieldD.SetWidth(D['Width'])
+
+            # 添加字段到 Layer
+            OGRLayer.CreateField(FieldD)
+        
+        for OGRF in OGRFeatures:
+
+            OGRLayer.CreateFeature(OGRF)
+
+        return Layer(OGRLayer)
+     
     def Create(self, *Features, Name = '', Projection = 'WGS84', Type = 'Polygon'):
         '''创建图层'''
-        
         Features = list(Features)
 
         for i in range(len(Features) - 1, -1, -1):
@@ -144,31 +259,29 @@ class CreateLayer(VEFORProcessing):
                 Features.remove(F)
                 
         if Features:
-            Driver = ogr.GetDriverByName(self.Format)
-            DS = Driver.CreateDataSource(self.OutFile)
-            
+           
             F0 = Features[0]
-            InSpat = self._CSpatRef(Projection)
             
-            TypeCode = GMAToOGRCode(Type)
+            if Projection is None:
+                Projection = F0.Projection
 
-            LY = DS.CreateLayer(str(Name), srs = InSpat._Spat, geom_type = TypeCode)
-            
-            FeatureDefn = ogr.FeatureDefn()
-            FeatureDefn.SetGeomType(TypeCode)
-            
-            for F in Features:
-                F = F.Reproject(InSpat.Export())
-                # 写入要素    
-                FU = ogr.Feature(FeatureDefn)
-                FU.SetGeometry(F._Geometry)
-                LY.CreateFeature(FU)
-        
-            return Layer(LY)
-        
+            if Type is None:
+                Type = F0.GeomType
+                
+            self.InSpat = self._CSpatRef(Projection)
+            self.TypeCode = dtype.GMAToOGRCode(Type)
+            self.Type = Type
+                
+            FieldsInfo = F0.FieldsInfo
 
-class CreateDataSet(RAFORProcessing):
-    
+            OGRFeatures = [_GMAFeatureToOGR(F) for F in Features]
+                
+            LYNew = self._CreateLayer(OGRFeatures, FieldsInfo, Name = str(Name))
+      
+            return LYNew     
+
+class CreateDataSetFromArray(RAFORProcessing):
+    '''根据数组创建数据集！'''
     def __init__(self, Format, OutFile):
         
         super().__init__(Format)
@@ -228,7 +341,7 @@ class CreateDataSet(RAFORProcessing):
         if isinstance(NoData, (int, float)):
             pass
         else:
-            NoData = GetDefaultNoDataValue(DataType)
+            NoData = dtype.GetDefaultNoDataValue(DataType)
         
         return NoData
     

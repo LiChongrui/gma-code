@@ -264,10 +264,10 @@ def RemapRange(Remap, NoData, Method):
         raise ValueError('The remap object must be a 2-D array (n × 2).')
 
     Remap = Remap[~np.isnan(Remap[:, 0])]
-    Remap.sort(axis = 0)
+    Remap[~np.isfinite(Remap)] = NoData
+    Remap = Remap[Remap[:, 0].argsort()]
 
     if Method == 'Range':
-        Remap = np.sort(Remap, axis = 0)
         Symbol = '<='
     elif Method == 'Unique':
         Symbol = '=='

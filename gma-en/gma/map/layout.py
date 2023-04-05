@@ -84,8 +84,12 @@ class Utils:
         LONLines, LATLines = CreateGridFLines(LONRange, LATRange, TargetProj = self.BaseMapProj)
 
         ## 调整网格范围
-        self.LONLines = LONLines.Intersection(self.FrameFeature)
-        self.LATLines = LATLines.Intersection(self.FrameFeature)
+        try:
+            self.LONLines = LONLines.Intersection(self.FrameFeature)
+            self.LATLines = LATLines.Intersection(self.FrameFeature)
+        except:
+            self.LONLines = LONLines # LONLines.Intersection(self.FrameFeature)
+            self.LATLines = LATLines # LATLines.Intersection(self.FrameFeature)            
 
         return self.LONLines, self.LATLines
     
@@ -828,7 +832,7 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, ExtentFeature = self.FrameFeature)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
@@ -913,7 +917,7 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, ExtentFeature = self.FrameFeature)
 
         IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
 

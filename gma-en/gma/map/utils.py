@@ -107,9 +107,56 @@ def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1
     Color = CMap(np.linspace(Min, Max, N), alpha = Alpha).tolist()
     return Color
 
+
+def GetOffset(Offset):
+    '''获取文本像素偏移量'''
+    if isinstance(Offset, Iterable):
+        Len = len(Offset)
+        if Len == 0:
+            Offset = (0, 0) 
+        elif Len == 1:
+            Offset = (Offset[0], Offset[0]) 
+        else:
+            Offset = Offset[:2]
+    else:
+        Offset = (Offset, Offset)
+    
+
+    if isinstance(Offset[0], (int, float)) is False:
+        Offset[0] = 0
+        
+    if isinstance(Offset[1], (int, float)) is False:
+        Offset[1] = 0
+            
+    return Offset
+
 #### 获取第 i 个参数 ######################
+def iGetOffset(i, Offset):
+    '''获取i像素偏移'''
+    
+    if isinstance(Offset, str):
+        OS = (0, 0)
+    elif isinstance(Offset, Iterable):
+        OLen = len(Offset)
+        ii = i if i < OLen else OLen - 1
+        if OLen == 2:
+            if isinstance(Offset[0], Iterable) is False and isinstance(Offset[1], Iterable) is False:
+                OS = GetOffset(Offset)
+            else:
+                OS = GetOffset(Offset[ii])
+        elif OLen == 1:
+            OS = GetOffset(Offset)
+        else:
+            OS = GetOffset(Offset[ii])            
+    else:
+        OS = (0, 0)   
+    
+    return OS
+    
+    
+
 def iGetElement(i, Elements):
-    '''获取元素'''
+    '''获取i元素'''
     if isinstance(i, int) is False:
         i = 0
     elif i < 0:

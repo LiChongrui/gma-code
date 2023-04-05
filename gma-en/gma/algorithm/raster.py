@@ -104,7 +104,7 @@ class RAProcessing(RAFORProcessing):
         if VLayer.Projection == '':
             raise RuntimeError('The input vector data does not contain a coordinate system or the coordinate system is abnormal!')
             
-        LayerName = VLayer._Layer.GetName()
+        LayerName = VDataSet.GetOGRDataSource().GetLayer(LayerID).GetName()
         
         # 要素配置
         if FeatureID is None:

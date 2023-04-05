@@ -54,8 +54,10 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         YL[:, 0] = x
         YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         XPoints.append(YL.tolist()) 
-    
-    XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
+    if XPoints == []:
+        XLineFeatrue = None
+    else:
+        XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
         
     # 生成 Y 网格线
     YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
@@ -67,8 +69,10 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         XL[:, 1] = y
         XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         YPoints.append(XL.tolist())
-
-    YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
+    if YPoints == []:
+        YLineFeatrue = None
+    else:    
+        YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
     
     return XLineFeatrue, YLineFeatrue    
           
@@ -186,43 +190,5 @@ def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
        
     return PlotFeature 
         
-########################################################## 内核崩溃，弃用    
-def FeatureToMaskDataSet(Feature, Resolution):
-    '''Rasterize Feature to dataset.'''
-    # DTCode = GMADTToGDALCode(DataType)
+##########################################################   
 
-    # 1.初始化分辨率
-    if isinstance(Resolution, (int, float)):
-        if Resolution <= 0:
-           raise ValueError('Resolution must be a positive real number!') 
-    else:
-        raise ValueError('Resolution must be a positive real number!')
-
-    ## 1.1 计算 Rows 和 Columns, 并构造仿射变换
-    BOU = Feature.Boundary
-    Rows = int((BOU[2] - BOU[0]) / Resolution + 1)
-    Columns = int((BOU[3] - BOU[1]) / Resolution + 1)
-    GeoT = (BOU[0], Resolution, 0, BOU[3], 0, -Resolution)
-
-    OutNoData = 0
-    burnValues = [1]
-
-    # 3.创建变化目标
-    TRLayer = CreateLayer(Projection = Feature.Projection)
-    
-
-    TRDataset = CreateDataSet(1, Rows, Columns, DataType = 0,
-                              Transform = GeoT, Projection = Feature.Projection)
-
-
-    Options = gdal.RasterizeOptions(noData = OutNoData,
-                                    xRes = Resolution,
-                                    yRes = Resolution,
-                                    burnValues = burnValues)
-
-    gdal.RasterizeLayer(TRDataset.GetGDALDataset(), [1],
-                        TRLayer._Layer, burn_values=[1])
-
-    del TRLayer
-
-    return DataSet(TRDataset)

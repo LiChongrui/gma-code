@@ -4,11 +4,12 @@ from ..algorithm.core.dataio import *
 from .utils import *
 from .adjust import *
 from .rcs import SpatRef
+from ..algorithm.core.gcreate import *
 
 class PlotDSUtils:
     '''通用数据集绘制'''
     
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None, **kwargs):
         
         if isinstance(GMADataSet, DataSet):
             self.GMADataSet = GMADataSet
@@ -31,6 +32,14 @@ class PlotDSUtils:
         self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
         if self.BandsID == []:
             raise TypeError(f'Please make sure at least one band ID <= {DSBands - 1}!')
+            
+        if isinstance(ExtentFeature, Feature):
+            FrameFeature = ExtentFeature
+        else:
+            FrameFeature = self.BaseMapProj.GetUseFeature()
+
+        self.FrameFeature = FrameFeature.Reproject(self.BaseMapProj.Proj)
+        self.Extent = self.FrameFeature.Boundary
         
         # 记录
         self.Artist = []
@@ -38,7 +47,6 @@ class PlotDSUtils:
         self.POptions = []
         self.GeomType = 'ConRaster'
 
-        self.Extent = Extent
 
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
@@ -83,9 +91,9 @@ class PlotDSUtils:
 
         return Palette
 
-    def _GetLabelList(self, Labels):
+    def _GetLabelList(self, Labels, Len):
         '''生成标签列表'''
-        Len = len(self.Artist)
+        # Len = len(self.Artist)
 
         if isinstance(Labels, str):
             Labels = [Labels]
@@ -176,18 +184,51 @@ class PlotDSUtils:
                               dstNodata = NoData,
                               dstSRS = self.BaseMapProj.Proj,
                               outputBounds = self.Extent,
-                              # outputBoundsSRS = 'WGS84'
                               )
-        
         return DataSet(REDataSet)  
+    
+    def _GetDrawData(self, DrawDS):
+        '''生成 掩膜数组！'''
+        
+        DrawData = DrawDS.ToArray(BandList = self.BandsID)
+        Resolution = DrawDS.GeoTransform[1]
+        NoData = DrawDS.NoData
+        
+        MaskDataSet = TranslateFeatureToDataSet(self.FrameFeature, Resolution)
+        MaskArray = MaskDataSet.ToArray().astype(np.bool8)
+        
+        if DrawData.ndim == 3:
+            MaskArray = np.expand_dims(MaskArray, 0)
+            
+        # 如果出现了 数据和掩膜 形状不一样的情况，则对 数据和掩膜 进行裁剪确保两者一致
+        SDD = list(DrawData.shape)[-2:]
+        SMA = list(MaskArray.shape)[-2:]
+        if SDD != SMA:
+
+            Rows = min([SDD[0], SMA[0]])
+            Columns = min([SDD[1], SMA[1]])
+            MaskArray = MaskArray[..., :Rows, :Columns]
+            DrawData = DrawData[..., :Rows, :Columns]
+
+        ## 1.先掩膜边界外数组
+        DrawData = np.ma.masked_array(DrawData, ~MaskArray)
+        
+        ## 2.在掩膜无效值
+        if NoData is not None:
+            if np.isnan(NoData):
+                DrawData = np.ma.masked_invalid(DrawData, copy = False)
+            else:
+                DrawData = np.ma.masked_values(DrawData, NoData)
+        
+        return DrawData.data, DrawData.fill_value
                 
     
 class PlotDataSet(PlotDSUtils):
     
     '''绘制栅格数据集'''
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, Extent = None):
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None):
 
-        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, Extent)
+        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, ExtentFeature)
 
     def Discrete(self, CMap = None, ForcedZoom = True, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
                  UseDataRange = True, Zorder = None):
@@ -202,10 +243,9 @@ class PlotDataSet(PlotDSUtils):
             
         # 2.重投影并控制范围
         DrawDS = self._Reproject(DrawDS)
-        NoData = DrawDS.NoData
-
-        DrawData = DrawDS.ToArray(BandList = self.BandsID)
-
+        
+        DrawData, NoData = self._GetDrawData(DrawDS)
+        
         # 3.数据拉伸
         if Stretch is not None:
             if 'IgnoreValue' not in StretchPROP:
@@ -223,13 +263,6 @@ class PlotDataSet(PlotDSUtils):
             self.Palette = None
             DrawData = np.transpose(DrawData, [1,2,0])
 
-        ## 配置数据范围
-        if NoData is not None:
-            if np.isnan(NoData):
-                DrawData = np.ma.masked_invalid(DrawData, copy = False)
-            else:
-                DrawData = np.ma.masked_values(DrawData, NoData)
-
         if UseDataRange is True:
             VMin = None # DrawData.min()
             VMax = None # DrawData.max()
@@ -239,7 +272,10 @@ class PlotDataSet(PlotDSUtils):
                 
         BOU = DrawDS.Boundary
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
-
+        
+        # 再次掩膜数组
+        DrawData = np.ma.masked_values(DrawData, NoData)
+        
         IM = self.Axes.imshow(DrawData,
                               cmap = Palette,
                               extent = Extent,
@@ -265,10 +301,9 @@ class PlotDataSet(PlotDSUtils):
             
         # 2.重投影并控制范围
         DrawDS = self._Reproject(DrawDS)
-        NoData = DrawDS.NoData
-
-        DrawData = DrawDS.ToArray(BandList = self.BandsID[:1])
-
+        
+        DrawData, NoData = self._GetDrawData(DrawDS)
+        
         # 3.重分类
         if Remap is None:
             pass
@@ -278,14 +313,8 @@ class PlotDataSet(PlotDSUtils):
             DrawData = eval(f'np.select([{CondList}], [{Values}], default = {NoData})')
             # 根据重分类表数目提取颜色组成新色带
             Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
+            VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
-        if NoData is not None:
-            if np.isnan(NoData):
-                DrawData = np.ma.masked_invalid(DrawData, copy = False)
-            else:
-                DrawData = np.ma.masked_values(DrawData, NoData)
-
-        
         GDALDataSet = self.GMADataSet.GetGDALDataset()
         CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
         
@@ -294,15 +323,15 @@ class PlotDataSet(PlotDSUtils):
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)            
         else:
-            VNew = Values.split(',')
-            VMin = float(VNew[1])# None # DrawData.min()
-            VMax = float(VNew[-1])# None # DrawData.max()
-
-        
+            VMin = VNew.min() # None # DrawData.min()
+            VMax = VNew.max() # None # DrawData.max()
+      
         BOU = DrawDS.Boundary
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
 
-        
+        # 再次掩膜数组
+        DrawData = np.ma.masked_values(DrawData, NoData)
+
         # 4.绘图
         IM = self.Axes.imshow(DrawData,
                               cmap = Palette,
@@ -313,16 +342,24 @@ class PlotDataSet(PlotDSUtils):
                               interpolation = 'none')
             
         ### 生成图例参数以供绘制
-        if isinstance(Palette, cor.LinearSegmentedColormap):
+        if Remap is None:
+            pass
+        elif isinstance(Palette, cor.LinearSegmentedColormap):
             pass
         else:
-            self.Artist = CreateArtists(Palette.colors)
-            self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
 
+            # self.Artist = CreateArtists(Palette.colors)
+
+            self.Artist = CreateArtists(Palette(np.linspace(0, 1, VNew[~VNew.mask].size)))
+            
             if Labels is not None:
-                self.Labels = self._GetLabelList(Labels)
+                self.Labels = self._GetLabelList(Labels, len(VNew))
             else:
-                self.Labels = [''] * len(self.Artist)
+                self.Labels = [''] * len(VNew)
+            # self.Artist = [self.Artist[i] for i in VNew.argsort() if VNew[i] != NoData]
+            self.Labels = [self.Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
+            
+            self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
 
         return IM
         

@@ -258,13 +258,13 @@ class PlotFPoint(PlotFUtils):
         return Collection   
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Color = 'black', 
-                          Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
+                          Font = None, FontSize = 9, FontPROP = {}, Offset = (0, 10), Zorder = None): 
         '''标注图层'''
         Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
 
         Color = GetColor(Color)
-
+        Offset = GetOffset(Offset)
         Label = self._GetLabel(Label, FieldName, Connector)
 
         Text = []
@@ -273,13 +273,24 @@ class PlotFPoint(PlotFUtils):
             for (X, Y) in ELE:
                 if ~np.isfinite([X, Y]).any():
                     continue
+                plt.annotate('Peak Point', xy = (1, 35),
+             textcoords = 'offset pixels', xytext = (10, 10))
+                
+                T = self.Axes.annotate(Label, 
+                                       xy = (X, Y),
+                                       textcoords = 'offset pixels',
+                                       xytext = Offset,
+                                       font = PROP,
+                                       color = Color,
+                                       zorder = Zorder
+                                       )
 
-                T = self.Axes.text(X, Y, Label,
-                                   ha = 'center',
-                                   va = 'center', 
-                                   font = PROP, 
-                                   color = Color,
-                                   zorder = Zorder)
+                # T = self.Axes.text(X, Y, Label,
+                #                    ha = 'center',
+                #                    va = 'center', 
+                #                    font = PROP, 
+                #                    color = Color,
+                #                    zorder = Zorder)
 
                 Text.append(T)  
 
