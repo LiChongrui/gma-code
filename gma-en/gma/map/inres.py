@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .resources import (GetWorldCountryLayer,
-                        GetWorldLandLayer,
-                        GetWorldOceanLayer,
-                        GetWorldLandLayer,
-                        GetWorldRiverLayer,
-                        GetWorldDEMDataSet)
+from . import resources as _RES
+
+WorldLayer = _RES.WorldLayer()
+WorldDataSet = _RES.WorldDataSet()

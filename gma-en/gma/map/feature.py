@@ -124,16 +124,39 @@ class PlotFPolygon(PlotFUtils):
         Zorder = GetZorder(Zorder)
 
         PolygonPROP = GetPolygonPROP(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
+        
+        try: # 不保证完全正确，因此这里做一个尝试
+            Codes = []
+            for Points in self.ELECollection:
+                Code = np.full(len(Points), 2)
+                Code[0] = 1
+                Code[-1] = 79
+                Codes.append(Code)
+            
+            ALLCodes = np.concatenate(Codes)
+            Verts =  np.concatenate(self.ELECollection)
+            
+            Path = ptc.Path(Verts, ALLCodes)
+            Collection = ptc.PathPatch(Path, 
+                                       facecolor = PolygonPROP[0], 
+                                       edgecolor = PolygonPROP[1], 
+                                       hatch = PolygonPROP[2],
+                                       linestyle = PolygonPROP[3],
+                                       linewidth = PolygonPROP[4],
+                                       zorder = Zorder)
+            
+            self.Axes.add_patch(Collection)
+            
+        except:
+            Collection = clt.PolyCollection(self.ELECollection, 
+                                            facecolor = PolygonPROP[0], 
+                                            edgecolor = PolygonPROP[1], 
+                                            hatch = PolygonPROP[2],
+                                            linestyle = PolygonPROP[3],
+                                            linewidth = PolygonPROP[4],
+                                            zorder = Zorder)  
 
-        Collection = clt.PolyCollection(self.ELECollection, 
-                                        facecolor = PolygonPROP[0], 
-                                        edgecolor = PolygonPROP[1], 
-                                        hatch = PolygonPROP[2],
-                                        linestyle = PolygonPROP[3],
-                                        linewidth = PolygonPROP[4],
-                                        zorder = Zorder)  
-
-        self.Axes.add_collection(Collection)
+            self.Axes.add_collection(Collection)
         
         # 更新标注和绘图集
         self.Label = self._GetLabel(Label, FieldName, Connector)

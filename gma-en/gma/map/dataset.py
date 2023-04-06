@@ -201,15 +201,17 @@ class PlotDSUtils:
             MaskArray = np.expand_dims(MaskArray, 0)
             
         # 如果出现了 数据和掩膜 形状不一样的情况，则对 数据和掩膜 进行裁剪确保两者一致
-        SDD = list(DrawData.shape)[-2:]
-        SMA = list(MaskArray.shape)[-2:]
-        if SDD != SMA:
-
-            Rows = min([SDD[0], SMA[0]])
-            Columns = min([SDD[1], SMA[1]])
+        SDD = list(DrawData.shape)
+        SMA = list(MaskArray.shape)
+        if SDD[-2:] != SMA[-2:]:
+            Rows = min([SDD[-2], SMA[-2]])
+            Columns = min([SDD[-1], SMA[-1]])
             MaskArray = MaskArray[..., :Rows, :Columns]
             DrawData = DrawData[..., :Rows, :Columns]
-
+            
+        if SDD[0] != SMA[0]:
+            MaskArray = np.repeat(MaskArray, SDD[0], axis = 0)
+        
         ## 1.先掩膜边界外数组
         DrawData = np.ma.masked_array(DrawData, ~MaskArray)
         

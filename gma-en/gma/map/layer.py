@@ -74,8 +74,8 @@ class PlotLUtils:
         '''要素迭代器'''
 
         for FID in self.FID:
-            FUOld = self.GMALayer.GetFeature(FID)
             try:
+                FUOld = self.GMALayer.GetFeature(FID)
                 FU = FUOld.Intersection(self.WorldFeature)                
                 FU = FU.Reproject(self.BaseMapProj.Export())
                 yield [FID, FU]

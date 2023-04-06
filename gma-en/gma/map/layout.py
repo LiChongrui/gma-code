@@ -8,15 +8,15 @@ class Utils:
     
     def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
         '''初始化子图'''
-        self.Axes = INITAxes(Axes, **kwargs)
-        self.PlotX = []
-        
+
         # 绘图坐标系
         if isinstance(BaseMapProj, SpatRef):
             self.BaseMapProj = BaseMapProj
         else: 
             self.BaseMapProj = SpatRef(BaseMapProj)
         self.ProjWKT = self.BaseMapProj.Proj
+        
+        self.Axes = INITAxes(Axes, **kwargs)
         
         # 为边界参数指定的坐标系
         if Extent is not None:
@@ -28,7 +28,8 @@ class Utils:
             
         self.LONLines = None
         self.LATLines = None
-  
+
+        self.PlotX = []
         self.PLengendID = []
 
     def _GetNonDuplicateAL(self):
