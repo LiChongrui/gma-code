@@ -6,17 +6,66 @@ from .utils import fmg, plt
 
 
 def GetWorldDataSource():
-    '''Get gma default world layer.'''
+    '''Get gma default world DataSource.'''
+    print('Warning: This function is no longer being updated and will be removed in a future version! Please use GetWorldCountryLayer instead!')
     MapDir = os.path.dirname(os.path.abspath(__file__))
     
-    WorldPath = f'{MapDir}/data/vector/GMA_World.shp'
+    WorldPath = f'{MapDir}/data/vector/GMA_World_Country_50m.shp'
 
     WorldDS = VectorOpen(WorldPath)
 
     return WorldDS
 
+def GetWorldCountryLayer():
+    '''Get gma default world country Layer.'''
+    MapDir = os.path.dirname(os.path.abspath(__file__))
+    
+    WorldPath = f'{MapDir}/data/vector/GMA_World_Country_50m.shp'
+
+    WorldDS = VectorOpen(WorldPath)
+
+    WorldLayer = WorldDS.GetLayer(0)
+
+    return WorldLayer
+
+def GetWorldLandLayer():
+    '''Get gma default world land Layer.'''
+    MapDir = os.path.dirname(os.path.abspath(__file__))
+    
+    WorldPath = f'{MapDir}/data/vector/GMA_World_Land_50m.shp'
+
+    WorldDS = VectorOpen(WorldPath)
+
+    WorldLayer = WorldDS.GetLayer(0)
+
+    return WorldLayer
+
+def GetWorldOceanLayer():
+    '''Get gma default world ocean Layer.'''
+    MapDir = os.path.dirname(os.path.abspath(__file__))
+    
+    WorldPath = f'{MapDir}/data/vector/GMA_World_Ocean_50m.shp'
+
+    WorldDS = VectorOpen(WorldPath)
+
+    WorldLayer = WorldDS.GetLayer(0)
+
+    return WorldLayer
+
+def GetWorldRiverLayer():
+    '''Get gma default world river Layer.'''
+    MapDir = os.path.dirname(os.path.abspath(__file__))
+    
+    WorldPath = f'{MapDir}/data/vector/GMA_World_River_50m.shp'
+
+    WorldDS = VectorOpen(WorldPath)
+
+    WorldLayer = WorldDS.GetLayer(0)
+
+    return WorldLayer
+
 def GetWorldDEMDataSet():
-    '''Get gma default world DEM dataset.'''
+    '''Get gma default world DEM DataSet.'''
     MapDir = os.path.dirname(os.path.abspath(__file__))
     
     WorldPath = f'{MapDir}/data/raster/ELE_Global_GEBCO.tif'
@@ -55,7 +104,7 @@ def GetSystemFonts(ShowFonts = False):
     
     return Fonts
 
-def GetPreDefinedCMaps(PlotCMap = True):
+def GetPreDefinedCMaps(PlotCMap = False):
     '''Display a pre-defined color map in matplotlib and return its name!'''
     # 获取所有的色带
     CMaps = [m for m in plt.colormaps() if not m.endswith("_r")]

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .rcs import *
+from .exspat import *
 from ..algorithm.spmis.meatran import Miscellaneous, INITPoint
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):

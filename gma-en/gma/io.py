@@ -46,7 +46,7 @@ def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None):
     '''
     return _GCT.TranslateFeatureToDataSet(GMAFeature, Resolution, Attribute)
 
-def CreatLayerFromFeature(*GMAFeature, Projection = 'WGS84', Type = 'Polygon'):
+def CreateLayerFromFeature(*GMAFeature, Projection = 'WGS84', Type = 'Polygon'):
     '''
     Create a dataset consisting of 0 and 1.
 
@@ -97,7 +97,7 @@ def CreateFeatureFromPoints(Points, Type = 'Polygon', Projection = 'WGS84', Fiel
         Definition of Field Format. The format is: 
             
             {
-                'Field Name':
+                Field Name:
                 {
                     'Data Type Code': int,
                     'Precision: int', 
