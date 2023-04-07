@@ -79,13 +79,13 @@ class WorldDataSet:
     @property
     def DEM(self):
         '''Get gma default world DEM DataSet.'''
-        self._WorldPath = self._Path + 'GMA_World_DEM_GEBCO.tif'
+        self._WorldPath = self._Path + 'GMA_World_DEM_GEBCO.jp2'
         return self._OpenDataSet() 
     
     @property
     def NaturalEarth(self):
         '''Get gma default world n atural earth (Cross-blended Hypsometric Tints) DataSet.'''
-        self._WorldPath = self._Path + 'GMA_World_NaturalEarth.tif'
+        self._WorldPath = self._Path + 'GMA_World_NaturalEarth.webp'
         return self._OpenDataSet() 
     
         

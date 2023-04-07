@@ -179,7 +179,7 @@ def StretchA(Data, Method = 'Percentage', StretchPROP = {}):
         else:
             Bins = 256
         PAR = dict(Bins = Bins)
-
+    
     PMethod = partial(Stretch, MinLabel = MinLabel, MaxLabel = MaxLabel,
                       IgnoreValue = IgnoreValue)
 
@@ -189,7 +189,6 @@ def StretchA(Data, Method = 'Percentage', StretchPROP = {}):
         Out = Data.copy()
 
     for i in range(len(Out)):
-
         SM = eval(f'PMethod(Out[i]).{Method}(**{PAR})')
         Out[i] = SM
 
