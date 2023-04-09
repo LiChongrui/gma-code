@@ -7,7 +7,7 @@ from .utils import fmg, plt
 
 def GetWorldDataSource():
     '''Get gma default world DataSource.'''
-    print('Warning: This function is no longer being updated and will be removed in a future version! Please use inres.WorldLayer. instead!')
+    print('Warning: This function is no longer being updated and will be removed in a future version! Please use inres.WorldLayer.Country instead!')
     MapDir = os.path.dirname(os.path.abspath(__file__))
     
     WorldPath = f'{MapDir}/data/vector/GMA_World_Country_50m.shp'
@@ -18,10 +18,10 @@ def GetWorldDataSource():
 
 def GetWorldDEMDataSet():
     '''Get gma default world DEM DataSet.'''
-    print('Warning: This function is no longer being updated and will be removed in a future version! Please use inres.WorldDataSet. instead!')
+    print('Warning: This function is no longer being updated and will be removed in a future version! Please use inres.WorldDataSet.DEM instead!')
     MapDir = os.path.dirname(os.path.abspath(__file__))
     
-    WorldPath = f'{MapDir}/data/raster/GMA_World_DEM_GEBCO.tif'
+    WorldPath = f'{MapDir}/data/raster/GMA_World_DEM_GEBCO.jp2'
 
     WorldDS = RasterOpen(WorldPath)
 
