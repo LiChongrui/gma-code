@@ -564,22 +564,6 @@ class MapFrame(Utils):
         TickLOCP = self._GetTickLOCP(TickLength, LabelTickPad)
         
         # 步骤二：添加刻度和标注
-        ## 0 配置可见性
-        Visible = []
-        if ShowLeft:
-            Visible.append('Left')
-        if ShowBottom:
-            Visible.append('Bottom')
-        if ShowRight:
-            Visible.append('Right')
-        if ShowTop:
-            Visible.append('Top')
-        
-        TickLOCP = TickLOCP.loc[TickLOCP['Location'].isin(Visible)]
-
-        if TickLOCP.empty:
-            self.Axes.autoscale()
-            return TickLOCP
 
         ## 1 将刻度点坐标转到 WGS 84 用于标注
         TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
@@ -616,14 +600,38 @@ class MapFrame(Utils):
         HAVE = TickLOCP['Angle'].apply(HorVerAdjust)
         TickLOCP[['Horizontal','Vertical']] = HAVE.to_list()
 
-        # 绘制刻度并添加文本
+        # 步骤三：绘制刻度并添加文本
+        
+        ## 0 配置可见性
+        Visible = []
+        if ShowLeft:
+            Visible.append('Left')
+        if ShowBottom:
+            Visible.append('Bottom')
+        if ShowRight:
+            Visible.append('Right')
+        if ShowTop:
+            Visible.append('Top')
+        
+        TickLOCP['Visible'] = False
+        
+        TickLOCP.loc[TickLOCP['Location'].isin(Visible), 'Visible'] = True
+        
         for i, D in TickLOCP.iterrows():
             
-            self.Axes.plot([D['LON0'],D['LON1']], [D['LAT0'],D['LAT1']], lw = TickWidth, c = TickColor)
+            if D['Visible'] is False:
+                TC = LC = 'none'
+            else:
+                TC = TickColor
+                LC = LabelColor
+            
+            self.Axes.plot([D['LON0'],D['LON1']], [D['LAT0'],D['LAT1']], 
+                           lw = TickWidth, 
+                           c = TC)
 
             self.Axes.text(D['LON2'],D['LAT2'], D['Label'],
                            font = FontPROP,
-                           color = LabelColor, 
+                           color = LC, 
                            ha = D['Horizontal'], va = D['Vertical'])
 
         SetExtent(self.Axes) 

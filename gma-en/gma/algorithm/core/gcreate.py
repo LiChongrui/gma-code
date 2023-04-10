@@ -120,16 +120,16 @@ def CreateFeature(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {
     
     return NewF    
 
-def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None):
+def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None, Boundary = None):
     '''将 Feature 转换为 DataSet！'''
     CreateLY = CreateLayerFromFeature('Memory', '')
     
     GMALayer = CreateLY.Create(GMAFeature, '', None, None)
     
-    return TranslateLayerToDataSet(GMALayer, Resolution, Attribute)
+    return TranslateLayerToDataSet(GMALayer, Resolution, Attribute, Boundary)
     
 
-def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None):
+def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None, Boundary = None):
     '''将 Feature 转换为 DataSet！'''
     if isinstance(GMALayer, Layer) is False:
         raise TypeError('Please enter the gma Layer.') 
@@ -163,7 +163,10 @@ def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None):
 
     # 2. 创建数据集
     # 2.1 计算 X, Y 分辨率
-    XMin, YMin, XMax, Ymax = GMALayer.Boundary
+    if Boundary is None:
+        XMin, YMin, XMax, Ymax = GMALayer.Boundary
+    else:
+        XMin, YMin, XMax, Ymax = INITBoundary(Boundary)
     SH = Resolution * 0.5
     XLON = int(np.ceil((XMax - XMin + SH) / Resolution))
     YLAT = int(np.ceil((Ymax -SH - YMin) / Resolution))

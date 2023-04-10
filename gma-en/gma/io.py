@@ -4,7 +4,7 @@ from .algorithm.core.dataio import Open, RasterOpen, VectorOpen
 
 from .algorithm.core import gcreate as _GCT
 
-def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None):
+def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None, Boundary = None):
     '''
     Translate a gma Layer to a gma DataSet.
 
@@ -19,13 +19,18 @@ def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None):
     Attribute =str or None. Default None.
         The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
         
+    Boundary = tuple. Default None.
+        The four boundaries of the interpolation result are the minimum longitude (left), 
+        the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+        latitude (top). The default (None) is the boundary of the input Layer.
+        
     Returns
     ----------
     Type: DataSet.        
     '''
-    return _GCT.TranslateLayerToDataSet(GMALayer, Resolution, Attribute)
+    return _GCT.TranslateLayerToDataSet(GMALayer, Resolution, Attribute, Boundary)
 
-def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None):
+def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None, Boundary = None):
     '''
     Translate a gma Feature to a gma DataSet.
 
@@ -39,12 +44,17 @@ def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None):
         
     Attribute =str or None. Default None.
         The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
+
+    Boundary = tuple. Default None.
+        The four boundaries of the interpolation result are the minimum longitude (left), 
+        the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+        latitude (top). The default (None) is the boundary of the input Feature.
         
     Returns
     ----------
     Type: DataSet.        
     '''
-    return _GCT.TranslateFeatureToDataSet(GMAFeature, Resolution, Attribute)
+    return _GCT.TranslateFeatureToDataSet(GMAFeature, Resolution, Attribute, Boundary)
 
 def CreateLayerFromFeature(*GMAFeature, Projection = 'WGS84', Type = 'Polygon'):
     '''
