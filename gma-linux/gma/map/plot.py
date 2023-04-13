@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 
 
-from .layout import MapFrame
-from .resources import GetWorldDataSource, GetWorldDEMDataSet, GetSystemFonts
+from .layout import (MapFrame, CreatePlotFeature)
+
+
+from .resources import (GetWorldDataSource,
+                        GetWorldDEMDataSet, 
+                        GetSystemFonts,
+                        GetPreDefinedCMaps)
 
 

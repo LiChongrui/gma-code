@@ -7,8 +7,7 @@ from . import dataio
 def _Open(InFile, Mode = 0):
     '''打开栅格'''
     DataSet = dataio.RasterOpen(InFile, Mode)
-    Subsets = DataSet.GetGDALDataset().GetSubDatasets()
-    if Subsets: 
+    if isinstance(DataSet, dataio.SubDataSet): 
         raise TypeError('Direct processing of multidimensional data containing sub-datasets is not supported! Please extract sub-datasets first!')
     else:
         return DataSet
@@ -23,7 +22,7 @@ class RAFORProcessing:
         if self.Format not in CFormat:
             CreateFS = ', '.join(list(config.RasterFormatInfo().CreatableFormats))
             CopyFS = ', '.join(list(config.RasterFormatInfo().CopyableFormats))
-            raise TypeError(f'Raster format {Format} is not supported for creation! \n (Support creation: {CreateFS}; \n Support Copy: {CopyFS}).')
+            raise TypeError(f'Raster format "{Format}" is not supported for creation! \n Support creation: {CreateFS}; \n Support Copy: {CopyFS}.')
         self._FormatSet = config.GetRasterFormat(Format)
         self.RCOptions = key.GenRCOptions(Format) 
         self.MemoryLimit = key.SetMemoryUse()
@@ -47,7 +46,7 @@ class RAFORProcessing:
             if isinstance(SetedDT, int):
                 DTCodeValue = {v:k for k,v in key.SupportedDataType.RasterDataType.items()}
                 SetedDT = DTCodeValue[SetedDT]
-            raise TypeError(f'Output format {self.Format} supports only data of type {FSCDataTypeName}. Configuration type: {SetedDT}!')
+            raise TypeError(f'Output format "{self.Format}" supports only data of type {FSCDataTypeName}. Configuration type: {SetedDT}!')
         
         if 'COMPRESS=JPEG' in self.RCOptions:
             if SetedDT not in ['Byte', 1, 'UInt16', 2]:
@@ -67,10 +66,10 @@ class RAFORProcessing:
             pass
         elif SupportedBands != 'No':
             if SetedBands not in SupportedBands:
-                raise TypeError(f'Output format {self.Format} only supports {SupportedBands} bands! The number of configuration bands: {SetedBands}!')
+                raise TypeError(f'Output format "{self.Format}" only supports {SupportedBands} bands! The number of configuration bands: {SetedBands}!')
         else:
             if SetedBands != 1:
-                raise TypeError(f'Output format {self.Format} only supports single band! The number of configuration bands: {SetedBands}!')
+                raise TypeError(f'Output format "{self.Format}" only supports single band! The number of configuration bands: {SetedBands}!')
                 
     def _OpenFs(self, InFiles, AllHavePROJ = False, Bands = None):
         '''打开并检查文件列表'''
@@ -112,7 +111,7 @@ class VEFORProcessing:
         if self.Format not in CFormat:
             CreateFS = ', '.join(list(config.VectorFormatInfo().CreatableFormats))
             CopyFS = ', '.join(list(config.VectorFormatInfo().CopyableFormats))
-            raise TypeError(f'Vector format {Format} is not supported for creation! \n（Support creation: {CreateFS}；\n Support copy: {CopyFS}）')
+            raise TypeError(f'Vector format "{Format}" is not supported for creation! \n Support creation: {CreateFS}；\n Support copy: {CopyFS}.')
         self._FormatSet = config.GetVectorFormat(Format)
         self.VLCOptions = key.GenVLCOptions(Format) 
 
@@ -121,7 +120,7 @@ class VEFORProcessing:
         ###### 图层检查
         DSLYs = DataSet.LayerCount
         if DSLYs > 1 and config.GetVectorFormat('netCDF').MultiLayer != 'Yes':
-            raise TypeError(f'Output format {self.Format} does not support multiple layers. The number of input layers: {DSLYs}。')
+            raise TypeError(f'Output format "{self.Format}" does not support multiple layers. The number of input layers: {DSLYs}。')
             
         ###### 检查数据类型
         FSCDataType = self._FormatSet.CreationFieldDataType

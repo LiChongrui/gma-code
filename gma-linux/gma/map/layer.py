@@ -74,8 +74,8 @@ class PlotLUtils:
         '''要素迭代器'''
 
         for FID in self.FID:
-            FUOld = self.GMALayer.GetFeature(FID)
             try:
+                FUOld = self.GMALayer.GetFeature(FID)
                 FU = FUOld.Intersection(self.WorldFeature)                
                 FU = FU.Reproject(self.BaseMapProj.Export())
                 yield [FID, FU]
@@ -99,7 +99,8 @@ class PlotLUtils:
 
         for FID, FU in self.DrawFeatureInfo:
             Fields = FU.Fields
-            Label = str(Connector).join([str(Fields[F]) for F in FieldName])
+            Label = str(Connector).join([str(Fields[F]) if Fields[F] is not None else ''
+                                         for F in FieldName])
             LS.append(Label)    
             
         return LS
@@ -327,7 +328,7 @@ class PlotLPoint(PlotLUtils):
         return self.Artist 
 
     def AddLabel(self, Labels = None, FieldName = None, Connector = '', Color = None, Font = None,
-                 FontSize = 9, FontPROP = {}, Zorder = None):
+                 FontSize = 9, FontPROP = {}, Offset = (0, 10), Zorder = None):
         '''
         Label the point layer.
 
@@ -359,6 +360,10 @@ class PlotLPoint(PlotLUtils):
         FontPROP = dict or list. Default {}.
             The other font properties of the label. If it is a list, assign a different properties to each label.
             For more, see matplotlib.font_manager.FontProperties.
+            
+        Offset = float, tuple or list. Default (0, 10).
+            Pixel offset in (X, Y) from the center of the point. If a list of (X, Y) tuples is provided, 
+            a different offset is applied for each point. If it is a single value, then X = Y.
              
         Zorder = int or None. Default None.
             The layer order. Used to control the order of the layers. Default(None) depends on the
@@ -373,9 +378,10 @@ class PlotLPoint(PlotLUtils):
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
+            iOffset = iGetOffset(i, Offset)
             PlotF = PlotFPoint(FU, self.Axes)
             T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, Color = iGetColor(i, Color), 
-                               FontPROP = iFontP, Zorder = Zorder)
+                               FontPROP = iFontP, Offset = iOffset, Zorder = Zorder)
             self.Texts.append(T)	
         SetExtent(self.Axes)  
             

@@ -6,6 +6,7 @@
 from osgeo import osr, ogr
 from ...relation import initialize
 from ..core.arraypro import *
+from ..core import spat
 from .utils import *
 from .static import *
 from scipy.spatial.distance import cdist
@@ -155,21 +156,14 @@ class Miscellaneous:
     
     def __init__(self, Points, Projection = 'WGS84'):
         self.Points = INITPoint(Points)
-        initialize.Check.Projection(Projection)
         
-        InSpatWKT = osr.GetUserInputAsWKT(Projection)
-        InSpat = osr.SpatialReference(InSpatWKT)
-        
-        self.InSpat = InSpat
+        self.InSpat = spat.SpatialReference(Projection)._Spat
         
     def TRANCoordinate(self, OutProjection = 'EPSG:4490'):
         '''
         【坐标转换】。将输入单点或多点的坐标转换为目标坐标系下的坐标。
         '''
-        initialize.Check.Projection(OutProjection)
-        
-        OutSpatWKT = osr.GetUserInputAsWKT(OutProjection)
-        OutSpat = osr.SpatialReference(OutSpatWKT)
+        OutSpat = spat.SpatialReference(OutProjection)._Spat
         
         # 更新坐标策略
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 

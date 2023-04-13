@@ -564,6 +564,7 @@ class MapFrame(Utils):
         # 生成 刻度和标签位置
         TickLOCP = self._GetTickLOCP(TickLength, LabelTickPad)
         if TickLOCP.empty:
+            SetExtent(self.Axes) 
             return TickLOCP
             
         # 步骤二：添加刻度和标注

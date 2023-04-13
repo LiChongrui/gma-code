@@ -194,8 +194,9 @@ def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None,
     OutFile: str.
         The output raster file path.
 
-    OutProjection: str.
-        Output coordinate system (EPSG, wkb, or coordinate system name, etc.)
+    Projection = str or int. Default 'WGS84'.
+        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
     **Optional
     ----------
@@ -261,9 +262,9 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     Dimension = list. Default None.
         The int list of dimensions to convert. Default all dimensions (None).
 
-    Projection = str. Default None.
-        Specifies the coordinate system for the input data. By default, the coordinate 
-        system of the input multidimensional data is automatically read (None).
+    Projection = str, int or None. Default None.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
     '''
     
@@ -326,7 +327,7 @@ def WriteRaster(OutFile, DataArray, Projection = None, Transform = None, Format 
     Format = str. Default 'GTiff'.
         Output file format. For other formats, see rasp.ToOtherFormat.
 
-    DataType = int or str. Default None.
+    DataType = str. Default None.
         A code or string tag for the output raster data type. The default is determined 
         according to the data type of the written array (None). For other types, 
         see rasp.ChangeDataType.
@@ -434,9 +435,9 @@ def Deformation(InFiles, OutFile, CutLineFile = None, ResampleMethod = 0, Resolu
     Resolution = float. Default None.
         Resampling resolution. The default (None) does not perform resampling.
     
-    OutProjection = str. Default None.
-        Output coordinate system (EPSG, wkb, or coordinate system name, etc.) 
-        By default, the coordinate system of the input multidimensional data is 
+    OutProjection = str, int or None. Default None.
+        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters. By default, the coordinate system of the input multidimensional data is 
         automatically read (None).
 
     InNoData = float. Default None.

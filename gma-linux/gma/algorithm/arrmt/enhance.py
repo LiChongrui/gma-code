@@ -16,7 +16,7 @@ class Stretch:
             self.Data = np.ma.masked_array(Data)
             self.IgnoreValue = None
         else:
-            IgnoreValue = ValueType(IgnoreValue, 'unfinite')
+            # IgnoreValue = ValueType(IgnoreValue, 'unfinite')
             
             if np.isfinite(IgnoreValue) is False:
                 self.Data = np.ma.masked_invalid(Data)
@@ -123,7 +123,7 @@ class Correction:
             self.Data = np.ma.masked_array(Data)
             self.IgnoreValue = None
         else:
-            IgnoreValue = ValueType(IgnoreValue, 'unfinite')
+            # IgnoreValue = ValueType(IgnoreValue, 'unfinite')
             
             if np.isfinite(IgnoreValue) is False:
                 self.Data = np.ma.masked_invalid(Data)
@@ -152,6 +152,8 @@ class Correction:
         if self.IgnoreValue is not None:
             Out[self.Data.mask] = self.IgnoreValue
             
+        Out = np.ma.masked_array(Out)
+
         return Out.data.astype(self.DT)
     
     def Log(self, Inverse = False):
@@ -166,6 +168,7 @@ class Correction:
             
         if self.IgnoreValue is not None:
             Out[self.Data.mask] = self.IgnoreValue
+        
         
         return Out.data.astype(self.DT) 
     

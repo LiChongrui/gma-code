@@ -8,6 +8,9 @@ from ..raster import RAProcessing, VEFORProcessing, _Open
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
 
+CallBack = gdal.TermProgress_nocb
+CallBackData = None
+
 class EToVector(VEFORProcessing):
     '''提取分析（到矢量）'''
     def __init__(self, InFile, OutFile, Format):
@@ -67,7 +70,8 @@ class EToVector(VEFORProcessing):
         oLayer.CreateField(CFD) 
 
         gdal.ContourGenerate(TranData, Interval, Base, [], 1, NoData, oLayer, 0, 1,
-                             callback = gdal.TermProgress_nocb) 
+                             callback = CallBack, 
+                             callback_data = CallBackData) 
         oDS.SyncToDisk()
         # oDS.Destroy()
         

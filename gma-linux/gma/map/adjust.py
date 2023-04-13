@@ -9,7 +9,7 @@ def GetSTENPoints(Points):
     '''获取端点'''
     ST, EN = [], []
     for p in Points:
-        if len(p) > 2:
+        if len(p) >= 3:
             ST.append(p[:2])
             EN.append(p[-2:][::-1])
     return ST, EN
@@ -179,7 +179,7 @@ def StretchA(Data, Method = 'Percentage', StretchPROP = {}):
         else:
             Bins = 256
         PAR = dict(Bins = Bins)
-
+    
     PMethod = partial(Stretch, MinLabel = MinLabel, MaxLabel = MaxLabel,
                       IgnoreValue = IgnoreValue)
 
@@ -189,7 +189,6 @@ def StretchA(Data, Method = 'Percentage', StretchPROP = {}):
         Out = Data.copy()
 
     for i in range(len(Out)):
-
         SM = eval(f'PMethod(Out[i]).{Method}(**{PAR})')
         Out[i] = SM
 
@@ -259,14 +258,15 @@ def CorrectionA(Data, Method = 'Gamma', CorrectionPROP = {}):
 def RemapRange(Remap, NoData, Method):
     '''生成分段函数'''
     Remap = ToNumericArray(Remap)
-
+    
     if Remap.ndim != 2 or Remap.shape[1] != 2:
         raise ValueError('The remap object must be a 2-D array (n × 2).')
 
-    Remap = Remap[~np.isnan(Remap[:, 0])] 
+    Remap = Remap[~np.isnan(Remap[:, 0])]
+    Remap[~np.isfinite(Remap)] = NoData
+    Remap = Remap[Remap[:, 0].argsort()]
 
     if Method == 'Range':
-        Remap = np.sort(Remap, axis = 0)
         Symbol = '<='
     elif Method == 'Unique':
         Symbol = '=='

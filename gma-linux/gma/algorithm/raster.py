@@ -1,18 +1,21 @@
 # -*- coding: utf-8 -*-
 
-import os, re
-from osgeo import gdal, ogr, osr, gdal_array
+import os #, re
+from osgeo import gdal, ogr, gdal_array #, osr
 import numpy as np
+import xml.etree.ElementTree as ET
+from collections.abc import Iterable
+
 from ..relation import key, initialize
 from .. import osf, config, math
-from .core import dataio
-from .core import dtype
+from .core import dataio, dtype, spat
 from .core.format import VEFORProcessing, RAFORProcessing, _Open
-import xml.etree.ElementTree as ET
-
 
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.UseExceptions()
+
+CallBack = gdal.TermProgress_nocb
+CallBackData = None
 
     
 class RAProcessing(RAFORProcessing):
@@ -33,7 +36,8 @@ class RAProcessing(RAFORProcessing):
 
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(OutFile, VRTXML, options = Options) 
         
@@ -71,7 +75,8 @@ class RAProcessing(RAFORProcessing):
             Options = gdal.TranslateOptions(format = self.Format,
                                             creationOptions = self.RCOptions,
                                             bandList = [b],
-                                            callback = gdal.TermProgress_nocb)
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)
 
             gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
 
@@ -99,7 +104,7 @@ class RAProcessing(RAFORProcessing):
         if VLayer.Projection == '':
             raise RuntimeError('The input vector data does not contain a coordinate system or the coordinate system is abnormal!')
             
-        LayerName = VLayer._Layer.GetName()
+        LayerName = VDataSet.GetOGRDataSource().GetLayer(LayerID).GetName()
         
         # 要素配置
         if FeatureID is None:
@@ -126,7 +131,8 @@ class RAProcessing(RAFORProcessing):
                                    cutlineLayer = LayerName,
                                    cropToCutline = True,
                                    cutlineWhere = FID,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
 
         gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
@@ -142,7 +148,8 @@ class RAProcessing(RAFORProcessing):
 
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(OutFile, DataSet.GetGDALDataset(), options = Options)
         
@@ -168,7 +175,8 @@ class RAProcessing(RAFORProcessing):
                                    creationOptions = self.RCOptions,
                                    warpOptions = WO,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
         gdal.Warp(OutFile, GDALDataSets, options = Options)
         
@@ -197,14 +205,16 @@ class RAProcessing(RAFORProcessing):
 
         gdal.GetDriverByName(self.Format).CreateCopy(OutFile, VRTXML, False,
                                                      self.RCOptions,
-                                                     callback = gdal.TermProgress_nocb)
+                                                     callback = CallBack, 
+                                                     callback_data = CallBackData)
         
     def Reproject(self, InFile, OutFile, OutProjection, InNoData = None, OutNoData = None):
         '''
         【重投影】。将空间数据从一种坐标系投影到另一种坐标系。
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
-        initialize.CheckGEOPAR(Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
+        OutProjection = spat.SpatialReference(OutProjection).Export()
+        initialize.CheckGEOPAR(InNoData = InNoData, OutNoData = OutNoData)
         
         DataSet = _Open(InFile)
         RAProcessing._DeterminePAR(self, DataSet)
@@ -227,7 +237,8 @@ class RAProcessing(RAFORProcessing):
                                    transformerOptions = TFO,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
         gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
         
@@ -238,8 +249,11 @@ class RAProcessing(RAFORProcessing):
         【流程化处理】。完成镶嵌-裁剪-重采样-重投影-格式转换等其中一个或多个功能。
         '''
         initialize.SUPCNFilePath(OutFile, self.Format)
-        initialize.CheckGEOPAR(Resolution = Resolution, ResampleMethod = ResampleMethod,
-                               Projection = OutProjection, InNoData = InNoData, OutNoData = OutNoData)
+        if OutProjection is not None:
+            OutProjection = spat.SpatialReference(OutProjection).Export()
+        initialize.CheckGEOPAR(Resolution = Resolution, 
+                               ResampleMethod = ResampleMethod,
+                               InNoData = InNoData, OutNoData = OutNoData)
                
         GDALDataSets = RAProcessing._OpenFs(self, InFiles, AllHavePROJ = True)
         if len({GDS.RasterCount for GDS in GDALDataSets}) != 1:
@@ -265,7 +279,8 @@ class RAProcessing(RAFORProcessing):
                                    resampleAlg = ResampleMethod,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
     
         gdal.Warp(OutFile, GDALDataSets, options = Options)
         
@@ -303,7 +318,8 @@ class RAProcessing(RAFORProcessing):
                                    resampleAlg = Resample,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
 
         gdal.Warp(OutFile, DataSet.GetGDALDataset(), options = Options)
         
@@ -322,7 +338,8 @@ class RAProcessing(RAFORProcessing):
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
                                         outputType = DataType,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(OutFile, GDALDataSet, options = Options)        
 
@@ -331,6 +348,7 @@ class RAProcessing(RAFORProcessing):
         '''
         【写出栅格】。将数组保存为栅格文件。
         '''
+        print('Warning: This function is no longer being updated and will be removed in a future version! Please use io.SaveArrayToRaster instead!')
         CFormat = config.RasterFormatInfo().CreatableFormats
         if self.Format not in CFormat:
             if 'VRT' in CFormat:
@@ -341,7 +359,7 @@ class RAProcessing(RAFORProcessing):
         initialize.CheckGEOPAR(Projection = Projection, OutNoData = NoData)
         initialize.SUPCNFilePath(OutFile, self.Format)
         
-        # 初始化数据
+        # # 初始化数据
         if isinstance(DataArray, np.ndarray) is False:
             raise TypeError('The output data must be an array!')       
         
@@ -357,34 +375,12 @@ class RAProcessing(RAFORProcessing):
             else:
                 raise TypeError('The affine transformation must be a 6 data tuple!')
 
-
         if DataType is not None:
-            DataType = initialize.INITDataType(DataType)
+            DataType = dtype.GMADTToGDALCode(DataType)
         else:
-            DataArrayType = DataArray.dtype.name
-
-            if DataArrayType == 'int8':
-                DataType = 1
-            elif DataArrayType == 'uint16':
-                DataType = 2
-            elif DataArrayType == 'int16':
-                DataType = 3
-            elif DataArrayType == 'uint32':
-                DataType = 4
-            elif DataArrayType == 'int32':
-                DataType = 5
-            elif DataArrayType == 'float32':
-                DataType = 6
-            elif DataArrayType == 'float64':
-                DataType = 7
-            elif 'complex' in DataArrayType:
-                DataType = 11
-            elif 'uint' in DataArrayType:
-                DataType = 4
-            elif 'int' in DataArrayType:
-                DataType = 5
-            else:
-                raise TypeError(f'Unsupported data type: {DataArrayType}!')
+            NPDataType = DataArray.dtype.name
+            GMADataType = dtype.NumpyToGMADT(NPDataType)
+            DataType = dtype.GMADTToGDALCode(GMADataType)
                 
         # 初始化数据类型
         FSCDataType = self._FormatSet.CreationDataType
@@ -531,31 +527,61 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
     【多维数据转 GTiff】。将含有子数据集的多维数据提取为 GTiff。
     '''
     initialize.SUPCNDirPath(OutPath)
-    initialize.CheckGEOPAR(Variable = Variable, Dimension = Dimension, Projection = Projection)
+    # initialize.CheckGEOPAR(Variable = Variable, Dimension = Dimension, Projection = Projection)
     
-    def _SubDataSetToTif(SubDataset, Dimension):
-        
-        if Dimension is not None:
-            if isinstance(Dimension, list) is False:
-                Dimension = [Dimension]
-            Bands = set([dim for dim in Dimension if dim >= 1 and dim <= SubDataset.RasterCount])
-            if Bands == set():
-                raise TypeError(f'The configured dimensions {Dimension} all exceed the maximum dimension of '+
-                                'the input multidimensional data {SubDataset.RasterCount}!')
+    if Projection is not None:
+        Projection = spat.SpatialReference(Projection).Export()
+
+    def GetIDVar(SubInfo):
+        '''ID 和变量名'''
+        Vars = [SI[0].split(':')[-1] for SI in SubInfo]
+        if Variable is not None:
+            SetV = [Variable] if isinstance(Variable, str) else Variable
+            if isinstance(Variable, str):
+                SetV = [Variable]
+            elif isinstance(SetV, Iterable) is False:
+                SetV = [Variable]
         else:
-            Bands = range(1, SubDataset.RasterCount + 1)
+            SetV = Vars
+                
+        IDVar = [(i, v) for i, v in enumerate(Vars) if v in SetV]
+
+        if IDVar == []:
+            raise TypeError(f'The variable is empty. Please select variables from {str(Vars)}!')
+
+        return IDVar
+    
+    def GetExportBandID(Dataset):
+        '''获取设置的波段'''
+        Bands = list(range(1, Dataset.Bands + 1))
+        
+        if Dimension is None:
+            return Bands 
+        
+        if isinstance(Dimension, Iterable) is False:
+            SetBID = [Dimension]
+        else:
+            SetBID = Dimension
             
-        for b in Bands:
+        EBID = [i for i in SetBID if i in Bands]
+        
+        if EBID == []:
+            raise TypeError(f'The dimension is empty. Please select dimensions from {str(Bands)}!')
 
-            TranDataset = SubDataset.GetRasterBand(b)
-            Metadata = TranDataset.GetMetadata()
+        return EBID       
 
-            BaseName =  os.path.basename(InFile)
-            FileNameWithoutE = BaseName[:len(BaseName.split('.')[-1])]
-            VAL = [' '.join(V.split()[:3]) for V in Metadata.values()]
-            OutName = FileNameWithoutE + '_' + '_'.join(VAL) + '.tif'
-            OutName = re.sub(r"[\/\:\*\?\"\<\>\|\+]", "_", OutName).replace('/', '-per-')
-            OutFile = os.path.join(OutPath, OutName)
+    def SplitVariableToTif(Dataset, Var):
+        '''拆分变量到 GTiff 文件'''
+
+        EBID = GetExportBandID(Dataset)
+        
+        for b in EBID:
+            
+            SubDataSet = Dataset.GetGDALDataset()
+            
+            AddName = f'{Var}_{b}' if Var != '' else str(b)
+
+            OutFile = f'{OutPath}/{os.path.basename(InFile).split(".")[0]}_{AddName}.tif'
 
 
             RCOptions = key.GenRCOptions('GTiff')
@@ -564,39 +590,20 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
                                             creationOptions = RCOptions,
                                             bandList = [b],
                                             outputSRS = Projection,
-                                            callback = gdal.TermProgress_nocb)
+                                            callback = CallBack, 
+                                            callback_data = CallBackData)
 
-            gdal.Translate(OutFile, SubDataset, options = Options)
+            gdal.Translate(OutFile, SubDataSet, options = Options)
 
-    Dataset = dataio.RasterOpen(InFile)
-    
-    if Projection is None:
-        Projection = Dataset.Projection
-        if Projection == '':
-            raise ValueError('Unable to read the coordinate system of the input scientific dataset!'+
-                             'Please define the coordinate system for the input scientific dataset!')
+    SDSDataSet = dataio.RasterOpen(InFile)
+    if isinstance(SDSDataSet, dataio.SubDataSet):
+        SubInfo = SDSDataSet.SubInfo
+        IDVar = GetIDVar(SubInfo)
+        for ID, Var in IDVar:
+            Dataset = SDSDataSet.GetSubDataSet(ID)
+            SplitVariableToTif(Dataset, Var)
     else:
-        Projection = osr.GetUserInputAsWKT(Projection)    
-
-    SDSDataset = Dataset.GetGDALDataset()
-
-    Subsets = SDSDataset.GetSubDatasets()
-
-    if Subsets:
-        for Subset in Subsets:
-            Var = Subset[0].split(':')[-1]
-            if Variable is not None:
-                if isinstance(Variable, list) is False:
-                    Variable = [Variable]
-                if Var in Variable:
-                    SubDataset = gdal.Open(Subset[0])
-                    _SubDataSetToTif(SubDataset, Dimension)
-            else:
-                SubDataset = gdal.Open(Subset[0])
-                _SubDataSetToTif(SubDataset, Dimension)
-
-    else:
-          _SubDataSetToTif(SDSDataset, Dimension)   
+        SplitVariableToTif(SDSDataSet, '')  
 
 def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = 'ESRI Shapefile'):
     '''
@@ -630,7 +637,7 @@ def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = '
     oLayer.CreateField(oFieldID)
 
     LCOptions = key.GenVLCOptions(OutFormat)
-    gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = gdal.TermProgress_nocb, options = LCOptions)
+    gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = CallBack, options = LCOptions)
     oDS.SyncToDisk()
 
 def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resample = 'NEAREST', BlockSize = 128):
@@ -691,7 +698,8 @@ def GenerateOVR(InFile, Force = False, MINSize = 10, Compress = 'DEFLATE', Resam
 
         GDALDataSet.BuildOverviews(resampling = Resample,
                                    overviewlist = OverviewList,
-                                   callback = gdal.TermProgress_nocb)
+                                   callback = CallBack, 
+                                   callback_data = CallBackData)
         
         
 def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
@@ -862,7 +870,8 @@ class Fusion:
      
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = gdal.TermProgress_nocb)
+                                        callback = CallBack, 
+                                        callback_data = CallBackData)
 
         gdal.Translate(self.OutFile, VRTXml, options = Options)
 

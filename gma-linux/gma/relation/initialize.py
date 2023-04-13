@@ -155,10 +155,10 @@ def SUPCNFilePath(Path, Format = None):
         if ChineseStr(Path) == True:
             raise TypeError(f'Drive format {Format} does not support Chinese path: {Path}!' )
 
-    Path = os.path.dirname(Path)
+    DirPath = os.path.dirname(Path)
     
-    if os.path.isdir(Path) is False:
-        raise InTypeError(Path, 'path')
+    if os.path.isdir(DirPath) is False:
+        raise InTypeError(DirPath, 'path')
         
     return Path
                 

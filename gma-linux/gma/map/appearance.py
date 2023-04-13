@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from .utils import *
-from .rcs import SpatRef
+from .exspat import SpatRef
 from ..algorithm.spmis.meatran import Miscellaneous
 
 class CreateCompass:
@@ -122,10 +122,3 @@ class CreateScaleBar:
 
         return [Major, Sub], [Text0, Text1, Text2]
 
-
-
-
-
-
-
-                 

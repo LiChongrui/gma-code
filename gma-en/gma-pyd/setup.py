@@ -6,7 +6,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 name = 'gma'
-version = '1.1.5a15'
+version = '1.1.5'
 
 if platform.system() == 'Linux':
     platforms = 'manylinux1_' + platform.machine().lower()

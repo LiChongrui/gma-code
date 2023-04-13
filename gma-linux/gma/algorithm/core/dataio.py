@@ -4,7 +4,9 @@ from osgeo import gdal, ogr, osr
 import pandas as pd
 import numpy as np
 from .dtype import *
+
 from ...relation import driver
+
 import os
 
 gdal.UseExceptions()
@@ -16,7 +18,7 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
     Parameters
     ----------
     InFile: str.
-        The input raster file path.
+        The input file path.
 
     **Optional
     ----------
@@ -54,7 +56,7 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
         return RasterOpen(InFile, Mode)
   
     except Exception as E:
-        if str(E) == 'Update':
+        if str(E) == 'Read mode error!':
             raise RuntimeError(f'Raster file {InFile} does not support update!') from None
         else:
             pass
@@ -64,27 +66,45 @@ def Open(InFile, Mode = 0, Methed = 'gma'):
         return VectorOpen(InFile, Mode)
         
     except Exception as E:
-        if str(E) == 'Update':
+        if str(E) == 'Read mode error!':
             raise RuntimeError(f'Vector file {InFile} does not support update!') from None
         else:
             raise RuntimeError(f'Unable to read {InFile}! Unsupported raster/vector data format!') from None
             
 def RasterOpen(InFile, Mode = 0):
+    '''
+    Open a raster data file.
     
+    Parameters
+    ----------
+    InFile: str.
+        The input raster file path.
+
+    **Optional
+    ----------
+    Mode = int. Default 0.
+        Read mode. It can be 0 (read-only) or 1 (writable mode). All other settings are considered to be 0.
+
+    Returns
+    ----------
+    Multi-dimensional raster: return SubDataSet.
+    Other raster: return DataSet.
+
+    '''
     # 尝试以矢量的方式打开
     if Mode == 1:
         UpdateFormat = driver.RasterFormatInfo().UpdatableFormats
         try:
             Driver = gdal.Info(InFile, format = 'json')['driverShortName']
         except:
-            raise RuntimeError('Read') from None
+            raise RuntimeError('Read error!') from None
         if Driver not in UpdateFormat:
-            raise RuntimeError('Update') from None
+            raise RuntimeError('Read mode error!') from None
 
     try:
         RasterTran = gdal.Open(InFile, Mode)
     except:
-        raise RuntimeError('Read') from None
+        raise RuntimeError('Read error!') from None
 
     SubDS = RasterTran.GetSubDatasets()
     
@@ -95,19 +115,35 @@ def RasterOpen(InFile, Mode = 0):
 
 
 def VectorOpen(InFile, Mode = 0):
+    '''
+    Open a vector data file.
     
-    # 尝试以矢量的方式打开
+    Parameters
+    ----------
+    InFile: str.
+        The input vector file path.
+
+    **Optional
+    ----------
+    Mode = int. Default 0.
+        Read mode. It can be 0 (read-only) or 1 (writable mode). All other settings are considered to be 0.
+
+    Returns
+    ----------
+    Type: DataSource.
+    '''
+
     VectorTran = ogr.Open(InFile, Mode)
     
     if VectorTran is None:
         if Mode == 1: 
             VDS = ogr.Open(InFile)
             if VDS is not None:
-                raise RuntimeError('Update') from None
+                raise RuntimeError('Read mode error!') from None
             else:
-                raise RuntimeError('Read') from None
+                raise RuntimeError('Read error!') from None
         else:
-            raise RuntimeError('Read') from None    
+            raise RuntimeError('Read error!') from None    
     else:
         return DataSource(VectorTran)
 
@@ -365,107 +401,113 @@ class Layer:
         
         if isinstance(GMALayer, ogr.Layer) is False:
             raise RuntimeError(f'Does not support {GMALayer} to Layer!')
+            
+        self._LayeriNFO = {}
+        
+        self._LayeriNFO['Metadata'] = GMALayer.GetMetadata_Dict()
+        self._LayeriNFO['GeomType'] = ogr.GeometryTypeToName(GMALayer.GetGeomType())
+        self._LayeriNFO['FeatureCount'] = GMALayer.GetFeatureCount()
+        
+        SpatRef = GMALayer.GetSpatialRef()
+        if SpatRef is None:
+            Projection = ''
+        else:
+            Projection = SpatRef.ExportToWkt()
+        self._LayeriNFO['Projection'] = Projection
+        
+        Boundary = GMALayer.GetExtent()
+        self._LayeriNFO['Boundary'] = (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
+        
+        i = n = 0
+        Features = []
+        while n < self._LayeriNFO['FeatureCount']:
+            FU = GMALayer.GetFeature(i)
+            if FU is not None:
+                Features.append(FU)
+                n += 1
+            i += 1    
+            
+        self._LayeriNFO['Features'] = Features
         
         self._Layer = GMALayer
-        
+                  
     @property
     def Metadata(self):
         '''Layer metadata.'''
-        return self._Layer.GetMetadata_Dict()
-    
+        return self._LayeriNFO['Metadata']
     
     @property
     def GeomType(self):
         '''Geometry type.'''
-        GT = self._Layer.GetGeomType()
-        return ogr.GeometryTypeToName(GT)
+        return self._LayeriNFO['GeomType']
         
     @property
     def FeatureCount(self):
         '''The number of feature.'''
-        return self._Layer.GetFeatureCount()
+        return self._LayeriNFO['FeatureCount']
     
     @property
     def Projection(self):
         '''Layer coordinate system/projection.'''
-        Project = self._Layer.GetSpatialRef()
-        if Project is None:
-            return ''
-        else:
-            return Project.ExportToWkt()
+        return self._LayeriNFO['Projection']
     
     @property
     def Boundary(self):
         '''The left, bottom, right, and top borders of the layer.'''
-        Boundary = self._Layer.GetExtent()
-        return (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
-    
-    def _GetFirstFeature(self):
-        '''Get the first layer and the corresponding ID.'''
-        FU = self._Layer.GetFeature(0)
-        FFID = 0
-        if FU is None:
-            FU = self._Layer.GetFeature(1)
-            FFID = 1
-        return FU, FFID
-    
+        return self._LayeriNFO['Boundary']
+
     @property
     def FieldsInfo(self):
         '''The name, data type, precision, and width of each field.'''
-        FU = self._GetFirstFeature()[0]
-        FI = pd.DataFrame()
-        if FU is None:
-            return FI
-
-        for f in range(FU.GetFieldCount()):
-            FDR = FU.GetFieldDefnRef(f)
-            FI.loc[f, 'Field Name'] = FDR.GetName()
-            FI.loc[f, 'Data Type'] = FDR.GetTypeName()
-            FI.loc[f, 'Precision'] = FDR.GetPrecision()
-            FI.loc[f, 'Width'] = FDR.GetWidth()    
-            
-        FI = FI.astype(dict(zip(FI.columns, ['object', 'object', 'int64', 'int64'])))
-
-        return FI
+        
+        FT = self.GetFeature(0)
+       
+        FieldsInfo = FT.FieldsInfo
+        FieldsInfo = FieldsInfo.drop('Values', axis = 1)
+        
+        return FieldsInfo
     
     def GetAttributeTable(self):
         '''Layer attribute table.'''
-        FeatureCount = self._Layer.GetFeatureCount()
+
         AT = pd.DataFrame()
-        FU, FFID = self._GetFirstFeature()
         
-        if FU is None:
-            return AT
+        FT = self.GetFeature(0)
+        Fields = FT.Fields
+        AT.loc[0, Fields.keys()] = list(Fields.values())
         
-        FieldNames = FU.keys()
+        FieldsInfo = FT.FieldsInfo
+        FieldsTypes = dict(zip(FieldsInfo['Field Name'], 
+                               [OGRFieldToPandasDT(v) for v in FieldsInfo['Data Type Code'].values]))
 
-        AT.loc[0, FieldNames] = FU.items().values()
-        for F in range(1 + FFID, FeatureCount + FFID):
-            FU = self._Layer.GetFeature(F)
-            AT.loc[F - FFID, FieldNames] = list(FU.items().values())
+        for i in range(1, self._LayeriNFO['FeatureCount']):
+            
+            FT = self._LayeriNFO['Features'][i]
+            if isinstance(FT, Feature):
+                Fields = FT.Fields
+            else:  
+                Fields = FT.items()
 
-        FeildTypes = [_ToDFType(FU.GetFieldType(i)) for i in FieldNames] 
-        AT = AT.astype(dict(zip(FieldNames, FeildTypes)))
+            AT.loc[i, Fields.keys()] = list(Fields.values())
+        
+        AT = AT.astype(FieldsTypes)
         return AT
     
-    def GetFeature(self, FID):
+    def GetFeature(self, FID = 0):
         '''Get a feature.'''
 
+        try:
+            FT = self._LayeriNFO['Features'][FID]
+        except:
+            raise RuntimeError(f'Unable to read {FID} feature!') from None            
+    
+        if FT is None:
+            raise RuntimeError(f'Unable to read {FID} feature!')
             
-        if FID == 0:
-            FT, FFID = self._GetFirstFeature()
-        else:
-            try:
-                FT = self._Layer.GetFeature(FID)
-            except:
-                raise RuntimeError(f'Unable to read {FID} feature!') from None            
-        
-            if FT is None:
-                raise RuntimeError(f'Unable to read {FID} feature!')
-        
-        FEAT = Feature(FT)  
-        
-        return FEAT   
+        if isinstance(FT, Feature):
+            return FT
+        else:  
+            return Feature(FT) 
     
 class Feature:
     
@@ -477,13 +519,13 @@ class Feature:
             except:
                 self.Projection = 'WGS84'
             self._GeomJson = GMAFeature.ExportToJson(as_object = True)
-    
+
         else:
-            raise RuntimeError(f'Does not support {GMAFeature} to feature!')
+            raise RuntimeError(f'Does not support {GMAFeature} to Feature!')
 
         try:
             self._GeomDict = self._GeomJson['geometry']
-            self.GeomType = self._GeomDict['type']
+            self.GeomType = OGRToGMADT(self._GeomDict['type'])
             if 'Collection' in self.GeomType:
                 TPD = self._GeomJson['geometries']
                 self.Points = []
@@ -509,6 +551,7 @@ class Feature:
                     self._Geometry = ValidGeom       
             
         PK = self._GeomJson.keys()
+        
         self.Fields = {}
         self.FID = 0
         for k in PK:
@@ -517,6 +560,19 @@ class Feature:
             if 'id' == k:
                 self.FID = self._GeomJson['id']  
 
+        ColumnsName = ['Field Name', 'Values', 'Data Type', 'Data Type Code', 'Precision', 'Width']
+        self.FieldsInfo = pd.DataFrame(columns = ColumnsName)
+        ColumnsDT = ['object', 'object','object', 'int64', 'int64', 'int64']
+        for f in range(GMAFeature.GetFieldCount()):
+            FDR = GMAFeature.GetFieldDefnRef(f)
+            self.FieldsInfo.loc[f, ColumnsName] = [FDR.GetName(),
+                                                   GMAFeature.GetField(f),
+                                                   FDR.GetTypeName(), 
+                                                   FDR.GetType(), 
+                                                   FDR.GetPrecision(), 
+                                                   FDR.GetWidth()]
+
+        self.FieldsInfo = self.FieldsInfo.astype(dict(zip(ColumnsName, ColumnsDT)))
             
     ###########################   新增
     def _ELEGeometry(self):
@@ -672,7 +728,6 @@ class Feature:
         FT = ogr.Feature(ogr.FeatureDefn()) 
         FT.SetGeometry(GEOM)
 
-
         NFeature = Feature(FT)
 
         NFeature.Fields = self.Fields
@@ -735,25 +790,3 @@ class Feature:
 
         return Geom
         
-    
-
-def _ToDFType(DataType):
-    
-    if DataType in ['Int',0]:
-        DT = 'Int32'
-    elif DataType in ['Int64', 12]:
-        DT = 'Int64'
-    elif DataType in ['DateTime', 11]: 
-        DT = 'datetime64[ns]'
-    elif DataType in ['Real', 2]: 
-        DT = 'float64'
-    elif DataType in [3, 7, 13]:
-        DT = 'category'
-    else:
-        DT = 'object'
-        
-    return DT
-
-
- 
-    

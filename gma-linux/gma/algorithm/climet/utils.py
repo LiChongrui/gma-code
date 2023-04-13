@@ -46,9 +46,13 @@ class ParameterFitting(DataPreparation):
     def _PWD(self):
         '''概率加权距'''
         PWD = np.sort(self.Data, axis = self.Axis)
-        N = PWD.shape[self.Axis]
-        i = np.linspace(1, N, N)
+        AxisLens = np.isfinite(PWD).sum(axis = self.Axis)
+        N = np.min(AxisLens)
+        
+        PWD = PWD[:N]
+        i = np.linspace(1, N, N) 
         Ndim = self.Data.ndim
+        
         def _LD(p): 
             LD = (1 - (i - 0.35) / N) ** p
             LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)

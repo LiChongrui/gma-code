@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 
-from .rcs import *
-from ..algorithm.spmis.meatran import Miscellaneous
+from .exspat import *
+from ..algorithm.spmis.meatran import Miscellaneous, INITPoint
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
     '''生成经纬网网格。'''
-    RUS = [360, 180]
+    RUS = [3600, 1800]
     
     if isinstance(TargetProj, SpatRef):
         pass
@@ -35,6 +35,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     if LONRange[1] == 180:
         if Right > LONRange[1]:
             LONRange[1] = Right
+
     # if Left < LONRange[0]:
     #     LONRange[0] = Left - (Left - LONRange[0]) % LONRange[2]
     # if Right > LONRange[1]:
@@ -53,8 +54,10 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         YL[:, 0] = x
         YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         XPoints.append(YL.tolist()) 
-    
-    XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLineString', Projection = TargetProj.Proj)
+    if XPoints == []:
+        XLineFeatrue = None
+    else:
+        XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
         
     # 生成 Y 网格线
     YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
@@ -66,8 +69,10 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         XL[:, 1] = y
         XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         YPoints.append(XL.tolist())
-
-    YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLineString', Projection = TargetProj.Proj)
+    if YPoints == []:
+        YLineFeatrue = None
+    else:    
+        YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
     
     return XLineFeatrue, YLineFeatrue    
           
@@ -144,44 +149,46 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     World = TBOU.Intersection(WorMAX)  
     
     return Frame, World
+
+def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
+    '''
+    Generate gma.Feature for plotting points, lines, or polygons.
+
+    Parameters
+    ----------
+    Points: list, tuple or array.
+        The X (longitude), Y (latitude) coordinates of the point (or multiple points).
+
+        For example： Points = [(130.1, 45.2), (131.5, 40.2)]
+
+    **Optional
+    ----------
+    Type = str. Default 'MultiPoint'.
+        The feature type. May be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
+        'MultiPolygon', 'Polygon'.
     
+    Projection = str or int. Default 'WGS84'.
+        The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
     
-def FeatureToMaskDataSet(Feature, Resolution):
-    '''Rasterize Feature to dataset.'''
-    # DTCode = GMADTToGDALCode(DataType)
-
-    # 1.初始化分辨率
-    if isinstance(Resolution, (int, float)):
-        if Resolution <= 0:
-           raise ValueError('Resolution must be a positive real number!') 
-    else:
-        raise ValueError('Resolution must be a positive real number!')
-
-    ## 1.1 计算 Rows 和 Columns, 并构造仿射变换
-    BOU = Feature.Boundary
-    Rows = int((BOU[2] - BOU[0]) / Resolution + 1)
-    Columns = int((BOU[3] - BOU[1]) / Resolution + 1)
-    GeoT = (BOU[0], Resolution, 0, BOU[3], 0, -Resolution)
-
-    OutNoData = 0
-    burnValues = [1]
-
-    # 3.创建变化目标
-    TRLayer = CreateLayer(Projection = Feature.Projection)
+    '''
+    Points = INITPoint(Points)
     
+    if Type in ['Point', 'MultiPoint']:
+        PsNew = Points.tolist()
+    else:    
+        ## 每两个点之间生成 100 个点，以保证空间平滑
+        PNumber = 100
+        PsNew = []
+        for i in range(len(Points) - 1):
+            P1 = Points[i]
+            P2 = Points[i + 1]
+            PsNew0 = np.linspace(P1, P2, PNumber).tolist()
+            PsNew = PsNew + PsNew0
+            
+    PlotFeature = CreateFeature(PsNew, Type = Type, Projection = Projection) 
+       
+    return PlotFeature 
+        
+##########################################################   
 
-    TRDataset = CreateDataSet(1, Rows, Columns, DataType = 0,
-                              Transform = GeoT, Projection = Feature.Projection)
-
-
-    Options = gdal.RasterizeOptions(noData = OutNoData,
-                                    xRes = Resolution,
-                                    yRes = Resolution,
-                                    burnValues = burnValues)
-
-    gdal.RasterizeLayer(TRDataset.GetGDALDataset(), [1],
-                        TRLayer._Layer, burn_values=[1])
-
-    del TRLayer
-
-    return DataSet(TRDataset)

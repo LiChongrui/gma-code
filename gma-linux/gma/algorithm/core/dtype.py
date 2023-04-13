@@ -157,27 +157,99 @@ def GDALCodeToGMA(GDALDTCode):
     else:
         return 0   
 
-
-#### ogr 和 pandas 数据类型互转
-
-def OGRToPandasDT(OGRDT):
-    
-    if OGRDT in ['Int',0]:
+#### ogr 数据类型转换
+def OGRFieldToPandasDT(OGRFDT):
+    '''ogr 字段数据类型 到 pandas 数据类型！'''
+    if OGRFDT in ['Int', 'Integer', 0]:
         return 'Int32'
-    elif OGRDT in ['Int64', 12]:
+    elif OGRFDT in ['Int64', 'Integer64', 12]:
         return 'Int64'
-    elif OGRDT in ['DateTime', 11]: 
+    elif OGRFDT in ['DateTime', 11]: 
         return 'datetime64[ns]'
-    elif OGRDT in ['Real', 2]: 
+    elif OGRFDT in ['Real', 2]: 
         return 'float64'
-    elif OGRDT in [3, 7, 13]:
+    elif OGRFDT in [3, 7, 13]:
         return 'category'
     else:
         return 'object'
-          
 
+def OGRFieldDTToGDALCode(OGRFDT):
+    '''ogr 字段数据类型 到 gdal 数据类型！'''
+    if OGRFDT in ['Int', 'Integer',  0]:
+        return 3
+    elif OGRFDT in ['Int64', 'Integer64', 12]:
+        return 3
+    elif OGRFDT in ['DateTime', 11]: 
+        return 0
+    elif OGRFDT in ['Real', 2]: 
+        return 6 # 7
+    elif OGRFDT in [3, 7, 13]:
+        return 0
+    else:
+        return 0  
 
+def GMAToOGRCode(GMADT):
+    ''' gma 几何数据类型 到 ogr 几何数据类型代码！'''
+    if GMADT == 'Point':
+        return 1
+    elif GMADT == 'Line':
+        return 2
+    elif GMADT == 'Polygon':
+        return 3
+    elif GMADT == 'MultiPoint':
+        return 4
+    elif GMADT == 'MultiLine':
+        return 5
+    elif GMADT == 'MultiPolygon':
+        return 6
+    else:
+        return 6 
+    
+def GMAToOGRDT(GMADT):
+    ''' gma 几何数据类型 到 ogr 几何数据类型！'''
+    if GMADT == 'Point':
+        return 'POINT'
+    elif GMADT == 'Line':
+        return 'LINESTRING'
+    elif GMADT == 'Polygon':
+        return 'POLYGON'
+    elif GMADT == 'MultiPoint':
+        return 'MULTIPOINT'
+    elif GMADT == 'MultiLine':
+        return 'MULTILINESTRING'
+    elif GMADT == 'MultiPolygon':
+        return 'MULTIPOLYGON'
+    else:
+        return 'MULTIPOLYGON'
+    
+def OGRToGMADT(OGRDT):
+    '''ogr 几何数据类型 到 gma 几何数据类型！'''
+    OGRDT = str(OGRDT)
+    if OGRDT.upper() in ['POINT', '1']:
+        return 'Point'
+    elif OGRDT.upper() in ['LINESTRING', '2']:
+        return 'Line'
+    elif OGRDT.upper() in ['Polygon','3']:
+        return 'Polygon'
+    elif OGRDT.upper() in ['MultiPoint', '4']:
+        return 'MultiPoint'
+    elif OGRDT.upper() in ['MultiLine', '5']:
+        return 'MultiLine'
+    elif OGRDT.upper() in ['MultiPolygon', '6']:
+        return 'MultiPolygon'
+    else:
+        return OGRDT 
+    
+    
+def GMAFieldToOGRCode(OGRDT):
+    '''ogr 字段数据类型 到 gma 字段数据类型！'''
 
+    if OGRDT in FieldDataType:
+        return FieldDataType[OGRDT]
+    else:
+        return 2
+
+        
 def GetDefaultNoDataValue(DT):
     '''返回数据默认对应的无效值'''
     

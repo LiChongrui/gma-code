@@ -124,16 +124,39 @@ class PlotFPolygon(PlotFUtils):
         Zorder = GetZorder(Zorder)
 
         PolygonPROP = GetPolygonPROP(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
+        
+        try: # 不保证完全正确，因此这里做一个尝试
+            Codes = []
+            for Points in self.ELECollection:
+                Code = np.full(len(Points), 2)
+                Code[0] = 1
+                Code[-1] = 79
+                Codes.append(Code)
+            
+            ALLCodes = np.concatenate(Codes)
+            Verts =  np.concatenate(self.ELECollection)
+            
+            Path = ptc.Path(Verts, ALLCodes)
+            Collection = ptc.PathPatch(Path, 
+                                       facecolor = PolygonPROP[0], 
+                                       edgecolor = PolygonPROP[1], 
+                                       hatch = PolygonPROP[2],
+                                       linestyle = PolygonPROP[3],
+                                       linewidth = PolygonPROP[4],
+                                       zorder = Zorder)
+            
+            self.Axes.add_patch(Collection)
+            
+        except:
+            Collection = clt.PolyCollection(self.ELECollection, 
+                                            facecolor = PolygonPROP[0], 
+                                            edgecolor = PolygonPROP[1], 
+                                            hatch = PolygonPROP[2],
+                                            linestyle = PolygonPROP[3],
+                                            linewidth = PolygonPROP[4],
+                                            zorder = Zorder)  
 
-        Collection = clt.PolyCollection(self.ELECollection, 
-                                        facecolor = PolygonPROP[0], 
-                                        edgecolor = PolygonPROP[1], 
-                                        hatch = PolygonPROP[2],
-                                        linestyle = PolygonPROP[3],
-                                        linewidth = PolygonPROP[4],
-                                        zorder = Zorder)  
-
-        self.Axes.add_collection(Collection)
+            self.Axes.add_collection(Collection)
         
         # 更新标注和绘图集
         self.Label = self._GetLabel(Label, FieldName, Connector)
@@ -148,6 +171,7 @@ class PlotFPolygon(PlotFUtils):
         PROP = GetFontPROP(Font, FontSize, FontPROP)
         Color = GetColor(Color)
         FUN = GetPOSFUN(Position)
+                
         Label = self._GetLabel(Label, FieldName, Connector)
 
         Text = []
@@ -242,10 +266,10 @@ class PlotFPoint(PlotFUtils):
         '''绘制点'''
         Zorder = GetZorder(Zorder)
 
-        Color, Size,  Marker = GetPointPROP(Color, Size, Marker)
+        Color, Size, Marker = GetPointPROP(Color, Size, Marker)
  
         Collection = self.Axes.scatter(*np.array(self.PlotFeature.Points2D)[:, :2].T, 
-                                       c = Color,
+                                       color = Color,
                                        s = Size, 
                                        marker = Marker,
                                        zorder = Zorder)
@@ -257,12 +281,13 @@ class PlotFPoint(PlotFUtils):
         return Collection   
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Color = 'black', 
-                          Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
+                          Font = None, FontSize = 9, FontPROP = {}, Offset = (0, 10), Zorder = None): 
         '''标注图层'''
         Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
-        Color = GetColor(Color)
 
+        Color = GetColor(Color)
+        Offset = GetOffset(Offset)
         Label = self._GetLabel(Label, FieldName, Connector)
 
         Text = []
@@ -271,13 +296,24 @@ class PlotFPoint(PlotFUtils):
             for (X, Y) in ELE:
                 if ~np.isfinite([X, Y]).any():
                     continue
+                plt.annotate('Peak Point', xy = (1, 35),
+             textcoords = 'offset pixels', xytext = (10, 10))
+                
+                T = self.Axes.annotate(Label, 
+                                       xy = (X, Y),
+                                       textcoords = 'offset pixels',
+                                       xytext = Offset,
+                                       font = PROP,
+                                       color = Color,
+                                       zorder = Zorder
+                                       )
 
-                T = self.Axes.text(X, Y, Label,
-                                   ha = 'center',
-                                   va = 'center', 
-                                   font = PROP, 
-                                   color = Color,
-                                   zorder = Zorder)
+                # T = self.Axes.text(X, Y, Label,
+                #                    ha = 'center',
+                #                    va = 'center', 
+                #                    font = PROP, 
+                #                    color = Color,
+                #                    zorder = Zorder)
 
                 Text.append(T)  
 

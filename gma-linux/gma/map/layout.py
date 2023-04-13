@@ -8,15 +8,15 @@ class Utils:
     
     def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
         '''初始化子图'''
-        self.Axes = INITAxes(Axes, **kwargs)
-        self.PlotX = []
-        
+
         # 绘图坐标系
         if isinstance(BaseMapProj, SpatRef):
             self.BaseMapProj = BaseMapProj
         else: 
             self.BaseMapProj = SpatRef(BaseMapProj)
         self.ProjWKT = self.BaseMapProj.Proj
+        
+        self.Axes = INITAxes(Axes, **kwargs)
         
         # 为边界参数指定的坐标系
         if Extent is not None:
@@ -28,7 +28,8 @@ class Utils:
             
         self.LONLines = None
         self.LATLines = None
-  
+
+        self.PlotX = []
         self.PLengendID = []
 
     def _GetNonDuplicateAL(self):
@@ -47,7 +48,7 @@ class Utils:
             TempD['POptions'] = [str(P) for P in PlotL.POptions]
             TempD['GType'] = PlotL.GeomType
 
-            Items = Items.append(TempD)
+            Items = pd.concat([Items, TempD])
         
         NonDupItems = Items.drop_duplicates(['GType', 'POptions'])
 
@@ -84,8 +85,12 @@ class Utils:
         LONLines, LATLines = CreateGridFLines(LONRange, LATRange, TargetProj = self.BaseMapProj)
 
         ## 调整网格范围
-        self.LONLines = LONLines.Intersection(self.FrameFeature)
-        self.LATLines = LATLines.Intersection(self.FrameFeature)
+        try:
+            self.LONLines = LONLines.Intersection(self.FrameFeature)
+            self.LATLines = LATLines.Intersection(self.FrameFeature)
+        except:
+            self.LONLines = LONLines # LONLines.Intersection(self.FrameFeature)
+            self.LATLines = LATLines # LATLines.Intersection(self.FrameFeature)            
 
         return self.LONLines, self.LATLines
     
@@ -108,7 +113,7 @@ class Utils:
     
         Bottom, Top = GetSTENPoints(LONPoints)
         Left, Right = GetSTENPoints(LATPoints)
-        
+
         Columns = ['Location', 'LON0', 'LAT0', 'LON1', 'LAT1', 'LON2', 'LAT2', 'Angle']
         TickLOCP = pd.DataFrame(columns = Columns)
         i = 0
@@ -548,8 +553,9 @@ class MapFrame(Utils):
 
         
         # 步骤一：添加地图框
-        Frame = PlotFLine(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
-        Frame.Plot(LineColor = FrameColor, LineWidth = FrameWidth, Zorder = 51)
+        Frame = PlotFPolygon(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
+        Frame.Plot(FaceColor = 'none',
+                   EdgeColor = FrameColor, LineWidth = FrameWidth, Zorder = 51)
         
         MapBoundary = self.FrameFeature.Boundary
         TickLength = (MapBoundary[2] - MapBoundary[0]) * TickLength
@@ -557,24 +563,11 @@ class MapFrame(Utils):
 
         # 生成 刻度和标签位置
         TickLOCP = self._GetTickLOCP(TickLength, LabelTickPad)
-        
-        # 步骤二：添加刻度和标注
-        ## 0 配置可见性
-        Visible = []
-        if ShowLeft:
-            Visible.append('Left')
-        if ShowBottom:
-            Visible.append('Bottom')
-        if ShowRight:
-            Visible.append('Right')
-        if ShowTop:
-            Visible.append('Top')
-        
-        TickLOCP = TickLOCP.loc[TickLOCP['Location'].isin(Visible)]
-
         if TickLOCP.empty:
-            self.Axes.autoscale()
+            SetExtent(self.Axes) 
             return TickLOCP
+            
+        # 步骤二：添加刻度和标注
 
         ## 1 将刻度点坐标转到 WGS 84 用于标注
         TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
@@ -611,14 +604,38 @@ class MapFrame(Utils):
         HAVE = TickLOCP['Angle'].apply(HorVerAdjust)
         TickLOCP[['Horizontal','Vertical']] = HAVE.to_list()
 
-        # 绘制刻度并添加文本
+        # 步骤三：绘制刻度并添加文本
+        
+        ## 0 配置可见性
+        Visible = []
+        if ShowLeft:
+            Visible.append('Left')
+        if ShowBottom:
+            Visible.append('Bottom')
+        if ShowRight:
+            Visible.append('Right')
+        if ShowTop:
+            Visible.append('Top')
+        
+        TickLOCP['Visible'] = False
+        
+        TickLOCP.loc[TickLOCP['Location'].isin(Visible), 'Visible'] = True
+        
         for i, D in TickLOCP.iterrows():
             
-            self.Axes.plot([D['LON0'],D['LON1']], [D['LAT0'],D['LAT1']], lw = TickWidth, c = TickColor)
+            if D['Visible'] is False:
+                TC = LC = 'none'
+            else:
+                TC = TickColor
+                LC = LabelColor
+            
+            self.Axes.plot([D['LON0'],D['LON1']], [D['LAT0'],D['LAT1']], 
+                           lw = TickWidth, 
+                           c = TC)
 
             self.Axes.text(D['LON2'],D['LAT2'], D['Label'],
                            font = FontPROP,
-                           color = LabelColor, 
+                           color = LC, 
                            ha = D['Horizontal'], va = D['Vertical'])
 
         SetExtent(self.Axes) 
@@ -828,7 +845,7 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, ExtentFeature = self.FrameFeature)
 
         IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
@@ -913,7 +930,7 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, Extent = self.FrameFeature.Boundary)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, ExtentFeature = self.FrameFeature)
 
         IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
 
@@ -926,4 +943,134 @@ class MapFrame(Utils):
 
         return PlotD
     
+    def AddFeature(self, GMAFeature, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
+                   Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
+                   PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Label = None,
+                   FieldName = None, Connector = '', Zorder = None, **kwargs):
+        '''
+        Add a feature to the map frame.
+
+        Parameters
+        ----------
+        GMAFeature: gma.algorithm.core.dataio.Feature.
+            A gma vector feature.
+
+        **Optional
+        ----------
+        FaceColor = str, tuplt, list or None. Default '#BED2FF'.
+            The polygon fill color. Only for 'Polygon' features. If None, a random color will
+            be generated. For more, see matplotlib.
+        
+        EdgeColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The polygon edge color. Only for 'Polygon' features. If None, a random color will
+            be generated. For more, see matplotlib.
+
+        Hatch = str or None. Default None.
+            Filling style. May be {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'} or a
+            combination thereof. Only for 'Polygon' layers. Default(None) no filling style.
+            For more, see matplotlib.
+
+        LineStyle = str, list, tuple, or None. Default None.
+            Line style. May be {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}. Default(None) no line style.
+            For more, see matplotlib.
+
+        LineWidth = float. Default 0.5.
+            Line width. In font-size units.
+        
+        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The line color. Only for 'Line' layers. If None, a random color will be generated. 
+            For more, see matplotlib.
+
+        PointColor = str, tuplt, list or None. Default '#BED2FF'.
+            The point color. Only for 'Point' features. If None, a random color will be generated.
+            For more, see matplotlib.
+        
+        PointSize = float or None. Default 0.5.
+            The point size. Only for 'Point' features. 
+            
+        PointMarker = str or None. Default None.
+            The point marker. Only for 'Point' features. May be {'.', ',', 'o', 'v', '^', '<', '>', '1', '2',
+            '3', '4', '8', 's', 'p', 'P', '*', 'h', 'H', '+', 'x', 'X', 'D', 'd', '|', '_', 0, 1, 2, 3, 4,
+            5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
+            setting. For more, see matplotlib.
+
+        Label = str or None. Default None.
+            Manually set the feature labels. Default(None) no labels.
+        
+        FieldName = list, str or None. Default None.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Default(None) no labels.
+        
+        Connector = str. Default ''.
+            If 'FieldName' configures more than one field, the fields are connected with this symbol.
+        
+        Zorder = int or None. Default None.
+            The layer order. Used to control the order of the layers. Default(None) depends on the
+            matplotlib setting.
+
+        Returns
+        ----------
+        gma.map.feature.PlotFPolygon/PlotFLine/PlotFPoint.
+        
+        '''
+        
+        if isinstance(GMAFeature, Feature):
+            pass
+        else:
+            raise TypeError('Please enter the gma feature.') 
+  
+        # 裁剪
+        GMAFeature = GMAFeature.Intersection(self.WorldFeature)
+        if GMAFeature is None:
+            return
+        
+        # 重投影
+        GMAFeature = GMAFeature.Reproject(self.ProjWKT)
+            
+        FType = GMAFeature.GeomType.lower() 
+        
+        if 'polygon' in FType:
+
+            PlotF = PlotFPolygon(GMAFeature, self.Axes)
+            PlotF.Plot(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth, 
+                      Label, FieldName, Connector, Zorder)
+            
+        elif 'line' in FType:
+            
+            PlotF = PlotFLine(GMAFeature, self.Axes)
+            PlotF.Plot(LineColor, LineStyle, LineWidth,
+                       Label, FieldName, Connector, Zorder)
+        else:
+            PlotF = PlotFPoint(GMAFeature, self.Axes)
+            PlotF.Plot(PointColor, PointSize, PointMarker, Label, 
+                       FieldName, Connector, Zorder)
+            
+        # self.PlotX.append(PlotL)
+        
+        SetExtent(self.Axes)  
+
+        return PlotF        
+        
+        
+    # def AddLine(self, Points, Proj = 'WGS84', LineColor = None, LineStyle = None, LineWidth = 0.5, Zorder = None):
+    #     '''添加线段'''
+    #     LineFeature = CreatePlotFeature(Points, Type = 'MultiLine', TargetProj = 'WGS84')
+        
+    #     # 裁剪
+    #     LineFeature = LineFeature.Intersection(self.WorldFeature)
+    #     if LineFeature is None:
+    #         return
+        
+    #     # 重投影
+    #     LineFeature = LineFeature.Reproject(self.ProjWKT)
+        
+    #     PlotF = PlotFLine(LineFeature, self.Axes)
+        
+    #     LineCollection = PlotF.Plot(LineColor = LineColor, 
+    #                      LineStyle = LineStyle, 
+    #                      LineWidth = LineWidth, 
+    #                      Zorder = Zorder)
+
+    #     return PlotF
+
 
