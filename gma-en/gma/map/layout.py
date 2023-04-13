@@ -553,8 +553,9 @@ class MapFrame(Utils):
 
         
         # 步骤一：添加地图框
-        Frame = PlotFLine(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
-        Frame.Plot(LineColor = FrameColor, LineWidth = FrameWidth, Zorder = 51)
+        Frame = PlotFPolygon(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
+        Frame.Plot(FaceColor = 'none',
+                   EdgeColor = FrameColor, LineWidth = FrameWidth, Zorder = 51)
         
         MapBoundary = self.FrameFeature.Boundary
         TickLength = (MapBoundary[2] - MapBoundary[0]) * TickLength
@@ -562,7 +563,9 @@ class MapFrame(Utils):
 
         # 生成 刻度和标签位置
         TickLOCP = self._GetTickLOCP(TickLength, LabelTickPad)
-        
+        if TickLOCP.empty:
+            return TickLOCP
+            
         # 步骤二：添加刻度和标注
 
         ## 1 将刻度点坐标转到 WGS 84 用于标注
