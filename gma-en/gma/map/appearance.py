@@ -10,11 +10,13 @@ class CreateCompass:
         self.Width = Width
         self.FontPROP = GetFontPROP(Font, FontSize, FontPROP)
         
+        self.LineWidth = 0.3
+        
         self.FaceColor = iGetColor(0, Color)
         self.TextColor = iGetColor(1, Color)
     
     def GMACompass1(self):
-        '''Compass 1.'''
+        '''GMA Compass 1.'''
         # 按标准形状定义指北针4个顶点坐标
         X = self.Width
         Y = self.Width / 0.6
@@ -28,10 +30,11 @@ class CreateCompass:
         P3 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y / 3]
         
         # 指北针
-        North = clt.PolyCollection([[P0, P1, P2, P3]],
-                                   facecolor =  self.FaceColor,
-                                   linewidth = 0,
-                                   zorder = 50)
+        North1 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor = self.FaceColor,
+                                   linewidth = 0, zorder = 50)
+        
+        North2 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor = 'none',
+                                   linewidth = self.LineWidth, zorder = 50)
         
         # 标记
         PText = [P1[0], P1[1] + Y * 0.1]
@@ -39,7 +42,131 @@ class CreateCompass:
         Text = plt.text(*PText, 'N', c = self.TextColor, 
                         font = self.FontPROP, ha = 'center', va = 'bottom')
         
-        return [North], [Text]
+        return [North1, North2], [Text]
+
+    def GMACompass2(self):
+        '''GMA Compass 2.'''
+        
+        # 按标准形状定义指北针顶点坐标
+        X = self.Width
+        Y = self.Width / 0.6
+        
+        P0 = self.Corner
+
+        P1 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y]
+
+        P2 = [self.Corner[0] + X, self.Corner[1]]
+
+        P3 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y / 3]
+
+        # 指北针
+        North1 = clt.PolyCollection([[P0, P1, P3]], facecolor = self.FaceColor, edgecolor = self.FaceColor,
+                                    linewidth = self.LineWidth, zorder = 50)
+        North2 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor =  'none',edgecolor = self.FaceColor,
+                                   linewidth = self.LineWidth, zorder = 50)
+
+        # 标记
+        PText = [P1[0], P1[1] + Y * 0.1]
+        
+        Text = plt.text(*PText, 'N', c = self.TextColor, 
+                        font = self.FontPROP, ha = 'center', va = 'bottom')
+
+        return [North1, North2], [Text]
+
+    def GMACompass3(self):
+        '''GMA Compass 3.'''
+        
+        # 按标准形状定义指北针顶点坐标
+        X = Y = self.Width
+        
+        PB0 = [self.Corner[0], self.Corner[1] + Y * 0.5]
+        PB1 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y]
+        PB2 = [self.Corner[0] + X, self.Corner[1] + Y * 0.5]
+        PB3 = [self.Corner[0] + X * 0.5, self.Corner[1]]
+
+        PL0 = [self.Corner[0] + X * 5 / 12, self.Corner[1] + Y * 7 / 12]
+        PL1 = [self.Corner[0] + X * 7 / 12, self.Corner[1] + Y * 7 / 12]
+        PL2 = [self.Corner[0] + X * 7 / 12, self.Corner[1] + Y * 5 / 12]
+        PL3 = [self.Corner[0] + X * 5 / 12, self.Corner[1] + Y * 5 / 12]
+        
+
+        # 指北针
+        North1 = clt.PolyCollection([[PB0, PL0, PL2, PB2],
+                                     [PB1, PL1, PL3, PB3]],
+                                    facecolor = self.FaceColor, edgecolor = self.FaceColor,
+                                    linewidth = self.LineWidth, zorder = 50)
+        
+        North2 = clt.PolyCollection([[PB0, PL0, PB1, PL1, PB2, PL2, PB3, PL3]],
+                                    facecolor =  'none',edgecolor = self.FaceColor,
+                                    linewidth = self.LineWidth, zorder = 50)
+
+        # 标记
+        PText = [PB1[0], PB1[1] + Y * 0.05]
+        
+        Text = plt.text(*PText, 'N', c = self.TextColor, 
+                        font = self.FontPROP, ha = 'center', va = 'bottom')
+
+        return [North1, North2], [Text]
+
+    def GMACompass4(self):
+        '''GMA Compass 4.'''
+        
+        # 按标准形状定义指北针顶点坐标
+        X = Y = self.Width
+        
+        PB0 = [self.Corner[0], self.Corner[1] + Y * 0.5]
+        PB1 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y]
+        PB2 = [self.Corner[0] + X, self.Corner[1] + Y * 0.5]
+        PB3 = [self.Corner[0] + X * 0.5, self.Corner[1]]
+ 
+        PM0 = [self.Corner[0] + X * 0.25, self.Corner[1] + Y * 0.75]
+        PM1 = [self.Corner[0] + X * 0.75, self.Corner[1] + Y * 0.75]
+        PM2 = [self.Corner[0] + X * 0.75, self.Corner[1] + Y * 0.25]
+        PM3 = [self.Corner[0] + X * 0.25, self.Corner[1] + Y * 0.25]
+
+        PL0 = [self.Corner[0] + X * 1 / 3, self.Corner[1] + Y * 7 / 12]
+        PL1 = [self.Corner[0] + X * 5 / 12, self.Corner[1] + Y * 2 / 3]
+        PL2 = [self.Corner[0] + X * 7 / 12, self.Corner[1] + Y * 2 / 3]
+        PL3 = [self.Corner[0] + X * 2 / 3, self.Corner[1] + Y * 7 / 12]
+        
+        PL4 = [self.Corner[0] + X * 2 / 3, self.Corner[1] + Y * 5 / 12]
+        PL5 = [self.Corner[0] + X * 7 / 12, self.Corner[1] + Y * 1 / 3]
+        PL6 = [self.Corner[0] + X * 5 / 12, self.Corner[1] + Y * 1 / 3]
+        PL7 = [self.Corner[0] + X * 1 / 3, self.Corner[1] + Y * 5 / 12]
+
+        # 指北针
+        North1 = clt.PolyCollection([[PB0, PL7, PL3, PB2],
+                                     [PB1, PL1, PL5, PB3],
+                                     [PM0, PL0, PL4, PM2],
+                                     [PM1, PL2, PL6, PM3]
+                                     ],
+                                    facecolor = self.FaceColor, edgecolor = self.FaceColor,
+                                    linewidth = self.LineWidth, zorder = 50)
+        
+        North2 = clt.PolyCollection([[PB0, PL0, PM0, PL1,
+                                      PB1, PL2, PM1, PL3,
+                                      PB2, PL4, PM2, PL5,
+                                      PB3, PL6, PM3, PL7]],
+                                    facecolor = 'none',
+                                    edgecolor = self.FaceColor,
+                                    linewidth = self.LineWidth, zorder = 50)
+
+        # 标记
+        PText0 = [PB0[0] - X * 0.05, PB0[1]]
+        PText1 = [PB1[0], PB1[1] + Y * 0.05]
+        PText2 = [PB2[0] + X * 0.05, PB2[1]]
+        PText3 = [PB3[0], PB3[1] - Y * 0.05]
+        
+        Text1 = plt.text(*PText0, 'W', c = self.TextColor,
+                         font = self.FontPROP, ha = 'right', va = 'center')
+        Text2 = plt.text(*PText1, 'N', c = self.TextColor,
+                         font = self.FontPROP, ha = 'center', va = 'bottom')
+        Text3 = plt.text(*PText2, 'E', c = self.TextColor,
+                         font = self.FontPROP, ha = 'left', va = 'center')
+        Text4 = plt.text(*PText3, 'S', c = self.TextColor,
+                         font = self.FontPROP, ha = 'center', va = 'top')
+
+        return [North1, North2], [Text1, Text2, Text3, Text4]
     
 class CreateScaleBar:
     

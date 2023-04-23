@@ -642,7 +642,7 @@ class MapFrame(Utils):
         
         return TickLOCP
     
-    def AddCompass(self, LOC = (0.8, 0.8), Width = 0.05, Font = None, FontSize = None, FontPROP = {}, Color = 'black', Style = 'Compass1'):
+    def AddCompass(self, LOC = (0.8, 0.8), Width = 0.05, Font = None, FontSize = None, FontPROP = {}, Color = 'black', Style = 'GMACompass1'):
         '''
         Adds a compass.
 
@@ -666,8 +666,8 @@ class MapFrame(Utils):
         Color = str, tuple or None. Default 'black'.
             The color of 'N'. If None, a random color will be generated. For more, see matplotlib.
 
-        Style = str. Default 'Compass1'.
-            The style of the compass. Currently only supported 'Compass1'.
+        Style = str. Default 'GMACompass1'.
+            The style of the compass. Currently only supported 'GMACompass1'.
 
         Returns
         ----------
@@ -695,10 +695,14 @@ class MapFrame(Utils):
         Width = Width * WID
 
         Create = CreateCompass(Corner, Width, Font, FontSize, FontPROP, Color)
+        Styles = [s for s in dir(Create) if 'GMA' in s]
 
         ## 获取指北针形状和字体
-        Compasses, Texts = Create.GMACompass1()
-        
+        if Style in Styles:
+            Compasses, Texts = getattr(Create, Style)()
+        else:
+            raise TypeError(f'Style {Style} is not supported. Please select one from {Styles}!') 
+
         for Compass in Compasses:
             self.Axes.add_collection(Compass)
         for Text in Texts:    
