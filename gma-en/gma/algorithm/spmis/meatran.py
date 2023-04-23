@@ -50,7 +50,7 @@ def Haversine(Point1, Point2, R = None):
     return d
 
 def RecursionHaversine(Points, R = None):
-    '''获取半正矢公式计算输入相邻相邻两点距离'''
+    '''利用半正矢公式计算输入相邻相邻两点距离'''
     
     Points = INITPoint(Points)
     Point1, Point2 = np.radians(Points[:-1]), np.radians(Points[1:])

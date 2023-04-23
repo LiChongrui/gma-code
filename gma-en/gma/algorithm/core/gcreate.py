@@ -362,7 +362,7 @@ class CreateDataSetFromArray(RAFORProcessing):
         NoData = self._CNoData(NoData, DataType)
         
         if Array.ndim not in [2, 3]:
-            raise TypeError(f'The output array must be 2-dimensional or 3-dimensional! Input dimension: {DataArray.ndim}!')
+            raise TypeError(f'The output array must be 2-dimensional or 3-dimensional! Input dimension: {Array.ndim}!')
         if Array.ndim == 2:
             Array = np.expand_dims(Array, 0)
 

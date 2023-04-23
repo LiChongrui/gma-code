@@ -22,19 +22,17 @@ class CreateCompass:
         Y = self.Width / 0.6
         
         P0 = self.Corner
-
         P1 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y]
-
         P2 = [self.Corner[0] + X, self.Corner[1]]
-
         P3 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y / 3]
         
         # 指北针
         North1 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor = self.FaceColor,
-                                   linewidth = 0, zorder = 50)
+                                    linewidth = 0, zorder = 50)
         
         North2 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor = 'none',
-                                   linewidth = self.LineWidth, zorder = 50)
+                                    edgecolor = self.FaceColor,
+                                    linewidth = self.LineWidth, zorder = 50)
         
         # 标记
         PText = [P1[0], P1[1] + Y * 0.1]
@@ -52,17 +50,14 @@ class CreateCompass:
         Y = self.Width / 0.6
         
         P0 = self.Corner
-
         P1 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y]
-
         P2 = [self.Corner[0] + X, self.Corner[1]]
-
         P3 = [self.Corner[0] + X * 0.5, self.Corner[1] + Y / 3]
 
         # 指北针
         North1 = clt.PolyCollection([[P0, P1, P3]], facecolor = self.FaceColor, edgecolor = self.FaceColor,
                                     linewidth = self.LineWidth, zorder = 50)
-        North2 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor =  'none',edgecolor = self.FaceColor,
+        North2 = clt.PolyCollection([[P0, P1, P2, P3]], facecolor =  'none', edgecolor = self.FaceColor,
                                    linewidth = self.LineWidth, zorder = 50)
 
         # 标记
@@ -97,7 +92,7 @@ class CreateCompass:
                                     linewidth = self.LineWidth, zorder = 50)
         
         North2 = clt.PolyCollection([[PB0, PL0, PB1, PL1, PB2, PL2, PB3, PL3]],
-                                    facecolor =  'none',edgecolor = self.FaceColor,
+                                    facecolor =  'none', edgecolor = self.FaceColor,
                                     linewidth = self.LineWidth, zorder = 50)
 
         # 标记

@@ -95,7 +95,19 @@ class WorldDataSet:
     
 
 def GetSystemFonts(ShowFonts = False):
-    '''Returns a list of all font names that can be set in the current system!'''
+    '''
+    Returns a list of all font names that can be set in the current system!
+    
+    **Optional
+    ----------
+    PlotCMap = bool. Default False.
+        Whether to preview the system font.
+        
+    Returns
+    ----------
+    Type: set.
+        
+    '''
     Fonts = set([f.name for f in fmg.fontManager.ttflist if '-' not in f.name])
     
     if ShowFonts == True:
@@ -125,9 +137,21 @@ def GetSystemFonts(ShowFonts = False):
     return Fonts
 
 def GetPreDefinedCMaps(PlotCMap = False):
-    '''Display a pre-defined color map in matplotlib and return its name!'''
+    '''
+    Display a pre-defined color map in matplotlib and return its name!
+    
+    **Optional
+    ----------
+    PlotCMap = bool. Default False.
+        Whether to plot the default color map.  
+
+    Returns
+    ----------
+    Type: set.
+    
+    '''
     # 获取所有的色带
-    CMaps = [m for m in plt.colormaps() if not m.endswith("_r")]
+    CMaps = {m for m in plt.colormaps() if not m.endswith("_r")}
     
     # 计算每个色带在图中的高度和宽度
     if PlotCMap == True:
