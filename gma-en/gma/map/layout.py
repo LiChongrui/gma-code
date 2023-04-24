@@ -160,7 +160,7 @@ class MapFrame(Utils):
         
     def AddLayer(self, GMALayer, FID = None, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
                  Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
-                 PointColor = '#BED2FF', PointSize = None, PointMarker = None, Labels = None,
+                 PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Labels = None,
                  FieldName = None, Connector = '', Zorder = None, **kwargs):
        
         '''
@@ -208,7 +208,7 @@ class MapFrame(Utils):
             The point color. Only for 'Point' layers. If None, a random color will be generated.
             If it is a list, assign a different color to each feature. For more, see matplotlib.
         
-        PointSize = float, list or None. Default None.
+        PointSize = float or list. Default 0.5.
             The point size. Only for 'Point' layers. If it is a list, assign a different size to each feature.
             Default(None) depends on the matplotlib setting.
             

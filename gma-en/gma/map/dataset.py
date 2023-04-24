@@ -39,8 +39,7 @@ class PlotDSUtils:
             FrameFeature = self.BaseMapProj.GetUseFeature()
 
         self.FrameFeature = FrameFeature.Reproject(self.BaseMapProj.Proj)
-        self.Extent = self.FrameFeature.Boundary
-        
+
         # 记录
         self.Artist = []
         self.Labels = []
@@ -160,6 +159,7 @@ class PlotDSUtils:
   
         XZoom = Columns // AxesX
         YZoom = Rows // AxesY
+
         Resolution = GEOT[1] * max([XZoom, YZoom, 1])
 
         ## 缩放数据
@@ -170,34 +170,45 @@ class PlotDSUtils:
 
         return DataSet(ZoomDataSet)
 
-    def _Reproject(self, ZoomDataSet):
+    def _Reproject(self, DrawDS):
         '''重投影'''
 
         # 重投影数据
-        NoData = ZoomDataSet.NoData
+        NoData = DrawDS.NoData
         if NoData is None:
-            DT = ZoomDataSet.DataType
+            DT = DrawDS.DataType
             NoData = DefaultNDVLookup[DT]
 
-        REDataSet = gdal.Warp("", ZoomDataSet.GetGDALDataset(),
+        REDataSet = gdal.Warp("", DrawDS.GetGDALDataset(),
                               format = 'MEM',
                               dstNodata = NoData,
                               dstSRS = self.BaseMapProj.Proj,
-                              outputBounds = self.Extent,
                               )
-        return DataSet(REDataSet)  
+        
+        return DataSet(REDataSet)
+
+    def _Clip(self, DrawDS, Extent):
+        '''裁剪'''
+
+        ClipDataSet = gdal.Warp("", DrawDS.GetGDALDataset(),
+                                format = 'MEM',
+                                outputBounds = Extent
+                                )
+        
+        return DataSet(ClipDataSet)  
     
-    def _GetDrawData(self, DrawDS):
+    def _GetDrawData(self, DrawDS, DSFeature):
         '''生成 掩膜数组！'''
         
         DrawData = DrawDS.ToArray(BandList = self.BandsID)
         Resolution = DrawDS.GeoTransform[1]
+
         NoData = DrawDS.NoData
         
-        MaskDataSet = TranslateFeatureToDataSet(self.FrameFeature, 
+        MaskDataSet = TranslateFeatureToDataSet(DSFeature, 
                                                 Resolution,
                                                 Attribute = None,
-                                                Boundary = self.FrameFeature.Boundary)
+                                                )
         MaskArray = MaskDataSet.ToArray().astype(np.bool8)
         
         if DrawData.ndim == 3:
@@ -227,7 +238,44 @@ class PlotDSUtils:
                 DrawData = np.ma.masked_values(DrawData, NoData)
         
         return DrawData.data, DrawData.fill_value
-                
+
+
+    def _AdjustDataSet(self, ForcedZoom = True):
+        '''调整栅格数据集'''
+        
+        # 1.缩放数据
+        if ForcedZoom:
+            DrawDS = self._ForcedZoom()          
+        else:
+            DrawDS = self.GMADataSet                
+
+        # 2.重投影并控制范围
+        DrawDS = self._Reproject(DrawDS)
+
+        # 3.裁剪栅格，并生成掩膜数组
+        ## 3.1 根据栅格数据集和底图范围，生成一个裁剪范围的四至边界
+        DataBOU = DrawDS.Boundary
+        FrameBOU = self.FrameFeature.Boundary
+        
+        Left = max((DataBOU[0], FrameBOU[0]))
+        Bottom = max((DataBOU[1], FrameBOU[1]))
+        Right = min((DataBOU[2], FrameBOU[2]))
+        Top = min((DataBOU[3], FrameBOU[3]))
+        
+        ## 3.2 裁剪数据集
+        DrawDS = self._Clip(DrawDS, [Left, Bottom, Right, Top])
+        
+        ## 3.3 创建掩膜要素
+        BOUPoints = [[Left, Top], [Left, Bottom],
+                     [Right, Bottom], [Right, Top]]
+
+        DSFeature = CreateFeature(BOUPoints, Projection = self.BaseMapProj.Proj)
+        DSFeature = DSFeature.Intersection(self.FrameFeature)
+        
+        ## 3.4 生成掩膜后的数据结果
+        DrawData, NoData = self._GetDrawData(DrawDS, DSFeature)
+
+        return DrawDS, DrawData, NoData
     
 class PlotDataSet(PlotDSUtils):
     
@@ -241,25 +289,17 @@ class PlotDataSet(PlotDSUtils):
         '''绘制离散数据集！'''
         Palette = self._CreatePalette(CMap)
 
-        # 1.缩放数据
-        if ForcedZoom:
-            DrawDS = self._ForcedZoom()
-        else:
-            DrawDS = self.GMADataSet
-            
-        # 2.重投影并控制范围
-        DrawDS = self._Reproject(DrawDS)
+        # 1.自动调整数据
+        DrawDS, DrawData, NoData = self._AdjustDataSet(ForcedZoom)
         
-        DrawData, NoData = self._GetDrawData(DrawDS)
-        
-        # 3.数据拉伸
+        # 2.数据拉伸
         if Stretch is not None:
             if 'IgnoreValue' not in StretchPROP:
                 StretchPROP['IgnoreValue'] = NoData
                 
             DrawData = StretchA(DrawData, Stretch, StretchPROP)
             
-        # 4.拉伸后矫正
+        # 3.拉伸后矫正
         if Correction is not None:
             if 'IgnoreValue' not in CorrectionPROP:
                 CorrectionPROP['IgnoreValue'] = NoData
@@ -270,8 +310,8 @@ class PlotDataSet(PlotDSUtils):
             DrawData = np.transpose(DrawData, [1,2,0])
 
         if UseDataRange is True:
-            VMin = None # DrawData.min()
-            VMax = None # DrawData.max()
+            VMin = DrawData.min()
+            VMax = DrawData.max()
         else:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
@@ -299,18 +339,10 @@ class PlotDataSet(PlotDSUtils):
         '''绘制重分类数据集！'''
         Palette = self._CreatePalette(CMap)
 
-        # 1.缩放数据
-        if ForcedZoom:
-            DrawDS = self._ForcedZoom()
-        else:
-            DrawDS = self.GMADataSet
-            
-        # 2.重投影并控制范围
-        DrawDS = self._Reproject(DrawDS)
+        # 1.自动调整数据
+        DrawDS, DrawData, NoData = self._AdjustDataSet(ForcedZoom)
         
-        DrawData, NoData = self._GetDrawData(DrawDS)
-        
-        # 3.重分类
+        # 2.重分类
         if Remap is None:
             pass
         else:
@@ -356,18 +388,13 @@ class PlotDataSet(PlotDSUtils):
         elif isinstance(Palette, cor.LinearSegmentedColormap):
             pass
         else:
-
             # self.Artist = CreateArtists(Palette.colors)
-
             self.Artist = CreateArtists(Palette(np.linspace(0, 1, VNew[~VNew.mask].size)))
-            
             if Labels is not None:
                 self.Labels = self._GetLabelList(Labels, len(VNew))
             else:
                 self.Labels = [''] * len(VNew)
-            # self.Artist = [self.Artist[i] for i in VNew.argsort() if VNew[i] != NoData]
             self.Labels = [self.Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
-            
             self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
 
         return IM
