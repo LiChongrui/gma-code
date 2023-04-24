@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.calrsvi import CALIndex as _CALI
+from .algorithm.rsidx import norvi as _NVI
+from .algorithm.rsidx import recalvi as _RCVI
 
 def EVI(Blue, Red, Nir):
     '''
@@ -22,7 +23,7 @@ def EVI(Blue, Red, Nir):
     Type：array.
     
     '''
-    return _CALI(Blue, Red, Nir).EVI()
+    return _NVI.MultiPARVI(Blue, Red, Nir).EVI()
 
 def NDBI(Nir, Swir):
     '''
@@ -41,7 +42,7 @@ def NDBI(Nir, Swir):
     Type：array.
     
     '''
-    return _CALI(Nir, Swir).NDBI()
+    return _NVI.SimpleVI(Nir, Swir).NDBI()
 
 def NDVI(Red, Nir):
     '''
@@ -61,7 +62,7 @@ def NDVI(Red, Nir):
 
     '''
 
-    return _CALI(Red, Nir).NDVI()
+    return _NVI.SimpleVI(Red, Nir).NDVI()
 
 def NDWI(Green, Nir):
     '''
@@ -80,7 +81,7 @@ def NDWI(Green, Nir):
     Type：array.
 
     '''
-    return _CALI(Green, Nir).NDWI()
+    return _NVI.SimpleVI(Green, Nir).NDWI()
 
 
 def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta = 0.01,
@@ -120,27 +121,32 @@ def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta =
 
     Returns
     ----------
-    Type: 
-        array: TVDI.
+    Type: namedtuple.
+                       
+        TVDI: TVDI results.
         
-        array: VI involved in fitting.
+        XVI: VI involved in fitting.
         
-        array: Wet edge LST involved in fitting.
+        WetLST: Wet edge LST involved in fitting.
         
-        array: Dry edge LST involved in fitting.
+        DryLST: Dry edge LST involved in fitting.
         
-        list:  [Wet side equation coefficients, Wet side equation constants].
+        WetA: Wet side equation coefficients.
         
-        list: [Dry side equation coefficients, Dry side equation constants].
-
-
+        WetB: Wet side equation constants.
+        
+        DryA: Dry side equation coefficients.
+        
+        DryB: Dry side equation constants
+        
     '''
 
-    return _CALI(VI, LST).TVDI(ValidVIRange = ValidVIRange, ValidLSTRange = ValidLSTRange,
-                               Delta = Delta,
-                               VINoData = VINoData,
-                               LSTNoData = LSTNoData,
-                               OutNoData = OutNoData)
+    return _RCVI.MoistureVI(VI, LST).TVDI(ValidVIRange = ValidVIRange,
+                                          ValidLSTRange = ValidLSTRange,
+                                          Delta = Delta,
+                                          VINoData = VINoData,
+                                          LSTNoData = LSTNoData,
+                                          OutNoData = OutNoData)
 
     
     

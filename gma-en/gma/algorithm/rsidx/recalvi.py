@@ -1,39 +1,24 @@
 # -*- coding: utf-8 -*-
 """
-遥感、气象的指数运算的相关算法。
+标准的指数运算相关算法。
 """
 
-from .core.arraypro import *
+from .utils import *
+from collections import namedtuple
 
-class CAL2I:
-    '''2 要素指数'''
-    def __init__(self, *args):  
-        if len(args) != 2:
-            raise ValueError(f'Require 2 elements of data! Number of inputs: {len(args)}!')
-        self.Data = INITArray(*args)
-        
-    def NDVI(self):
-        '''【NDWI】。计算归一化水指数。(Nir - Red) / (Nir + Red)'''
-        Red, Nir = self.Data
-        NDVI = (Nir - Red) / (Nir + Red)
-        return NDVI
-    
-    def NDBI(self):
-        '''【NDBI】。计算归一化建筑指数。(Swir - Nir) / (Swir + Nir)'''
-        Nir, Swir = self.Data
-        NDBI = (Swir - Nir) / (Swir + Nir)
-        return NDBI
-    
-    def NDWI(self):
-        '''【NDWI】。计算归一化水指数。(Green - Nir) / (Green + Nir)'''
-        Green, Nir = self.Data
-        NDWI = (Green - Nir) / (Green + Nir)
-        return NDWI
-    
+class MoistureVI(RSVIPreparation):
+    '''水分相关植被指数！'''
+    def __init__(self, *args): 
+
+        super().__init__(*args)
+          
     def TVDI(self, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta = 0.01,
              VINoData = None, LSTNoData = None, OutNoData = -1):
-
         '''【TVDI】。计算温度植被干旱指数。'''
+        
+        if len(self.Data) != 2:
+            raise ValueError(f'TVDI requires 2 input data! Number of inputs: {len(self.Data)}!')
+
         VI, LST = self.Data
           
         # 格式化有效VI和LST
@@ -94,25 +79,11 @@ class CAL2I:
 
         TVDI = np.full(VI.shape, OutNoData, dtype = VI.dtype)
         TVDI[CAUValueLocation] = ValidTVDI
-        return TVDI, XVI, WetLST, DryLST, [WetA, WetB], [DryA, DryB]
-
-class CAL3I:
-    '''3 要素指数'''
-    def __init__(self, *args):  
-        if len(args) != 3:
-            raise ValueError(f'Require 3 elements of data! Number of inputs: {len(args)}!')
-        self.Data = INITArray(*args)
         
-    def EVI(self):
-        '''【EVI】。计算增强植被指数。'''
-        Blue, Red, Nir = self.Data
-        EVI = 2.5 * (Nir - Red) / (Nir + 6 * Red - 7.5 * Blue + 1)
-        return EVI
+        NT = namedtuple('TVDI', ['TVDI', 'XVI', 'WetLST', 'DryLST', 
+                                 'WetA', 'WetB', 'DryA', 'DryB'])
+        
+        return NT(TVDI, XVI, WetLST, DryLST, WetA, WetB, DryA, DryB)
 
-def CALIndex(*args):
-    '''初始化指数。【波长由短到长】'''
-    if len(args) in [2,3,6]:
-        return eval(f'CAL{len(args)}I')(*args)
-    else:
-        raise TypeError(f'Exponents of {len(args)} elements are not supported at this time!')
+
 
