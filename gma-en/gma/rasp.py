@@ -194,7 +194,7 @@ def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None,
     OutFile: str.
         The output raster file path.
 
-    Projection = str or int. Default 'WGS84'.
+    Projection = str or int.
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters.
 
@@ -264,7 +264,7 @@ def MultiSDSToTif(InFile, OutPath, Variable = None, Dimension = None, Projection
 
     Projection = str, int or None. Default None.
         The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters.
+        characters. The default is no coordinate system!
 
     '''
     

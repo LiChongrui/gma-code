@@ -229,7 +229,7 @@ class CreateLayerFromFeature(VEFORProcessing):
         return CSpatRef
     
     def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = ''):
-        '''生成  Layer!'''
+        '''生成 Layer!'''
         Driver = ogr.GetDriverByName(self.Format)
         DS = Driver.CreateDataSource(self.OutFile)
 

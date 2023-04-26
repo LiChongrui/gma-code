@@ -129,8 +129,9 @@ def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     OutFile: str.
         The output raster file path.
 
-    Projection = str. Default 'WGS84'.
-        The output coordinate system. (EPSG, wkb, or coordinate system name, etc.)
+    Projection: str or int.
+        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
 
     **Optional
     ----------

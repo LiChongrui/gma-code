@@ -62,11 +62,12 @@ def CreateLayerFromFeature(*GMAFeature, Projection = 'WGS84', Type = 'Polygon'):
 
     Parameters
     ----------
-    GMAFeature: gma.algorithm.core.dataio.Feature.
-        A gma vector feature.
+    *GMAFeature: gma.algorithm.core.dataio.Feature.
+        One or more gma vector Feature.
         
-    Resolution = float. Default '1'.
-        Resolution of the dataset.
+    Projection = str or int. Default 'WGS84'.
+        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
         
     Type = str. Default 'Polygon'.
         Layer type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 'MultiPolygon' or 'Polygon'.
@@ -110,7 +111,7 @@ def CreateFeatureFromPoints(Points, Type = 'Polygon', Projection = 'WGS84', Fiel
                 Field Name:
                 {
                     'Data Type Code': int,
-                    'Precision: int', 
+                    'Precision': int, 
                     'Width': int
                     }
                 }
@@ -133,7 +134,7 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
 
     **Optional
     ----------
-    Projection = str or int. Default 'WGS84'.
+    Projection = str, int or None. Default None.
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters. The default is no coordinate system!
         
@@ -169,7 +170,7 @@ def SaveArrayToRaster(OutFile, Array, Projection = None, Transform = None, DataT
 
     **Optional
     ----------
-    Projection = str or int. Default 'WGS84'.
+    Projection = str, int or None. Default None.
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters. The default is no coordinate system!
         

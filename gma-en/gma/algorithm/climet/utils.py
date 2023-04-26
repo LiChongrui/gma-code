@@ -61,7 +61,7 @@ class ParameterFitting(DataPreparation):
         return [_LD(p) for p in range(3)]
         
     def LMoment(self):
-        '''Log-Logistic 分布：L-矩估计法拟合 Alpha, Beta, Gamma 参数！'''
+        '''L-矩估计法（概率加权矩）拟合 Alpha, Beta, Gamma 参数！'''
         W0, W1, W2 = ParameterFitting._PWD(self)
         
         Beta = (2 * W1 - W0) / (6 * W1 - W0 - 6 * W2)
@@ -71,7 +71,7 @@ class ParameterFitting(DataPreparation):
         return Alpha, Beta, Gamma1
     
     def MLE(self):
-        '''Gamma 分布：最大似然法拟合 Alphas, Betas 参数！'''
+        '''最大似然法拟合 Alphas, Betas 参数！'''
         Mean = np.nanmean(self.Data, axis = self.Axis, keepdims = True)
         LogMean = np.log(Mean)
         
@@ -104,7 +104,7 @@ class ParameterFitting(DataPreparation):
         return np.array([S0, S1, S2 / S1])
 
     def LMoment2(self):
-        '''Pearson3 分布：L-矩估计法拟合 Loc, Scale, Skew 参数！'''
+        '''L-矩估计法拟合 Loc, Scale, Skew 参数！'''
         LM2 = self._LM2()
     
         Loc = LM2[0]
