@@ -1,0 +1,116 @@
+# -*- coding: utf-8 -*-
+
+from ..core.spat import SpatialReference
+from ..core.iplib import ogr
+from ..core.format import VEFORProcessing
+from ..core import dtype
+from ..core.driver import VectorFormatInfo
+from ..core.check import ParentPath
+
+from .utils import osgeo
+from .save import SaveArray
+from .utils.veds import Layer, Feature
+
+def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
+    '''创建 gma Feature！'''
+    OGRFT = osgeo.CreateOGRFeature(Points, GeomType, Projection, FieldsDefn)
+    NewF = Feature(OGRFT)
+    
+    return NewF
+
+def CreateLayer(*Features, Name = '', Projection = 'WGS84', GeomType = 'Polygon'):
+    '''创建 gma Layer！'''
+    Create = CreateLayerFromFeature('', 'Memory')
+    Layer = Create.Create(*Features, Name, Projection, GeomType)
+    
+    return Layer
+
+def ReadArrayAsDataSet(Array, DataType = None, Transform = None, Projection = None, NoData = None):
+    '''创建 gma DataSet！'''
+    
+    CreateRA = SaveArray(Array, '', 'MEM')
+    DataSet = CreateRA.Write(DataType, Transform, Projection, NoData)    
+    
+    return DataSet
+    
+class CreateLayerFromFeature(VEFORProcessing):
+    '''从 Feature 创建 Layer！'''
+    def __init__(self, Output, Format):
+        super().__init__(Format)
+        
+        self._CCreationFormat()
+        if self.Format == 'Memory':
+            self.Output = str(Output)
+        else:
+            self.Output = ParentPath(Output, self.Format)   
+            
+    def _CCreationFormat(self):
+        '''创建格式检查'''
+        CFormat = VectorFormatInfo().CreatableFormats
+        # CFormat.remove('VRT')  
+        if self.Format not in CFormat:
+            CFormatS = ', '.join(list(CFormat))
+            raise ValueError(f'Does not support saving arrays as "{self.Format}" format! (Supported format to write out: {CFormatS})')
+    
+    def _CSpatRef(self, Projection):
+        '''坐标系'''    
+        CSpatRef = SpatialReference(Projection)
+
+        return CSpatRef
+    
+    def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = ''):
+        '''生成 Layer!'''
+        Driver = ogr.GetDriverByName(self.Format)
+        DS = Driver.CreateDataSource(self.Output)
+
+        OGRLayer = DS.CreateLayer(str(Name), srs = self.InSpat._Spat, 
+                                  geom_type = self.TypeCode) 
+        
+        for i, D in FieldsInfo.iterrows():
+            
+            # 创建字段
+            FieldD = ogr.FieldDefn(D['Field Name'], D['Data Type Code'])
+            FieldD.SetPrecision(D['Precision'])
+            FieldD.SetWidth(D['Width'])
+
+            # 添加字段到 Layer
+            OGRLayer.CreateField(FieldD)
+        
+        for OGRF in OGRFeatures:
+
+            OGRLayer.CreateFeature(OGRF)
+
+        return Layer(OGRLayer)
+     
+    def Create(self, *Features, Name = '', Projection = 'WGS84', GeomType = 'Polygon'):
+        '''创建图层'''
+        Features = list(Features)
+
+        for i in range(len(Features) - 1, -1, -1):
+            F = Features[i]
+            if isinstance(F, Feature) is False:
+                Features.remove(F)
+                
+        if Features:
+           
+            F0 = Features[0]
+            
+            if Projection is None:
+                Projection = F0.Projection
+            self.InSpat = self._CSpatRef(Projection)
+
+            if GeomType is None:
+                GeomType = F0.GeomType 
+            self.TypeCode = dtype.GMAToOGRCode(GeomType)
+            # self.GeomType = GeomType               
+                
+            FieldsInfo = F0.FieldsInfo
+
+            OGRFeatures = [osgeo.GMAFeatureToOGR(F) for F in Features]
+                
+            LYNew = self._CreateLayer(OGRFeatures, FieldsInfo, Name = str(Name))
+      
+            return LYNew     
+
+
+    
