@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from ...core.iplib import gdal, os
-from ...core import dtype
+from ...core.iplib import gdal, os, ogr
+from ...core import dtype, check
+from ...core.format import RAFORProcessing
 
 class MultiDataSets:
     '''Multi dimensional raster data sets.'''
@@ -43,8 +44,8 @@ class DataSet:
             self._RasterTran = RasterTran
         else:
             raise RuntimeError(f'Does not support {RasterTran} to DataSet!')
-
-    def GetGDALDataset(self):
+    
+    def _ToGDALDataset(self):
         '''To gdal.GDALDataset.'''
         return self._RasterTran
     
@@ -56,7 +57,11 @@ class DataSet:
     @property
     def Info(self):
         '''Raster information.'''
-        return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
+        DES = self._RasterTran.GetDescription()
+        if DES == '':
+            return {}
+        else: 
+            return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
     
     @property
     def Metadata(self):
@@ -203,3 +208,82 @@ class DataSet:
         '''Raster format.'''
         Driver = self._RasterTran.GetDriver().ShortName
         return Driver
+
+    def ToLayer(self, FieldName = 'Value', TranBand = 1, GeomType = None):
+        '''
+        Translate DataSet to Layer!
+        
+        **Optional
+        ----------
+        FieldName = str. Default 'Value'.
+            The name of the output vector field.
+    
+        TranBand = int. Default 1.
+            Number of the element calculation band. Start with 1.
+            
+        GeomType = str. Default None.
+            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
+            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
+        
+        Returns
+        ----------
+        Type: Layer.          
+
+        '''
+        from .veds import Layer
+        
+        FieldName = str(FieldName)
+        TranBand = check.ValueType(TranBand, 'pint')
+        if TranBand > self.Bands:
+            raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
+        
+        if GeomType is None:
+            GeomType = ogr.wkbUnknown
+        else:
+            GeomType = dtype.GMAToOGRCode(GeomType)
+
+        GDALDataSet = self._ToGDALDataset()
+        TranBand = GDALDataSet.GetRasterBand(TranBand)
+ 
+        MaskBand = TranBand.GetMaskBand()
+        Spat = GDALDataSet.GetSpatialRef()
+    
+        oDS = ogr.GetDriverByName('Memory').CreateDataSource("")
+        oLayer = oDS.CreateLayer("", srs = Spat, geom_type = GeomType)
+    
+        oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
+        oLayer.CreateField(oFieldID)
+
+        gdal.FPolygonize(TranBand, MaskBand, oLayer, 0)
+        
+        return Layer(oLayer)
+
+    def SaveAs(self, Output, Format = 'GTiff'):
+        '''
+        Save DataSet as a raster file.
+
+        Parameters
+        ----------
+        Output: str.
+            The output raster file path.
+            
+        **Optional
+        ----------
+        Format = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.    
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        RaPro = RAFORProcessing(Format)
+        Output = check.ParentPath(Output, RaPro.Format)
+
+        Options = gdal.TranslateOptions(format = RaPro.Format,
+                                        creationOptions = RaPro.RCOptions)
+        
+        gdal.Translate(Output, self._ToGDALDataset(), options = Options)   
+        
+        
+        

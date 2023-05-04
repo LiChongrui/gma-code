@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from ...core.iplib import ogr, osr, gdal, pd, np
-from ...core import dtype, spat
+from ...core import dtype, spat, check
+from ...core.format import VEFORProcessing
 
 class DataSource:
     '''Multi dimensional vectior layers.'''
@@ -48,11 +49,11 @@ class DataSource:
         
         return GMALayer
     
-    def ToOGRDataSource(self):
+    def _ToOGRDataSource(self):
         '''To ogr.DataSource.'''
         return self._VectorTran
     
-    def ToGDALDataSet(self):
+    def _ToGDALDataSet(self):
         '''To gdal.DataSource.'''
         return gdal.OpenEx(self._VectorTran.GetDescription())
         
@@ -66,8 +67,7 @@ class Layer:
         self._LayeriNFO = {}
         
         self._LayeriNFO['Metadata'] = GMALayer.GetMetadata_Dict()
-        self._OGRGeomType = GMALayer.GetGeomType()
-        self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(ogr.GeometryTypeToName(self._OGRGeomType))
+        self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(GMALayer.GetGeomType())
         self._LayeriNFO['FeatureCount'] = GMALayer.GetFeatureCount()
         self._LayeriNFO['Name'] = GMALayer.GetName()
         
@@ -97,15 +97,19 @@ class Layer:
         
         self._OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
         self._OGRDataSource.CopyLayer(self._Layer, self.Name)
-  
-    def ToGDALDataSet(self):
+        
+    def ToDataSource(self):
+        '''To GMA DataSource.'''
+        return DataSource(self._OGRDataSource)
+               
+    def _ToGDALDataSet(self):
         '''To GDAL DataSet.'''
         Driver = gdal.GetDriverByName('Memory')
         GDALDataSet = Driver.Create('', 0, 0, 0, 0)
         GDALDataSet.CopyLayer(self._Layer, self.Name)
         
         return GDALDataSet
-        
+
     @property
     def Name(self):
         '''Layer name.'''
@@ -183,7 +187,7 @@ class Layer:
     def _CheckGMALayer(self, MLayer):
         '''转到 GMA Layer'''
         if isinstance(MLayer, Layer) is False:
-            raise RuntimeError(f'MLayer is not a GMA Layer!')
+            raise RuntimeError(f'{MLayer} is not a GMA Layer!')
         else:
             return MLayer
 
@@ -332,6 +336,105 @@ class Layer:
 
         return Layer(self._oLayer)  
     
+    def SaveAs(self, Output, Format = 'ESRI Shapefile'):
+        '''
+        Save Layer as a vector file.
+
+        Parameters
+        ----------
+        Output: str.
+            The output vector file path.
+            
+        **Optional
+        ----------
+        Format = str. Default 'ESRI Shapefile'.
+            Output file format. For other formats, see vesp.ToOtherFormat.    
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        VePro = VEFORProcessing(Format)
+        Output = check.ParentPath(Output, VePro.Format)
+
+        oDS = ogr.GetDriverByName(VePro.Format).CreateDataSource(Output)        
+        oDS.CopyLayer(self._OGRDataSource.GetLayer(0), self.Name)
+        
+        del oDS
+        
+    def ToDataSet(self, Resolution = 1, Attribute = None, Boundary = None):
+        '''
+        Translate Layer to DataSet!
+        
+        **Optional
+        ----------
+        Resolution = float. Default '1'.
+            Resolution of the DataSet.
+            
+        Attribute = str or None. Default None.
+            The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
+            
+        Boundary = tuple. Default None.
+            The four boundaries of the interpolation result are the minimum longitude (left), 
+            the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+            latitude (top). The default (None) is the boundary of the input Layer.
+            
+        Returns
+        ----------
+        Type: DataSet.  
+        
+        '''
+        from .rads import DataSet
+
+        Resolution = check.ValueType(Resolution, 'preal') 
+        Projection = self.Projection
+  
+        # 1. ogr.Layer
+        OGRLayer = self._OGRDataSource.GetLayer(0)
+
+        # 2. 创建数据集
+        # 2.1 计算 X, Y 分辨率
+        if Boundary is None:
+            XMin, YMin, XMax, Ymax = self.Boundary
+        else:
+            XMin, YMin, XMax, Ymax = check.INITBoundary(Boundary)
+            
+        SH = Resolution * 0.5
+        XLON = int(np.ceil((XMax - XMin + SH) / Resolution))
+        YLAT = int(np.ceil((Ymax -SH - YMin) / Resolution))
+        
+        # 2.2 构建仿射变化
+        Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
+        
+        FieldsInfo = self.FieldsInfo
+        
+        # 2.3 构建转换参数
+        if Attribute is None:
+            Options = {'burn_values': [1]}
+            GDALDTCode = 1        
+        elif Attribute in self.FieldsInfo['Field Name'].values:
+            OGRFDT = FieldsInfo.loc[FieldsInfo['Field Name'] == Attribute, 'Data Type'].to_list()[0]
+            GDALDTCode = dtype.OGRFieldDTToGDALCode(OGRFDT)
+            GMADT = dtype.GDALCodeToGMA(GDALDTCode)
+            if GMADT == 0:
+                raise TypeError(f'Unsupported attribute data type {OGRFDT}!') 
+            # NoData = dtype.GetDefaultNoDataValue(GMADT)
+            Options = {'options': [f'ATTRIBUTE={Attribute}']}  
+        else:
+            raise TypeError(f'Attribute name "{Attribute}" does not exist, please choose one from {list(FieldsInfo["Field Name"])}!') 
+    
+        # 2.4 创建栅格数据集
+        GDALDataSet = gdal.GetDriverByName('MEM').Create('', XLON, YLAT, 1, GDALDTCode)
+        GDALDataSet.SetProjection(Projection)
+        GDALDataSet.SetGeoTransform(Transform) 
+        GDALDataSet.GetRasterBand(1).SetNoDataValue(0)
+        
+        # 3. 转换
+        gdal.RasterizeLayer(GDALDataSet, [1], OGRLayer, **Options) 
+        
+        return DataSet(GDALDataSet)
+    
     def GetFeature(self, FID = 0):
         '''Get a feature.'''
 
@@ -442,6 +545,12 @@ class Feature:
 
         
         return GeomsP
+    
+    
+    @property
+    def GeomPoints(self):
+        '''Geometric points.'''
+        return self.Points
     
     @property
     def Points2D(self):

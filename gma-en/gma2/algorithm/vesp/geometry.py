@@ -15,7 +15,7 @@ class GeomPro(VectorPro):
         
     def _CreatLayer(self):
         '''创建图层'''
-     
+
         Proj = self.InLayer.GetSpatialRef()
         GeoType = self.InLayer.GetGeomType()
         InLayerName = self.InLayer.GetName()

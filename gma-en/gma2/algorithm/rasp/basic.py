@@ -23,7 +23,6 @@ class MultiInPro(RasterPro):
         '''
         波段合成。将单波段文件合成多波段文件。
         '''
-        print(self.GDALDataSet)
         
         VRTXML = gdal.BuildVRT("", self.GDALDataSet, separate = True, bandList = [1])
 

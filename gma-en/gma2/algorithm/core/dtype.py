@@ -204,7 +204,7 @@ def OGRToGMADT(OGRDT):
     elif OGRDT.upper() in ['MultiPolygon', '6']:
         return 'MultiPolygon'
     else:
-        return OGRDT 
+        return 'MultiPolygon'
     
         
 def GetDefaultNoDataValue(DT):
