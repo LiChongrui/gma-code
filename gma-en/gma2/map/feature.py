@@ -2,7 +2,7 @@
 
 
 from ..algorithm.core.iplib import np, partial, Iterable
-from ..algorithm.dataio.vector import Feature
+from ..algorithm.dataio.utils.veds import Feature
 from ..algorithm.spmis import meatran
 from .utils import *
 

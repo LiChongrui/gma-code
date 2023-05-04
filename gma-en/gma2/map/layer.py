@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .feature import *
-from ..algorithm.dataio.vector import Layer
+from ..algorithm.dataio.utils.veds import Layer
 from .exspat import SpatRef
 
 class PlotLUtils:

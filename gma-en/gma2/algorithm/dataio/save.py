@@ -34,7 +34,7 @@ def SaveDataSetAsRaster(GMADataSet, Output, Format = 'GTiff'):
     return ResultDataSet
 
 def SaveLayerAsVector(GMALayer, Output, Format = 'ESRI Shapefile'):
-    '''保存数据集到 矢量！'''
+    '''保存图层到 矢量！'''
     SaveVE = SaveLayer(GMALayer, Output, Format)
     
     ResultLayer = SaveVE.Write() 

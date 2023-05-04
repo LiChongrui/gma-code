@@ -45,7 +45,6 @@ class DataSource:
             raise RuntimeError(f'Unable to read {ID} layer! Layer is empty!')
             
         GMALayer = Layer(LY) 
-        GMALayer.Driver = self.Driver
         
         return GMALayer
     
@@ -60,14 +59,15 @@ class DataSource:
 class Layer:
     
     def __init__(self, GMALayer):
-        
+
         if isinstance(GMALayer, ogr.Layer) is False:
             raise RuntimeError(f'Does not support {GMALayer} to Layer!')
             
         self._LayeriNFO = {}
         
         self._LayeriNFO['Metadata'] = GMALayer.GetMetadata_Dict()
-        self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(ogr.GeometryTypeToName(GMALayer.GetGeomType()))
+        self._OGRGeomType = GMALayer.GetGeomType()
+        self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(ogr.GeometryTypeToName(self._OGRGeomType))
         self._LayeriNFO['FeatureCount'] = GMALayer.GetFeatureCount()
         self._LayeriNFO['Name'] = GMALayer.GetName()
         
@@ -76,6 +76,7 @@ class Layer:
             Projection = ''
         else:
             Projection = SpatRef.ExportToWkt()
+            
         self._LayeriNFO['Projection'] = Projection
         
         Boundary = GMALayer.GetExtent()
@@ -93,6 +94,9 @@ class Layer:
         self._LayeriNFO['Features'] = Features
         
         self._Layer = GMALayer
+        
+        self._OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
+        self._OGRDataSource.CopyLayer(self._Layer, self.Name)
   
     def ToGDALDataSet(self):
         '''To GDAL DataSet.'''
@@ -168,6 +172,165 @@ class Layer:
         
         AT = AT.astype(FieldsTypes)
         return AT
+
+    def _CreatLayer(self):
+        '''创建图层'''
+        Proj = spat.SpatialReference(self.Projection)._Spat
+        self._oDS = ogr.GetDriverByName('Memory').CreateDataSource('')
+        self._oLayer = self._oDS.CreateLayer(self.Name, srs = Proj,
+                                             geom_type = self._OGRGeomType)
+
+    def _CheckGMALayer(self, MLayer):
+        '''转到 GMA Layer'''
+        if isinstance(MLayer, Layer) is False:
+            raise RuntimeError(f'MLayer is not a GMA Layer!')
+        else:
+            return MLayer
+
+    def Clip(self, MLayer):
+        '''
+        Clip off areas that are not covered by the method layer.
+        
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        
+        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        L0 = self._OGRDataSource.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.Clip(MLayer, self._oLayer,
+                options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                )
+
+        return Layer(self._oLayer)
+    
+    def Erase(self, MLayer):
+        '''
+        Remove areas that are covered by the method layer.
+
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        L0 = self._OGRDataSource.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.Erase(MLayer, self._oLayer,
+                options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                )
+
+        return Layer(self._oLayer)
+
+    def Intersection(self, MLayer):
+        '''
+        Intersection of two layers.
+
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        L0 = self._OGRDataSource.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.Intersection(MLayer, self._oLayer,
+                        options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                        )
+
+        return Layer(self._oLayer)
+
+    def Union(self, MLayer):
+        '''
+        Union of two layers.
+
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        L0 = self._OGRDataSource.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.Union(MLayer, self._oLayer,
+                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                 )
+
+        return Layer(self._oLayer)
+
+    def Update(self, MLayer):
+        '''
+        Update this layer with features from the update layer.
+
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        L0 = self._OGRDataSource.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.Update(MLayer, self._oLayer,
+                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                 )
+
+        return Layer(self._oLayer)
+
+    def SymDifference(self, MLayer):
+        '''
+        Symmetrical difference of two layers.
+
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        L0 = self._OGRDataSource.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.SymDifference(MLayer, self._oLayer,
+                         options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                         )
+
+        return Layer(self._oLayer)  
     
     def GetFeature(self, FID = 0):
         '''Get a feature.'''

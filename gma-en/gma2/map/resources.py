@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..algorithm.dataio.io import OpenRaster, OpenVector
+from ..algorithm.dataio.open import OpenRaster, OpenVector
 from .utils import fmg, plt
 from ..algorithm.core.iplib import np, os
 
@@ -42,8 +42,8 @@ class WorldLayer:
         return self._OpenLayer() 
         
     def _OpenLayer(self):
-        WorldLayer = OpenVector(self._WorldPath)
-        return WorldLayer
+        WorldDS = OpenVector(self._WorldPath)
+        return WorldDS.GetLayer(0)
     
 class WorldDataSet:
     '''Open the world DataSet provided by gma.'''

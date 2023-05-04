@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal, pd
-from ..dataio.format import VEFORProcessing
+from ..core.format import VEFORProcessing
 from ..dataio.open import OpenVector 
 from ..dataio.utils.veds import DataSource, Layer
 from ..core.check import ParentPath, IterOBJ
@@ -24,20 +24,23 @@ def OpenNORVector(Input, Mode = 0):
     if VEDataSource.LayerCount > 1:
         raise TypeError(ErrorInfo)
     else:
-        return VEDataSource
+        return VEDataSource.Get
     
 def ReadVectorInfo(Input):
     '''打开矢量数据，并获取矢量参数'''
 
     GMADataSource = OpenNORVector(Input)
+    GMALayer = GMADataSource.GetLayer(0)
 
     VInfo = pd.DataFrame()
 
     VInfo.loc[0, 'DataSource'] = GMADataSource
     VInfo.loc[0, 'GDALDataSet'] = GMADataSource.ToGDALDataSet()
-    VInfo.loc[0, 'Name'] = GMADataSource.Name
-    VInfo.loc[0, 'Projection'] = GMADataSource.Projection
-    VInfo.loc[0, 'GeomType'] = GMADataSource.GeomType
+
+    VInfo.loc[0, 'Layer'] = GMALayer
+    VInfo.loc[0, 'Name'] = GMALayer.Name
+    VInfo.loc[0, 'Projection'] = GMALayer.GetLayerProjection
+    VInfo.loc[0, 'GeomType'] = GMALayer.GeomType
 
     return VInfo
 
@@ -54,21 +57,21 @@ class VectorPro(VEFORProcessing):
 
         self.Inputs = IterOBJ(Inputs)
         
-        self.DataSourcesInfo = self._GetDataSourcesInfo()
+        self.InVectorInfo = self._GetVectorInfo()
 
         # 所有输入矢量必须有或者没有坐标系
         self._CheckProj()
         
-    def _GetDataSourcesInfo(self):
-        '''获取每个 DataSource 信息！'''      
+    def _GetVectorInfo(self):
+        '''获取每个 Layer 信息！'''      
         Infos = []
         for Input in self.Inputs:
             RInfo = ReadVectorInfo(Input)
             Infos.append(RInfo)
         
-        InDataSourcesInfo = pd.concat(Infos, ignore_index = True)
+        InLayerInfo = pd.concat(Infos, ignore_index = True)
         
-        return InDataSourcesInfo
+        return InLayerInfo
     
     def _CheckProj(self):
         '''坐标系检查'''

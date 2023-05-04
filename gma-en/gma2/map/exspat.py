@@ -44,7 +44,7 @@ def CreateOriginalFeature(Left, Bottom, Right, Top):
                 
     WorldBOU = np.concatenate([PLeft, PBottom, PRight, PTop]).tolist()
  
-    WorldFeature = CreateFeature(WorldBOU, Type = 'Polygon', Projection = 'WGS84')        
+    WorldFeature = CreateFeature(WorldBOU, GeomType = 'Polygon', Projection = 'WGS84')        
         
     return WorldFeature
 
@@ -91,7 +91,7 @@ def CreateWGS84Feature(Left, Bottom, Right, Top):
         WorldBOUL = np.concatenate([PLeftL, PBottomL, PRightL, PTopL]).tolist()
         WorldBOUR = np.concatenate([PLeftR, PBottomR, PRight, PTopR]).tolist()   
 
-        WorldFeature = CreateFeature([[WorldBOUL], [WorldBOUR]], Type = 'MultiPolygon', Projection = 'WGS84')
+        WorldFeature = CreateFeature([[WorldBOUL], [WorldBOUR]], GeomType = 'MultiPolygon', Projection = 'WGS84')
         
     return WorldFeature
 
