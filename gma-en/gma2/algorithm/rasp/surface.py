@@ -164,9 +164,8 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "aspect", options = Options)
+        gdal.DEMProcessing(self.Output, self.GDALDataSet, "aspect", options = Options)
         
-        return DataSet(GDALResult) 
 
         
     def TRI(self,ComputeEdges = True, Band = 1):
@@ -182,9 +181,7 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)    
-                           
-        return DataSet(GDALResult)                
+        gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)    
 
         
     def TPI(self, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
@@ -200,6 +197,5 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)
-        
-        return DataSet(GDALResult)  
+        gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)
+

@@ -78,7 +78,7 @@ class PlotDSUtils:
 
     def _GetPaletteFromColorTable(self):
         '''从色彩映射表生成调色板！'''
-        GDALDataSet = self.GMADataSet.GetGDALDataset()
+        GDALDataSet = self.GMADataSet._ToGDALDataset()
         CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
         
         if CTable is not None: ## 将色彩色彩映射表转换为 matplolib 色带
@@ -167,7 +167,7 @@ class PlotDSUtils:
         Resolution = GEOT[1] * max([XZoom, YZoom, 1])
 
         ## 缩放数据
-        ZoomDataSet = gdal.Warp("", self.GMADataSet.GetGDALDataset(),
+        ZoomDataSet = gdal.Warp("", self.GMADataSet._ToGDALDataset(),
                                 format = 'MEM',
                                 xRes = Resolution,
                                 yRes = Resolution)
@@ -183,7 +183,7 @@ class PlotDSUtils:
             DT = DrawDS.DataType
             NoData = DefaultNDVLookup[DT]
 
-        REDataSet = gdal.Warp("", DrawDS.GetGDALDataset(),
+        REDataSet = gdal.Warp("", DrawDS._ToGDALDataset(),
                               format = 'MEM',
                               dstNodata = NoData,
                               dstSRS = self.BaseMapProj.Proj,
@@ -194,7 +194,7 @@ class PlotDSUtils:
     def _Clip(self, DrawDS, Extent):
         '''裁剪'''
 
-        ClipDataSet = gdal.Warp("", DrawDS.GetGDALDataset(),
+        ClipDataSet = gdal.Warp("", DrawDS._ToGDALDataset(),
                                 format = 'MEM',
                                 outputBounds = Extent
                                 )
@@ -357,7 +357,7 @@ class PlotDataSet(PlotDSUtils):
             Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
             VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
-        GDALDataSet = self.GMADataSet.GetGDALDataset()
+        GDALDataSet = self.GMADataSet._ToGDALDataset()
         CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
         
         if CMap is None and Palette.name != 'viridis':

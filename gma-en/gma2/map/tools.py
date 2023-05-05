@@ -57,7 +57,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     if XPoints == []:
         XLineFeatrue = None
     else:
-        XLineFeatrue = CreateFeature(XPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
+        XLineFeatrue = CreateFeature(XPoints, GeomType = 'MultiLine', Projection = TargetProj.Proj)
         
     # 生成 Y 网格线
     YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
@@ -72,7 +72,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     if YPoints == []:
         YLineFeatrue = None
     else:    
-        YLineFeatrue = CreateFeature(YPoints, Type = 'MultiLine', Projection = TargetProj.Proj)
+        YLineFeatrue = CreateFeature(YPoints, GeomType = 'MultiLine', Projection = TargetProj.Proj)
     
     return XLineFeatrue, YLineFeatrue    
           
@@ -140,7 +140,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
 
     # 4.生成原生目标区域
     PBOUPs = np.concatenate(_CreatExtextBOU(PLeft, PBottom, PRight, PTop)).tolist()  
-    TBOU = CreateFeature(PBOUPs, Type = 'Polygon', Projection = TargetProj.Proj)
+    TBOU = CreateFeature(PBOUPs, GeomType = 'Polygon', Projection = TargetProj.Proj)
     
     # 5.生成图框边界
     Frame = TBOU.Intersection(TargetProj.GetUseFeature())    
@@ -150,7 +150,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.99, 179.99, 89.99], TargetProj = 'W
     
     return Frame, World
 
-def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
+def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
     '''
     Generate gma.Feature for plotting points, lines, or polygons.
 
@@ -163,7 +163,7 @@ def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
 
     **Optional
     ----------
-    Type = str. Default 'MultiPoint'.
+    GeomType = str. Default 'MultiPoint'.
         The feature type. May be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
         'MultiPolygon', 'Polygon'.
     
@@ -174,7 +174,7 @@ def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
     '''
     Points = INITPoint(Points)
     
-    if Type in ['Point', 'MultiPoint']:
+    if GeomType in ['Point', 'MultiPoint']:
         PsNew = Points.tolist()
     else:    
         ## 每两个点之间生成 100 个点，以保证空间平滑
@@ -186,7 +186,7 @@ def CreatePlotFeature(Points, Type = 'MultiPoint', Projection = 'WGS84'):
             PsNew0 = np.linspace(P1, P2, PNumber).tolist()
             PsNew = PsNew + PsNew0
             
-    PlotFeature = CreateFeature(PsNew, Type = Type, Projection = Projection) 
+    PlotFeature = CreateFeature(PsNew, GeomType = GeomType, Projection = Projection) 
        
     return PlotFeature 
         

@@ -840,10 +840,6 @@ class Surface:
         
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
-            
-        Returns
-        ----------
-        Type: DataSet.
 
         '''
         
@@ -895,10 +891,6 @@ class Surface:
             Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
             is calculated using the 'Horn' method. Setting values that are not True 
             are treated as False.
-            
-        Returns
-        ----------
-        Type: DataSet.
        
         '''
         
@@ -948,10 +940,6 @@ class Surface:
             Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
             is calculated using the 'Horn' method. Setting values that are not True 
             are treated as False.
-
-        Returns
-        ----------
-        Type: DataSet.
        
         '''  
         
@@ -1004,10 +992,6 @@ class Surface:
         ZeroForFlat = bool. Default False.
             Whether to assign 0 to areas with 0° aspect. The default (False) assignment is -9999.
             Setting values that are not True are treated as False.
-            
-        Returns
-        ----------
-        Type: DataSet.
        
         '''
         
@@ -1040,10 +1024,6 @@ class Surface:
         
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
-
-        Returns
-        ----------
-        Type: DataSet.
        
         '''
         
@@ -1072,10 +1052,6 @@ class Surface:
         
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
-            
-        Returns
-        ----------
-        Type: DataSet.
        
         '''
         return _sf.DEMProcessing(InFile, OutFile, OutFormat).TPI(ComputeEdges, Band)
