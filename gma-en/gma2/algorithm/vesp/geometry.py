@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import ogr
-from ..dataio.utils.veds import DataSource
+from ..dataio.veds import DataSource
 from .utils import VectorPro, CallBack, CallBackData
 
 class GeomPro(VectorPro):

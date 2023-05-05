@@ -2,9 +2,9 @@
 
 from ..core.iplib import gdal, pd
 from ..core import driver
-from ..core.format import RAFORProcessing
+from ..core.format import RAFORProcessing, VEFORProcessing
 from ..dataio.open import OpenRaster 
-from ..dataio.utils.rads import DataSet, MultiDataSets
+from ..dataio.rads import DataSet, MultiDataSets
 from ..core.check import ParentPath, IterOBJ
 from ..core import utils
 
@@ -52,7 +52,7 @@ def ReadRasterInfo(Input):
     
     RInfo = pd.DataFrame()
     RInfo.loc[0, 'Dataset'] = GMADataSet
-    RInfo.loc[0, 'GDALDataset'] = GMADataSet.GetGDALDataset()
+    RInfo.loc[0, 'GDALDataset'] = GMADataSet._ToGDALDataset()
     RInfo.loc[0, 'Name'] = GMADataSet.Name
     RInfo.loc[0, 'Bands'] = GMADataSet.Bands
     RInfo.loc[0, 'Projection'] = GMADataSet.Projection
@@ -151,3 +151,21 @@ class MultiRAPro(RasterPro):
         self.DataSetsInfo['VarName'] = self.DataSetsInfo['Name'].apply(lambda x:x.split(':')[-1])
         
             
+class RaToVePro(VEFORProcessing):
+    '''栅格输入到矢量输出！'''
+    
+    def __init__(self, Input, Output, Format):
+        
+        super().__init__(Format)
+
+        if Format == 'Memory':
+            self.Output = ''
+        else:
+            self.Output = ParentPath(Output, self.Format)
+            
+        self.Input = Input
+        self.DataSet = OpenNORRaster(self.Input)
+        
+        # self.MemoryLimit = utils.GetAvailableFreeMemory()
+
+    

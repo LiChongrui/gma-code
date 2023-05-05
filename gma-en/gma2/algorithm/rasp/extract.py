@@ -1,61 +1,44 @@
-from osgeo import gdal, ogr
-import os
+# -*- coding: utf-8 -*-
 
-from ..core.arraypro import *
-from ...relation import initialize
-from ..raster import RAProcessing, VEFORProcessing, _Open
+from ..core.iplib import gdal, os, np, ogr
+# from ..core.spat import SpatialReference
+from ..core.arrpro import ToNumericArray
+from ..core.check import ValueType
+from ..core import dtype
 
-from .utils import RasterPro, RasterUpPro, OpenNORRaster, CallBack, CallBackData
+from ..dataio.save import SaveArrayAsRaster
+# from ..dataio.rads import DataSet
+from ..dataio.veds import Layer
 
-class EToVector(VEFORProcessing):
+from .utils import RaToVePro, RasterPro, CallBack, CallBackData
+
+class ExtToVector(RaToVePro):
     '''提取分析（到矢量）'''
-    def __init__(self, Input, Output, Format):
+    def __init__(self, Input, Output, Format, Band = 1):
         
-        VEFORProcessing.__init__(self, Format)
+        super().__init__(self, [Input], Output, Format)
         
+        self.Band = ValueType(Band, 'uint') 
         
-        self.DataSet = _Open(InFile)
-        self.OutFile = OutFile
- 
-    def _DetermineEXTPAR(self, DataSet, Band = 1, **kwargs):
-        '''核对参数'''
-        Bands = DataSet.Bands
-        
-        ## 波段
-        if isinstance(Band, int) is False:
-            raise ValueError('The input band number must be a positive integer no greater than the total number of bands!')
-        elif Band < 1 or Band > Bands:
-            BandLimit = '～'.join(list(set(['1', str(Bands)])))
-            raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')  
-                
-    def _IIB(self, Interval, Base):
-        '''检查等值线参数'''
-        if isinstance(Interval, (int, float)) is False:
-            raise ValueError(f'The parameter Interval must be a real number! Set value: {Interval}!')
-        elif Interval <= 0:
-            raise ValueError(f'The parameter Interval must be > 0! Set value: {Interval}!')
+        if self.Band > self.DataSet.Bands:
+            raise ValueError(f'The band cannot exceed {self.DataSet.Bands}!')
             
-        if isinstance(Base, (int, float)) is False:
-            raise ValueError(f'The parameter Base must be a real number! Set value: {Base}!')
-        
-    def Isopleth(self, Band = 1, Interval = 50, Base = 0):
+        self.GDALDataSet = self.DataSet._ToGDALDataset()
+        self.TranBand = self.GDALDataSet.GetRasterBand(self.Band)
+        self.NoData = self.TranBand.GetNoDataValue()        
+        self.Spat = self.GDALDataSet.GetSpatialRef()
+              
+    def Isopleth(self, Interval = 50, Base = 0):
         '''
         等值线。从任何支持的栅格生成等值线！
         '''
-
-        self._DetermineEXTPAR(self.DataSet, Band = Band)
-        self._IIB(Interval, Base)
+        Interval = ValueType(Interval, 'ureal')
+        Base = ValueType(Base, 'real') 
         
-        DataSet = self.DataSet.GetGDALDataset()
-        TranData = DataSet.GetRasterBand(Band)
-        NoData = TranData.GetNoDataValue()        
+        oDS = ogr.GetDriverByName(self.Format).CreateDataSource(self.Output)
 
-        Proj = DataSet.GetSpatialRef()
-
-        oDS = ogr.GetDriverByName(self.Format).CreateDataSource(self.OutFile)
-
-        oLayer = oDS.CreateLayer(os.path.splitext(self.OutFile)[0], 
-                                 srs = Proj,
+        oLayer = oDS.CreateLayer(os.path.splitext(self.Output)[0], 
+                                 srs = self.Spat,
                                  geom_type = ogr.wkbUnknown,
                                  options = self.VLCOptions)
 
@@ -64,38 +47,46 @@ class EToVector(VEFORProcessing):
         CFD = ogr.FieldDefn("ELEV", ogr.OFTReal)
         oLayer.CreateField(CFD) 
 
-        gdal.ContourGenerate(TranData, Interval, Base, [], 1, NoData, oLayer, 0, 1,
+        gdal.ContourGenerate(self.TranBand, Interval, Base, [], 1, self.NoData, 
+                             oLayer, 0, 1,
                              callback = CallBack, 
                              callback_data = CallBackData) 
         oDS.SyncToDisk()
-        # oDS.Destroy()
         
+        return Layer(oLayer)
+    
+    def ToVector(self, FieldName = 'Value', GeomType = 'MultiPolygon'):
+        '''
+        【栅格转矢量】。将栅格数据转换为矢量数据。
+        '''
         
-class EToRaster(RAProcessing):
-    '''提取分析（到栅格）'''
-    def __init__(self, InFile, OutFile, Format):
-        
-        RAProcessing.__init__(self, Format)
-        
-        self.DataSet = _Open(InFile)
-        initialize.SUPCNFilePath(OutFile, self.Format)
-        self.OutFile = OutFile
-        self.DataType = self.DataSet.DataType
-        self.Projection = self.DataSet.Projection
-        self.Transform = self.DataSet.GeoTransform
+        MaskBand = self.TranBand.GetMaskBand()
+        GeomType = dtype.GMAToOGRCode(GeomType)
+    
+        oDS = ogr.GetDriverByName(self.Format).CreateDataSource(self.Output)
+        oLayer = oDS.CreateLayer(os.path.splitext(self.Output)[0], srs = self.Spat,
+                                 geom_type = GeomType)
+    
+        oFieldID = ogr.FieldDefn(str(FieldName), ogr.wkbUnknown)
+        oLayer.CreateField(oFieldID)
 
-        self.NoData = self.DataSet.NoData
-        self.Bands = self.DataSet.Bands
-        self.Rows = self.DataSet.Rows
-        self.Columns = self.DataSet.Columns
+        gdal.FPolygonize(self.TranBand, MaskBand, oLayer, 0, 
+                         options = self.VLCOptions,
+                         callback = CallBack, 
+                         callback_data = CallBackData)
         
-    def _WriteRaster(self, Out):
-        '''写出栅格'''
-        self.WriteRaster(self.OutFile, Out, 
-                         Projection = self.Projection, 
-                         Transform = self.Transform,
-                         DataType = self.DataType, 
-                         NoData = self.NoData)     
+        oDS.SyncToDisk()     
+        
+        return Layer(oLayer)
+
+class ExtToRaster(RasterPro):
+    '''提取分析（到栅格）'''
+    def __init__(self, Input, Output, Format):
+        
+        super().__init__(self, [Input], Output, Format)
+        
+        self.GDALDataSet = self.DataSetsInfo.loc[0, 'GDALDataset']
+        self.DataSet = self.DataSetsInfo.loc[0, 'Dataset'] 
         
     def _RemapRange(self, Remap, NoData, Method):
         '''生成分段函数'''
@@ -112,7 +103,7 @@ class EToRaster(RAProcessing):
         elif Method == 'Unique':
             Symbol = '=='
         else:
-            raise ValueError(f'Undefined method: {Method}. Please select one from Range, Unique!')
+            raise ValueError(f'Undefined method: {Method}. Please select one from [Range, Unique]!')
         
         CD = [f'Data=={NoData}'] + [f'Data{Symbol}{i}' if np.isfinite(i) else f'Data{Symbol}np.{str(i)}' 
               for i in Remap[:, 0]]
@@ -129,7 +120,7 @@ class EToRaster(RAProcessing):
         '''
         
         if self.NoData is None:
-            self.NoData = GetDefaultNoDataValue(self.DataType)        
+            self.NoData = dtype.GetDefaultNoDataValue(self.DataType)        
         
         CondList, Values = self._RemapRange(Remap, self.NoData, Method)
 
@@ -137,40 +128,14 @@ class EToRaster(RAProcessing):
         
         Data = eval(f'np.select([{CondList}], [{Values}], default = self.NoData)')
         
-        self._WriteRaster(Data)
+        GMAReault = SaveArrayAsRaster(Data, self.Output, 
+                                      Projection = self.DataSet.Projection, 
+                                      Transform = self.DataSet.GeoTransform, 
+                                      DataType = self.DataSet.DataType, 
+                                      NoData = self.DataSet.NoData, 
+                                      Format = self.Format)
+        
+        return GMAReault 
         
         
-def ToVector(InFile, OutVector, FieldName = 'Value', TranBand = 1, OutFormat = 'ESRI Shapefile'):
-    '''
-    【栅格转矢量】。将栅格数据转换为矢量数据。
-    '''
-    VEFORProcessing(OutFormat)
-    initialize.SUPCNFilePath(OutVector, OutFormat)
-    initialize.CheckGEOPAR(Variable = FieldName, Bands = TranBand, VectorFormat = OutFormat)
-    
-    InDataSet = _Open(InFile).GetGDALDataset()
-    TranData = InDataSet.GetRasterBand(TranBand)
-    NoData = TranData.GetNoDataValue()
-    
-    # 创建掩膜。
-    if NoData is None:
-        Mask = None
-    else:
-        MaskArray = np.ones((InDataSet.RasterYSize, InDataSet.RasterXSize), np.uint8)
-        MaskArray[np.where(TranData.ReadAsArray() == NoData)] = 0
-
-        MaskDataSet = gdal_array.OpenArray(MaskArray, prototype_ds = InDataSet)
-        Mask = MaskDataSet.GetRasterBand(1)
-
-    Proj = InDataSet.GetSpatialRef()
-
-    oDS = ogr.GetDriverByName(OutFormat).CreateDataSource(OutVector)
-    oLayer = oDS.CreateLayer(os.path.splitext(OutVector)[0], srs = Proj,
-                             geom_type = ogr.wkbUnknown)
-
-    oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
-    oLayer.CreateField(oFieldID)
-
-    LCOptions = key.GenVLCOptions(OutFormat)
-    gdal.FPolygonize(TranData, Mask, oLayer, 0, callback = CallBack, options = LCOptions)
-    oDS.SyncToDisk()        
+   

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from .utils.rads import DataSet
-from .utils.veds import Layer
+from .rads import DataSet
+from .veds import Layer
+from .utils import CallBack, CallBackData
 
 from ..core.check import ParentPath, IterOBJ, ValueType
 from ..core.arrpro import ToNumericArray
@@ -9,10 +10,6 @@ from ..core.spat import SpatialReference
 from ..core import dtype
 from ..core.iplib import gdal, np
 from ..core.format import RAFORProcessing, VEFORProcessing
-
-# 回调数据和回调函数
-CallBack = gdal.TermProgress_nocb
-CallBackData = None
 
 def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, Format = 'GTiff'):
     '''保存数组到 栅格！'''

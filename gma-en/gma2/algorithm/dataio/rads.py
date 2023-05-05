@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-from ...core.iplib import gdal, os, ogr
-from ...core import dtype, check
-from ...core.format import RAFORProcessing
+from ..core.iplib import gdal, os, ogr
+from ..core import dtype, check
+from ..core.spat import SpatialReference
+from ..core.format import RAFORProcessing
 
 class MultiDataSets:
     '''Multi dimensional raster data sets.'''
@@ -272,18 +273,88 @@ class DataSet:
         Format = str. Default 'GTiff'.
             Output file format. For other formats, see rasp.ToOtherFormat.    
 
-        Returns
-        ----------
-        Type: Layer.
-
         '''
         RaPro = RAFORProcessing(Format)
+
+        RaPro._CheckBands(self.Bands)
+        RaPro._CheckDataType(self.DataType)
+
         Output = check.ParentPath(Output, RaPro.Format)
 
         Options = gdal.TranslateOptions(format = RaPro.Format,
                                         creationOptions = RaPro.RCOptions)
         
-        gdal.Translate(Output, self._ToGDALDataset(), options = Options)   
+        gdal.Translate(Output, self._ToGDALDataset(), options = Options)
         
+    def Reproject(self, NewProj):   
+        '''
+        Reproject to another coordinate system.
+        
+        Parameters
+        ----------
+        NewProj: str or int.
+            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
+
+        Returns
+        ----------
+        Type: DataSet.
+        
+        '''     
+        OutProj = SpatialReference(NewProj).Export()   
+        
+        if self.Projection == '':
+            TFO = ['SRC_METHOD=NO_GEOTRANSFORM']
+        else:
+            TFO = []
+
+        Options = gdal.WarpOptions(format = 'MEM',
+                                   dstSRS = OutProj,
+                                   transformerOptions = TFO)
+
+        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
+ 
+        return DataSet(GDALResult)
+        
+    def Resample(self, Resolution, Method = 'Nearest'):       
+        '''
+        Change the spatial resolution of the DataSet.
+
+        Parameters
+        ----------
+        Resolution: float.
+            Resampling resolution.
+    
+        **Optional
+        ----------
+        Method = str. Default 'Nearest'.
+            Resampling method. Supported resampling methods include: 
+                
+            'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
+            'Average', 'RMS', 'Mode'.       
+        
+        Returns
+        ----------
+        Type: Layer.        
+
+        '''
+        
+        Resolution = check.ValueType(Resolution, 'preal')
+        
+        RMethods = {'Nearest': 0, 'Bilinear': 1, 'Cubic': 2, 'CubicSpline': 3, 
+                    'Lanczos': 4, 'Average': 5, 'RMS': 6, 'Mode': 7}
+        if Method in RMethods:
+            MethodCode = RMethods[Method]
+        else:
+            raise ValueError(f'Resample method "{Method}" does not supported! Please select on from {list(RMethods)}!')
+        
+        Options = gdal.WarpOptions(format = 'MEM',
+                                   xRes = Resolution, yRes = Resolution, 
+                                   resampleAlg = MethodCode)
+
+        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
+        
+        return DataSet(GDALResult)        
+                
         
         

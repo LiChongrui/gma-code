@@ -7,184 +7,317 @@ from .algorithm.arrmt import metrics as _mt
 from .algorithm.arrmt import prepro as _pp
 from .algorithm.arrmt import signal as _sig
 
-
-def ToNumericArray(Data):
-    '''
-    Forces the input data to be converted to a numeric array, values that cannot 
-    be converted will be modified to nan.
-
-    Parameters
-    ----------
-    Data: All data types.
-        Data that needs to be transformed.
+class PrePro:
+    '''Array preprocessing tools!'''
     
-    Returns
-    ----------
-    Type: array.
+    def ToNumericArray(Data):
+        '''
+        Forces the input data to be converted to a numeric array, values that cannot 
+        be converted will be modified to nan.
     
-    '''
-
-    return _eh.ToNumericArray(Data)
-
-def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs):
-    '''
-    Interpolate missing or abnormal values.
-
-    Parameters
-    ----------
-    Data: list, tuple, Series, DataFrame or array. 
-        Data to be filled.
-
-    **Optional
-    ----------
-    FillValue = float or list. Default None.
-        Flags missing values that need to be filled. Can be a number (float) or a list of numbers (list). 
-
-        Note: 1. When FillValue is a list, all values in the list will be interpolated. 
-        2. The original NAN, INF, strings that cannot be converted into numbers and other abnormal values 
-        in the data will also be interpolated.
-
-    Method = str. Default 'linear'.
-        Interpolation method. Supported methods include: 
-
-        'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'spline',
-        'barycentric', 'polynomial', 'from_derivatives', 'krogh', 'piecewise_polynomial','pchip', 'akima', 
-        'cubicspline', 'linear'.
-
-    Axis = int. Default None. 
-        Axis used for data interpolation. By default (None), if the data is less than 3 dimensions, the first
-        dimension is the axis; if the data is higher than 3 dimensions, the penultimate dimension is the axis.
-
-    **kwargs. Additional arguments to pass to the interpolation function.
-        For example: Method is 'polynomial' or 'spline', you need to set order (order), the default order is 3.
-
-    Returns
-    ----------
-    Type: Series, DataFrame returns the input type; list, tuple, array returns an array.
-
-    '''
-    return _pp.FillNoData(Data, FillValue = FillValue, Method = Method, Axis = Axis, **kwargs)
+        Parameters
+        ----------
+        Data: All data types.
+            Data that needs to be transformed.
+        
+        Returns
+        ----------
+        Type: array.
+        
+        '''
+    
+        return _eh.ToNumericArray(Data)
+    
+    def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs):
+        '''
+        Interpolate missing or abnormal values.
+    
+        Parameters
+        ----------
+        Data: list, tuple, Series, DataFrame or array. 
+            Data to be filled.
+    
+        **Optional
+        ----------
+        FillValue = float or list. Default None.
+            Flags missing values that need to be filled. Can be a number (float) or a list of numbers (list). 
+    
+            Note: 1. When FillValue is a list, all values in the list will be interpolated. 
+            2. The original NAN, INF, strings that cannot be converted into numbers and other abnormal values 
+            in the data will also be interpolated.
+    
+        Method = str. Default 'linear'.
+            Interpolation method. Supported methods include: 
+    
+            'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'spline',
+            'barycentric', 'polynomial', 'from_derivatives', 'krogh', 'piecewise_polynomial','pchip', 'akima', 
+            'cubicspline', 'linear'.
+    
+        Axis = int. Default None. 
+            Axis used for data interpolation. By default (None), if the data is less than 3 dimensions, the first
+            dimension is the axis; if the data is higher than 3 dimensions, the penultimate dimension is the axis.
+    
+        **kwargs. Additional arguments to pass to the interpolation function.
+            For example: Method is 'polynomial' or 'spline', you need to set order (order), the default order is 3.
+    
+        Returns
+        ----------
+        Type: Series, DataFrame returns the input type; list, tuple, array returns an array.
+    
+        '''
+        return _pp.FillNoData(Data, FillValue = FillValue, Method = Method, Axis = Axis, **kwargs)
 
 class Smooth:
-    '''
-    Data smoothing.
-
-    Initialize
-    ----------
-    Data: Data that needs smoothing.
-
-    WindowSize: int. 
-        Smoothing window size. Must be a positive odd number.
-
-    Times = int. Default 1. 
-        Smoothing times.
-
-    EdgeMode = str. Default 'interp'.
-        Edge data processing methods. Supported methods include: 
-
-        'nearest', 'mirror', 'interp', 'wrap'.
-    
-    Axis = int. Default None. 
-        The axis to use for data smoothing. The default (None) data is less than 3 dimensions with the 
-        first dimension as the axis, and higher than 3 dimensions with the third last dimension as the axis.
-        
-    '''
-
-    def __init__(self, Data, WindowSize, Times = 1, EdgeMode = 'interp', Axis = None):  
-        
-        self._SmoothM = _sig.Smooth(Data, WindowSize, Times, EdgeMode, Axis)
-        
-    def SavitzkyGolay(self, Polyorder = 2, Delta = 1):
+    '''Data smoothing tools!'''
+    def SavitzkyGolay(Data, WindowSize = 3, Times = 1, EdgeMode = 'interp', Polyorder = 2, Delta = 1, Axis = 0):
         '''
         Data smoothing based on Savitzky-Golay method.
 
+        Parameters
+        ----------
+        Data: array.
+            Data that needs smoothing.
+            
         **Optional
         ----------
+        WindowSize = int. Default 3. 
+            Smoothing window size. Must be a positive odd number.
+    
+        Times = int. Default 1. 
+            Smoothing times.
+    
+        EdgeMode = str. Default 'interp'.
+            Edge data processing methods. Supported methods include: 
+    
+            'nearest', 'mirror', 'interp', 'wrap'.
+
         Polyorder = int. Default 2. 
             Smoothing polynomial order. 
 
         Delta = float. Default 1. 
-            The sample spacing at which the filter will be applied.
+            The sample spacing at which the filter will be applied.            
 
+        Axis = int. Default 0. 
+            The axis to use for data smoothing.
+            
         Returns
         ----------
         Type: array.
-
-        '''
         
-        return self._SmoothM.SavitzkyGolay(Polyorder, Delta)
+        '''
 
-    def MovingAverage(self):
+        SmoothM = _sig.Smooth(Data, WindowSize, Times, EdgeMode, Axis)
+        Result = SmoothM.SavitzkyGolay(Polyorder, Delta)
+        
+        return Result
+
+    def MovingAverage(Data, WindowSize = 3, Times = 1, EdgeMode = 'interp', Axis = 0):
         '''
         Data smoothing based on moving average method.
 
+        Parameters
+        ----------
+        Data: array.
+            Data that needs smoothing.
+            
+        **Optional
+        ----------
+        WindowSize = int. Default 3. 
+            Smoothing window size. Must be a positive odd number.
+    
+        Times = int. Default 1. 
+            Smoothing times.
+    
+        EdgeMode = str. Default 'interp'.
+            Edge data processing methods. Supported methods include: 
+    
+            'nearest', 'mirror', 'interp', 'wrap'.
+
+        Axis = int. Default 0. 
+            The axis to use for data smoothing. 
+            
         Returns
         ----------
         Type: array.
-
+        
         '''
-
-        return self._SmoothM.MovingAverage()
+        SmoothM = _sig.Smooth(Data, WindowSize, Times, EdgeMode, Axis)
+        Result = SmoothM.MovingAverage()
+       
+        return Result
 
 class Evaluation:
-    '''
-    Data evaluation.
+    '''Data evaluation tools!'''
 
-    Initialize
-    ----------
-    Measure: array.
-        Measured data.
+    def RMSE(Measure, Simulation, Axis = 0):
+        '''
+        RMSE.
 
-    Simulation: array.
-        Simulation data.
+        Parameters
+        ----------
+        Measure: array.
+            Measured data.
     
-    Axis = int. Default None. 
-        Axis used for data evaluation. If (None) is not set, multidimensional data will expand all 
-        data to one-dimensional calculation.
+        Simulation: array.
+            Simulation data.
+            
+        **Optional
+        ----------
+        Axis = int. Default 0. 
+            The axis to use for calculations.
+            
+        Returns
+        ----------
+        Type: array.
+        
+        '''
+        EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+        Result = EvaluationM.RMSE()
 
-    '''
-    def __init__(self, Measure, Simulation, Axis = None):
+        return Result
 
-        self._EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+    def NRMSE(Measure, Simulation, Axis = 0):
+        '''
+        NRMSE.
+        
+        Parameters
+        ----------
+        Measure: array.
+            Measured data.
+    
+        Simulation: array.
+            Simulation data.
+            
+        **Optional
+        ----------
+        Axis = int. Default 0. 
+            The axis to use for calculations.
+            
+        Returns
+        ----------
+        Type: array.        
 
-    def RMSE(self):
-        '''RMSE'''
-        return self._EvaluationM.RMSE()
+        '''
+        EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+        Result = EvaluationM.NRMSE()
 
-    def NRMSE(self):
-        '''NRMSE'''
-        return self._EvaluationM.NRMSE()
+        return Result
 
-    def D(self):
-        '''D index'''
-        return self._EvaluationM.D()
+    def D(Measure, Simulation, Axis = 0):
+        '''
+        D index.
+        
+        Parameters
+        ----------
+        Measure: array.
+            Measured data.
+    
+        Simulation: array.
+            Simulation data.
+            
+        **Optional
+        ----------
+        Axis = int. Default 0. 
+            The axis to use for calculations.
+            
+        Returns
+        ----------
+        Type: array.           
+        
+        '''
+        
+        EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+        Result = EvaluationM.D()
 
-    def CORR(self, Method = 'pearson'):
+        return Result
+
+    def CORR(Measure, Simulation, Method = 'pearson', Axis = 0):
         '''
         Correlation coefficient and significance.
-
+        
+        Parameters
+        ----------
+        Measure: array.
+            Measured data.
+    
+        Simulation: array.
+            Simulation data.
+            
         **Optional
         ----------
         Method = str. Default 'pearson'. 
             Supported methods include: 'pearson', 'kendall', 'spearman'.
             
+        Axis = int. Default 0. 
+            The axis to use for calculations.
+            
         Returns
         ----------
-        Type: tuple.
+        Type: namedtuple.
         
         '''
-        return self._EvaluationM.CORR(Method)
         
-    def R2(self):
-        '''R2'''
-        return self._EvaluationM.R2()
+        EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+        Result = EvaluationM.CORR(Method)
 
-    def MaxAE(self):
-        '''Maximum absolute error'''
-        return self._EvaluationM.MaxAE()
+        return Result
+  
+    def R2(Measure, Simulation, Axis = 0):
+        '''
+        R2.
+        
+        Parameters
+        ----------
+        Measure: array.
+            Measured data.
+    
+        Simulation: array.
+            Simulation data.
+            
+        **Optional
+        ----------
+        Axis = int. Default 0. 
+            The axis to use for calculations.
+            
+        Returns
+        ----------
+        Type: array.  
+        
+        '''
+        EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+        Result = EvaluationM.R2()
+
+        return Result
+
+    def MaxAE(Measure, Simulation, Axis):
+        '''
+        Maximum absolute error.
+        
+        Parameters
+        ----------
+        Measure: array.
+            Measured data.
+    
+        Simulation: array.
+            Simulation data.
+            
+        **Optional
+        ----------
+        Axis = int. Default 0. 
+            The axis to use for calculations.
+            
+        Returns
+        ----------
+        Type: array.          
+
+        '''
+        EvaluationM = _mt.Evaluation(Measure, Simulation, Axis)
+        Result = EvaluationM.MaxAE()
+
+        return Result
 
 class Kernel:
-    
+    '''Kernel computing tools.'''
     def Aggregate(Data, KernelSize = 3, NoData = None, Axis = None, Method = 'Max'):
         '''
         Aggregate array.
@@ -306,7 +439,7 @@ class Kernel:
         return _fl.FOperation(Data, KernelSize, NoData, Axis, EdgeEXPMode).GaussFilter(Sigma, NSRange)
 
 class Stretch:
-
+    '''Data stretching tools.'''
     def Percentage(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, MinPER = 5, MaxPER = 95):
         '''
         Truncates the array based on the percentage interval entered.
@@ -375,7 +508,6 @@ class Stretch:
 
         return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).STD(NUMofSTD)
 
-    
     def MaxMin(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, MinV = None, MaxV = None):
         '''
         Use linear stretching with the minimum and maximum output pixel values as the endpoints of the histogram.
@@ -442,9 +574,8 @@ class Stretch:
 
         return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).HistEqualize(Bins)
 
-
 class Correction:
-
+    '''Data correction tools.'''
     def Gamma(Data, Constant = 1, IgnoreValue = None, GammaV = 1):
         '''
         Gamma transform.

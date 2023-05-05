@@ -2,7 +2,7 @@
 
 from ..core.iplib import gdal, ET
 from .utils import RasterPro, CallBack, CallBackData
-from ..dataio.utils.rads import DataSet
+from ..dataio.rads import DataSet
 from . import tools
 
 class FusionPro(RasterPro):

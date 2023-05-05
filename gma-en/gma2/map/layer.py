@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from .feature import *
-from ..algorithm.dataio.utils.veds import Layer
+from ..algorithm.dataio.veds import Layer
+from ..algorithm.core.check import ValueType
 from .exspat import SpatRef
 
 class PlotLUtils:
@@ -24,9 +25,8 @@ class PlotLUtils:
         if FID is None:
             self.FID = np.arange(self.GMALayer.FeatureCount)
         else:
-            FID = ToNumericArray(FID)
-            self.FID = np.unique(FID[np.where((FID >= 0)&(FID <= self.GMALayer.FeatureCount - 1), 
-                                    True, False)])
+            FID = [F for F in FID if ValueType(F, 'uint') <= self.GMALayer.FeatureCount - 1]
+            self.FID = np.unique(FID)
         
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature

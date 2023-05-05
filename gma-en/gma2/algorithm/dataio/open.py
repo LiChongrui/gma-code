@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from .utils.rads import DataSet, MultiDataSets
-from .utils.veds import DataSource
+from .rads import DataSet, MultiDataSets
+from .veds import DataSource
 from ..core.iplib import gdal, ogr
 
 def Open(InFile, Mode = 0):

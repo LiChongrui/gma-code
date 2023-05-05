@@ -3,7 +3,7 @@
 一些数学运算的相关算法。
 """
 
-from ..core.iplib import np, stats
+from ..core.iplib import np, stats, namedtuple
 from ..core.arrpro import ToNumArraysWithSameShape, UAxisInit
 
 class EvaUtils:
@@ -70,8 +70,10 @@ class Evaluation(EvaUtils):
                     OutCORR[Index], OurP[Index] = np.nan, np.nan
                 else:
                     OutCORR[Index], OurP[Index] = getattr(stats, Method)(DataM, DataS)
+        
+        NT = namedtuple('CORR', ['CORR', 'P'])
 
-        return OutCORR.squeeze(), OurP.squeeze()
+        return NT(OutCORR.squeeze(), OurP.squeeze())
             
     def R2(self):
         '''决定系数'''

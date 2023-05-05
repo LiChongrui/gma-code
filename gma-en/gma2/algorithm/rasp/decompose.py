@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal
-from ..dataio.utils.rads import DataSet
+from ..dataio.rads import DataSet
 from ..core.check import ValueType, IterOBJ, DirPath
 
 from .utils import RasterPro, CallBack, CallBackData
@@ -46,9 +46,9 @@ class MultiOPro(RasterPro):
                                             callback_data = CallBackData)
             
             GDALResult = gdal.Translate(OutFile, self.GDALDataSet, options = Options)
-            Result.append(GDALResult)
+            Result.append(DataSet(GDALResult))
             
-        return DataSet(GDALResult)
+        return Result
     
     def SplitImage(self, Size = 256, Lap = 0, FillValue = None):
         '''
@@ -75,7 +75,6 @@ class MultiOPro(RasterPro):
             FM = ValueType(FillValue, 'real')
 
 
-    
         # 切片间隔
         Step = Size - Lap
        
@@ -104,6 +103,6 @@ class MultiOPro(RasterPro):
                                             noData = FM,
                                             format = self.Format)                    
     
-                Result.append(GDALResult)
+                Result.append(DataSet(GDALResult))
                     
-        return DataSet(GDALResult)  
+        return Result

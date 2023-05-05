@@ -3,7 +3,7 @@
 from ..core.iplib import gdal, pd
 from ..core.format import VEFORProcessing
 from ..dataio.open import OpenVector 
-from ..dataio.utils.veds import DataSource, Layer
+from ..dataio.veds import DataSource, Layer
 from ..core.check import ParentPath, IterOBJ
 from ..core import utils
 
@@ -24,22 +24,21 @@ def OpenNORVector(Input, Mode = 0):
     if VEDataSource.LayerCount > 1:
         raise TypeError(ErrorInfo)
     else:
-        return VEDataSource.Get
+        return VEDataSource
     
 def ReadVectorInfo(Input):
     '''打开矢量数据，并获取矢量参数'''
 
     GMADataSource = OpenNORVector(Input)
-    GMALayer = GMADataSource.GetLayer(0)
-
+    
     VInfo = pd.DataFrame()
-
     VInfo.loc[0, 'DataSource'] = GMADataSource
-    VInfo.loc[0, 'GDALDataSet'] = GMADataSource.ToGDALDataSet()
-
+    VInfo.loc[0, 'GDALDataSet'] = GMADataSource._ToGDALDataSet()
+    
+    GMALayer = GMADataSource.GetLayer(0)
     VInfo.loc[0, 'Layer'] = GMALayer
     VInfo.loc[0, 'Name'] = GMALayer.Name
-    VInfo.loc[0, 'Projection'] = GMALayer.GetLayerProjection
+    VInfo.loc[0, 'Projection'] = GMALayer.Projection
     VInfo.loc[0, 'GeomType'] = GMALayer.GeomType
 
     return VInfo
@@ -63,20 +62,20 @@ class VectorPro(VEFORProcessing):
         self._CheckProj()
         
     def _GetVectorInfo(self):
-        '''获取每个 Layer 信息！'''      
+        '''获取每个 Vector 信息！'''      
         Infos = []
         for Input in self.Inputs:
             RInfo = ReadVectorInfo(Input)
             Infos.append(RInfo)
         
-        InLayerInfo = pd.concat(Infos, ignore_index = True)
+        InVectorInfo = pd.concat(Infos, ignore_index = True)
         
-        return InLayerInfo
+        return InVectorInfo
     
     def _CheckProj(self):
         '''坐标系检查'''
         ## 1.1 是否全部具有坐标系或全部没有坐标系
-        InProj = self.LayersInfo['Projection'].drop_duplicates().values
+        InProj = self.InVectorInfo['Projection'].drop_duplicates().values
         if len(InProj) == 1:
             pass
         elif '' in InProj:

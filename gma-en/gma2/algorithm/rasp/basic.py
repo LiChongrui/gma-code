@@ -3,7 +3,7 @@
 from ..core.iplib import gdal, os, np
 from ..core.spat import SpatialReference
 from ..dataio.open import OpenVector
-from ..dataio.utils.rads import DataSet
+from ..dataio.rads import DataSet
 from ..core.check import ValueType, IterOBJ
 from ..core import dtype
 
@@ -17,7 +17,7 @@ class MultiInPro(RasterPro):
     def __init__(self, Inputs, Output, Format):
 
         super().__init__(Inputs, Output, Format)
-        self.GDALDataSet = self.DataSetsInfo['GDALDataset'].values
+        self.GDALDataSet = self.DataSetsInfo.loc[0, 'GDALDataset']
 
     def BandSynthesis(self):
         '''

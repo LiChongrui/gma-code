@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-from ...core.iplib import ogr, osr, gdal, pd, np
-from ...core import dtype, spat, check
-from ...core.format import VEFORProcessing
+from ..core.iplib import ogr, osr, gdal, pd, np
+from ..core import dtype, check
+from ..core.spat import SpatialReference
+from ..core.format import VEFORProcessing
 
 class DataSource:
     '''Multi dimensional vectior layers.'''
@@ -93,10 +94,8 @@ class Layer:
             
         self._LayeriNFO['Features'] = Features
         
-        self._Layer = GMALayer
-        
         self._OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
-        self._OGRDataSource.CopyLayer(self._Layer, self.Name)
+        self._OGRDataSource.CopyLayer(GMALayer, self.Name)
         
     def ToDataSource(self):
         '''To GMA DataSource.'''
@@ -106,7 +105,7 @@ class Layer:
         '''To GDAL DataSet.'''
         Driver = gdal.GetDriverByName('Memory')
         GDALDataSet = Driver.Create('', 0, 0, 0, 0)
-        GDALDataSet.CopyLayer(self._Layer, self.Name)
+        GDALDataSet.CopyLayer(self._OGRDataSource.GetLayer(0), self.Name)
         
         return GDALDataSet
 
@@ -179,10 +178,11 @@ class Layer:
 
     def _CreatLayer(self):
         '''创建图层'''
-        Proj = spat.SpatialReference(self.Projection)._Spat
+        Proj = SpatialReference(self.Projection)._Spat
         self._oDS = ogr.GetDriverByName('Memory').CreateDataSource('')
+        OGTD = dtype.GMAToOGRCode(self.GeomType)
         self._oLayer = self._oDS.CreateLayer(self.Name, srs = Proj,
-                                             geom_type = self._OGRGeomType)
+                                             geom_type = OGTD)
 
     def _CheckGMALayer(self, MLayer):
         '''转到 GMA Layer'''
@@ -435,6 +435,117 @@ class Layer:
         
         return DataSet(GDALDataSet)
     
+    def Reproject(self, NewProj):
+        '''
+        Reproject to another coordinate system.
+        
+        Parameters
+        ----------
+        NewProj: str or int.
+            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
+
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        OutProj = SpatialReference(NewProj).Export()    
+        Options = gdal.VectorTranslateOptions(format = 'Memory',
+                                              skipFailures = True,
+                                              makeValid = True, 
+                                              dstSRS = OutProj)
+ 
+        GDALResult = gdal.VectorTranslate("", self._ToGDALDataSet(), options = Options)
+        
+        return Layer(GDALResult.GetLayer(0))
+
+    def FixGeometry(self):
+        '''
+        Fix invalid geometric features in Layer.
+        
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''        
+
+        Options = gdal.VectorTranslateOptions(format = 'Memory',
+                                              accessMode = 'overwrite',
+                                              skipFailures = True,
+                                              makeValid = True)
+
+        GDALResult = gdal.VectorTranslate("", self._ToGDALDataSet(), options = Options)
+        
+        return Layer(GDALResult.GetLayer(0))       
+        
+        
+    def ToOtherGeomType(self, NewGeomType = 'MultiPolygon'):        
+        '''
+        Change the geometric type of Layer.
+    
+        **Optional
+        ----------
+        NewGeomType = str. Default 'MultiPolygon'.
+            Output geometry type. Supported geometry type include:
+    
+                'Point', 'MultiPoint', 'Line', 'MultiLine', 'Polygon', 'MultiPolygon'.
+                
+        Returns
+        ----------
+        Type: Layer.
+    
+        '''                                             
+        GType = dtype.GMAToOGRDT(NewGeomType)
+        
+        Options = gdal.VectorTranslateOptions(format = 'Memory',
+                                              skipFailures = True,
+                                              makeValid = True, 
+                                              geometryType = GType)
+    
+        GDALResult = gdal.VectorTranslate("", self._ToGDALDataSet(), options = Options)
+        
+        return Layer(GDALResult.GetLayer(0))    
+    
+    def Simplify(self, Tolerance = 0):
+        '''
+        Simplify geometries in the Layer.
+
+        **Optional
+        ----------
+        Tolerance = float. Default 0.0.
+            Tolerance allowed when simplifying geometric features.
+
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        Tolerance = check.ValueType(Tolerance, 'ureal')
+        
+        Drive = ogr.GetDriverByName('Memory')
+        DS = Drive.CopyDataSource(self._OGRDataSource, '') 
+        
+        SLayer = DS.GetLayer(0)
+        
+        for F in range(SLayer.GetFeatureCount(), -1, -1):
+            
+            FT = SLayer.GetFeature(F)
+            if FT is None:
+                continue
+            NN = FT.GetGeometryRef()
+            # 删除空面
+            if NN is None:
+                SLayer.DeleteFeature(F)  
+                continue
+             
+            NNValid = NN.Simplify(Tolerance)
+            
+            FT.SetGeometry(NNValid)
+            SLayer.SetFeature(FT)      
+        
+        return Layer(SLayer)
+    
     def GetFeature(self, FID = 0):
         '''Get a feature.'''
 
@@ -578,7 +689,7 @@ class Feature:
         '''Project Feature to another projection.'''
 
         InProj = osr.GetUserInputAsWKT(self.Projection)
-        OutSpat = spat.SpatialReference(OutProjection)._Spat
+        OutSpat = SpatialReference(OutProjection)._Spat
 
         FEATSpat = osr.SpatialReference(InProj)
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 

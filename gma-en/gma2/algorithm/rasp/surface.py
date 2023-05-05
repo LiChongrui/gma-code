@@ -2,7 +2,7 @@
 
 
 from ..core.iplib import gdal
-from ..dataio.utils.rads import DataSet
+from ..dataio.rads import DataSet
 from .utils import RasterPro, CallBack, CallBackData
 
 
@@ -59,7 +59,7 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataset, "Roughness", options = Options) 
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "Roughness", options = Options) 
         
         return DataSet(GDALResult)
     
@@ -106,7 +106,7 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataset, "hillshade", options = Options)
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "hillshade", options = Options)
         
         return DataSet(GDALResult)
  
@@ -135,7 +135,7 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataset, "slope", options = Options)
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "slope", options = Options)
 
         return DataSet(GDALResult)
         
@@ -164,7 +164,7 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataset, "aspect", options = Options)
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "aspect", options = Options)
         
         return DataSet(GDALResult) 
 
@@ -182,7 +182,7 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataset, "TRI", options = Options)    
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)    
                            
         return DataSet(GDALResult)                
 
@@ -200,6 +200,6 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataset, "TPI", options = Options)
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)
         
         return DataSet(GDALResult)  

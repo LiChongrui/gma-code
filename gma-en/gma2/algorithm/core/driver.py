@@ -3,7 +3,6 @@
 from .iplib import os, pd
 
 ConfigPath = os.path.abspath(os.path.join(os.path.abspath(__file__), "../../.."))
-# ConfigPath = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #########################################栅格
 class RasterFormatInfo:

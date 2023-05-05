@@ -2,58 +2,6 @@
 
 from .algorithm.dataio import create as _GCT
 
-def TranslateLayerToDataSet(GMALayer, Resolution = 1, Attribute = None, Boundary = None):
-    '''
-    Translate a gma Layer to a gma DataSet.
-
-    Parameters
-    ----------
-    GMALayer: gma.algorithm.core.dataio.Layer.
-        A gma vector layer.
-        
-    Resolution = float. Default '1'.
-        Resolution of the dataset.
-        
-    Attribute =str or None. Default None.
-        The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
-        
-    Boundary = tuple. Default None.
-        The four boundaries of the interpolation result are the minimum longitude (left), 
-        the minimum latitude (bottom), the maximum longitude (right), and the maximum 
-        latitude (top). The default (None) is the boundary of the input Layer.
-        
-    Returns
-    ----------
-    Type: DataSet.        
-    '''
-    return _GCT.TranslateLayerToDataSet(GMALayer, Resolution, Attribute, Boundary)
-
-def TranslateFeatureToDataSet(GMAFeature, Resolution = 1, Attribute = None, Boundary = None):
-    '''
-    Translate a gma Feature to a gma DataSet.
-
-    Parameters
-    ----------
-    GMAFeature: gma.algorithm.core.dataio.Feature.
-        A gma vector feature.
-        
-    Resolution = float. Default '1'.
-        Resolution of the dataset.
-        
-    Attribute =str or None. Default None.
-        The attribute table to be translated. By default (None), the DataSet will be generated with 0 and 1.
-
-    Boundary = tuple. Default None.
-        The four boundaries of the interpolation result are the minimum longitude (left), 
-        the minimum latitude (bottom), the maximum longitude (right), and the maximum 
-        latitude (top). The default (None) is the boundary of the input Feature.
-        
-    Returns
-    ----------
-    Type: DataSet.        
-    '''
-    return _GCT.TranslateFeatureToDataSet(GMAFeature, Resolution, Attribute, Boundary)
-
 def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     '''
     Create a layer from Features.
@@ -79,7 +27,6 @@ def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     
     return Layer
     
-
 def CreateFeatureFromPoints(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
     '''
     Read ponits as gma Feature.

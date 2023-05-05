@@ -7,13 +7,13 @@ from ..core import dtype
 from ..core.driver import VectorFormatInfo
 from ..core.check import ParentPath
 
-from .utils import osgeo
+from . import utils
 from .save import SaveArray
-from .utils.veds import Layer, Feature
+from .veds import Layer, Feature
 
 def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
     '''创建 gma Feature！'''
-    OGRFT = osgeo.CreateOGRFeature(Points, GeomType, Projection, FieldsDefn)
+    OGRFT = utils.CreateOGRFeature(Points, GeomType, Projection, FieldsDefn)
     NewF = Feature(OGRFT)
     
     return NewF
@@ -106,7 +106,7 @@ class CreateLayerFromFeature(VEFORProcessing):
                 
             FieldsInfo = F0.FieldsInfo
 
-            OGRFeatures = [osgeo.GMAFeatureToOGR(F) for F in Features]
+            OGRFeatures = [utils.GMAFeatureToOGR(F) for F in Features]
                 
             LYNew = self._CreateLayer(OGRFeatures, FieldsInfo, Name = str(Name))
       

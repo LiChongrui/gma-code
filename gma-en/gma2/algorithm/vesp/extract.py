@@ -1,24 +1,16 @@
 # -*- coding: utf-8 -*-
 
-import os
+from ..core.iplib import gdal, ogr
+from ..core import dtype, check
+from ..dataio.veds import DataSource, Layer
+from ..core.spat import SpatialReference
+from .utils import VectorPro, CallBack, CallBackData
 
-from osgeo import gdal, ogr
-import numpy as np
-from ..relation import key, initialize
-from .core.format import VEFORProcessing, RAFORProcessing
-from .core import dataio, dtype, spat
-
-gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
-gdal.UseExceptions()
-
-CallBack = gdal.TermProgress_nocb
-CallBackData = None
-
-class VEProcessing(VEFORProcessing):
+class ExtPro(VectorPro):
     
-    def __init__(self, Format):
+    def __init__(self, Input, Output, Format):
         '''矢量处理'''
-        VEFORProcessing.__init__(self, Format)  
+        super().__init__([Input], Output, Format)  
         
     def _LayerField(Layer, OutNameField):
         '''核对图层属性表与设置的属性表'''

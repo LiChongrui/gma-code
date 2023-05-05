@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from ..algorithm.dataio import create
-from ..algorithm.dataio.utils.rads import DataSet
-from ..algorithm.dataio.utils.veds import Feature
+from ..algorithm.dataio.rads import DataSet
+from ..algorithm.dataio.veds import Feature
 from ..algorithm.core.iplib import np, Iterable, gdal
 from ..algorithm.core.dtype import DefaultNDVLookup
 
