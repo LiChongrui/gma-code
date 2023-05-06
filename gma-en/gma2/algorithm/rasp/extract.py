@@ -16,7 +16,7 @@ class ExtToVector(RaToVePro):
     '''提取分析（到矢量）'''
     def __init__(self, Input, Output, Format, Band = 1):
         
-        super().__init__(self, [Input], Output, Format)
+        super().__init__(Input, Output, Format)
         
         self.Band = ValueType(Band, 'uint') 
         

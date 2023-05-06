@@ -195,13 +195,13 @@ def OGRToGMADT(OGRDT):
         return 'Point'
     elif OGRDT.upper() in ['LINESTRING', '2']:
         return 'Line'
-    elif OGRDT.upper() in ['Polygon','3']:
+    elif OGRDT.upper() in ['POLYGON','3']:
         return 'Polygon'
-    elif OGRDT.upper() in ['MultiPoint', '4']:
+    elif OGRDT.upper() in ['MULTIPOINT', '4']:
         return 'MultiPoint'
-    elif OGRDT.upper() in ['MultiLine', '5']:
+    elif OGRDT.upper() in ['MULTILINE', '5']:
         return 'MultiLine'
-    elif OGRDT.upper() in ['MultiPolygon', '6']:
+    elif OGRDT.upper() in ['MULTIPOLYGON', '6']:
         return 'MultiPolygon'
     else:
         return 'MultiPolygon'

@@ -254,6 +254,7 @@ class Layer:
         Type: Layer.
         
         '''
+        
         MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
@@ -435,7 +436,7 @@ class Layer:
         
         return DataSet(GDALDataSet)
     
-    def Reproject(self, NewProj):
+    def Reproject(self, NewProj = 'WGS84'):
         '''
         Reproject to another coordinate system.
         
@@ -561,74 +562,91 @@ class Layer:
             return FT
         else:  
             return Feature(FT) 
-    
+        
 class Feature:
     
     def __init__(self, GMAFeature):
         
-        if isinstance(GMAFeature, ogr.Feature):
-            try:  
-                self.Projection = GMAFeature.GetGeometryRef().GetSpatialReference().ExportToWkt()
-            except:
-                self.Projection = 'WGS84'
-            self._GeomJson = GMAFeature.ExportToJson(as_object = True)
-
+        if isinstance(GMAFeature, ogr.Feature) is False:
+            raise RuntimeError(f'Does not support {GMAFeature} to Feature!')  
         else:
-            raise RuntimeError(f'Does not support {GMAFeature} to Feature!')
-
-        try:
-            self._GeomDict = self._GeomJson['geometry']
-            self.GeomType = dtype.OGRToGMADT(self._GeomDict['type'])
-            if 'Collection' in self.GeomType:
-                TPD = self._GeomJson['geometries']
-                self.Points = []
-                for D in TPD:
-                    self.Points.append(D['coordinates'])
-            else:
-                self.Points = self._GeomDict['coordinates']
-                           
-        except:
-            raise RuntimeError('Feature is empty!') from None
+            self._OGRFeature = GMAFeature
+            self._OGRDefnRef = self._OGRFeature.GetDefnRef()        
+            self._OGRGeometryRef = self._OGRFeature.GetGeometryRef()
+            self._OSRSpatialReference = self._OGRGeometryRef.GetSpatialReference()
             
-        self._GeomDict['crs']  = {'type':'name', "properties":{ "name": self.Projection} }   
-        self._Geometry = ogr.CreateGeometryFromJson(str(self._GeomDict))
+    def ToLayer(self):
+        '''To GMA Layer!'''
+        Driver = ogr.GetDriverByName('Memory')
+        oDS = Driver.CreateDataSource('')
+ 
+        OGTD = dtype.GMAToOGRCode(self.GeomType)
+        OGRLayer = oDS.CreateLayer("", srs = self._OSRSpatialReference,
+                                 geom_type = OGTD)
         
-        if self._Geometry is not None:
+        for i, D in self.FieldsInfo.iterrows():
             
-            if self._Geometry.IsValid() is False: 
+            # 创建字段
+            FieldD = ogr.FieldDefn(D['Field Name'], D['Data Type Code'])
+            FieldD.SetPrecision(D['Precision'])
+            FieldD.SetWidth(D['Width'])
+
+            # 添加字段到 Layer
+            OGRLayer.CreateField(FieldD)
+            
+        OGRLayer.CreateFeature(self._OGRFeature)
+
+        return Layer(OGRLayer)
+
+    @property
+    def Fields(self):
+        '''Feature attribute table fields.'''
+        return self._OGRFeature.items()
     
-                if 'polygon' in self.GeomType.lower():
-                    self._Geometry.CloseRings()
-                ValidGeom = self._Geometry.MakeValid()
-                if isinstance(ValidGeom, ogr.Geometry):
-                    self._Geometry = ValidGeom       
-            
-        PK = self._GeomJson.keys()
+    @property
+    def FID(self):
+        '''Feature ID.'''
+        return self._OGRFeature.GetFID()  
+
+    @property
+    def FieldsInfo(self):
+        '''Feature attribute table fields info.'''
+
+        ColumnsDT = {'Field Name':'object', 'Values': 'object', 
+                      'Data Type': 'object', 'Data Type Code': 'int64',
+                      'Precision': 'int64', 'Width': 'int64'}
+        FieldsInfo = pd.DataFrame(columns = ColumnsDT.keys())
+        for f in range(self._OGRFeature.GetFieldCount()):
+            FDR = self._OGRFeature.GetFieldDefnRef(f)
+            FieldsInfo.loc[f, :] = [FDR.GetName(),
+                                    self._OGRFeature.GetField(f),
+                                    FDR.GetTypeName(),
+                                    FDR.GetType(),
+                                    FDR.GetPrecision(),
+                                    FDR.GetWidth()]
+    
+        FieldsInfo = FieldsInfo.astype(ColumnsDT)   
         
-        self.Fields = {}
-        self.FID = 0
-        for k in PK:
-            if 'properties' == k:
-                self.Fields = self._GeomJson['properties']
-            if 'id' == k:
-                self.FID = self._GeomJson['id']  
-                
+        return FieldsInfo
 
-        ColumnsName = ['Field Name', 'Values', 'Data Type', 'Data Type Code', 'Precision', 'Width']
-        self.FieldsInfo = pd.DataFrame(columns = ColumnsName)
-        ColumnsDT = ['object', 'object','object', 'int64', 'int64', 'int64']
-        for f in range(GMAFeature.GetFieldCount()):
-            FDR = GMAFeature.GetFieldDefnRef(f)
-            self.FieldsInfo.loc[f, ColumnsName] = [FDR.GetName(),
-                                                   GMAFeature.GetField(f),
-                                                   FDR.GetTypeName(), 
-                                                   FDR.GetType(), 
-                                                   FDR.GetPrecision(), 
-                                                   FDR.GetWidth()]
-
-        self.FieldsInfo = self.FieldsInfo.astype(dict(zip(ColumnsName, ColumnsDT)))
-            
-    ###########################   新增
+    @property
+    def Projection(self):
+        '''Feature projection.'''
+        return self._OSRSpatialReference.ExportToWkt()
+    
+    @property
+    def GeomType(self):
+        '''Geometry type name.'''    
+        return dtype.OGRToGMADT(self._OGRGeometryRef.GetGeometryName())
+    
+    @property
+    def GeomPoints(self):
+        '''Geometric points.'''
+        
+        GeomDict = eval(self._OGRGeometryRef.ExportToJson())
+        Points = GeomDict['coordinates']   
+        return Points
+    
     def _ELEGeometry(self):
         '''Unpacking geometry points. Styles are as follows:
             [[[X1, Y1],
@@ -639,7 +657,7 @@ class Feature:
               ...]
              ...]
         '''
-        GeomsP = self.Points
+        GeomsP = self.GeomPoints
 
         if GeomsP in [[], [[]]]:
             return [[[]]]
@@ -654,14 +672,7 @@ class Feature:
                     break
             GeomsP = sum(GeomsP, [])
 
-        
         return GeomsP
-    
-    
-    @property
-    def GeomPoints(self):
-        '''Geometric points.'''
-        return self.Points
     
     @property
     def Points2D(self):
@@ -669,7 +680,7 @@ class Feature:
         GeomsP = self._ELEGeometry()
         P2D = sum(GeomsP, [])
         return P2D
-
+    
     @property
     def Boundary(self):
         '''The left, bottom, right, and top borders of the Feature.'''
@@ -681,147 +692,254 @@ class Feature:
     @property
     def GeometricCenter(self):
         '''Geometric center of the Feature.'''
-        P2D = pd.DataFrame(self.Points2D)
-        GC = P2D.mean().to_list()
+        GC = list(np.mean(self.Points2D, axis = 0))
         return GC
     
-    def Reproject(self, OutProjection = 'WGS84'):
-        '''Project Feature to another projection.'''
+    def _CreatFeature(self):
+        '''创建图层'''
+        FT = ogr.Feature(self._OGRDefnRef)
+        for k, v in self.Fields.items():
+            FT.SetField(k, v)
+            
+        return FT
+    
+    def Reproject(self, NewProj = 'WGS84'):
+        '''
+        Reproject to another coordinate system.
+        
+        Parameters
+        ----------
+        NewProj: str or int.
+            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
 
-        InProj = osr.GetUserInputAsWKT(self.Projection)
-        OutSpat = SpatialReference(OutProjection)._Spat
+        Returns
+        ----------
+        Type: Feature.
+        
+        '''
 
-        FEATSpat = osr.SpatialReference(InProj)
+        OutSpat = SpatialReference(NewProj)._Spat
+        FEATSpat = self._OSRSpatialReference
+        
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
         FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         
         Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
-        
-        if self._Geometry is None:
-            return self
-        elif OutSpat.IsSame(FEATSpat) == 1:
-            return self
-        
-        NewGeometry = self._Geometry.Clone()     
 
+        if OutSpat.IsSame(FEATSpat) == 1:
+            return self
+        
+        NewGeometry = self._OGRGeometryRef.Clone()     
+        
+        # 坐标转换
         Info = NewGeometry.Transform(Tran)
         
+        #############################################################
+        # 检查并修复异常结果
         def TryCreateFeature(PointNew):
             for i in range(3):
                 PointNew = [PointNew]
                 JSONP["coordinates"] = PointNew
                 NewGeometry= ogr.CreateGeometryFromJson(str(JSONP))
-                
                 if NewGeometry.IsEmpty() is False:
                     break
-                
             return NewGeometry  
         
         if Info != 0: 
             PointNew = []
             for ELE in self._ELEGeometry():
-                
                 Ps = np.array(Tran.TransformPoints(ELE))
-                
                 LOC = np.isfinite(Ps).any(axis = 1)
-                
                 Ps = Ps[LOC].tolist()
                 if Ps in [[], [[]]]:
                     continue                  
                 PointNew.append(Ps)
-            
             # 创建一个几何体
             JSONP = {"type":self.GeomType, "coordinates": PointNew}
             JSONP['crs']  = {'type':'name', "properties":{ "name": self.Projection} }  
             NewGeometry = ogr.CreateGeometryFromJson(str(JSONP))
-            
+
             if NewGeometry is None:
                 NewGeometry = TryCreateFeature(PointNew)
-                
             elif NewGeometry.IsEmpty():
-                
                 NewGeometry = TryCreateFeature(PointNew)
-
             if NewGeometry is None:
-                raise RuntimeError('Unable to create input points as Feature!')         
- 
-        # 创建一个几何体
-        # FeatureDefn = ogr.FeatureDefn()
-        # FeatureDefn.SetGeomType(ogr.wkbUnknown)
-        FU = ogr.Feature(ogr.FeatureDefn())
-               
-        FU.SetGeometry(NewGeometry)
+                raise RuntimeError('Unable to create input points as Feature!')   
         
-        NFeature = Feature(FU)
+        #############################################################
 
-        NFeature.Fields = self.Fields
-        NFeature.FID = self.FID
+        # 创建输出Feature
+        FT = self._CreatFeature()
+        FT.SetGeometry(NewGeometry)
         
-        return NFeature
+        return Feature(FT)
     
-    def Intersection(self, MFeature):
-        '''Generates a new feature which is the region of intersection of the two features.'''
-
-        MFeature = MFeature.Reproject(self.Projection)
+    def _CheckGMAFeature(self, MFeature):
         
-        MFGeom = MFeature._Geometry.Clone()
-        FGeom = self._Geometry.Clone()
+        if isinstance(MFeature, Feature) is False:
+            raise RuntimeError(f'{MFeature} is not a GMA Feature!')
+        else:
+            return MFeature      
+
+    def Intersection(self, MFeature):
+        '''
+        Generates a new Feature which is the region of intersection of the 
+        two geometries operated on.
+        
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: Feature.
+
+        '''
+
+        # MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        
+        MFGeom = MFeature._OGRGeometryRef.Clone()
+        FGeom = self._OGRGeometryRef.Clone()
+
+        FT = self._CreatFeature()
+        
+        GEOM = FGeom.Intersection(MFGeom)
+        FT.SetGeometry(GEOM)
+        
+        return Feature(FT)
 
         if FGeom.Intersects(MFGeom) is False:
-            # GEOM = MFGeom.Clone()  
-            # GEOM.Empty()
-            return None
-            # raise RuntimeError('The intersection is empty!') from None
-
-        if FGeom.Contains(MFGeom):
-            GEOM = MFGeom
-        elif MFGeom.Contains(FGeom):
-            GEOM = FGeom
+            return Feature(FT)
         else:
-            GEOM = FGeom.Intersection(MFGeom)
- 
-        FT = ogr.Feature(ogr.FeatureDefn()) 
-        FT.SetGeometry(GEOM)
+            if FGeom.Contains(MFGeom):
+                GEOM = MFGeom
+            elif MFGeom.Contains(FGeom):
+                GEOM = FGeom
+            else:
+                GEOM = FGeom.Intersection(MFGeom)
+    
+            FT.SetGeometry(GEOM)
+  
+        return Feature(FT)
+    
+    def Simplify(self, Tolerance = 0):
+        '''
+        Compute a simplified geometry.
 
-        NFeature = Feature(FT)
+        **Optional
+        ----------
+        Tolerance = float. Default 0.0.
+            Tolerance allowed when simplifying geometric features.
 
-        NFeature.Fields = self.Fields
-        NFeature.FID = self.FID
+        Returns
+        ----------
+        Type: Feature.
         
-        return NFeature
+        '''
+        
+        Tolerance = check.ValueType(Tolerance, 'ureal')
+
+        NewGeometry = self._OGRGeometryRef.Clone()  
+    
+        NNValid = NewGeometry.Simplify(Tolerance)
+                
+        FT = self._CreatFeature()
+        FT.SetGeometry(NNValid)     
+        
+        return Feature(FT)
+    
+    def Union(self, MFeature):
+        '''
+        Generates a new Feature which is the region of union of the two 
+        geometries operated on.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: Feature.
+        
+        '''
+        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        
+        MFGeom = MFeature._OGRGeometryRef.Clone()
+        FGeom = self._OGRGeometryRef.Clone()
+    
+        NewGEOM = FGeom.Union(MFGeom)
+        
+        FT = self._CreatFeature()
+        FT.SetGeometry(NewGEOM)     
+        
+        return Feature(FT)
+
+
+    def SymDifference(self, MFeature):
+        '''
+        Generates a new Feature which is the symmetric difference of this
+        geometry and the other geometry.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: Feature.
+        
+        '''
+        
+        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        
+        MFGeom = MFeature._OGRGeometryRef.Clone()
+        FGeom = self._OGRGeometryRef.Clone()
+    
+        NewGEOM = FGeom.SymDifference(MFGeom)
+        
+        FT = self._CreatFeature()
+        FT.SetGeometry(NewGEOM)     
+        
+        return Feature(FT)   
 
     ###########################          
 
     @property
     def GeometryCount(self):
         '''The number of geometry.'''
-        return self._Geometry.GetGeometryCount()
+        return self._OGRGeometryRef.GetGeometryCount()
                   
     @property
     def Area(self):
         '''The area of the feature (current coordinate system unit).'''
-        if self.GeometryCount == 0:
-            A = self._Geometry.Area()
-        elif self.GeometryCount == 1:
-            A = self._Geometry.Boundary().Area()
+        GeometryCount =  self._OGRGeometryRef.GetGeometryCount()
+        if GeometryCount == 0:
+            A = self._OGRGeometryRef.Area()
+        elif GeometryCount == 1:
+            A = self._OGRGeometryRef.Boundary().Area()
         else: 
-            A = sum([self._Geometry.GetGeometryRef(i).Area()
-                     for i in range(self.GeometryCount)])       
+            A = sum([self._OGRGeometryRef.GetGeometryRef(i).Area()
+                     for i in range(GeometryCount)])       
         return A
     
     @property
     def Length(self):
         '''The length of the feature (current coordinate system unit).'''
-        if self.GeometryCount == 0:
-            L = self._Geometry.Length()
-        elif self.GeometryCount == 1:
-            BOU = self._Geometry.Boundary()
+        GeometryCount =  self._OGRGeometryRef.GetGeometryCount()
+        if GeometryCount == 0:
+            L = self._OGRGeometryRef.Length()
+        elif GeometryCount == 1:
+            BOU = self._OGRGeometryRef.Boundary()
             if BOU is None:
                 L = 0
             else:
-                L = self._Geometry.Boundary().Length()
+                L = self._OGRGeometryRef.Boundary().Length()
         else:
-            L = sum([self._Geometry.GetGeometryRef(i).Boundary().Length()
+            L = sum([self._OGRGeometryRef.GetGeometryRef(i).Boundary().Length()
                      for i in range(self.GeometryCount)])      
         return L
     
@@ -844,8 +962,8 @@ class Feature:
         
         MM = ['GML', 'IsoWkb', 'IsoWkt', 'Json', 'KML', 'Wkb', 'Wkt']
         if Type not in MM:
-            raise ValueError(f'Please select the type from {", ".join(MM)}!')
-        Geom = eval(f'self._Geometry.ExportTo{Type}()')
+            raise ValueError(f'Please select the type from {MM}!')
+        Geom = eval(f'self._OGRGeometryRef.ExportTo{Type}()')
 
         return Geom
-        
+

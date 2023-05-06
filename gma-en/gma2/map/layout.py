@@ -101,14 +101,14 @@ class Utils:
         if self.LONLines is None:
             LONPoints = []
         else:
-            LONPoints = self.LONLines.Points
+            LONPoints = self.LONLines.GeomPoints
             if self.LONLines.GeometryCount == 0:
                 LONPoints = [LONPoints]
             
         if self.LATLines is None:
             LATPoints = []
         else:
-            LATPoints = self.LATLines.Points
+            LATPoints = self.LATLines.GeomPoints
             if self.LATLines.GeometryCount == 0:
                 LATPoints = [LATPoints] 
     

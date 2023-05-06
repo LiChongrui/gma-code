@@ -724,16 +724,12 @@ class Multidim:
             
         OutFormat = str. Default 'GTiff'.
             Output file format. For other formats, see rasp.ToOtherFormat.
-            
-        Returns
-        ----------
-        Type: List of DataSet.
 
         '''
         
-        return _mtd.ExtractionPro(InFile, OutPath, OutFormat).ToNORRaster(Variable, 
-                                                                          ExtAllBands, 
-                                                                          Projection)
+        _mtd.ExtractionPro(InFile, OutPath, OutFormat).ToNORRaster(Variable, 
+                                                                   ExtAllBands, 
+                                                                   Projection)
 
 class Decompose:
     '''Raster decomposition tools.'''
@@ -777,14 +773,10 @@ class Decompose:
             
         OutFormat = str. Default 'GTiff'.
             Output file format. For other formats, see rasp.ToOtherFormat.
-            
-        Returns
-        ----------
-        Type: List of DataSet.
     
         '''
         
-        return _spt.MultiOPro(InFile, OutPath, OutFormat).SplitImage(Size, Lap, FillValue)
+        _spt.MultiOPro(InFile, OutPath, OutFormat).SplitImage(Size, Lap, FillValue)
     
     def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
         '''
@@ -806,13 +798,9 @@ class Decompose:
         OutFormat = str. Default 'GTiff'.
             Output file format. For other formats, see rasp.ToOtherFormat.
     
-        Returns
-        ----------
-        Type: List of DataSet.
-    
         '''
         
-        return _spt.MultiOPro(InFile, OutPath, OutFormat).BandDecomposition(Bands) 
+        _spt.MultiOPro(InFile, OutPath, OutFormat).BandDecomposition(Bands) 
      
 class Surface:
     '''Surface analysis tools.'''
@@ -843,7 +831,7 @@ class Surface:
 
         '''
         
-        return _sf.DEMProcessing(InFile, OutFile, OutFormat).Roughness(ComputeEdges, Band)
+        _sf.DEMProcessing(InFile, OutFile, OutFormat).Roughness(ComputeEdges, Band)
         
     def HillShade(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0,
                   Azimuth = 315.0, Altitude = 45.0, Combined = False, ZevenbergenThorne = False):
@@ -894,14 +882,14 @@ class Surface:
        
         '''
         
-        return _sf.DEMProcessing(InFile, OutFile, OutFormat).HillShade(ComputeEdges, 
-                                                                       Band, 
-                                                                       ZFactor, 
-                                                                       Scale, 
-                                                                       Azimuth, 
-                                                                       Altitude, 
-                                                                       Combined, 
-                                                                       ZevenbergenThorne)
+        _sf.DEMProcessing(InFile, OutFile, OutFormat).HillShade(ComputeEdges,
+                                                                Band,
+                                                                ZFactor, 
+                                                                Scale, 
+                                                                Azimuth, 
+                                                                Altitude, 
+                                                                Combined,
+                                                                ZevenbergenThorne)
         
     def Slope(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, Scale = 1.0, 
               UseDegree = True, ZevenbergenThorne = False):
@@ -943,11 +931,11 @@ class Surface:
        
         '''  
         
-        return _sf.DEMProcessing(InFile, OutFile, OutFormat).Slope(ComputeEdges, 
-                                                                   Band, 
-                                                                   Scale,
-                                                                   UseDegree, 
-                                                                   ZevenbergenThorne)        
+        _sf.DEMProcessing(InFile, OutFile, OutFormat).Slope(ComputeEdges, 
+                                                            Band, 
+                                                            Scale,
+                                                            UseDegree, 
+                                                            ZevenbergenThorne)        
     
     def Aspect(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, 
                ZevenbergenThorne = False, Trigonometric = False, ZeroForFlat = False):
@@ -995,11 +983,11 @@ class Surface:
        
         '''
         
-        return _sf.DEMProcessing(InFile, OutFile, OutFormat).Aspect(ComputeEdges,
-                                                                    Band, 
-                                                                    ZevenbergenThorne, 
-                                                                    Trigonometric, 
-                                                                    ZeroForFlat)
+        _sf.DEMProcessing(InFile, OutFile, OutFormat).Aspect(ComputeEdges,
+                                                             Band, 
+                                                             ZevenbergenThorne,
+                                                             Trigonometric, 
+                                                             ZeroForFlat)
     
     def TRI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
@@ -1027,7 +1015,7 @@ class Surface:
        
         '''
         
-        return _sf.DEMProcessing(InFile, OutFile, OutFormat).TRI(ComputeEdges, Band)
+        _sf.DEMProcessing(InFile, OutFile, OutFormat).TRI(ComputeEdges, Band)
     
     def TPI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
@@ -1054,6 +1042,6 @@ class Surface:
             Number of the element calculation band. Start with 1.
        
         '''
-        return _sf.DEMProcessing(InFile, OutFile, OutFormat).TPI(ComputeEdges, Band)
+        _sf.DEMProcessing(InFile, OutFile, OutFormat).TPI(ComputeEdges, Band)
  
 

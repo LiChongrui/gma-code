@@ -209,10 +209,7 @@ class PlotDSUtils:
 
         NoData = DrawDS.NoData
         
-        MaskDataSet = create.TranslateFeatureToDataSet(DSFeature, 
-                                                       Resolution,
-                                                       Attribute = None,
-                                                       )
+        MaskDataSet = DSFeature.ToLayer().ToDataSet(Resolution)
         MaskArray = MaskDataSet.ToArray().astype(np.bool8)
         
         if DrawData.ndim == 3:
@@ -234,7 +231,7 @@ class PlotDSUtils:
         ## 1.先掩膜边界外数组
         DrawData = np.ma.masked_array(DrawData, ~MaskArray)
         
-        ## 2.在掩膜无效值
+        ## 2.再掩膜无效值
         if NoData is not None:
             if np.isnan(NoData):
                 DrawData = np.ma.masked_invalid(DrawData, copy = False)
@@ -274,6 +271,7 @@ class PlotDSUtils:
                      [Right, Bottom], [Right, Top]]
 
         DSFeature = create.CreateFeature(BOUPoints, Projection = self.BaseMapProj.Proj)
+
         DSFeature = DSFeature.Intersection(self.FrameFeature)
         
         ## 3.4 生成掩膜后的数据结果

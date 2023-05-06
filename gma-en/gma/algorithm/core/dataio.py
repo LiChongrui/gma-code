@@ -537,7 +537,7 @@ class Feature:
         except:
             raise RuntimeError('Feature is empty!') from None
             
-        self._GeomDict['crs']  = {'type':'name', "properties":{ "name": self.Projection} }   
+        self._GeomDict['crs'] = {'type':'name', "properties":{ "name": self.Projection} }   
         self._Geometry = ogr.CreateGeometryFromJson(str(self._GeomDict))
         
         if self._Geometry is not None:

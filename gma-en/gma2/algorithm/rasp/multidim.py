@@ -3,7 +3,6 @@
 from ..core.iplib import gdal
 from ..core.spat import SpatialReference
 from ..core.check import IterOBJ, DirPath
-from ..dataio.rads import DataSet
 from .utils import MultiRAPro, CallBack, CallBackData
 
 class ExtractionPro(MultiRAPro):
@@ -32,8 +31,7 @@ class ExtractionPro(MultiRAPro):
             Variable = IterOBJ(Variable)
             ExtInfo = [(i, f"{self.Output}/{GetBase(D)}%s{self.EXT}" ) 
                        for i, D in self.DataSetsInfo.iterrows() if D['VarName'] in Variable]
-        
-        Result = []
+
         for idx, OutFileBase in ExtInfo:
             GDALDataSet = self.DataSetsInfo.loc[idx, 'GDALDataset']
             
@@ -52,8 +50,5 @@ class ExtractionPro(MultiRAPro):
                                                 callback = CallBack, 
                                                 callback_data = CallBackData)
     
-                GDALResult = gdal.Translate(OutFile, GDALDataSet, options = Options)   
+                gdal.Translate(OutFile, GDALDataSet, options = Options)   
                 
-            Result.append(DataSet(GDALResult))
-            
-        return Result

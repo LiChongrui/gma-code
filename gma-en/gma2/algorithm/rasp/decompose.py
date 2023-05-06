@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal
-from ..dataio.rads import DataSet
 from ..core.check import ValueType, IterOBJ, DirPath
-
 from .utils import RasterPro, CallBack, CallBackData
 
 class MultiOPro(RasterPro):
@@ -33,8 +31,7 @@ class MultiOPro(RasterPro):
             Bands = [B for B in Bands if isinstance(B, int) if (1 <= B <= DataSetBands)]
             if Bands is []:
                 raise TypeError('No effective bands are configured!')
-                
-        Result = []
+
         for b in Bands:
 
             OutFile =  self.OutFileBase % b
@@ -45,10 +42,8 @@ class MultiOPro(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)
             
-            GDALResult = gdal.Translate(OutFile, self.GDALDataSet, options = Options)
-            Result.append(DataSet(GDALResult))
-            
-        return Result
+            gdal.Translate(OutFile, self.GDALDataSet, options = Options)
+
     
     def SplitImage(self, Size = 256, Lap = 0, FillValue = None):
         '''
@@ -79,8 +74,6 @@ class MultiOPro(RasterPro):
         Step = Size - Lap
        
         # 生成所有切片的[输出文件名，切片范围 [左, 上, 宽度, 高度]]
-        Result = []
-
         for LeftX in range(0, Columns, Step):
             for TopY in range(0, Rows, Step):
                 OutFile =  self.OutFileBase % f'{LeftX}_{TopY}'
@@ -99,10 +92,7 @@ class MultiOPro(RasterPro):
     
                     SplitWIN = [LeftX, TopY, XSize, YSize]
                     
-                GDALResult = gdal.Translate(OutFile, self.GDALDataSet, srcWin = SplitWIN,
-                                            noData = FM,
-                                            format = self.Format)                    
-    
-                Result.append(DataSet(GDALResult))
-                    
-        return Result
+                gdal.Translate(OutFile, self.GDALDataSet, srcWin = SplitWIN,
+                               noData = FM,
+                               format = self.Format)                    
+
