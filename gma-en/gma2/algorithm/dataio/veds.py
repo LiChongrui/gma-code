@@ -571,8 +571,19 @@ class Feature:
             raise RuntimeError(f'Does not support {GMAFeature} to Feature!')  
         else:
             self._OGRFeature = GMAFeature
-            self._OGRDefnRef = self._OGRFeature.GetDefnRef()        
+  
             self._OGRGeometryRef = self._OGRFeature.GetGeometryRef()
+            
+            if self._OGRGeometryRef is not None:
+                
+                if self._OGRGeometryRef.IsValid() is False: 
+        
+                    if 'polygon' in self.GeomType.lower():
+                        self._OGRGeometryRef.CloseRings()
+                    ValidGeom = self._OGRGeometryRef.MakeValid()
+                    if isinstance(ValidGeom, ogr.Geometry):
+                        self._OGRGeometryRef = ValidGeom 
+
             self._OSRSpatialReference = self._OGRGeometryRef.GetSpatialReference()
             
     def ToLayer(self):
@@ -644,7 +655,15 @@ class Feature:
         '''Geometric points.'''
         
         GeomDict = eval(self._OGRGeometryRef.ExportToJson())
-        Points = GeomDict['coordinates']   
+
+        if 'Collection' in GeomDict['type']:
+            TPD = GeomDict['geometries']
+            Points = []
+            for D in TPD:
+                Points.append(D['coordinates'])
+        else:
+            Points = GeomDict['coordinates']
+                
         return Points
     
     def _ELEGeometry(self):
@@ -697,10 +716,12 @@ class Feature:
     
     def _CreatFeature(self):
         '''创建图层'''
-        FT = ogr.Feature(self._OGRDefnRef)
+        
+        OGRDefnRef = self._OGRFeature.GetDefnRef() 
+        FT = ogr.Feature(OGRDefnRef)
         for k, v in self.Fields.items():
             FT.SetField(k, v)
-            
+
         return FT
     
     def Reproject(self, NewProj = 'WGS84'):
@@ -719,7 +740,9 @@ class Feature:
         
         '''
 
-        OutSpat = SpatialReference(NewProj)._Spat
+        NewSpat = SpatialReference(NewProj)
+        
+        OutSpat = NewSpat._Spat
         FEATSpat = self._OSRSpatialReference
         
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
@@ -757,7 +780,7 @@ class Feature:
                 PointNew.append(Ps)
             # 创建一个几何体
             JSONP = {"type":self.GeomType, "coordinates": PointNew}
-            JSONP['crs']  = {'type':'name', "properties":{ "name": self.Projection} }  
+            JSONP['crs']  = {'type':'name', "properties":{ "name": NewSpat.Export()} }  
             NewGeometry = ogr.CreateGeometryFromJson(str(JSONP))
 
             if NewGeometry is None:
@@ -772,6 +795,7 @@ class Feature:
         # 创建输出Feature
         FT = self._CreatFeature()
         FT.SetGeometry(NewGeometry)
+        FT.GetGeometryRef().AssignSpatialReference(OutSpat)
         
         return Feature(FT)
     
@@ -798,8 +822,8 @@ class Feature:
 
         '''
 
-        # MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
-        
+        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+
         MFGeom = MFeature._OGRGeometryRef.Clone()
         FGeom = self._OGRGeometryRef.Clone()
 
@@ -821,6 +845,7 @@ class Feature:
                 GEOM = FGeom.Intersection(MFGeom)
     
             FT.SetGeometry(GEOM)
+            FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
   
         return Feature(FT)
     
@@ -847,6 +872,7 @@ class Feature:
                 
         FT = self._CreatFeature()
         FT.SetGeometry(NNValid)     
+        FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
         
         return Feature(FT)
     
@@ -873,7 +899,8 @@ class Feature:
         NewGEOM = FGeom.Union(MFGeom)
         
         FT = self._CreatFeature()
-        FT.SetGeometry(NewGEOM)     
+        FT.SetGeometry(NewGEOM)   
+        FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
         
         return Feature(FT)
 
@@ -902,7 +929,8 @@ class Feature:
         NewGEOM = FGeom.SymDifference(MFGeom)
         
         FT = self._CreatFeature()
-        FT.SetGeometry(NewGEOM)     
+        FT.SetGeometry(NewGEOM)    
+        FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
         
         return Feature(FT)   
 

@@ -2,7 +2,7 @@
 
 from ..core.iplib import gdal, ogr
 from ..core import dtype, check
-from ..dataio.veds import DataSource, Layer
+from ..dataio.veds import Layer
 from ..core.spat import SpatialReference
 from .utils import VectorPro, CallBack, CallBackData
 
@@ -45,15 +45,15 @@ class SingleInPro(VectorPro):
         
         return Layer(GDALResult.GetLayer(0))
 
-    def ChangeGeometryType(self, GType = 'MultiPolygon'):
+    def ChangeGeometryType(self, GeomType = 'MultiPolygon'):
         '''几何类型转换'''
         
-        GType = dtype.GMAToOGRDT(GType)
+        GeomType = dtype.GMAToOGRDT(GeomType)
 
         Options = gdal.VectorTranslateOptions(format = self.Format,
                                               skipFailures = True,
                                               makeValid = True, 
-                                              geometryType = GType,
+                                              geometryType = GeomType,
                                               layerCreationOptions = self.VLCOptions,
                                               callback = CallBack, 
                                               callback_data = CallBackData)

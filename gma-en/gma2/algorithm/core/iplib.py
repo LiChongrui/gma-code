@@ -1,10 +1,16 @@
 # -*- coding: utf-8 -*-
 
-from osgeo import ogr, osr
-
-import pandas as pd
+from osgeo import ogr, osr, gdal
 import os
+
+ogr.UseExceptions()
+gdal.UseExceptions()
+gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
+gdal.PushErrorHandler('CPLQuietErrorHandler')
+
+
 import psutil
+import pandas as pd
 
 from collections import namedtuple
 from functools import partial
@@ -18,15 +24,6 @@ def _NumPy():
     return numpy
 
 np = _NumPy()
-
-def _GDAL():
-    from osgeo import gdal
-    gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
-    gdal.UseExceptions()
-    gdal.PopErrorHandler()
-    return gdal
-
-gdal = _GDAL()
 
 from scipy import special, signal, stats, spatial, optimize, interpolate, linalg
 

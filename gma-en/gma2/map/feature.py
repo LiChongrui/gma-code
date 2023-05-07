@@ -37,8 +37,11 @@ class PlotFUtils:
         self.ELECollection = []
         
         for ELE in self.PlotFeature._ELEGeometry():
-
-            T = np.array(ELE)[:, :2]
+            T = np.array(ELE)
+            if T.ndim != 2:
+                continue
+            
+            T = T[:, :2]
 
             if T.shape[-1] == 2:
                 self.ELECollection.append(T)

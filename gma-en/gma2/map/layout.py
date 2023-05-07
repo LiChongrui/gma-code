@@ -380,7 +380,7 @@ class MapFrame(Utils):
         
         Artist, Labels = self._GetLegendAL(Labels)
 
-        Legend = plt.legend(Artist, Labels,
+        Legend = self.Axes.legend(Artist, Labels,
                             loc = GetLOC(LOC),
                             title = LegendName,
                             frameon = False,
@@ -390,14 +390,11 @@ class MapFrame(Utils):
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
-
-        # Legend.set_in_layout(True)
-              
-        self.Axes.add_artist(Legend)
-        self.Axes.set_in_layout(Legend)
+        
+        # self.Axes.add_artist(Legend)
+        # self.Axes.set_in_layout(Legend)
         # SetExtent(self.Axes)
 
-        # plt.tight_layout()
         
         return Legend
     

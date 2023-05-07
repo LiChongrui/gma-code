@@ -78,9 +78,10 @@ class PlotLUtils:
         for FID in self.FID:
             try:
                 FUOld = self.GMALayer.GetFeature(FID)
-                FU = FUOld.Intersection(self.WorldFeature)                
-                FU = FU.Reproject(self.BaseMapProj.Export())
-                yield [FID, FU]
+                FU = FUOld.Intersection(self.WorldFeature)  
+                if FU.GeometryCount != 0:
+                    FU = FU.Reproject(self.BaseMapProj.Export())
+                    yield [FID, FU]
             except:
                 continue
 

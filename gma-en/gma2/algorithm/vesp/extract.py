@@ -30,11 +30,8 @@ class ExtPro(VectorPro):
         if DHFeild != []:
             raise ValueError(f'The input layer does not contain {", ".join(DHFeild)} fields!')
 
-    def Split(self, InFile, OutPath, OutNameField = None, Separator = None):
+    def Split(self, OutNameField = None, Separator = None):
         '''将矢量文件中的每个要素【拆分】为单个矢量文件。'''
-        EXT = self._FormatSet.Extension
-        initialize.SUPCNDirPath(OutPath, self.Format)
-        OGRDataSets = VEProcessing._OpenFs(self, InFile)
         
         def _LayerPRS(Layer):
             '''处理每个图层'''
