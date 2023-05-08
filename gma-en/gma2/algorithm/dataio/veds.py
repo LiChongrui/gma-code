@@ -364,7 +364,7 @@ class Layer:
         
         del oDS
         
-    def ToDataSet(self, Resolution = 1, Attribute = None, Boundary = None):
+    def ToDataSet(self, Resolution = 1, Attribute = None, Boundary = None, NoData = None):
         '''
         Translate Layer to DataSet!
         
@@ -381,6 +381,9 @@ class Layer:
             the minimum latitude (bottom), the maximum longitude (right), and the maximum 
             latitude (top). The default (None) is the boundary of the input Layer.
             
+        NoData = float or None. Default None.
+            The output DataSet nodata value. By default (None), the nodata value is automatically calculated.
+  
         Returns
         ----------
         Type: DataSet.  
@@ -409,27 +412,31 @@ class Layer:
         Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
         
         FieldsInfo = self.FieldsInfo
-        
         # 2.3 构建转换参数
         if Attribute is None:
             Options = {'burn_values': [1]}
+            GMADT = 'Byte'
             GDALDTCode = 1        
         elif Attribute in self.FieldsInfo['Field Name'].values:
             OGRFDT = FieldsInfo.loc[FieldsInfo['Field Name'] == Attribute, 'Data Type'].to_list()[0]
             GDALDTCode = dtype.OGRFieldDTToGDALCode(OGRFDT)
-            GMADT = dtype.GDALCodeToGMA(GDALDTCode)
-            if GMADT == 0:
+            if GDALDTCode == 0:
                 raise TypeError(f'Unsupported attribute data type {OGRFDT}!') 
-            # NoData = dtype.GetDefaultNoDataValue(GMADT)
+            GMADT = dtype.GDALCodeToGMA(GDALDTCode)
             Options = {'options': [f'ATTRIBUTE={Attribute}']}  
         else:
             raise TypeError(f'Attribute name "{Attribute}" does not exist, please choose one from {list(FieldsInfo["Field Name"])}!') 
-    
+            
+        if NoData is None:   
+            NoData = dtype.GetDefaultNoDataValue(GMADT)
+        else:
+            NoData = check.ValueType(NoData, 'real')
+        
         # 2.4 创建栅格数据集
         GDALDataSet = gdal.GetDriverByName('MEM').Create('', XLON, YLAT, 1, GDALDTCode)
         GDALDataSet.SetProjection(Projection)
         GDALDataSet.SetGeoTransform(Transform) 
-        GDALDataSet.GetRasterBand(1).SetNoDataValue(0)
+        GDALDataSet.GetRasterBand(1).SetNoDataValue(NoData)
         
         # 3. 转换
         gdal.RasterizeLayer(GDALDataSet, [1], OGRLayer, **Options) 

@@ -3,9 +3,8 @@
 from ..core.iplib import gdal, pd
 from ..core.format import VEFORProcessing
 from ..dataio.open import OpenVector 
-from ..dataio.veds import DataSource, Layer
+from ..dataio.veds import DataSource
 from ..core.check import ParentPath, IterOBJ
-from ..core import utils
 
 # 回调数据和回调函数
 CallBack = gdal.TermProgress_nocb
@@ -37,9 +36,7 @@ def ReadVectorInfo(Input):
     
     GMALayer = GMADataSource.GetLayer(0)
     VInfo.loc[0, 'Layer'] = GMALayer
-    VInfo.loc[0, 'Name'] = GMALayer.Name
     VInfo.loc[0, 'Projection'] = GMALayer.Projection
-    VInfo.loc[0, 'GeomType'] = GMALayer.GeomType
 
     return VInfo
 
@@ -80,4 +77,12 @@ class VectorPro(VEFORProcessing):
             pass
         elif '' in InProj:
             raise TypeError('The input vector must all-include or all-exclude coordinate systems!')
-            
+
+class VectorUpPro(VEFORProcessing):
+    '''更新数据集，或创建外部数据！'''
+    
+    def __init__(self, Input, Mode = 0):
+        
+        GMADataSource = OpenNORVector(Input, Mode)
+        self.OGRDataSource = GMADataSource._ToOGRDataSource()
+        

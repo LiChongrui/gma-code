@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, ogr
+from ..core.iplib import gdal, ogr, np
 from ..core import dtype, check
-from ..dataio.veds import DataSource, Layer
+from ..core.check import IterOBJ, DirPath
+from ..dataio.veds import Layer
+from ..dataio.rads import DataSet
 from ..core.spat import SpatialReference
 from .utils import VectorPro, CallBack, CallBackData
 
@@ -10,321 +12,95 @@ class ExtPro(VectorPro):
     
     def __init__(self, Input, Output, Format):
         '''矢量处理'''
-        super().__init__([Input], Output, Format)  
+        super().__init__([Input], Output, Format)
+        self.GMALayer = self.InVectorInfo.loc[0, 'Layer']
+        self.EXT = self._FormatSet.Extension
         
-    def _LayerField(Layer, OutNameField):
+    def _CheckLayerField(self, FieldName):
         '''核对图层属性表与设置的属性表'''
-        if OutNameField is None:
+        self.Output = DirPath(self.Output)
+        if FieldName is None:
             return
-        elif isinstance(OutNameField, list) is False:
-            OutNameField = [OutNameField]
-        if isinstance(Layer, ogr.Layer) is False:
-            raise TypeError('Input layer error!')
-            
-        try:
-            FNames = Layer.GetFeature(0).keys()
-        except:
-            FNames = Layer.GetFeature(1).keys()
-            
-        DHFeild = [FN for FN in OutNameField if FN not in FNames]
-        if DHFeild != []:
-            raise ValueError(f'The input layer does not contain {", ".join(DHFeild)} fields!')
-
-    def Split(self, OutNameField = None, Separator = None):
-        '''将矢量文件中的每个要素【拆分】为单个矢量文件。'''
+        FieldInfo = self.GMALayer.FieldsInfo
+        FieldName = IterOBJ(FieldName)
         
-        def _LayerPRS(Layer):
-            '''处理每个图层'''
-            global LYName, Spat, VectorType, FieldCount, LayerDefn
-            
-            Spat = Layer.GetSpatialRef()
-            VectorType = Layer.GetGeomType()
-            LayerDefn = Layer.GetLayerDefn()
-            FieldCount = LayerDefn.GetFieldCount()
-            
-            Feature = Layer.GetNextFeature()
-            
-            if OGRDataSets.GetLayerCount() > 1:
-                LYName = Layer.GetName() + "_"
-            else:
-                LYName = ''
-            while Feature:
-                if Feature is None:
-                    pass
-                else:
-                    _SplitFeature(Feature)
-                Feature = Layer.GetNextFeature()
+        if set(FieldName).issubset(set(FieldInfo['Field Name'])):
+            pass
+        else:
+            NotFinds = set(FieldName) - set(FieldInfo['Field Name'])
+            raise ValueError(f'Field name "{list(NotFinds)}" does not exist!')
         
-        def _SplitFeature(Feature):
-            '''生成拆分的要素'''
-            if OutNameField is None:
-                Fid = Feature.GetFID()
-                OutName, OutLayerName = f"{LYName}{str(Fid)}", str(Fid)
-            else:
-                if isinstance(OutNameField, list):
-                    OutLayerName = Feature.GetFieldAsString(OutNameField[0])
-                    OutName = ''
-                    for Name in OutNameField:
-                        if OutName != '' and Separator is not None:
-                            OutName = OutName + str(Separator)
-                        OutName = OutName + Feature.GetFieldAsString(Name)
-                else:
-                    OutLayerName = Feature.GetFieldAsString(OutNameField)
-                    OutName = LYName + OutLayerName
-
-            OutFilePath = f"{OutPath}/{OutName}{EXT}"
-            while os.path.exists(OutFilePath):
-                OutFilePath = OutFilePath.replace(EXT, "_1" + EXT)
-
-            OutData = ogr.GetDriverByName(self.Format).CreateDataSource(OutFilePath)
-
-            OutLayer = OutData.CreateLayer(OutLayerName, srs = Spat, geom_type = VectorType,
-                                           options = self.VLCOptions)
-
-            for FieldIndex in range(FieldCount):
-
-                FieldDefn = LayerDefn.GetFieldDefn(FieldIndex)
-                OutLayer.CreateField(FieldDefn)
-
-            OutLayer.CreateFeature(Feature)
-            
-        for L in range(OGRDataSets.GetLayerCount()):
-            Layer = OGRDataSets.GetLayer(L)
-            VEProcessing._LayerField(Layer, OutNameField)
-            _LayerPRS(Layer)
-            
-    def Reproject(self, InFile, OutFile, Projection):
-        '''矢量【重投影】'''
-        dataio.VectorOpen(InFile)
-        initialize.SUPCNFilePath(OutFile, self.Format)
-        Projection = spat.SpatialReference(Projection).Export()
-
-        Options = gdal.VectorTranslateOptions(format = self.Format,
-                                              dstSRS = Projection,
-                                              layerCreationOptions = self.VLCOptions,
-                                              callback = CallBack, 
-                                              callback_data = CallBackData)
-
-        gdal.VectorTranslate(OutFile, InFile, options = Options)
-        
-    def ToOtherFormat(self, InFile, OutFile):
-        '''矢量【格式转换】。'''
-        dataio.VectorOpen(InFile)
-        initialize.SUPCNFilePath(OutFile, self.Format)
-        Options = gdal.VectorTranslateOptions(format = self.Format,
-                                              skipFailures = True,
-                                              layerCreationOptions = self.VLCOptions,
-                                              callback = CallBack, 
-                                              callback_data = CallBackData)
-
-        gdal.VectorTranslate(OutFile, InFile, options = Options)
-        
-    def ChangeGeometryType(self, InFile, OutFile, GType = 'MultiPolygon'):
-        """几何类型转换"""
-        initialize.SUPCNFilePath(OutFile, self.Format)
-        dataio.VectorOpen(InFile)
-        GTypes = key.GeometryType
-        
-        if GType not in GTypes.keys():
-            raise ValueError(f'Unsupported geometry type {GType}! Please select one from {", ".join(GTypes.keys())}!')
-
-        Options = gdal.VectorTranslateOptions(format = self.Format,
-                                              geometryType = GTypes[GType],
-                                              skipFailures = True,
-                                              layerCreationOptions = self.VLCOptions,
-                                              callback = CallBack, 
-                                              callback_data = CallBackData)
-    
-        gdal.VectorTranslate(OutFile, InFile, options = Options)
-        
-def Check(InFile):
-    '''【检查】文件每个要素的有效性。'''
-    VDataset = dataio.VectorOpen(InFile).GetOGRDataSource()
-    Invalid = {}
-    InvalidFeatureCount = 0
-
-    LayerCount = VDataset.GetLayerCount()
-    for LNumber in range(LayerCount):
-
-        Layer = VDataset.GetLayerByIndex(LNumber)
-        InvalidFID = []
-
-        Feature = Layer.GetNextFeature()
-        while Feature is not None:
-            FGeometry = Feature.GetGeometryRef()
-            if not ogr.Geometry.IsValid(FGeometry):
-                InvalidFID.append(Feature.GetFID())
-
-            Feature = Layer.GetNextFeature()
-
-        Invalid.update({Layer.GetName(): InvalidFID})
-        InvalidFeatureCount = InvalidFeatureCount + len(InvalidFID)
-
-    if not InvalidFID:
-        return 'Pass'
-    else:
-        Result = {'Invalid number': InvalidFeatureCount, 'Invalid layer&FID': Invalid}
-        return Result
-
-def ToRaster(InFile, OutFile, Resolution, Attribute = None, OutNoData = None, OutFormat = 'GTiff'):
-    '''矢量【转栅格】。'''
-    RAFORProcessing(OutFormat)
-    InDataSet = dataio.VectorOpen(InFile)
-    initialize.SUPCNFilePath(OutFile, OutFormat)
-
-    LY = InDataSet.GetLayer(0)
-    
-    if Attribute is None:
-        OutPutType = 1
-        BurnValues = 1
-        OutNoData = 0
-    elif Attribute not in LY.FieldsInfo['Field Name'].to_list():
-        raise ValueError(f'The input vector field does not contain {Attribute}!')
-    else:
-        OutPutType = 6
-            
-        BurnValues = None
-
-        
-    RCOptions = key.GenRCOptions(OutFormat)
-
-    Options = gdal.RasterizeOptions(format = OutFormat,
-                                    outputType = OutPutType,
-                                    xRes = Resolution,
-                                    yRes = Resolution,
-                                    creationOptions = RCOptions,
-                                    attribute = Attribute,
-                                    noData = OutNoData,
-                                    burnValues = BurnValues,
-                                    callback = CallBack, 
-                                    callback_data = CallBackData)
-    
-    gdal.Rasterize(OutFile, InFile, options = Options)
-
-class VectorGEOProcessing(VEFORProcessing):
-    '''一些矢量处理'''
-    def __init__(self, InFile, MethodFile, OutFile, OutFormat):
-        VEFORProcessing.__init__(self, OutFormat)
-        self.InFile = InFile
-        self.MethodFile = MethodFile
-        initialize.SUPCNFilePath(OutFile, OutFormat)
-        self.OutFile = OutFile
-        gdal.PopErrorHandler()
-
-    def GetLayers(self):
-        '''获取图层'''
-        self.InDataSet, self.MethodDataSet = VEFORProcessing._OpenFs(self, [self.InFile, self.MethodFile])
-        if self.InDataSet.GetLayerCount() != 1 or self.MethodDataSet.GetLayerCount() != 1:
-            raise RuntimeError('Only single-layer vector geometry processing is supported!')
-        self.InLayer = self.InDataSet.GetLayer()
-        InLayerName = self.InLayer.GetName()
-        
-        Proj = self.InLayer.GetSpatialRef()
-        GeoType = self.InLayer.GetGeomType()
-
-        self.MethodLayer = self.MethodDataSet.GetLayer()
-        self.oDS = ogr.GetDriverByName(self.Format).CreateDataSource(self.OutFile)
-
-        self.oLayer = self.oDS.CreateLayer(InLayerName, srs = Proj,
-                                           geom_type = GeoType, 
-                                           options = self.VLCOptions)
-
-    def Clip(self):
-        VectorGEOProcessing.GetLayers(self)
-        ogr.Layer.Clip(self.InLayer, self.MethodLayer, self.oLayer,
-                       options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES'],
-                       callback = gdal.TermProgress_nocb)
-
-    def Erase(self):
-        VectorGEOProcessing.GetLayers(self)
-        ogr.Layer.Erase(self.InLayer, self.MethodLayer, self.oLayer,
-                        options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES'],
-                        callback = gdal.TermProgress_nocb)
-
-    def Intersection(self):
-        VectorGEOProcessing.GetLayers(self)
-        ogr.Layer.Intersection(self.InLayer, self.MethodLayer, self.oLayer,
-                               options = ['SKIP_FAILURES=YES','PROMOTE_TO_MULTI=YES',
-                                          'INPUT_PREFIX=L1_','METHOD_PREFIX=L2_'],
-                               callback = gdal.TermProgress_nocb)
-
-    def Union(self):
-        VectorGEOProcessing.GetLayers(self)
-        ogr.Layer.Union(self.InLayer, self.MethodLayer, self.oLayer,
-                        options = ['SKIP_FAILURES=YES','PROMOTE_TO_MULTI=YES',
-                                   'INPUT_PREFIX=L1_','METHOD_PREFIX=L2_'],
-                        callback = gdal.TermProgress_nocb)
-
-    def Update(self):
-        VectorGEOProcessing.GetLayers(self)
-        ogr.Layer.Update(self.InLayer, self.MethodLayer, self.oLayer,
-                         options = ['SKIP_FAILURES=YES','PROMOTE_TO_MULTI=YES'],
-                         callback = gdal.TermProgress_nocb)
-
-    def SymDifference(self):
-        VectorGEOProcessing.GetLayers(self)
-        ogr.Layer.SymDifference(self.InLayer, self.MethodLayer, self.oLayer,
-                         options = ['SKIP_FAILURES=YES','PROMOTE_TO_MULTI=YES'],
-                         callback = gdal.TermProgress_nocb)
-        
-class GeometricProcessing:
-    '''几何要素处理'''
-    def __init__(self, InFile, OutFile = None, OnlyHeal = False, Tolerance = 0):
-        self.DS = dataio.VectorOpen(InFile, 1).GetOGRDataSource()  
-        if OutFile is not None:
-            Drive = self.DS.GetDriver()
-            initialize.SUPCNFilePath(OutFile, Drive)
-            self.DS = Drive.CopyDataSource(self.DS, OutFile)
-        self.Tolerance = Tolerance
-        self.LCount = self.DS.GetLayerCount()
-        self.OnlyHeal = OnlyHeal
+        return FieldName
                     
-    def _SimplifyFeature(self, F):
-        '''简化几何的基础方法'''
-        FU = self.LY.GetFeature(F)
-        if FU is None:
-            return
-        NN = FU.GetGeometryRef()
-        # 删除空面
-        if NN is None:
-            self.LY.DeleteFeature(F)  
-            return 
+    def SplitFeature(self, FieldName = None, Connector = ''):
+        '''将矢量文件中的每个要素【拆分】为单个矢量文件。'''
+        FieldName = self._CheckLayerField(FieldName)
         
-        if self.CM is not None:
-            if getattr(NN, self.CM)() < 1e-8:
-                self.LY.DeleteFeature(F)
-            return
-        
-        if self.OnlyHeal is True and NN.IsValid() is True:
-            return
-         
-        NNValid = NN.Simplify(self.Tolerance)
-        
-        FU.SetGeometry(NNValid)
-        self.LY.SetFeature(FU)
-                           
-    def Simplify(self):
-        '''简化几何'''
-        # 可能涉及到删除要素，为保持未简化要素 ID 不变，故采用倒序。
-        for F in range(self.FCount, -1, -1):
-            GeometricProcessing._SimplifyFeature(self, F)
-    
-    ## 主过程（以后其他矢量操作函数都可以通过主过程调用）  
-    def Processing(self, PROMethod = 'Simplify'):
-        '''图层处理'''
-        for L in range(self.LCount):
-            self.LY = self.DS.GetLayer(L)
-            
-            LYType = self.LY.GetGeomType()
-            if LYType in [3, 6]:
-                self.CM = 'GetArea'
-            elif LYType in [2, 4, 101]:
-                self.CM = 'Length'
+        for i in range(self.GMALayer.FeatureCount):
+            GMAFeature = self.GMALayer.GetFeature(i)
+            Fields = GMAFeature.Fields
+            if FieldName is not None:
+                AddName = str('').join([Fields[s] for s in FieldName])
             else:
-                self.CM = None
- 
-            self.FCount = self.LY.GetFeatureCount()
-            getattr(GeometricProcessing, PROMethod)(self)    
-        self.DS.FlushCache() 
-    
+                AddName = i
 
+            OutName = f'{self.Output}/{AddName}.{self.EXT}' 
+
+            GMAFeatureToLayer = GMAFeature.ToLayer()
+            GMAFeatureToLayer.SaveAs(OutName, self.Format)
+            
+    def ToRaster(self, Resolution = 1, Boundary = None, Attribute = None, NoData = None):
+        '''矢量【转栅格】。'''
+        
+        Resolution = check.ValueType(Resolution, 'preal') 
+        Projection = self.Projection
+  
+        # 1. ogr.Layer
+        OGRLayer = self._OGRDataSource.GetLayer(0)
+
+        # 2. 创建数据集
+        # 2.1 计算 X, Y 分辨率
+        if Boundary is None:
+            XMin, YMin, XMax, Ymax = self.Boundary
+        else:
+            XMin, YMin, XMax, Ymax = check.INITBoundary(Boundary)
+            
+        SH = Resolution * 0.5
+        XLON = int(np.ceil((XMax - XMin + SH) / Resolution))
+        YLAT = int(np.ceil((Ymax -SH - YMin) / Resolution))
+        
+        # 2.2 构建仿射变化
+        Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
+        
+        FieldsInfo = self.FieldsInfo
+        # 2.3 构建转换参数
+        if Attribute is None:
+            Options = {'burn_values': [1]}
+            GMADT = 'Byte'
+            GDALDTCode = 1        
+        elif Attribute in self.FieldsInfo['Field Name'].values:
+            OGRFDT = FieldsInfo.loc[FieldsInfo['Field Name'] == Attribute, 'Data Type'].to_list()[0]
+            GDALDTCode = dtype.OGRFieldDTToGDALCode(OGRFDT)
+            if GDALDTCode == 0:
+                raise TypeError(f'Unsupported attribute data type {OGRFDT}!') 
+            GMADT = dtype.GDALCodeToGMA(GDALDTCode)
+            Options = {'options': [f'ATTRIBUTE={Attribute}']}  
+        else:
+            raise TypeError(f'Attribute name "{Attribute}" does not exist, please choose one from {list(FieldsInfo["Field Name"])}!') 
+            
+        if NoData is None:   
+            NoData = dtype.GetDefaultNoDataValue(GMADT)
+        else:
+            NoData = check.ValueType(NoData, 'real')
+        
+        # 2.4 创建栅格数据集
+        GDALDataSet = gdal.GetDriverByName(self.Format).Create(self.Output, XLON, YLAT, 1, GDALDTCode)
+        GDALDataSet.SetProjection(Projection)
+        GDALDataSet.SetGeoTransform(Transform) 
+        GDALDataSet.GetRasterBand(1).SetNoDataValue(NoData)
+        
+        # 3. 转换
+        gdal.RasterizeLayer(GDALDataSet, [1], OGRLayer, **Options) 
+        
+        return DataSet(GDALDataSet)
+    

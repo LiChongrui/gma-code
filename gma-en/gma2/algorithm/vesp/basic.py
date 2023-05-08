@@ -4,7 +4,7 @@ from ..core.iplib import gdal, ogr
 from ..core import dtype, check
 from ..dataio.veds import Layer
 from ..core.spat import SpatialReference
-from .utils import VectorPro, CallBack, CallBackData
+from .utils import VectorPro, VectorUpPro, CallBack, CallBackData
 
 class SingleInPro(VectorPro):
     
@@ -107,4 +107,27 @@ class SingleInPro(VectorPro):
         DS.FlushCache()         
         
         return Layer(SLayer)
+
+class SingleSelfPro(VectorUpPro):
+    '''单文件输入 => 单文件自身'''
+    
+    def __init__(self, Input, Mode = 0):
+        super().__init__(Input, Mode)
+
+    def Check(self):
+        '''【检查】文件每个要素的有效性。'''
+
+        Layer = self.OGRDataSource.GetLayer(0)
         
+        InvalidFID = []
+        Feature = Layer.GetNextFeature()
+        while Feature is not None:
+            FGeometry = Feature.GetGeometryRef()
+            if not ogr.Geometry.IsValid(FGeometry):
+                InvalidFID.append(Feature.GetFID())
+            Feature = Layer.GetNextFeature()
+
+        if not InvalidFID:
+            return 'Pass'
+        else:
+            return InvalidFID   

@@ -4,7 +4,7 @@ from .algorithm.rsidx import norvi as _NVI
 from .algorithm.rsidx import recalvi as _RCVI
 
 
-class SimpleVI:
+class Simple:
     '''Simple vegetation index.'''
     def EVI(Blue, Red, Nir):
         '''
@@ -87,7 +87,7 @@ class SimpleVI:
         return _NVI.SimpleVI(Green, Nir).NDWI()
 
 
-class ReCalVI:
+class ReCal:
     '''Re-calculate vegetation index.'''
 
     def TVDI(VI, LST, ValidVIRange = [0.2, 0.8], ValidLSTRange = [200, 350], Delta = 0.01,
