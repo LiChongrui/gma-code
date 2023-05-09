@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.arrmt import kernel as _kn
-from .algorithm.arrmt import filter as _fl
-from .algorithm.arrmt import enhance as _eh
-from .algorithm.arrmt import metrics as _mt
-from .algorithm.arrmt import prepro as _pp
-from .algorithm.arrmt import signal as _sig
+from .algos.arrmt import kernel as _kn
+from .algos.arrmt import filter as _fl
+from .algos.arrmt import enhance as _eh
+from .algos.arrmt import metrics as _mt
+from .algos.arrmt import prepro as _pp
+from .algos.arrmt import signal as _sig
+from .algos.core.utils import _InitAPIClass 
 
+@_InitAPIClass
 class PrePro:
     '''Array preprocessing tools!'''
     
@@ -67,6 +69,7 @@ class PrePro:
         '''
         return _pp.FillNoData(Data, FillValue = FillValue, Method = Method, Axis = Axis, **kwargs)
 
+@_InitAPIClass
 class Smooth:
     '''Data smoothing tools!'''
     def SavitzkyGolay(Data, WindowSize = 3, Times = 1, EdgeMode = 'interp', Polyorder = 2, Delta = 1, Axis = 0):
@@ -146,6 +149,7 @@ class Smooth:
        
         return Result
 
+@_InitAPIClass
 class Evaluation:
     '''Data evaluation tools!'''
 
@@ -316,6 +320,7 @@ class Evaluation:
 
         return Result
 
+@_InitAPIClass
 class Kernel:
     '''Kernel computing tools.'''
     def Aggregate(Data, KernelSize = 3, NoData = None, Axis = None, Method = 'Max'):
@@ -438,6 +443,7 @@ class Kernel:
         
         return _fl.FOperation(Data, KernelSize, NoData, Axis, EdgeEXPMode).GaussFilter(Sigma, NSRange)
 
+@_InitAPIClass
 class Stretch:
     '''Data stretching tools.'''
     def Percentage(Data, MinLabel = None, MaxLabel = None, IgnoreValue = None, MinPER = 5, MaxPER = 95):
@@ -574,6 +580,7 @@ class Stretch:
 
         return _eh.Stretch(Data, MinLabel, MaxLabel, IgnoreValue).HistEqualize(Bins)
 
+@_InitAPIClass
 class Correction:
     '''Data correction tools.'''
     def Gamma(Data, Constant = 1, IgnoreValue = None, GammaV = 1):

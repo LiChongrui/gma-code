@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.rasp import basic as _bas
-from .algorithm.rasp import decompose as _spt
-from .algorithm.rasp import fusion as _fus
-from .algorithm.rasp import kernel as _knl
-from .algorithm.rasp import multidim as _mtd
-from .algorithm.rasp import extract as _ex
-from .algorithm.rasp import surface as _sf
+from .algos.rasp import basic as _bas
+from .algos.rasp import decompose as _spt
+from .algos.rasp import fusion as _fus
+from .algos.rasp import kernel as _knl
+from .algos.rasp import multidim as _mtd
+from .algos.rasp import extract as _ex
+from .algos.rasp import surface as _sf
+from .algos.core.utils import _InitAPIClass 
 
+@_InitAPIClass
 class Basic:
     '''Basic raster tools.'''
-
+    
     def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
         '''
         Add color table to the raster file.
@@ -43,7 +45,7 @@ class Basic:
         '''
         
         return _bas.SingleSelfPro(InFile, Mode = 1).AddColorTable(TemplateFile, ColorTable)
-    
+        
     def BandSynthesis(InFiles, OutFile, OutFormat = 'GTiff'):
         '''
         Combine single-band files into a multi-band file.
@@ -68,7 +70,7 @@ class Basic:
         '''
    
         return _bas.MultiInPro(InFiles, OutFile, OutFormat).BandSynthesis()
-    
+        
     def ChangeDataType(InFile, OutFile, DataType, OutFormat = 'GTiff'):
         '''
         Convert the data type of raster.
@@ -100,7 +102,7 @@ class Basic:
         '''
         
         return _bas.SingleInPro(InFile, OutFile, OutFormat).ChangeDataType(DataType)
-
+    
     def Clip(InFile, OutFile, CutLineFile, LayerID = 0, FeatureID = None, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
         '''
         Clip the raster by the vector boundary.
@@ -144,7 +146,7 @@ class Basic:
                                                                  FeatureID,
                                                                  InNoData,
                                                                  OutNoData)
-
+    
     def Deformation(InFiles, OutFile, CutLineFile = None, ResampleMethod = 0, Resolution = None,
                     OutProjection = None, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     
@@ -197,7 +199,7 @@ class Basic:
                                                                         OutProjection, 
                                                                         InNoData, 
                                                                         OutNoData)
-
+    
     def GenerateOVR(InFile, Force = False, MINSize = 10.0, Resample = 'Nearest', BlockSize = 128):
         '''
         Construct .ovr raster pyramids for GTiff files, or compulsorily construct .ovr pyramids for other types of raster format.
@@ -230,7 +232,7 @@ class Basic:
                                                       MINSize,
                                                       Resample,
                                                       BlockSize)
-
+    
     def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
         '''
         Combine multiple raster datasets into a new raster dataset.
@@ -260,7 +262,7 @@ class Basic:
             
         '''
         return _bas.MultiInPro(InFiles, OutFile, OutFormat).Mosaic(InNoData, OutNoData)
-
+    
     def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 'GTiff'):
         '''
         Orthorectify the image based on rational polynomial coefficients (RPC).
@@ -339,7 +341,7 @@ class Basic:
                                                                      Method,
                                                                      InNoData, 
                                                                      OutNoData)
-
+    
     def Reproject(InFile, OutFile, OutProjection, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
         '''
         Project a raster from one coordinate system to another.
@@ -375,7 +377,7 @@ class Basic:
         return _bas.SingleInPro(InFile, OutFile, OutFormat).Reproject(OutProjection, 
                                                                       InNoData,
                                                                       OutNoData)
-
+    
     def ToOtherFormat(InFile, OutFile, OutFormat = 'GTiff'):
         '''
         Convert the raster format to another.
@@ -409,6 +411,7 @@ class Basic:
         '''
         return _bas.SingleInPro(InFile, OutFile, OutFormat).ToOtherFormat()
 
+@_InitAPIClass
 class Extraction:
     '''Extraction analysis tools.'''
     
@@ -445,7 +448,7 @@ class Extraction:
         '''
 
         return _ex.ExtToVector(InFile, OutFile, OutFormat, Band).Isopleth(Interval, Base) 
-
+    
     def Reclassify(InFile, OutFile, Remap, Method = 'Range', OutFormat = 'GTiff'):
         '''
         Reclassifies (or changes) the values in a raster.
@@ -501,7 +504,7 @@ class Extraction:
         '''
 
         return _ex.ExtToRaster(InFile, OutFile, OutFormat).Reclassify(Remap, Method)
-
+    
     def ToVector(InFile, OutVector, FieldName = 'Value', Band = 1, 
                  GeomType = 'Polygon', OutFormat = 'ESRI Shapefile'):
         '''
@@ -536,7 +539,8 @@ class Extraction:
         '''
         
         return _ex.ExtToVector(InFile, OutVector, OutFormat, Band).ToVector(FieldName, GeomType)
-        
+
+@_InitAPIClass
 class Fusion:
     '''Extraction analysis tools.'''
     
@@ -598,7 +602,8 @@ class Fusion:
         return FusionC.Pansharpen(ResampleMethod = ResampleMethod, SpatAdjust = SpatAdjust,
                                   Bands = Bands, NumThreads = NumThreads, BitDepth = BitDepth,
                                   InNoData = InNoData)
-    
+
+@_InitAPIClass    
 class Kernel:
     '''Kernel arithmetic and filtering tools.'''
     
@@ -694,7 +699,8 @@ class Kernel:
         
         '''
         return _knl.IMCalculation(InFile, OutFile, OutFormat).GaussFilter(KernelSize) 
-    
+
+@_InitAPIClass
 class Multidim:
     '''Multi-dimensional raster tools.'''
     
@@ -731,6 +737,7 @@ class Multidim:
                                                                    ExtAllBands, 
                                                                    Projection)
 
+@_InitAPIClass
 class Decompose:
     '''Raster decomposition tools.'''
     
@@ -801,10 +808,11 @@ class Decompose:
         '''
         
         _spt.MultiOPro(InFile, OutPath, OutFormat).BandDecomposition(Bands) 
-     
+
+@_InitAPIClass
 class Surface:
     '''Surface analysis tools.'''
-
+    
     def Roughness(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
         Calculate roughness from any supported DEM raster file!
@@ -828,10 +836,15 @@ class Surface:
         
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
+            
+        Returns
+        ----------
+        Type: DataSet.
 
         '''
         
-        _sf.DEMProcessing(InFile, OutFile, OutFormat).Roughness(ComputeEdges, Band)
+        return _sf.DEMProcessing(InFile, OutFile, OutFormat).Roughness(ComputeEdges, Band)
+    
         
     def HillShade(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0,
                   Azimuth = 315.0, Altitude = 45.0, Combined = False, ZevenbergenThorne = False):
@@ -880,9 +893,13 @@ class Surface:
             is calculated using the 'Horn' method. Setting values that are not True 
             are treated as False.
        
+        Returns
+        ----------
+        Type: DataSet. 
+       
         '''
         
-        _sf.DEMProcessing(InFile, OutFile, OutFormat).HillShade(ComputeEdges,
+        return _sf.DEMProcessing(InFile, OutFile, OutFormat).HillShade(ComputeEdges,
                                                                 Band,
                                                                 ZFactor, 
                                                                 Scale, 
@@ -890,6 +907,7 @@ class Surface:
                                                                 Altitude, 
                                                                 Combined,
                                                                 ZevenbergenThorne)
+    
         
     def Slope(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1, Scale = 1.0, 
               UseDegree = True, ZevenbergenThorne = False):
@@ -928,10 +946,14 @@ class Surface:
             Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
             is calculated using the 'Horn' method. Setting values that are not True 
             are treated as False.
+            
+        Returns
+        ----------
+        Type: DataSet.
        
         '''  
         
-        _sf.DEMProcessing(InFile, OutFile, OutFormat).Slope(ComputeEdges, 
+        return _sf.DEMProcessing(InFile, OutFile, OutFormat).Slope(ComputeEdges, 
                                                             Band, 
                                                             Scale,
                                                             UseDegree, 
@@ -980,14 +1002,19 @@ class Surface:
         ZeroForFlat = bool. Default False.
             Whether to assign 0 to areas with 0° aspect. The default (False) assignment is -9999.
             Setting values that are not True are treated as False.
+            
+        Returns
+        ----------
+        Type: DataSet.
        
         '''
         
-        _sf.DEMProcessing(InFile, OutFile, OutFormat).Aspect(ComputeEdges,
+        return _sf.DEMProcessing(InFile, OutFile, OutFormat).Aspect(ComputeEdges,
                                                              Band, 
                                                              ZevenbergenThorne,
                                                              Trigonometric, 
                                                              ZeroForFlat)
+    
     
     def TRI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
@@ -1012,10 +1039,15 @@ class Surface:
         
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
+            
+        Returns
+        ----------
+        Type: DataSet.
        
         '''
         
-        _sf.DEMProcessing(InFile, OutFile, OutFormat).TRI(ComputeEdges, Band)
+        return _sf.DEMProcessing(InFile, OutFile, OutFormat).TRI(ComputeEdges, Band)
+    
     
     def TPI(InFile, OutFile, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
         '''
@@ -1040,8 +1072,12 @@ class Surface:
         
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
+            
+        Returns
+        ----------
+        Type: DataSet.
        
         '''
-        _sf.DEMProcessing(InFile, OutFile, OutFormat).TPI(ComputeEdges, Band)
+        return _sf.DEMProcessing(InFile, OutFile, OutFormat).TPI(ComputeEdges, Band)
  
 

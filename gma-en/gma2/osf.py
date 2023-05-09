@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.interact import file as _file
-from .algorithm.interact import date as _date
-from .algorithm.interact import computer as _cp
+from .algos.interact import file as _file
+from .algos.interact import date as _date
+from .algos.interact import computer as _cp
 
 def FindPath(Path, EXT = None, Include = None, Exclude = None, Search = 'FILE'):
     '''

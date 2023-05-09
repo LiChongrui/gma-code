@@ -6,9 +6,9 @@ from ..core.check import IterOBJ, DirPath
 from ..dataio.veds import Layer
 from ..dataio.rads import DataSet
 from ..core.spat import SpatialReference
-from .utils import VectorPro, CallBack, CallBackData
+from .utils import VectorPro, VeToRaPro, CallBack, CallBackData
 
-class ExtPro(VectorPro):
+class ExtToVector(VectorPro):
     
     def __init__(self, Input, Output, Format):
         '''矢量处理'''
@@ -48,15 +48,21 @@ class ExtPro(VectorPro):
 
             GMAFeatureToLayer = GMAFeature.ToLayer()
             GMAFeatureToLayer.SaveAs(OutName, self.Format)
+
+class ExtToRaster(VeToRaPro):
+    
+    def __init__(self, Input, Output, Format):
+        '''矢量处理'''
+        super().__init__(Input, Output, Format)
+        self.GMALayer = self.DataSource.GetLayer(0)
+        self.OGRLayer = self.DataSource._ToOGRDataSource().GetLayer(0)
+        self.Projection = self.GMALayer.Projection
+        self.Boundary = self.GMALayer.Boundary
             
     def ToRaster(self, Resolution = 1, Boundary = None, Attribute = None, NoData = None):
         '''矢量【转栅格】。'''
         
         Resolution = check.ValueType(Resolution, 'preal') 
-        Projection = self.Projection
-  
-        # 1. ogr.Layer
-        OGRLayer = self._OGRDataSource.GetLayer(0)
 
         # 2. 创建数据集
         # 2.1 计算 X, Y 分辨率
@@ -72,13 +78,13 @@ class ExtPro(VectorPro):
         # 2.2 构建仿射变化
         Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
         
-        FieldsInfo = self.FieldsInfo
+        FieldsInfo = self.GMALayer.FieldsInfo
         # 2.3 构建转换参数
         if Attribute is None:
             Options = {'burn_values': [1]}
             GMADT = 'Byte'
-            GDALDTCode = 1        
-        elif Attribute in self.FieldsInfo['Field Name'].values:
+            GDALDTCode = 1
+        elif Attribute in FieldsInfo['Field Name'].values:
             OGRFDT = FieldsInfo.loc[FieldsInfo['Field Name'] == Attribute, 'Data Type'].to_list()[0]
             GDALDTCode = dtype.OGRFieldDTToGDALCode(OGRFDT)
             if GDALDTCode == 0:
@@ -94,13 +100,16 @@ class ExtPro(VectorPro):
             NoData = check.ValueType(NoData, 'real')
         
         # 2.4 创建栅格数据集
-        GDALDataSet = gdal.GetDriverByName(self.Format).Create(self.Output, XLON, YLAT, 1, GDALDTCode)
-        GDALDataSet.SetProjection(Projection)
+        GDALDataSet = gdal.GetDriverByName(self.Format).Create(self.Output, XLON, YLAT, 1, GDALDTCode,
+                                                               options = self.RCOptions)
+        GDALDataSet.SetProjection(self.Projection)
         GDALDataSet.SetGeoTransform(Transform) 
         GDALDataSet.GetRasterBand(1).SetNoDataValue(NoData)
         
         # 3. 转换
-        gdal.RasterizeLayer(GDALDataSet, [1], OGRLayer, **Options) 
+        gdal.RasterizeLayer(GDALDataSet, [1], self.OGRLayer, **Options) 
+        
+        GDALDataSet.FlushCache()
         
         return DataSet(GDALDataSet)
     

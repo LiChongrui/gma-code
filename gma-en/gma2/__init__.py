@@ -15,7 +15,6 @@ finally:
 
 try:
     from . import rsvi, climet, math, osf, rasp, vesp, smc, crs
-    from .algorithm.dataio.open import Open
  
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]

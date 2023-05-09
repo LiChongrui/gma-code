@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from .utils import *
 from .exspat import SpatRef
-from ..algorithm.spmis.meatran import Miscellaneous
+from ..algos.spmis.meatran import Miscellaneous
 
 class CreateCompass:
     

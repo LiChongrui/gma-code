@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.spmis import meatran as _mt
-from .algorithm.spmis import interpolate as _inp
+from .algos.spmis import meatran as _mt
+from .algos.spmis import interpolate as _inp
+from .algos.core.utils import _InitAPIClass 
 
-class CoorTran:
-    '''Coordinate transformation tool.'''
+@_InitAPIClass
+class Query:
+    '''Spatial coordinate point query tools.'''
     def TRANCoordinate(Points, InProjection = 'WGS84', OutProjection = 'EPSG:4490'):
         '''
         Transform the coordinates of the input point to the coordinates of the target coordinate system.
@@ -34,9 +36,6 @@ class CoorTran:
         '''
     
         return _mt.Miscellaneous(Points, InProjection).TRANCoordinate(OutProjection)
-
-class Measure:
-    '''Spatial measure tools.'''
 
     def CALDistance(Points, Projection = 'WGS84', Unit = 'meter'):
         '''
@@ -104,7 +103,7 @@ class Measure:
     
         return _mt.Miscellaneous(Points, Projection).CALArea(Unit = Unit)
 
-
+@_InitAPIClass
 class Interpolate:
     '''Spatial interpolation tools.'''
 

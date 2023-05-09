@@ -838,23 +838,10 @@ class Feature:
         
         GEOM = FGeom.Intersection(MFGeom)
         FT.SetGeometry(GEOM)
+        FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
         
         return Feature(FT)
 
-        if FGeom.Intersects(MFGeom) is False:
-            return Feature(FT)
-        else:
-            if FGeom.Contains(MFGeom):
-                GEOM = MFGeom
-            elif MFGeom.Contains(FGeom):
-                GEOM = FGeom
-            else:
-                GEOM = FGeom.Intersection(MFGeom)
-    
-            FT.SetGeometry(GEOM)
-            FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
-  
-        return Feature(FT)
     
     def Simplify(self, Tolerance = 0):
         '''

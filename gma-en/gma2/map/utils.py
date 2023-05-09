@@ -7,8 +7,8 @@ import matplotlib.markers as mk
 import matplotlib.font_manager as fmg
 import matplotlib.collections as clt
 
-from ..algorithm.core.check import ValueType
-from ..algorithm.core.iplib import np, Iterable, pd
+from ..algos.core.check import ValueType
+from ..algos.core.iplib import np, Iterable, pd
 
 def GetZorder(Zorder):
     '''获取图层序号'''

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal, pd
-from ..core.format import VEFORProcessing
+from ..core.format import VEFORProcessing, RAFORProcessing
 from ..dataio.open import OpenVector 
 from ..dataio.veds import DataSource
 from ..core.check import ParentPath, IterOBJ
@@ -85,4 +85,20 @@ class VectorUpPro(VEFORProcessing):
         
         GMADataSource = OpenNORVector(Input, Mode)
         self.OGRDataSource = GMADataSource._ToOGRDataSource()
+        
+
+class VeToRaPro(RAFORProcessing):
+    '''栅格输入到矢量输出！'''
+    
+    def __init__(self, Input, Output, Format):
+        
+        super().__init__(Format)
+
+        if Format == 'MEM':
+            self.Output = ''
+        else:
+            self.Output = ParentPath(Output, self.Format)
+            
+        self.Input = Input
+        self.DataSource = OpenNORVector(self.Input)
         

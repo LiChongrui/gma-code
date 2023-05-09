@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.vesp import basic as _bas
-from .algorithm.vesp import extract as _ex
-from .algorithm.vesp import geometry as _geom
+from .algos.vesp import basic as _bas
+from .algos.vesp import extract as _ex
+from .algos.vesp import geometry as _geom
+from .algos.core.utils import _InitAPIClass 
 
+@_InitAPIClass
 class Basic:
     '''Basic vector tools.'''
     def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
@@ -165,7 +167,8 @@ class Basic:
         '''
     
         return _bas.SingleSelfPro(InFile).Check()
-    
+
+@_InitAPIClass
 class Extraction:
     '''Extraction analysis tools.'''
     
@@ -201,7 +204,7 @@ class Extraction:
     
         '''
     
-        return _ex.ExtPro(InFile, OutPath, OutFormat).SplitFeature(FieldName, Connector)
+        return _ex.ExtToVector(InFile, OutPath, OutFormat).SplitFeature(FieldName, Connector)
    
     def ToRaster(InFile, OutFile, Resolution, Boundary = None, Attribute = None, NoData = None, OutFormat = 'GTiff'):
         '''
@@ -230,10 +233,15 @@ class Extraction:
     
         OutFormat = str. Default 'ESRI Shapefile'.
             Output file format. For other formats, see vesp.ToOtherFormat.
+            
+        Returns
+        ----------
+        Type: DataSet.
     
         '''
-        return _ex.ExtPro(InFile, OutFile, OutFormat).ToRaster(Resolution, Boundary, Attribute, NoData)
-   
+        return _ex.ExtToRaster(InFile, OutFile, OutFormat).ToRaster(Resolution, Boundary, Attribute, NoData)
+
+@_InitAPIClass
 class Geometry:
     '''Geometry processing tools.'''   
 

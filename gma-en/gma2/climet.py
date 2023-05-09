@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.climet import clindex as _CI
-from .algorithm.climet import cmana as _CANA
-from .algorithm.climet import et0 as _ET0
+from .algos.climet import clindex as _CI
+from .algos.climet import cmana as _CANA
+from .algos.climet import et0 as _ET0
+from .algos.core.utils import _InitAPIClass 
 
+@_InitAPIClass
 class ClimateIndex:
     '''Climate index tools.'''
     def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
@@ -130,6 +132,7 @@ class ClimateIndex:
     
         return _CI.PAP(PRE, Axis, Scale, Periodicity)
 
+@_InitAPIClass
 class ET0:
     '''Evaporation calculation tools.'''
     def PenmanMonteith(PRS, WIN, TMAX, TMIN, RHU, SSH, LAT, Day, ELE):
@@ -265,6 +268,7 @@ class ET0:
         
         return _ET0.Hargreaves(TMAX, TMIN, LAT, TMean, Axis, StartYear, StartDayOfYear).CAL()   
 
+@_InitAPIClass
 class Diagnosis:
     '''Climate diagnostic tools.'''
     def MKMutationTest(Data, Axis = None):
@@ -378,6 +382,7 @@ class Diagnosis:
 
         return _CANA.Homogeneity(Data, Axis).Pettitt()
 
+@_InitAPIClass
 class Astronomy:
     '''Astronomical meteorological tools.'''
     def Declination(Day):

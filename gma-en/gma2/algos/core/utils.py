@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from .iplib import psutil
+from .iplib import psutil, types
 
 ########### 其他
 def GetAvailableFreeMemory(Size = None, Percentage = 0.9):
@@ -22,3 +22,15 @@ def GetAvailableFreeMemory(Size = None, Percentage = 0.9):
 
     return MP
 
+def _InitAPIClass(pycls):
+    '''自动初始化类'''
+    Funs = [m for m in dir(pycls) if m.startswith('__') is False]
+    Name = pycls.__name__
+    
+    NewM = types.ModuleType(Name)
+
+    for Fun in Funs:
+        Module = getattr(pycls, Fun)
+        setattr(NewM, Fun, Module)
+    
+    return NewM

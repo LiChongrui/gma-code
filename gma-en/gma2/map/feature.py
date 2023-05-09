@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 
 
-from ..algorithm.core.iplib import np, partial, Iterable
-from ..algorithm.dataio.veds import Feature
-from ..algorithm.spmis import meatran
+from ..algos.core.iplib import np, partial, Iterable
+from ..algos.dataio.veds import Feature
+from ..algos.spmis import meatran
 from .utils import *
 
 def GetPOSFUN(Position = 'Gravity'):

@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from .algorithm.dataio import create as _GCT
+from .algos.dataio import create as _GCT
+
+from .algos.dataio.open import Open
 
 def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     '''

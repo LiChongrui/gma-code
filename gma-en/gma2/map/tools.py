@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .exspat import *
-from ..algorithm.spmis.meatran import Miscellaneous, INITPoint
+from ..algos.spmis.meatran import Miscellaneous, INITPoint
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
     '''生成经纬网网格。'''
@@ -179,6 +179,9 @@ def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
     else:    
         ## 每两个点之间生成 100 个点，以保证空间平滑
         PNumber = 100
+        if (Points[0] != Points[-1]).any():
+            Points = np.concatenate([Points, Points[[0]]])
+
         PsNew = []
         for i in range(len(Points) - 1):
             P1 = Points[i]

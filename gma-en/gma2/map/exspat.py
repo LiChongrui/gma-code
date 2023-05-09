@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from ..algorithm.dataio.create import CreateFeature
-from ..algorithm.core.spat import SpatialReference
-from ..algorithm.core.iplib import np
+from ..algos.dataio.create import CreateFeature
+from ..algos.core.spat import SpatialReference
+from ..algos.core.iplib import np
 
 class SpatRef(SpatialReference):
     '''Coordinate system!'''

@@ -9,8 +9,8 @@ class GeomPro(VectorPro):
     def __init__(self, InFile, MethodFile, Output, Format):
         '''矢量处理'''
         super().__init__([InFile, MethodFile], Output, Format)  
-        self.InLayer = self.LayersInfo.loc[0, 'OGRLayer']()
-        self.MethodLayer = self.LayersInfo.loc[1, 'OGRLayer']()
+        self.InLayer = self.InVectorInfo.loc[0, 'GDALDataSet'].GetLayer(0)
+        self.MethodLayer = self.InVectorInfo.loc[1,  'GDALDataSet'].GetLayer(0)
         self._CreatLayer()
         
     def _CreatLayer(self):
@@ -34,6 +34,8 @@ class GeomPro(VectorPro):
                        callback_data = CallBackData
                        )
         
+        self.oDS.FlushCache()
+        
         return DataSource(self.oDS).GetLayer(0)
 
     def Erase(self):
@@ -43,6 +45,8 @@ class GeomPro(VectorPro):
                         callback = CallBack,
                         callback_data = CallBackData
                        )
+        
+        self.oDS.FlushCache()
         
         return DataSource(self.oDS).GetLayer(0)
 
@@ -55,6 +59,8 @@ class GeomPro(VectorPro):
                                callback_data = CallBackData   
                                )
         
+        self.oDS.FlushCache()
+        
         return DataSource(self.oDS).GetLayer(0)
 
     def Union(self):
@@ -65,6 +71,9 @@ class GeomPro(VectorPro):
                         callback = CallBack,
                         callback_data = CallBackData
                         )
+        
+        self.oDS.FlushCache()
+        
         return DataSource(self.oDS).GetLayer(0)
 
     def Update(self):
@@ -75,6 +84,8 @@ class GeomPro(VectorPro):
                          callback_data = CallBackData
                          )
         
+        self.oDS.FlushCache()
+        
         return DataSource(self.oDS).GetLayer(0)
 
     def SymDifference(self):
@@ -84,6 +95,8 @@ class GeomPro(VectorPro):
                          callback = CallBack,
                          callback_data = CallBackData
                          )
+        
+        self.oDS.FlushCache()
         
         return DataSource(self.oDS).GetLayer(0)
     

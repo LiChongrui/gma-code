@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 
-from ..algorithm.dataio import create
-from ..algorithm.dataio.rads import DataSet
-from ..algorithm.dataio.veds import Feature
-from ..algorithm.core.iplib import np, Iterable, gdal
-from ..algorithm.core.dtype import DefaultNDVLookup
+from ..algos.dataio import create
+from ..algos.dataio.rads import DataSet
+from ..algos.dataio.veds import Feature
+from ..algos.core.iplib import np, Iterable, gdal
+from ..algos.core.dtype import DefaultNDVLookup
 
 from . import adjust
 from .utils import *
@@ -238,8 +238,7 @@ class PlotDSUtils:
             else:
                 DrawData = np.ma.masked_values(DrawData, NoData)
         
-        return DrawData.data, DrawData.fill_value
-
+        return DrawData.data, DrawData.fill_value, [DrawData.min(), DrawData.max()]
 
     def _AdjustDataSet(self, ForcedZoom = True):
         '''调整栅格数据集'''
@@ -275,9 +274,9 @@ class PlotDSUtils:
         DSFeature = DSFeature.Intersection(self.FrameFeature)
         
         ## 3.4 生成掩膜后的数据结果
-        DrawData, NoData = self._GetDrawData(DrawDS, DSFeature)
+        DrawData, NoData, DataRange = self._GetDrawData(DrawDS, DSFeature)
 
-        return DrawDS, DrawData, NoData
+        return DrawDS, DrawData, NoData, DataRange
     
 class PlotDataSet(PlotDSUtils):
     
@@ -292,7 +291,7 @@ class PlotDataSet(PlotDSUtils):
         Palette = self._CreatePalette(CMap)
 
         # 1.自动调整数据
-        DrawDS, DrawData, NoData = self._AdjustDataSet(ForcedZoom)
+        DrawDS, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
         
         # 2.数据拉伸
         if Stretch is not None:
@@ -312,8 +311,7 @@ class PlotDataSet(PlotDSUtils):
             DrawData = np.transpose(DrawData, [1,2,0])
 
         if UseDataRange is True:
-            VMin = DrawData.min()
-            VMax = DrawData.max()
+            VMin, VMax = DataRange
         else:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
@@ -342,7 +340,7 @@ class PlotDataSet(PlotDSUtils):
         Palette = self._CreatePalette(CMap)
 
         # 1.自动调整数据
-        DrawDS, DrawData, NoData = self._AdjustDataSet(ForcedZoom)
+        DrawDS, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
         
         # 2.重分类
         if Remap is None:
@@ -363,8 +361,7 @@ class PlotDataSet(PlotDSUtils):
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)     
         elif Remap is None:
-            VMin = DrawData.min()
-            VMax = DrawData.max()             
+            VMin, VMax = DataRange           
         else:
             VMin = VNew.min() # None # DrawData.min()
             VMax = VNew.max() # None # DrawData.max()

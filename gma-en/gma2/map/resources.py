@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from ..algorithm.dataio.open import OpenRaster, OpenVector
+from ..algos.dataio.open import OpenRaster, OpenVector
 from .utils import fmg, plt
-from ..algorithm.core.iplib import np, os
+from ..algos.core.iplib import np, os
 
 class WorldLayer:
     '''Open the world Layer provided by gma.'''

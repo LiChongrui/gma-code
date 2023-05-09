@@ -32,6 +32,7 @@ class MultiInPro(RasterPro):
                                         callback_data = CallBackData)
         
         GDALResult = gdal.Translate(self.Output, VRTXML, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
 
@@ -60,6 +61,7 @@ class MultiInPro(RasterPro):
                                    callback_data = CallBackData)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
 
@@ -106,6 +108,7 @@ class MultiInPro(RasterPro):
                                    callback_data = CallBackData)
     
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
     
@@ -162,6 +165,7 @@ class SingleInPro(RasterPro):
                                    callback_data = CallBackData)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
             
@@ -178,11 +182,11 @@ class SingleInPro(RasterPro):
                                         callback_data = CallBackData)
 
         GDALResult = gdal.Translate(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
         
 
-        
     def Resample(self, Resolution, Method = 'Nearest', InNoData = None, OutNoData = None):
         '''
         【重采样】。更改栅格数据的空间分辨率。
@@ -204,6 +208,7 @@ class SingleInPro(RasterPro):
                                                                   self.RCOptions,
                                                                   callback = CallBack, 
                                                                   callback_data = CallBackData)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
         
@@ -234,6 +239,7 @@ class SingleInPro(RasterPro):
                                    callback_data = CallBackData)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
  
@@ -269,6 +275,7 @@ class SingleInPro(RasterPro):
                                    callback_data = CallBackData)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
         
@@ -286,6 +293,7 @@ class SingleInPro(RasterPro):
                                         callback_data = CallBackData)
 
         GDALResult = gdal.Translate(self.Output, self.GDALDataSet, options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
     

@@ -107,6 +107,6 @@ class FusionPro(RasterPro):
                                         callback_data = CallBackData)
 
         GDALResult = gdal.Translate(self.Output, VRTXml, options = Options)
-        
-        
+        GDALResult.FlushCache()
+          
         return DataSet(GDALResult)

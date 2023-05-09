@@ -144,7 +144,7 @@ def OGRFieldDTToGDALCode(OGRFDT):
     if OGRFDT in ['Int', 'Integer',  0]:
         return 3
     elif OGRFDT in ['Int64', 'Integer64', 12]:
-        return 3
+        return 5
     elif OGRFDT in ['DateTime', 11]: 
         return 0
     elif OGRFDT in ['Real', 2]: 

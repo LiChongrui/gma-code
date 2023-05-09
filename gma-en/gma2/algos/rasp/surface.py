@@ -60,6 +60,7 @@ class DEMProcessing(RasterPro):
                                             callback_data = CallBackData)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "Roughness", options = Options) 
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
     
@@ -107,6 +108,7 @@ class DEMProcessing(RasterPro):
                                             callback_data = CallBackData)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "hillshade", options = Options)
+        GDALResult.FlushCache()
         
         return DataSet(GDALResult)
  
@@ -136,6 +138,7 @@ class DEMProcessing(RasterPro):
                                             callback_data = CallBackData)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "slope", options = Options)
+        GDALResult.FlushCache()
 
         return DataSet(GDALResult)
         
@@ -164,7 +167,10 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        gdal.DEMProcessing(self.Output, self.GDALDataSet, "aspect", options = Options)
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "aspect", options = Options)
+        GDALResult.FlushCache()
+
+        return DataSet(GDALResult)
         
 
         
@@ -181,7 +187,10 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)    
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)   
+        GDALResult.FlushCache()
+
+        return DataSet(GDALResult)
 
         
     def TPI(self, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
@@ -197,5 +206,8 @@ class DEMProcessing(RasterPro):
                                             callback = CallBack, 
                                             callback_data = CallBackData)   
 
-        gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)
+        GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)
+        GDALResult.FlushCache()
+
+        return DataSet(GDALResult)
 

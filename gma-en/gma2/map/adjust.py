@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from ..algorithm.arrmt.enhance import Stretch, Correction
-from ..algorithm.core.arrpro import ToNumericArray
-from ..algorithm.core.iplib import np, partial
+from ..algos.arrmt.enhance import Stretch, Correction
+from ..algos.core.arrpro import ToNumericArray
+from ..algos.core.iplib import np, partial
     
 def GetSTENPoints(Points):
     '''获取端点'''

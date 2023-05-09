@@ -1019,7 +1019,9 @@ class MapFrame(Utils):
         if isinstance(GMAFeature, Feature):
             pass
         else:
-            raise TypeError('Please enter the gma feature.') 
+            raise TypeError('Please enter the gma feature.')
+
+        FType = GMAFeature.GeomType.lower() 
   
         # 裁剪
         GMAFeature = GMAFeature.Intersection(self.WorldFeature)
@@ -1028,9 +1030,7 @@ class MapFrame(Utils):
         
         # 重投影
         GMAFeature = GMAFeature.Reproject(self.ProjWKT)
-            
-        FType = GMAFeature.GeomType.lower() 
-        
+
         if 'polygon' in FType:
 
             PlotF = PlotFPolygon(GMAFeature, self.Axes)

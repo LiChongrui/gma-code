@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from .feature import *
-from ..algorithm.dataio.veds import Layer
-from ..algorithm.core.check import ValueType
+from ..algos.dataio.veds import Layer
+from ..algos.core.check import ValueType
 from .exspat import SpatRef
 
 class PlotLUtils:

@@ -18,12 +18,8 @@ from itertools import combinations
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 
-def _NumPy():
-    import numpy
-    numpy.seterr(all = 'ignore')
-    return numpy
-
-np = _NumPy()
+import numpy as np
+np.seterr(all = 'ignore')
 
 from scipy import special, signal, stats, spatial, optimize, interpolate, linalg
 
@@ -31,7 +27,8 @@ from scipy import special, signal, stats, spatial, optimize, interpolate, linalg
 import glob, tqdm, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
-# import types
+
+import types
 # import importlib
 
 # SciModule = ['special', 'signal', 'stats', 'spatial', 'optimize', 'interpolate', 'linalg']
