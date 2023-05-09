@@ -84,8 +84,8 @@ class MultiInPro(RasterPro):
                 raise RuntimeError('The cut line file does not contain coordinate system!')
                 
         ResampleMethod = tools.GetResampleCode(ResampleMethod)
-        
         Resolution = None if Resolution is None else ValueType(Resolution, 'preal')
+        OutProjection = self.DataSetsInfo.loc[0, 'Projection'] if OutProjection is None else OutProjection
 
         OutSpatRef = SpatialReference(OutProjection)
         OutProj = OutSpatRef.Export()

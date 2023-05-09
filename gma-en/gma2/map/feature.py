@@ -138,24 +138,24 @@ class PlotFPolygon(PlotFUtils):
             Verts =  np.concatenate(self.ELECollection)
             
             Path = ptc.Path(Verts, ALLCodes)
-            Collection = ptc.PathPatch(Path, 
-                                             facecolor = PolygonPROP[0], 
-                                             edgecolor = PolygonPROP[1], 
-                                             hatch = PolygonPROP[2],
-                                             linestyle = PolygonPROP[3],
-                                             linewidth = PolygonPROP[4],
-                                             zorder = Zorder)
+            Collection = ptc.PathPatch(Path,
+                                       facecolor = PolygonPROP[0],
+                                       edgecolor = PolygonPROP[1],
+                                       hatch = PolygonPROP[2],
+                                       linestyle = PolygonPROP[3],
+                                       linewidth = PolygonPROP[4],
+                                       zorder = Zorder)
             
             self.Axes.add_patch(Collection)
             
         except:
             Collection = clt.PolyCollection(self.ELECollection, 
-                                                  facecolor = PolygonPROP[0], 
-                                                  edgecolor = PolygonPROP[1], 
-                                                  hatch = PolygonPROP[2],
-                                                  linestyle = PolygonPROP[3],
-                                                  linewidth = PolygonPROP[4],
-                                                  zorder = Zorder)  
+                                            facecolor = PolygonPROP[0],
+                                            edgecolor = PolygonPROP[1],
+                                            hatch = PolygonPROP[2],
+                                            linestyle = PolygonPROP[3],
+                                            linewidth = PolygonPROP[4],
+                                            zorder = Zorder)  
 
             self.Axes.add_collection(Collection)
         
@@ -211,10 +211,10 @@ class PlotFLine(PlotFUtils):
         LineColor, LineStyle, LineWidth = GetLinePROP(LineColor, LineStyle, LineWidth)
 
         Collection = clt.LineCollection(self.ELECollection, 
-                                              edgecolor = LineColor, 
-                                              linestyle = LineStyle,
-                                              linewidth = LineWidth,
-                                              zorder = Zorder)  
+                                        edgecolor = LineColor,
+                                        linestyle = LineStyle,
+                                        linewidth = LineWidth,
+                                        zorder = Zorder)  
         
         self.Axes.add_collection(Collection)
         
@@ -268,8 +268,12 @@ class PlotFPoint(PlotFUtils):
         Zorder = GetZorder(Zorder)
 
         Color, Size, Marker = GetPointPROP(Color, Size, Marker)
- 
-        Collection = self.Axes.scatter(*np.array(self.PlotFeature.Points2D)[:, :2].T, 
+
+        ELECollection = self.PlotFeature.Points2D
+
+        if ELECollection in [[], [[]]]:
+            return 
+        Collection = self.Axes.scatter(*np.array(ELECollection)[:, :2].T, 
                                        color = Color,
                                        s = Size, 
                                        marker = Marker,

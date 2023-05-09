@@ -16,23 +16,27 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         FillValue = [FillValue, np.inf]
     else:
         FillValue = FillValue + [np.inf]
-     
+    
+    
     FillValue = np.unique(ToNumericArray(FillValue))
     FillValue = FillValue[np.isnan(FillValue) == False]
      
     CON = ' | '.join([f'(Data == {i})'for i in FillValue]).replace('inf', 'np.inf')
-    
+
     def _FormatData(Data):   
         Data = ToNumericArray(Data).astype(float)
+
         Data[eval(CON)] = np.nan
         return Data
-
+    
+    Data = _FormatData(Data)
+    
     # 格式化数据
     if isinstance(Data, pd.DataFrame):
-        Data = pd.DataFrame(_FormatData(Data), columns = Data.columns)
+        Data = pd.DataFrame(Data, columns = Data.columns)
         TP = 1
     elif isinstance(Data, pd.Series):
-        Data = pd.Series(_FormatData(Data), name = Data.name)
+        Data = pd.Series(Data, name = Data.name)
         TP = 2
     else: 
         Data, Axis = UAxisInit(Data, Axis)

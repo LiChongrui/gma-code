@@ -553,7 +553,7 @@ class MapFrame(Utils):
         # 步骤一：添加地图框
         Frame = PlotFPolygon(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
         Frame.Plot(FaceColor = 'none',
-                   EdgeColor = FrameColor, LineWidth = FrameWidth, Zorder = 51)
+                   EdgeColor = FrameColor, LineWidth = FrameWidth, Zorder = 100)
         
         MapBoundary = self.FrameFeature.Boundary
         TickLength = (MapBoundary[2] - MapBoundary[0]) * TickLength

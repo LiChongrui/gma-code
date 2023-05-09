@@ -661,6 +661,10 @@ class Feature:
     def GeomPoints(self):
         '''Geometric points.'''
         
+        GeomJson = self._OGRGeometryRef.ExportToJson()
+        if GeomJson is None:
+            return []
+   
         GeomDict = eval(self._OGRGeometryRef.ExportToJson())
 
         if 'Collection' in GeomDict['type']:

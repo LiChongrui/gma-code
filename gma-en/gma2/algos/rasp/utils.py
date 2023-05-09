@@ -69,7 +69,7 @@ class RasterUpPro(RAFORProcessing):
     def __init__(self, Input, Mode = 0):
         
         DataSet = OpenNORRaster(Input, Mode)
-        self.GDALDataSet = DataSet.GetGDALDataset()
+        self.GDALDataSet = DataSet._ToGDALDataset()
         self.DataType = DataSet.DataType
         self.Input = Input
         self.Format = DataSet.Driver

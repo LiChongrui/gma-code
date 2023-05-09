@@ -155,7 +155,7 @@ class PlotDSUtils:
         '''强制缩放数据！'''
         AxesX = self.Axes.figure.figbbox.xmax
         AxesY = self.Axes.figure.figbbox.ymax
-
+        
         # 配置范围
         GEOT = self.GMADataSet.GeoTransform
         Columns = self.GMADataSet.Columns

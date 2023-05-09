@@ -61,7 +61,7 @@ class Basic:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -93,7 +93,7 @@ class Basic:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
     
         Returns
         ----------
@@ -133,7 +133,7 @@ class Basic:
             Invalid value for the output raster.
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -147,7 +147,7 @@ class Basic:
                                                                  InNoData,
                                                                  OutNoData)
     
-    def Deformation(InFiles, OutFile, CutLineFile = None, ResampleMethod = 0, Resolution = None,
+    def Deformation(InFiles, OutFile, CutLineFile = None, ResampleMethod = 'Nearest', Resolution = None,
                     OutProjection = None, InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     
         '''
@@ -167,8 +167,8 @@ class Basic:
             The cut line vector file path. If present, the output raster will be clipped with 
             this vector file.
             
-        ResampleMethod = int or str. Default 0.
-            Resampling method. For other resampling methods, see rasp.Resample.
+        ResampleMethod = str. Default 'Nearest'.
+            Resampling method. For other resampling methods, see basic.Resample.
             
         Resolution = float. Default None.
             Resampling resolution. The default (None) does not perform resampling.
@@ -185,7 +185,7 @@ class Basic:
             Invalid value for the output raster.
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -254,7 +254,7 @@ class Basic:
             Invalid value for the output raster.
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -285,10 +285,10 @@ class Basic:
             not set (None).
     
         Resample = int or str. Default 'Nearest Neighbour'.
-            Resampling method. For other resampling methods, see rasp.Resample.
+            Resampling method. For other resampling methods, see basic.Resample.
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -329,7 +329,7 @@ class Basic:
             Invalid value for the output raster.
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
     
         Returns
         ----------
@@ -367,7 +367,7 @@ class Basic:
             Invalid value for the output raster.
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -495,7 +495,7 @@ class Extraction:
             
         
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         Returns
         ----------
@@ -590,7 +590,7 @@ class Fusion:
             for output file. No invalid value (None) is set by default.
 
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
  
         Returns
         ----------
@@ -631,7 +631,7 @@ class Kernel:
             'Mean', 'Max', 'Min', 'Sum', 'Median'.
         
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
             
         Returns
         ----------
@@ -664,7 +664,7 @@ class Kernel:
             'Mean', 'Max', 'Min', 'Sum', 'Median'.
         
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         Returns
         ----------
@@ -691,7 +691,7 @@ class Kernel:
             Filter kernel size.
         
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         Returns
         ----------
@@ -729,7 +729,7 @@ class Multidim:
             characters. The default is no coordinate system!
             
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
 
         '''
         
@@ -779,7 +779,7 @@ class Decompose:
             to expand the fill value.
             
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
     
         '''
         
@@ -803,7 +803,7 @@ class Decompose:
             Number of the element calculation band. Start with 1. Export all by default (None).
     
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
     
         '''
         
@@ -828,7 +828,7 @@ class Surface:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         ComputeEdges = bool. Default True.
             Whether to compute raster edge data and data near no data values. 
@@ -862,7 +862,7 @@ class Surface:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         ComputeEdges = bool. Default True.
             Whether to compute raster edge data and data near no data values. 
@@ -925,7 +925,7 @@ class Surface:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         ComputeEdges = bool. Default True.
             Whether to compute raster edge data and data near no data values. 
@@ -975,7 +975,7 @@ class Surface:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         ComputeEdges = bool. Default True.
             Whether to compute raster edge data and data near no data values. 
@@ -1031,7 +1031,7 @@ class Surface:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         ComputeEdges = bool. Default True.
             Whether to compute raster edge data and data near no data values. 
@@ -1064,7 +1064,7 @@ class Surface:
         **Optional
         ----------
         OutFormat = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.
+            Output file format. For other formats, see basic.ToOtherFormat.
         
         ComputeEdges = bool. Default True.
             Whether to compute raster edge data and data near no data values. 
