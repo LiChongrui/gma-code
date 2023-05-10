@@ -758,7 +758,7 @@ class Feature:
         
         OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
         FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-        
+
         Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
 
         if OutSpat.IsSame(FEATSpat) == 1:

@@ -273,10 +273,11 @@ class PlotDSUtils:
 
         DSFeature = DSFeature.Intersection(self.FrameFeature)
         
-        ## 3.4 生成掩膜后的数据结果
+        ## 3.4 生成掩膜后的数据结果和数据范围
         DrawData, NoData, DataRange = self._GetDrawData(DrawDS, DSFeature)
+        BOU = DrawDS.Boundary
 
-        return DrawDS, DrawData, NoData, DataRange
+        return BOU, DrawData, NoData, DataRange
     
 class PlotDataSet(PlotDSUtils):
     
@@ -291,7 +292,10 @@ class PlotDataSet(PlotDSUtils):
         Palette = self._CreatePalette(CMap)
 
         # 1.自动调整数据
-        DrawDS, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
+        try:
+            BOU, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
+        except:
+            return None
         
         # 2.数据拉伸
         if Stretch is not None:
@@ -315,8 +319,7 @@ class PlotDataSet(PlotDSUtils):
         else:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
-                
-        BOU = DrawDS.Boundary
+
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
         
         # 再次掩膜数组
@@ -340,8 +343,11 @@ class PlotDataSet(PlotDSUtils):
         Palette = self._CreatePalette(CMap)
 
         # 1.自动调整数据
-        DrawDS, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
-        
+        try:
+            BOU, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
+        except:
+            return None
+
         # 2.重分类
         if Remap is None:
             pass
@@ -353,8 +359,8 @@ class PlotDataSet(PlotDSUtils):
             Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
             VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
-        GDALDataSet = self.GMADataSet._ToGDALDataset()
-        CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
+        # GDALDataSet = self.GMADataSet._ToGDALDataset()
+        # CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
         
         if CMap is None and Palette.name != 'viridis':
             # 检测到了色彩映射表色带
@@ -365,8 +371,7 @@ class PlotDataSet(PlotDSUtils):
         else:
             VMin = VNew.min() # None # DrawData.min()
             VMax = VNew.max() # None # DrawData.max()
-      
-        BOU = DrawDS.Boundary
+
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
 
         # 再次掩膜数组

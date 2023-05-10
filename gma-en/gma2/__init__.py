@@ -14,7 +14,7 @@ finally:
     del os, warnings, Here
 
 try:
-    from . import rsvi, climet, math, osf, rasp, vesp, smc, crs
+    from . import rsvi, climet, math, osf, rasp, vesp, smc, crs, config
  
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]
@@ -38,13 +38,13 @@ finally:
     del version
     
     
-# try:
-#     __gdalversion__ = rasp._rasp.gdal.__version__
-# except:
-#       raise ImportError('Currently installed GDAL is not supported, please update GDAL!')
+try:
+   __gdalversion__ = rasp._bas.gdal.__version__
+except:
+      raise ImportError('Currently installed GDAL is not supported, please update GDAL!')
       
-# if __gdalversion__ < '3.4.1':
-#     raise ImportError(f'The GDAL version is too low, the current version {__gdalversion__}, the minimum version is 3.4.1, please update GDAL!')
+if __gdalversion__ < '3.4.1':
+    raise ImportError(f'The GDAL version is too low, the current version {__gdalversion__}, the minimum version is 3.4.1, please update GDAL!')
 
 
 
