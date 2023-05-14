@@ -1,0 +1,360 @@
+# -*- coding: utf-8 -*-
+
+from ..core.iplib import gdal, os, ogr
+from ..core import dtype, check
+from ..spat.spatref import SpatialReference
+from ..core.format import RAFORProcessing
+
+class MultiDataSets:
+    '''Multi dimensional raster data sets.'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+            self._MDInfo = self._RasterTran.GetSubDatasets()
+            if self._MDInfo == []:
+                raise RuntimeError(f'{RasterTran} is not multidimensional!')
+        else:
+            raise RuntimeError(f'Does not support {RasterTran} to multidimensional data set!')
+            
+    @property        
+    def MDInfo(self):
+        '''Multidimensional data set information.'''
+        return self._MDInfo
+    
+    def GetDataSet(self, DSID = 0):
+        '''Get a dataset from a multidimensional dataset.!
+        
+        **Optional
+        ----------
+        DSID = int. Default 0.
+            The ID of the sub dataset to get.
+        
+        '''
+        
+        try:
+            DSet = gdal.Open(self._MDInfo[DSID][0])
+        except:
+            raise RuntimeError(f'Cannot get a dataset with ID {DSID} from a multidimensional dataset.') from None    
+        
+        return DataSet(DSet)
+    
+class DataSet:
+    '''Raster data set.'''
+    def __init__(self, RasterTran):
+        if isinstance(RasterTran, gdal.Dataset):
+            self._RasterTran = RasterTran
+        else:
+            raise RuntimeError(f'Does not support {RasterTran} to DataSet!')
+    
+    def _ToGDALDataset(self):
+        '''To gdal.GDALDataset.'''
+        return self._RasterTran
+    
+    @property
+    def Name(self):
+        '''Raster Name.'''
+        return os.path.basename(self._RasterTran.GetDescription()).replace('"', '')
+    
+    @property
+    def Info(self):
+        '''Raster information.'''
+        DES = self._RasterTran.GetDescription()
+        if DES == '':
+            return {}
+        else: 
+            return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
+    
+    @property
+    def Metadata(self):
+        '''Metadata.'''
+        return self._RasterTran.GetMetadata_Dict()
+
+    @property
+    def Boundary(self):
+        '''Boundary.'''
+        
+        GEOT = self.GeoTransform
+        C = self.Columns
+        R = self.Rows
+        Boundary = [GEOT[0], GEOT[3] + GEOT[-1] * R,
+                    GEOT[0] + GEOT[1] * C, GEOT[3]]
+        
+        return Boundary
+
+    @property
+    def Bands(self):
+        '''The number of raster bands.'''
+        return self._RasterTran.RasterCount
+
+    @property
+    def Rows(self):
+        '''Raster rows (Y).'''
+        return self._RasterTran.RasterYSize
+
+    @property
+    def Columns(self):
+        '''Raster columns (X).'''
+        return self._RasterTran.RasterXSize
+
+    @property
+    def Projection(self):
+        '''Raster coordinate system/projection.'''
+        return self._RasterTran.GetProjection()
+
+    @property
+    def GeoTransform(self):
+        '''Affine transformation.'''
+        return self._RasterTran.GetGeoTransform()
+
+    def ToArray(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
+        '''
+        Reads the raster dataset as a Numpy array.
+        
+        **Optional
+        ----------
+        TopRow = int. Default 0.
+            The starting row of the data to be read.
+        
+        LeftColumn = int. Default 0.
+            The starting column of the data to be read.
+        
+        RowSize = int. Default None.
+            The number of rows to read from the start row (the row width of the data window). The default (None) is all rows from the start row.
+        
+        ColumnSize = int. Default None.
+            The number of columns to read from the start column (the column width of the data window). Default (None) All columns from the start column.
+        
+        BandList = int or list. Default None.
+            The band number or list of band numbers to be read. Default (None) All bands (numbering starts from 1).
+   
+        Returns
+        ----------
+        Type: array.
+        
+        '''
+        Rows = self.Rows
+        Columns = self.Columns
+
+        def TestStart(Start, RC):
+            '''初始值测试'''
+            try:
+                Start = round(Start)
+                if Start < 0:
+                    raise ValueError(f'The start value {Start} must be a non-negative number!') from None
+                else:
+                    Start = min([Start, RC])
+                    return Start
+            except:
+                raise ValueError(f'The start value {Start} must be a non-negative number!') from None
+                    
+        def TestSize(Size, RC):
+            '''初始值宽度'''
+            try:
+                Size = round(Size)
+                if Size < 0:
+                    raise ValueError(f'Width ({Size}) must be non-negative!') from None
+                else:
+                    if Size > RC:
+                        Size = RC
+                    return Size
+            except:
+                raise ValueError(f'Width ({Size}) must be non-negative!') from None            
+                          
+        TopRow = TestStart(TopRow, Rows)
+        LeftColumn = TestStart(LeftColumn, Columns)
+        if RowSize is None:
+            RowSize = Rows - TopRow
+        else:
+            RowSize = TestSize(RowSize, Rows)
+        if ColumnSize is None:
+            ColumnSize = Columns - LeftColumn
+        else:
+            ColumnSize = TestSize(ColumnSize, Columns)
+
+        ColumnSize = min([ColumnSize, Columns - LeftColumn])
+        RowSize = min([RowSize, Rows - TopRow])        
+    
+        if BandList is None:
+            BandListN = None
+        else:
+            if isinstance(BandList, list) is False:
+                BandList = [BandList]
+                
+            Bands = self._RasterTran.RasterCount
+            BandListN = list(set(range(Bands)) & set(BandList))
+            BandListN.sort(key = BandList.index)         
+            if BandListN == []:
+                raise ValueError(f'All values are not in the allowed frequency band 0~{Bands - 1}!')
+            BandListN = [B + 1 for B in BandListN]
+
+        return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
+                                            yoff = TopRow, 
+                                            xsize = ColumnSize, 
+                                            ysize= RowSize, 
+                                            band_list = BandListN)
+
+    @property
+    def DataType(self):
+        '''Raster data type.'''
+        DT = self._RasterTran.GetRasterBand(1).DataType
+        return dtype.GDALCodeToGMA(DT)
+
+    @property
+    def NoData(self):
+        '''Raster nodata values.'''
+        return self._RasterTran.GetRasterBand(1).GetNoDataValue()
+
+    @property
+    def Driver(self):
+        '''Raster format.'''
+        Driver = self._RasterTran.GetDriver().ShortName
+        return Driver
+
+    def ToLayer(self, FieldName = 'Value', TranBand = 1, GeomType = None):
+        '''
+        Translate DataSet to Layer!
+        
+        **Optional
+        ----------
+        FieldName = str. Default 'Value'.
+            The name of the output vector field.
+    
+        TranBand = int. Default 1.
+            Number of the element calculation band. Start with 1.
+            
+        GeomType = str. Default None.
+            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
+            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
+        
+        Returns
+        ----------
+        Type: Layer.          
+
+        '''
+        from .veds import Layer
+        
+        FieldName = str(FieldName)
+        TranBand = check.ValueType(TranBand, 'pint')
+        if TranBand > self.Bands:
+            raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
+        
+        if GeomType is None:
+            GeomType = ogr.wkbUnknown
+        else:
+            GeomType = dtype.GMAToOGRCode(GeomType)
+
+        GDALDataSet = self._ToGDALDataset()
+        TranBand = GDALDataSet.GetRasterBand(TranBand)
+ 
+        MaskBand = TranBand.GetMaskBand()
+        Spat = GDALDataSet.GetSpatialRef()
+    
+        oDS = ogr.GetDriverByName('Memory').CreateDataSource("")
+        oLayer = oDS.CreateLayer("", srs = Spat, geom_type = GeomType)
+    
+        oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
+        oLayer.CreateField(oFieldID)
+
+        gdal.FPolygonize(TranBand, MaskBand, oLayer, 0)
+        
+        return Layer(oLayer)
+
+    def SaveAs(self, Output, Format = 'GTiff'):
+        '''
+        Save DataSet as a raster file.
+
+        Parameters
+        ----------
+        Output: str.
+            The output raster file path.
+            
+        **Optional
+        ----------
+        Format = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.    
+
+        '''
+        RaPro = RAFORProcessing(Format)
+
+        RaPro._CheckBands(self.Bands)
+        RaPro._CheckDataType(self.DataType)
+
+        Output = check.ParentPath(Output, RaPro.Format)
+
+        Options = gdal.TranslateOptions(format = RaPro.Format,
+                                        creationOptions = RaPro.RCOptions)
+        
+        gdal.Translate(Output, self._ToGDALDataset(), options = Options)
+        
+    def Reproject(self, NewProj):   
+        '''
+        Reproject to another coordinate system.
+        
+        Parameters
+        ----------
+        NewProj: str or int.
+            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
+
+        Returns
+        ----------
+        Type: DataSet.
+        
+        '''     
+        OutProj = SpatialReference(NewProj).Export()   
+        
+        if self.Projection == '':
+            TFO = ['SRC_METHOD=NO_GEOTRANSFORM']
+        else:
+            TFO = []
+
+        Options = gdal.WarpOptions(format = 'MEM',
+                                   dstSRS = OutProj,
+                                   transformerOptions = TFO)
+
+        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
+ 
+        return DataSet(GDALResult)
+        
+    def Resample(self, Resolution, Method = 'Nearest'):       
+        '''
+        Change the spatial resolution of the DataSet.
+
+        Parameters
+        ----------
+        Resolution: float.
+            Resampling resolution.
+    
+        **Optional
+        ----------
+        Method = str. Default 'Nearest'.
+            Resampling method. Supported resampling methods include: 
+                
+            'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
+            'Average', 'RMS', 'Mode'.       
+        
+        Returns
+        ----------
+        Type: Layer.        
+
+        '''
+        
+        Resolution = check.ValueType(Resolution, 'preal')
+        
+        RMethods = {'Nearest': 0, 'Bilinear': 1, 'Cubic': 2, 'CubicSpline': 3, 
+                    'Lanczos': 4, 'Average': 5, 'RMS': 6, 'Mode': 7}
+        if Method in RMethods:
+            MethodCode = RMethods[Method]
+        else:
+            raise ValueError(f'Resample method "{Method}" does not supported! Please select on from {list(RMethods)}!')
+        
+        Options = gdal.WarpOptions(format = 'MEM',
+                                   xRes = Resolution, yRes = Resolution, 
+                                   resampleAlg = MethodCode)
+
+        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
+        
+        return DataSet(GDALResult)        
+                
+        
+        
