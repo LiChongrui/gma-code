@@ -4,7 +4,16 @@
 from ..core.iplib import osr
 
 class SpatialReference:
-    '''Coordinate system!'''
+    '''
+    Coordinate system!
+    
+    **Optional
+    ----------
+    Proj = str, int or SpatRef. Default 'WGS84'.
+        Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters or SpatialReference class.
+
+    '''
     
     def __init__(self, Proj = 'WGS84'):
         
@@ -111,7 +120,16 @@ class SpatialReference:
         return Name   
 
     def Export(self, Format = 'Wkt'):
-        '''Export projection to string.'''
+        '''
+        Export projection to string.
+        
+        **Optional
+        ----------
+        Format = str. Default 'Wkt'.
+            Export format. Can be 'MICoordSys', 'PCI', 'PROJJSON', 'PrettyWkt', 
+            'Proj4', 'USGS', 'Wkt', 'XML'.        
+        
+        '''
         MM = ['MICoordSys', 'PCI', 'PROJJSON', 'PrettyWkt', 'Proj4', 'USGS', 'Wkt', 'XML']
         try:
             Geom = eval(f'self._Spat.ExportTo{Format}()')

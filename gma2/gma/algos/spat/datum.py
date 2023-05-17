@@ -4,7 +4,29 @@ from .default import Ellips
 from ..core.check import ValueType
 
 class Ellipsoid:
-    '''Define an ellipsoid.'''
+    '''
+    Define an ellipsoid.
+    
+    **Optional
+    ----------
+    Name = str. Default 'WGS84'.
+        Name of the new ellipsoid.
+        
+    UseDefault = bool. Default True.
+        Whether to use the built-in ellipsoid. 
+        
+        True: it will search for the built-in ellipsoid according to 
+        the Name parameter and ignore the other parameters.
+        
+        False: Name serves only as the name of the coordinate system.
+
+    SemiMajor = float. Default 6378137.0.
+        The semi-major axis of the ellipsoid.
+
+    InvFlattening = float. Default 298.2572236.
+        The inverse flattening of the ellipsoid.
+    
+    '''
     
     def __init__(self, Name = 'WGS84', UseDefault = True, SemiMajor = 6378137.0, InvFlattening = 298.2572236):
         ''''''
@@ -23,7 +45,32 @@ class Ellipsoid:
             self.InvFlattening = ValueType(InvFlattening, 'preal')
         
 class Datum(Ellipsoid):
-    '''Define a datum.'''
+    '''
+    Define a datum.
+    
+    **Optional
+    ----------
+    Name = str. Default 'WGS_1984'.
+        Name of the new datum.
+        
+    EllipsoidName = str. Default 'WGS84'.
+        Name of the ellipsoid in datum.
+        
+    UseDefaultEllips = bool. Default True.
+        Whether to use the built-in ellipsoid. 
+        
+        True: it will search for the built-in ellipsoid according to 
+        the Name parameter and ignore the other parameters.
+        
+        False: EllipsoidName serves only as the name of the coordinate system.
+
+    SemiMajor = float. Default 6378137.0.
+        The semi-major axis of the ellipsoid.
+
+    InvFlattening = float. Default 298.2572236.
+        The inverse flattening of the ellipsoid.    
+
+    '''
 
     def __init__(self, Name = 'WGS_1984', EllipsoidName = 'WGS84', UseDefaultEllips = True, 
                  SemiMajor = 6378137.0, InvFlattening = 298.2572236):
@@ -31,5 +78,5 @@ class Datum(Ellipsoid):
         self.DatumName = str(Name)
         
         super().__init__(Name = EllipsoidName, UseDefault = UseDefaultEllips, 
-                                 SemiMajor = SemiMajor, InvFlattening = InvFlattening)
+                         SemiMajor = SemiMajor, InvFlattening = InvFlattening)
          

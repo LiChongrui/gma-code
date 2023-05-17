@@ -135,26 +135,29 @@ class Utils:
         return TickLOCP
         
 class MapFrame(Utils):
-    '''Like ArcGIS, create a layout to draw a map.'''
+    '''
+    Like ArcGIS, create a layout to draw a map.
+    
+    **Optional
+    ----------
+    Axes = None or matplotlib.~.AxesSubplot. Default None.
+        A matplotlib subplot. If None, a default Axes will be created. 
+
+    BaseMapProj = str, int or SpatRef. Default 'WGS84'.
+        Base map coordinate system. All data that added to this frame will be reprojected
+        to this coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters or SpatRef(gma spatial reference) class.
+
+    Extent = list or None. Default None.
+        Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map
+        frame will be clipped to this extent. Default(None) is the maximum extent supported
+        by the base map coordinate system.
+
+    '''
     
     def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
         '''
         Initialize a map frame for plotting a map!
-
-        **Optional
-        ----------
-        Axes = None or matplotlib.~.AxesSubplot. Default None.
-            A matplotlib subplot. If None, a default Axes will be created. 
-
-        BaseMapProj = str, int or SpatRef. Default 'WGS84'.
-            Base map coordinate system. All data that added to this frame will be reprojected
-            to this coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters or SpatRef(gma spatial reference) class.
-
-        Extent = list or None. Default None.
-            Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map
-            frame will be clipped to this extent. Default(None) is the maximum extent supported
-            by the base map coordinate system.
 
         '''
 

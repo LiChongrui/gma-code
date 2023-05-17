@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 class ProjPARUtils:
-    '''All projection parameters.'''
+    '''All projection method.'''
     def __init__(self, **kwargs):
         
         from ..core.check import ValueType
@@ -14,6 +14,15 @@ class ProjPARUtils:
                 self.ProjPAR[AllProjPARs[k]] = ValueType(v, 'real')
                 
         self._PARInWKT = ','.join([f'PARAMETER["{k}",{v}]' for k,v in self.ProjPAR.items()])
+        
+        if 'CentralLongitude' in kwargs:
+            CL = kwargs['CentralLongitude']
+        elif 'CentralMeridian'in kwargs:
+            CL = kwargs['CentralMeridian']
+        else:
+            CL = 0
+            
+        self.AreaOfUse = [-180 + CL, -90, 180 + CL, 90]
                 
     def _GetAllProjPARs(self):
         
@@ -29,12 +38,38 @@ class ProjPARUtils:
                     'ScaleFactor':"scale_factor"
                     }   
         
-        return ProjPARs               
+        return ProjPARs
 
 class AlbersConicEqualArea(ProjPARUtils):
-    '''Albers Conic Equal Area projection parameters.'''
+    '''
+    Albers Conic Equal Area projection method.
+
+    **Optional
+    ----------
+    CentralLongitude = float. Default 0.
+        The central longitude.
+        
+    CentralLatitude = float. Default 0.
+        The central latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+
+    CentralLongitude = float. Default 0.
+        The central longitude.
+
+    StandardParallels1 = float. Default 25.
+        The first standard parallels latitude of correct scale.  
+        
+    StandardParallels2 = float. Default 47.
+        The second standard parallels latitude of correct scale.  
     
-    def __init__(self, CentralLongitude = 112, CentralLatitude = 0, FalseEasting = 0,
+    '''
+    
+    def __init__(self, CentralLongitude = 0, CentralLatitude = 0, FalseEasting = 0,
                  FalseNorthing = 0, StandardParallels1 = 25, StandardParallels2 = 47):
         ''''''
         self.Name = 'Albers_Conic_Equal_Area'
@@ -47,25 +82,63 @@ class AlbersConicEqualArea(ProjPARUtils):
                          StandardParallels2 = StandardParallels2)
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
-   
-# class TransverseMercator(ProjPARUtils):
-#     '''Transverse Mercator projection parameters.'''
+
+
+class TransverseMercator(ProjPARUtils):
+    '''
+    Transverse Mercator projection method.
     
-#     def __init__(self, OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
-#                  FalseNorthing = 0, ScaleFactor = 1):
-#         ''''''
-#         self.Name = 'Transverse_Mercator'
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
         
-#         super().__init__(OriginLatitude = OriginLatitude, 
-#                          CentralMeridian = CentralMeridian, 
-#                          FalseEasting = FalseEasting,
-#                          FalseNorthing = FalseNorthing, 
-#                          ScaleFactor = ScaleFactor)
+    OriginLatitude = float. Default 0.
+        The origin latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+
+    ScaleFactor = float. Default 1.
+        The scale factor
+
+    '''
+    
+    def __init__(self, CentralMeridian = 0, OriginLatitude = 0, FalseEasting = 0,
+                  FalseNorthing = 0, ScaleFactor = 1):
+        ''''''
+        self.Name = 'Transverse_Mercator'
         
-#         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        super().__init__(OriginLatitude = OriginLatitude, 
+                          CentralMeridian = CentralMeridian, 
+                          FalseEasting = FalseEasting,
+                          FalseNorthing = FalseNorthing, 
+                          ScaleFactor = ScaleFactor)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+        self.AreaOfUse = [-15 + CentralMeridian, -90, 15 + CentralMeridian, 90]
+
         
 class Aitoff(ProjPARUtils):
-    '''Aitoff projection parameters.'''
+    '''
+    Aitoff projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -78,9 +151,26 @@ class Aitoff(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
 class AzimuthalEquidistant(ProjPARUtils):
-    '''Azimuthal equidistant projection parameters.'''
+    '''
+    Azimuthal equidistant projection method.
     
-    def __init__(self, CentralLongitude = 0, CentralLatitude = 0, FalseEasting = 0,
+    **Optional
+    ----------
+    CentralLongitude = float. Default 0.
+        The central longitude.
+        
+    CentralLatitude = float. Default 0.
+        The central latitude.    
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
+    
+    def __init__(self, CentralLongitude = 0, CentralLatitude = 90, FalseEasting = 0,
                  FalseNorthing = 0):
         ''''''
         self.Name = 'Azimuthal_Equidistant'
@@ -93,7 +183,24 @@ class AzimuthalEquidistant(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
 class CylindricalEqualArea(ProjPARUtils):
-    '''Cylindrical equal area projection parameters.'''
+    '''
+    Cylindrical equal area projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.       
+        
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+        
+    '''
     
     def __init__(self, CentralMeridian = 0, StandardParallels1 = 30, FalseEasting = 0,
                  FalseNorthing = 0):
@@ -108,7 +215,24 @@ class CylindricalEqualArea(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
 class Bonne(ProjPARUtils):
-    '''Bonne projection parameters.'''
+    '''
+    Bonne projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.       
+        
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+        
+    '''
     
     def __init__(self, CentralMeridian = 0, StandardParallels1 = 60, FalseEasting = 0,
                  FalseNorthing = 0):
@@ -123,9 +247,26 @@ class Bonne(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
          
 class CassiniSoldner(ProjPARUtils):
-    '''Cassini soldner projection parameters.'''
+    '''
+    Cassini soldner projection method.
     
-    def __init__(self,  OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    OriginLatitude = float. Default 0.
+        The origin latitude.     
+        
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, OriginLatitude = 0, FalseEasting = 0,
                  FalseNorthing = 0):
         ''''''
         self.Name = 'Cassini_Soldner'
@@ -136,9 +277,26 @@ class CassiniSoldner(ProjPARUtils):
                          FalseNorthing = FalseNorthing)
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+        self.AreaOfUse = [-45 + CentralMeridian, -90, 45 + CentralMeridian, 90]
+        
 
 class CompactMiller(ProjPARUtils):
-    '''Compact Miller projection parameters.'''
+    '''
+    Compact Miller projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.   
+        
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.        
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -150,10 +308,23 @@ class CompactMiller(ProjPARUtils):
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
-
-###################### 先放点常用的
+######################
 class Robinson(ProjPARUtils):
-    '''Robinson projection parameters.'''
+    '''
+    Robinson projection method.
+    
+    **Optional
+    ----------
+    CentralLongitude = float. Default 0.
+        The central longitude.
+        
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.        
+    
+    '''
     
     def __init__(self, CentralLongitude = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -166,7 +337,21 @@ class Robinson(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
 class Mollweide(ProjPARUtils):
-    '''Mollweide projection parameters.'''
+    '''
+    Mollweide projection method.
+    
+    **Optional
+    ----------
+    CentralLongitude = float. Default 0.
+        The central longitude.
+        
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.     
+    
+    '''
     
     def __init__(self, CentralLongitude = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -178,21 +363,22 @@ class Mollweide(ProjPARUtils):
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
-class NaturalEarth(ProjPARUtils):
-    '''Natural earth projection parameters.'''
-    
-    def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
-        ''''''
-        self.Name = 'Natural_Earth'
-        
-        super().__init__(CentralMeridian = CentralMeridian, 
-                         FalseEasting = FalseEasting,
-                         FalseNorthing = FalseNorthing)
-        
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
-
 class EckertI(ProjPARUtils):
-    '''Eckert I projection parameters.'''
+    '''
+    Eckert I projection method.
+
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -205,7 +391,21 @@ class EckertI(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
 class EckertII(ProjPARUtils):
-    '''Eckert II projection parameters.'''
+    '''
+    Eckert II projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+        
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -215,10 +415,24 @@ class EckertII(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT      
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT  
         
 class EckertIII(ProjPARUtils):
-    '''Eckert III projection parameters.'''
+    '''
+    Eckert III projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -228,10 +442,24 @@ class EckertIII(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT    
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT   
 
 class EckertIV(ProjPARUtils):
-    '''Eckert IV projection parameters.'''
+    '''
+    Eckert IV projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -241,10 +469,24 @@ class EckertIV(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT   
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT 
 
 class EckertV(ProjPARUtils):
-    '''Eckert V projection parameters.'''
+    '''
+    Eckert V projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+        
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -257,7 +499,21 @@ class EckertV(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT  
 
 class EckertVI(ProjPARUtils):
-    '''Eckert VI projection parameters.'''
+    '''
+    Eckert VI projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -267,41 +523,27 @@ class EckertVI(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT          
-        
-class LambertAzimuthalEqualArea(ProjPARUtils):
-    '''Lambert Azimuthal Equal Area projection parameters.'''
-    
-    def __init__(self, CentralLongitude = 0, CentralLatitude = 0, FalseEasting = 0, 
-                 FalseNorthing = 0):
-        ''''''
-        self.Name = 'Lambert_Azimuthal_Equal_Area'
-        
-        super().__init__(CentralLongitude = CentralLongitude, 
-                         CentralLatitude = CentralLatitude,
-                         FalseEasting = FalseEasting,
-                         FalseNorthing = FalseNorthing)
-        
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
-        
-
-class Mercator2SP(ProjPARUtils):
-    '''Mercator 2SP projection parameters.'''
-    
-    def __init__(self, CentralMeridian = 0, StandardParallels1 = 60, FalseEasting = 0, 
-                 FalseNorthing = 0):
-        ''''''
-        self.Name = 'Mercator_2SP'
-        
-        super().__init__(CentralMeridian = CentralMeridian,
-                         StandardParallels1 = StandardParallels1,
-                         FalseEasting = FalseEasting,
-                         FalseNorthing = FalseNorthing)
-        
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT   
 
 class Equirectangular(ProjPARUtils):
-    '''Equirectangular projection parameters.'''
+    '''
+    Equirectangular projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    StandardParallels1 = float. Default 0.
+        The first standard parallels latitude of correct scale.  
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+        
+    '''
     
     def __init__(self, CentralMeridian = 0, StandardParallels1 = 0, FalseEasting = 0, 
                  FalseNorthing = 0):
@@ -316,7 +558,24 @@ class Equirectangular(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
 class WinkelI(ProjPARUtils):
-    '''Winkel I projection parameters.'''
+    '''
+    Winkel I projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.  
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, StandardParallels1 = 60, FalseEasting = 0, 
                  FalseNorthing = 0):
@@ -328,10 +587,27 @@ class WinkelI(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT       
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT     
         
 class WinkelII(ProjPARUtils):
-    '''Winkel II projection parameters.'''
+    '''
+    Winkel II projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.  
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+    
+    '''
     
     def __init__(self, CentralMeridian = 0, StandardParallels1 = 60, FalseEasting = 0, 
                  FalseNorthing = 0):
@@ -343,10 +619,65 @@ class WinkelII(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT            
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT         
+        
+class WinkelTripel(ProjPARUtils):
+    '''
+    Winkel Tripel projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.  
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, StandardParallels1 = 60, FalseEasting = 0, 
+                 FalseNorthing = 0):
+        ''''''
+        self.Name = 'Winkel_Tripel'
+        
+        super().__init__(CentralMeridian = CentralMeridian,
+                         StandardParallels1 = StandardParallels1,
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT      
             
 class EquidistantConic(ProjPARUtils):
-    '''Equidistant Conic projection parameters.'''
+    '''
+    Equidistant Conic projection method.
+    
+    **Optional
+    ----------    
+    CentralLongitude = float. Default 0.
+        The central longitude.
+        
+    CentralLatitude = float. Default 0.
+        The central latitude. 
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+        
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.  
+        
+    StandardParallels2 = float. Default 60.
+        The second standard parallels latitude of correct scale.          
+
+    '''
     
     def __init__(self, CentralLongitude = 0, CentralLatitude = 0, FalseEasting = 0,
                  FalseNorthing = 0, StandardParallels1 = 60, StandardParallels2 = 60):
@@ -360,10 +691,24 @@ class EquidistantConic(ProjPARUtils):
                          StandardParallels1 = StandardParallels1, 
                          StandardParallels2 = StandardParallels2)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT          
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT     
 
 class Sinusoidal(ProjPARUtils):
-    '''Sinusoidal projection parameters.'''
+    '''
+    Sinusoidal projection method.
+    
+    **Optional
+    ----------    
+    CentralLongitude = float. Default 0.
+        The central longitude.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.        
+    
+    '''
     
     def __init__(self, CentralLongitude = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -373,28 +718,47 @@ class Sinusoidal(ProjPARUtils):
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT          
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT    
 
-class Stereographic(ProjPARUtils):
-    '''Stereographic projection parameters.'''
+# class Stereographic(ProjPARUtils):
+#     '''Stereographic projection method.'''
     
-    def __init__(self, OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
-                 FalseNorthing = 0, ScaleFactor = 1):
-        ''''''
-        self.Name = 'Stereographic'
+#     def __init__(self, OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
+#                  FalseNorthing = 0, ScaleFactor = 1):
+#         ''''''
+#         self.Name = 'Stereographic'
         
-        super().__init__(OriginLatitude = OriginLatitude, 
-                         CentralMeridian = CentralMeridian, 
-                         FalseEasting = FalseEasting,
-                         FalseNorthing = FalseNorthing, 
-                         ScaleFactor = ScaleFactor)
+#         super().__init__(OriginLatitude = OriginLatitude, 
+#                          CentralMeridian = CentralMeridian, 
+#                          FalseEasting = FalseEasting,
+#                          FalseNorthing = FalseNorthing, 
+#                          ScaleFactor = ScaleFactor)
         
-        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+#         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+#         self.AreaOfUse = [-180 + CentralMeridian, -90, 180 + CentralMeridian, 90]
 
 class Polyconic(ProjPARUtils):
-    '''Polyconic projection parameters.'''
+    '''
+    Polyconic projection method.
     
-    def __init__(self, OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    OriginLatitude = float. Default 0.
+        The origin latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, OriginLatitude = 0, FalseEasting = 0,
                  FalseNorthing = 0):
         ''''''
         self.Name = 'Polyconic'
@@ -407,7 +771,21 @@ class Polyconic(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
 class Times(ProjPARUtils):
-    '''Times projection parameters.'''
+    '''
+    Times projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+        
+    '''
     
     def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
         ''''''
@@ -418,3 +796,290 @@ class Times(ProjPARUtils):
                          FalseNorthing = FalseNorthing)
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+class GallStereographic(ProjPARUtils):
+    '''
+    Gall Stereographic projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.        
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
+        ''''''
+        self.Name = 'Gall_Stereographic'
+        
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+class GoodeHomolosine(ProjPARUtils):
+    '''
+    Goode Homolosine projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.    
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
+        ''''''
+        self.Name = 'Goode_Homolosine'
+
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+class LambertAzimuthalEqualArea(ProjPARUtils):
+    '''
+    Lambert Azimuthal Equal Area projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    CentralLatitude = float. Default 90.
+        The central latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.   
+        
+    '''
+    
+    def __init__(self, CentralLongitude = 0, CentralLatitude = 90, FalseEasting = 0, 
+                 FalseNorthing = 0):
+        ''''''
+        self.Name = 'Lambert_Azimuthal_Equal_Area'
+        
+        super().__init__(CentralLongitude = CentralLongitude, 
+                         CentralLatitude = CentralLatitude,
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+class LambertConformalConic2SP(ProjPARUtils):
+    '''
+    Lambert Conformal Conic 2SP projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    OriginLatitude = float. Default 0.
+        The origin latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.  
+
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.  
+        
+    StandardParallels2 = float. Default 60.
+        The second standard parallels latitude of correct scale.  
+
+    '''
+    
+    def __init__(self, CentralMeridian = 0, OriginLatitude = 0, FalseEasting = 0, 
+                 FalseNorthing = 0, StandardParallels1 = 60, StandardParallels2 = 60):
+        ''''''
+        self.Name = 'Lambert_Conformal_Conic_2SP'
+        
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         OriginLatitude = OriginLatitude,
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing,
+                         StandardParallels1 = StandardParallels1,
+                         StandardParallels2 = StandardParallels2
+                         )
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+        if StandardParallels1 >= 0:
+            self.AreaOfUse = [-180 + CentralMeridian, -75, 180 + CentralMeridian, 90]  
+        else:
+            self.AreaOfUse = [-180 + CentralMeridian, -90, 180 + CentralMeridian, 85]   
+            
+class Loximuthal(ProjPARUtils):
+    '''
+    Loximuthal projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    OriginLatitude = float. Default 0.
+        The origin latitude.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.      
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, OriginLatitude = 0, FalseEasting = 0, 
+                 FalseNorthing = 0):
+        ''''''
+        self.Name = 'Loximuthal'
+        
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         OriginLatitude = OriginLatitude,
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+class Mercator(ProjPARUtils):
+    '''
+    Mercator 1sp projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.   
+
+    ScaleFactor = float. Default 1.
+        The scale factor.
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, FalseEasting = 0,
+                  FalseNorthing = 0, ScaleFactor = 1):
+        ''''''
+        self.Name = 'Mercator_1SP'
+        
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing,
+                         ScaleFactor = ScaleFactor)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+        self.AreaOfUse = [-180 + CentralMeridian, -85.06, 180 + CentralMeridian, 85.06]        
+        
+class Mercator2SP(ProjPARUtils):
+    '''
+    Mercator 2SP projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+        
+    StandardParallels1 = float. Default 60.
+        The first standard parallels latitude of correct scale.  
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.   
+         
+    '''
+    
+    def __init__(self, CentralMeridian = 0, StandardParallels1 = 60, FalseEasting = 0, 
+                 FalseNorthing = 0):
+        ''''''
+        self.Name = 'Mercator_2SP'
+        
+        super().__init__(CentralMeridian = CentralMeridian,
+                         StandardParallels1 = StandardParallels1,
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
+        self.AreaOfUse = [-180 + CentralMeridian, -85.06, 180 + CentralMeridian, 85.06]        
+        
+class NaturalEarth(ProjPARUtils):
+    '''
+    Natural earth projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.  
+        
+    '''
+    
+    def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
+        ''''''
+        self.Name = 'Natural_Earth'
+        
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+
+class NaturalEarthII(ProjPARUtils):
+    '''
+    Natural earth II projection method.
+    
+    **Optional
+    ----------
+    CentralMeridian = float. Default 0.
+        The central meridian.
+
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.      
+
+    '''
+    
+    def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
+        ''''''
+        self.Name = 'Natural_Earth_II'
+        
+        super().__init__(CentralMeridian = CentralMeridian, 
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
+        
