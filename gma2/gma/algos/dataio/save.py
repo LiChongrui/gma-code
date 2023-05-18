@@ -18,7 +18,7 @@ def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataTy
     
     ResultDataSet = SaveRA.Write(DataType, Transform, Projection, NoData)
   
-    return ResultDataSet
+    # return ResultDataSet
 
 
 def SaveDataSetAsRaster(GMADataSet, Output, Format = 'GTiff'):
@@ -28,7 +28,7 @@ def SaveDataSetAsRaster(GMADataSet, Output, Format = 'GTiff'):
     
     ResultDataSet = SaveRA.Write()
     
-    return ResultDataSet
+    # return ResultDataSet
 
 def SaveLayerAsVector(GMALayer, Output, Format = 'ESRI Shapefile'):
     '''保存图层到 矢量！'''
@@ -36,7 +36,7 @@ def SaveLayerAsVector(GMALayer, Output, Format = 'ESRI Shapefile'):
     
     ResultLayer = SaveVE.Write() 
     
-    return ResultLayer
+    # return ResultLayer
 
 
 class SaveLayer(VEFORProcessing):
@@ -117,7 +117,7 @@ class SaveArray(RAFORProcessing):
         if NoData is None:
             NoData = dtype.GetDefaultNoDataValue(DataType)
         else:
-            NoData = ValueType(NoData, 'real')
+            NoData = ValueType(NoData, 'unfinite')
 
         return NoData
     
@@ -141,7 +141,7 @@ class SaveArray(RAFORProcessing):
     
         # 创建数据集
         Driver = gdal.GetDriverByName(self.Format)
-        GDALDataSet = Driver.Create(self.Output, Columns, Rows, Bands, DTCode)
+        GDALDataSet = Driver.Create(self.Output, Columns, Rows, Bands, DTCode, options = self.RCOptions)
         GDALDataSet.SetGeoTransform(Transform)   
         GDALDataSet.SetProjection(Projection) 
         

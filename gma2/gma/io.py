@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .algos.dataio import create as _GCT
+from .algos.dataio import save as _SAV
 
 from .algos.dataio.open import Open
 
@@ -101,17 +102,17 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
     '''
     return _GCT.CreateDataSet(Array, Projection, Transform, DataType, NoData)
 
-def SaveArrayAsRaster(OutFile, Array, Projection = None, Transform = None, DataType = None, NoData = None, Format = 'GTiff'):
+def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, Format = 'GTiff'):
     '''
     Save NumPy array to a raster file.
 
     Parameters
     ----------
-    OutFile: str.
-        The output raster file path.
-
     Array: array.
         The NumPy array that needs to be written out.
+
+    Output: str.
+        The output raster file path.
 
     **Optional
     ----------
@@ -134,8 +135,6 @@ def SaveArrayAsRaster(OutFile, Array, Projection = None, Transform = None, DataT
         Output file format. For other formats, see rasp.ToOtherFormat.
     
     '''
-    CreateRA = _GCT.CreateDataSetFromArray(Format, OutFile)
-    
-    DataSet = CreateRA.Create(Array, DataType, Transform, Projection, NoData)
+    DataSet = _SAV.SaveArrayAsRaster(Array, Output, Projection, Transform, DataType, NoData, Format)
   
     return DataSet
