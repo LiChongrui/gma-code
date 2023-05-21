@@ -22,7 +22,7 @@ class ProjPARUtils:
         else:
             CL = 0
             
-        self.AreaOfUse = [-180 + CL, -90, 180 + CL, 90]
+        self.AeraOfUse = [-180 + CL, -90, 180 + CL, 90]
                 
     def _GetAllProjPARs(self):
         
@@ -120,7 +120,7 @@ class TransverseMercator(ProjPARUtils):
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
-        self.AreaOfUse = [-15 + CentralMeridian, -90, 15 + CentralMeridian, 90]
+        self.AeraOfUse = [-15 + CentralMeridian, -90, 15 + CentralMeridian, 90]
 
         
 class Aitoff(ProjPARUtils):
@@ -278,7 +278,7 @@ class CassiniSoldner(ProjPARUtils):
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
-        self.AreaOfUse = [-45 + CentralMeridian, -90, 45 + CentralMeridian, 90]
+        self.AeraOfUse = [-30 + CentralMeridian, -90, 30 + CentralMeridian, 90]
         
 
 class CompactMiller(ProjPARUtils):
@@ -719,24 +719,52 @@ class Sinusoidal(ProjPARUtils):
                          FalseNorthing = FalseNorthing)
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT    
+        
+class VanDerGrinten(ProjPARUtils):
+    '''
+    Van der Grinten projection method.
+    
+    **Optional
+    ----------    
+    CentralMeridian = float. Default 0.
+        The central meridian.
+    
+    FalseEasting = float. Default 0.
+        X offset from planar origin.
+    
+    FalseNorthing = float. Default 0.
+        Y offset from planar origin.        
+    
+    '''
+    
+    def __init__(self, CentralMeridian = 0, FalseEasting = 0, FalseNorthing = 0):
+        ''''''
+        self.Name = 'VanDerGrinten'
+        
+        super().__init__(CentralMeridian = CentralMeridian,
+                         FalseEasting = FalseEasting,
+                         FalseNorthing = FalseNorthing)
+        
+        self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT 
+
 
 # class Stereographic(ProjPARUtils):
 #     '''Stereographic projection method.'''
     
 #     def __init__(self, OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
-#                  FalseNorthing = 0, ScaleFactor = 1):
+#                   FalseNorthing = 0, ScaleFactor = 1):
 #         ''''''
 #         self.Name = 'Stereographic'
         
 #         super().__init__(OriginLatitude = OriginLatitude, 
-#                          CentralMeridian = CentralMeridian, 
-#                          FalseEasting = FalseEasting,
-#                          FalseNorthing = FalseNorthing, 
-#                          ScaleFactor = ScaleFactor)
+#                           CentralMeridian = CentralMeridian, 
+#                           FalseEasting = FalseEasting,
+#                           FalseNorthing = FalseNorthing, 
+#                           ScaleFactor = ScaleFactor)
         
 #         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
-#         self.AreaOfUse = [-180 + CentralMeridian, -90, 180 + CentralMeridian, 90]
+#         self.AeraOfUse = [-60 + CentralMeridian, -90, 60 + CentralMeridian, 90]
 
 class Polyconic(ProjPARUtils):
     '''
@@ -767,6 +795,8 @@ class Polyconic(ProjPARUtils):
                          CentralMeridian = CentralMeridian, 
                          FalseEasting = FalseEasting,
                          FalseNorthing = FalseNorthing)
+        
+        self.AeraOfUse = [-80 + CentralMeridian, -90, 80 + CentralMeridian, 90]
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
 
@@ -925,9 +955,9 @@ class LambertConformalConic2SP(ProjPARUtils):
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
         if StandardParallels1 >= 0:
-            self.AreaOfUse = [-180 + CentralMeridian, -75, 180 + CentralMeridian, 90]  
+            self.AeraOfUse = [-180 + CentralMeridian, -75, 180 + CentralMeridian, 90]  
         else:
-            self.AreaOfUse = [-180 + CentralMeridian, -90, 180 + CentralMeridian, 85]   
+            self.AeraOfUse = [-180 + CentralMeridian, -90, 180 + CentralMeridian, 85]   
             
 class Loximuthal(ProjPARUtils):
     '''
@@ -993,7 +1023,7 @@ class Mercator(ProjPARUtils):
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
-        self.AreaOfUse = [-180 + CentralMeridian, -85.06, 180 + CentralMeridian, 85.06]        
+        self.AeraOfUse = [-180 + CentralMeridian, -85.06, 180 + CentralMeridian, 85.06]        
         
 class Mercator2SP(ProjPARUtils):
     '''
@@ -1027,7 +1057,7 @@ class Mercator2SP(ProjPARUtils):
         
         self.ProjPARInWKT =  f'PROJECTION["{self.Name}"],' + self._PARInWKT
         
-        self.AreaOfUse = [-180 + CentralMeridian, -85.06, 180 + CentralMeridian, 85.06]        
+        self.AeraOfUse = [-180 + CentralMeridian, -85.06, 180 + CentralMeridian, 85.06]        
         
 class NaturalEarth(ProjPARUtils):
     '''

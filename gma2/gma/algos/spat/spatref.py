@@ -168,8 +168,8 @@ class SpatialReference:
             East = AOU.east_lon_degree
             South = AOU.south_lat_degree
             North = AOU.north_lat_degree
-            if West > East:
-                East = 180 + East - (-180)
+            # if West > East:
+            #     East = 180 + East - (-180)
   
         except:
             CLONG = self._GetCentralLongitude()
@@ -177,12 +177,25 @@ class SpatialReference:
             East = CLONG + 180          
             South = -90
             North = 90
-
-        if East - West == 360:
-            East = East - 0.01
-            West = West + 0.01
-        South = max([South, -89.99])
-        North = min([North, 89.99])
+            
+        def TranLON(BOUOne, Max = 180):
+            if (Max >= BOUOne >= -Max):
+                return BOUOne
+            elif BOUOne > Max:
+                return (BOUOne - Max) % (Max * 2) - Max
+            else:
+                return (BOUOne + Max) % (-Max * 2) + Max
+        
+        West = TranLON(West, 180)
+        East = TranLON(East, 180)
+        South = TranLON(South, 180)
+        North = TranLON(North, 180)
+        
+        # if East - West == 360:
+        #     East = East - 0.01
+        #     West = West + 0.01
+        # South = max([South, -89.99])
+        # North = min([North, 89.99])
 
         return [West, South, East, North]
         

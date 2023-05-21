@@ -14,9 +14,28 @@ class SpatRef(SpatialReference):
         super().__init__(Proj)
         self.Proj = self.Export()
         
+    @property     
+    def PlotAeraOfUse(self):
+        West, South, East, North = self.AeraOfUse
+          
+        if South > North:
+            South, North = North, South
+        
+        if (abs(East) + abs(West) == 360) or East == West:
+            East = East - 0.0001
+            West = West + 0.0001
+            
+        if West > East:
+            East = 180 + East - (-180)    
+            
+        South = max([South, -89.9999])
+        North = min([North, 89.9999])        
+        
+        return West, South, East, North
+        
     def GetUseFeature(self):
         '''Get the use boundary Feature.'''
-        Left, Bottom, Right, Top = self.AeraOfUse
+        Left, Bottom, Right, Top = self.PlotAeraOfUse
 
         WGSBD = CreateOriginalFeature(Left, Bottom, Right, Top)
  
@@ -25,7 +44,7 @@ class SpatRef(SpatialReference):
     def GetUseFeatureInWGS84(self):        
         '''Get the use boundary Feature in WGS84.'''
 
-        Left, Bottom, Right, Top = self.AeraOfUse
+        Left, Bottom, Right, Top = self.PlotAeraOfUse
         
         if Left >= -180 and Right <= 180:
             Left = max([Left, -180])

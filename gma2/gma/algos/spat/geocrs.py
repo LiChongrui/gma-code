@@ -6,7 +6,7 @@ from . import projection
 from ..core.check import ValueType, INITBoundary
 from .default import AngularUnits, PRIMEMs, LinearUnits
 
-def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellipsoid = 'WGS84', Datum = None, AreaOfUse = None):
+def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellipsoid = 'WGS84', Datum = None, AeraOfUse = None):
     '''
     Create a geographic coordinate system!
     
@@ -31,7 +31,7 @@ def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellip
         Datum. If None, the ellipsoid is automatically configured based on the datum. 
         If it is a class of Datum, the parameter of Ellipsoid will be ignored.
         
-    AreaOfUse = list or None. Default None.
+    AeraOfUse = list or None. Default None.
         Geographic areas of [West, South, East, North]. Default(None) is the world extent.
         
     Returns
@@ -82,19 +82,19 @@ def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellip
     else:
         raise ValueError(f'"{Datum}" is not a GMA Datum.')      
         
-    if AreaOfUse is None:
-        AreaOfUse = ''
+    if AeraOfUse is None:
+        AeraOfUse = ''
     else:
-        UseBOU = INITBoundary(AreaOfUse)
-        AreaOfUse = f',USAGE[BBOX[{UseBOU[1]},{UseBOU[0]},{UseBOU[3]},{UseBOU[2]}]]'
+        UseBOU = INITBoundary(AeraOfUse)
+        AeraOfUse = f',USAGE[BBOX[{UseBOU[1]},{UseBOU[0]},{UseBOU[3]},{UseBOU[2]}]]'
 
     WKT = ' GEOGCS["%s",DATUM["%s",SPHEROID["%s",%s,%s]],PRIMEM["%s",%s],UNIT["%s",%s]%s]'
     WKT = WKT % (Name, DatumName, EllpsName, SemiMajor, InvFlattening, 
-                 PRIMEMName, PRIMEM, AngularUnitName, AngularUnit, AreaOfUse)
+                 PRIMEMName, PRIMEM, AngularUnitName, AngularUnit, AeraOfUse)
 
     return SpatialReference(WKT)
 
-def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqualArea', GCS = 'WGS84', AreaOfUse = None):
+def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqualArea', GCS = 'WGS84', AeraOfUse = None):
     '''
     Create a projected coordinate system!
     
@@ -116,7 +116,7 @@ def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqua
         Geographic coordinate system in the projected coordinate system. Can be EPSG, WKT, Proj4, 
         and other types of coordinate characters or a SpatialReference class.
         
-    AreaOfUse = list or None. Default None.
+    AeraOfUse = list or None. Default None.
         Geographic areas of [West, South, East, North]. Default(None) is the maximum range 
         defined in the projection method.
         
@@ -164,15 +164,15 @@ def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqua
     GCSWKT = Sapt.Export() 
     
     ## 4.坐标系的使用区域
-    if AreaOfUse is None:
-        UseBOU = ProjM.AreaOfUse
+    if AeraOfUse is None:
+        UseBOU = ProjM.AeraOfUse
     else:
-        UseBOU = INITBoundary(AreaOfUse)
-    AreaOfUse = f',USAGE[BBOX[{UseBOU[1]},{UseBOU[0]},{UseBOU[3]},{UseBOU[2]}]]'
+        UseBOU = INITBoundary(AeraOfUse)
+    AeraOfUse = f',USAGE[BBOX[{UseBOU[1]},{UseBOU[0]},{UseBOU[3]},{UseBOU[2]}]]'
     
     WKT = ' PROJCS["%s",%s,%s,UNIT["%s",%s],AXIS["Easting",EAST],AXIS["Northing",NORTH]%s]'
     
-    WKT = WKT % (Name, GCSWKT, ProjPAR, LinearUnitName, LinearUnit, AreaOfUse)
+    WKT = WKT % (Name, GCSWKT, ProjPAR, LinearUnitName, LinearUnit, AeraOfUse)
 
     return SpatialReference(WKT)
     

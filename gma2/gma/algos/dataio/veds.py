@@ -700,8 +700,11 @@ class Feature:
             if isinstance(GeomsP[0][0], list):
                 if isinstance(GeomsP[0][0][0], list) is False:
                     break
-            GeomsP = sum(GeomsP, [])
-
+            try:
+                GeomsP = sum(GeomsP, [])
+            except:
+                GeomsP = [GP for GP in GeomsP if isinstance(GP, list)]
+                
         return GeomsP
     
     @property

@@ -13,7 +13,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
         TargetProj = SpatRef(TargetProj)
 
     ### 获取目标坐标系边界
-    Left, Bottom, Right, Top = TargetProj.AeraOfUse
+    Left, Bottom, Right, Top = TargetProj.PlotAeraOfUse
 
     try:
         LONRange = np.array(LONRange)
@@ -87,7 +87,7 @@ def _CreatExtextBOU(Left, Bottom, Right, Top):
 
     return PLeft, PBottom, PRight, PTop 
 
-def CreateFrameExtent(Extent = [-179.99, -85.05, 179.99, 85.05], TargetProj = 'WGS84'):
+def CreateFrameExtent(Extent = [-179.9999, -89.9999, 179.9999, 89.9999], TargetProj = 'WGS84'):
     '''获取地图框四边界线(优先方形)'''
 
     UsedProj = SpatRef('WGS84')
@@ -102,9 +102,8 @@ def CreateFrameExtent(Extent = [-179.99, -85.05, 179.99, 85.05], TargetProj = 'W
         if LR.any() or len(LR) != 4:
             raise
         Left, Bottom, Right, Top = Extent
-        AreaOfUse = TargetProj.AeraOfUse
     except:
-        Left, Bottom, Right, Top = [-179.99, -89.99, 179.99, 89.99]
+        Left, Bottom, Right, Top = [-179.9999, -89.9999, 179.9999, 89.9999]
  
     ## 使用区域和目标区域
     Target = TargetProj.GetUseFeatureInWGS84()
