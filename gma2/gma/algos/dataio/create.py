@@ -2,9 +2,9 @@
 
 from ..spat.spatref import SpatialReference
 from ..core.iplib import ogr
-from ..core.format import VEFORProcessing
+from ..format.driver import VEFORProcessing
 from ..core import dtype
-from ..core.driver import VectorFormatInfo
+from ..format.summary import VectorSummary
 from ..core.check import ParentPath
 
 from . import utils
@@ -46,7 +46,7 @@ class CreateLayerFromFeature(VEFORProcessing):
             
     def _CCreationFormat(self):
         '''创建格式检查'''
-        CFormat = VectorFormatInfo().CreatableFormats
+        CFormat = VectorSummary().CreatableFormats
         # CFormat.remove('VRT')  
         if self.Format not in CFormat:
             CFormatS = ', '.join(list(CFormat))

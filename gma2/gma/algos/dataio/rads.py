@@ -3,7 +3,7 @@
 from ..core.iplib import gdal, os, ogr
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
-from ..core.format import RAFORProcessing
+from ..format.driver import RAFORProcessing
 
 class MultiDataSets:
     '''Multi dimensional raster data sets.'''

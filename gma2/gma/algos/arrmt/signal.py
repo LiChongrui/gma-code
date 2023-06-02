@@ -34,7 +34,7 @@ class Smooth(SmoothUtils):
         '''基础平滑'''
         if np.isnan(self.Data).sum() == self.Data.size:
             return np.full(self.Data.shape, np.nan)
-        
+
         SGData = self.Data
         for i in range(self.Times):
             SGData = signal.savgol_filter(SGData, self.WindowSize, Polyorder,
@@ -47,10 +47,14 @@ class Smooth(SmoothUtils):
         Polyorder = ValueType(Polyorder, 'uint')
         if Polyorder >= self.WindowSize:
             Polyorder = self.WindowSize - 1
-        Delta = ValueType(Delta, 'preal')   
-        return self._SmoothBase(Polyorder = Polyorder, Delta = Delta)
+        Delta = ValueType(Delta, 'preal') 
+        
+        SGData = self._SmoothBase(Polyorder = Polyorder, Delta = Delta)
+        
+        return SGData
 
     def MovingAverage(self):
         '''【滑动平均】平滑。'''
         MAData = self._SmoothBase(Polyorder = 1, Delta = 1)
+        
         return MAData

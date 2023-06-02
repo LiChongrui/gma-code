@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal, pd
-from ..core import driver
-from ..core.format import RAFORProcessing, VEFORProcessing
+from ..format.driver import VEFORProcessing, RAFORProcessing
 from ..dataio.open import OpenRaster 
 from ..dataio.rads import DataSet, MultiDataSets
 from ..core.check import ParentPath, IterOBJ
@@ -73,11 +72,10 @@ class RasterUpPro(RAFORProcessing):
         self.DataType = DataSet.DataType
         self.Input = Input
         self.Format = DataSet.Driver
-        self.FormatSet = driver.GetRasterFormat(self.Format)
         
     def _CheckColorTable(self):
         
-        SUPCTDataType = self.FormatSet.ColorTableDataType
+        SUPCTDataType = self.FormatPro.ColorTableDataTypes
         
         if SUPCTDataType == []:
             raise TypeError(f"Input {self.Format} file does not support color tables!")

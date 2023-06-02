@@ -14,14 +14,13 @@ finally:
     del os, warnings, Here
 
 try:
-    from . import rsvi, climet, math, osf, rasp, vesp, smc, crs, config
+    from . import rsvi, climet, math, osf, rasp, vesp, smc, crs, format, io
  
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]
     if Package == 'osgeo':
         MESS = "Missing GDAL library! See https://gdal.org/api/python_bindings.html"
     else:
-        print(str(F))
         MESS = f"The {Package} library is missing, please install it with 'pip install {Package}' in the terminal!"
     
     raise ModuleNotFoundError(MESS) from None
@@ -38,9 +37,8 @@ except:
 finally:
     del version
     
-    
 try:
-   __gdalversion__ = rasp._bas.gdal.__version__
+    __gdalversion__ = rasp.Basic._bas.gdal.__version__
 except:
       raise ImportError('Currently installed GDAL is not supported, please update GDAL!')
       

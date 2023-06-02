@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, ogr, np
+from ..core.iplib import gdal, np#, ogr
 from ..core import dtype, check
 from ..core.check import IterOBJ, DirPath
-from ..dataio.veds import Layer
+# from ..dataio.veds import Layer
 from ..dataio.rads import DataSet
-from ..spat.spatref import SpatialReference
-from .utils import VectorPro, VeToRaPro, CallBack, CallBackData
+# from ..spat.spatref import SpatialReference
+from .utils import VectorPro, VeToRaPro # , CallBack, CallBackData
 
 class ExtToVector(VectorPro):
     

@@ -9,7 +9,7 @@ class SpatialReference:
     
     **Optional
     ----------
-    Proj = str, int or SpatRef. Default 'WGS84'.
+    Proj = str, int or a class of gma SpatialReference. Default 'WGS84'.
         Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters or SpatialReference class.
 
@@ -19,8 +19,9 @@ class SpatialReference:
         
         if isinstance(Proj, osr.SpatialReference):
             self._Spat = Proj
+        elif isinstance(Proj, SpatialReference):
+            self._Spat = Proj._Spat 
         else:
-            
             self._Spat = osr.SpatialReference()
             
             # EPSG\EPSGA

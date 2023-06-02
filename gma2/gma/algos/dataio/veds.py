@@ -3,7 +3,7 @@
 from ..core.iplib import ogr, osr, gdal, pd, np
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
-from ..core.format import VEFORProcessing
+from ..format.driver import VEFORProcessing
 
 class DataSource:
     '''Multi dimensional vectior layers.'''

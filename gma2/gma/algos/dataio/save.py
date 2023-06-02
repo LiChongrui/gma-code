@@ -9,7 +9,7 @@ from ..core.arrpro import ToNumericArray
 from ..spat.spatref import SpatialReference
 from ..core import dtype
 from ..core.iplib import gdal, np
-from ..core.format import RAFORProcessing, VEFORProcessing
+from ..format.driver import RAFORProcessing, VEFORProcessing
 
 def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, Format = 'GTiff'):
     '''保存数组到 栅格！'''

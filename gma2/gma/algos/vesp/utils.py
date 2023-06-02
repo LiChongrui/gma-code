@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal, pd
-from ..core.format import VEFORProcessing, RAFORProcessing
+from ..format.driver import VEFORProcessing, RAFORProcessing
 from ..dataio.open import OpenVector 
 from ..dataio.veds import DataSource
 from ..core.check import ParentPath, IterOBJ

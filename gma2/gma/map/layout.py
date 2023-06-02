@@ -143,10 +143,10 @@ class MapFrame(Utils):
     Axes = None or matplotlib.~.AxesSubplot. Default None.
         A matplotlib subplot. If None, a default Axes will be created. 
 
-    BaseMapProj = str, int or SpatRef. Default 'WGS84'.
+    BaseMapProj = str, int or a class of SpatRef/SpatialReference. Default 'WGS84'.
         Base map coordinate system. All data that added to this frame will be reprojected
-        to this coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters or SpatRef(gma spatial reference) class.
+        to this coordinate system. Can be EPSG, WKT, Proj4 and other types of coordinate
+        characters or SpatRef/SpatialReference class.
 
     Extent = list or None. Default None.
         Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map
