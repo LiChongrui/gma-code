@@ -26,7 +26,7 @@ except ModuleNotFoundError as F:
     raise ModuleNotFoundError(MESS) from None
     
 except ImportError as I:
-    Module = str(I).split()
+    # Module = str(I).split()
     raise ImportError(str(I)) from None
 
 try:

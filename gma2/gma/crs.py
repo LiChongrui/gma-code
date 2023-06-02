@@ -1,10 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .map.exspat import (SpatRef,
-                         AlbersEqualArea,
-                         CustomGCS,
-                         Mollweide,
-                         Robinson)
+from .map.exspat import SpatRef
 
 from .algos.spat.geocrs import GeogCS, ProjCS
 

@@ -19,7 +19,7 @@ def GetRasterFormat(Format = 'GTiff'):
 
     return RasterFormat(Format)
 
-def GetVectorFormat(Format = 'GTiff'):
+def GetVectorFormat(Format = 'ESRI Shapefile'):
     '''
     Get vector format!
     

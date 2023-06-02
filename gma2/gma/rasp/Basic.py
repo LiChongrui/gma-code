@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..algos.rasp import Basic as _bas
+from ..algos.rasp import basic as _bas
 
 def AddColorTable(InFile, TemplateFile = None, ColorTable = None):
     '''
