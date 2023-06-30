@@ -48,7 +48,7 @@ class ParameterFitting(DataPreparation):
         '''概率加权距'''
         PWD = np.sort(self.Data, axis = self.Axis)
         AxisLens = np.isfinite(PWD).sum(axis = self.Axis)
-        N = np.min(AxisLens)
+        N = np.max(AxisLens)
         
         PWD = PWD[:N]
         i = np.linspace(1, N, N) 

@@ -21,7 +21,7 @@ class LinearUnits:
     '''Linear Units.'''
     Meter = 1
     ClarkesLink = 0.201166195
-    GoldCoastfoot = 0.30479971
+    GoldCoastFoot = 0.30479971
     USSurveyFoot= 0.30480061
     Foot = 0.3048
     ClarkesFoot = 0.304797265
@@ -50,8 +50,8 @@ class PRIMEMs:
     Madrid = -3.687938889
     Oslo = 10.72291667
     Paris = 2.337229167
-    ParisRGS = 2.337208333
-    ReferenceMeridian = 0
+    # ParisRGS = 2.337208333
+    # ReferenceMeridian = 0
     Rome = 12.45233333
     Stockholm = 18.05827778
     Luoyang = 112.5422641

@@ -946,6 +946,35 @@ class Feature:
         
         return Feature(FT)   
 
+    def Difference(self, MFeature):
+        '''
+        Generates a new geometry which is the region of this geometry with the
+        region of the other geometry removed.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: Feature.
+        
+        '''
+        
+        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        
+        MFGeom = MFeature._OGRGeometryRef.Clone()
+        FGeom = self._OGRGeometryRef.Clone()
+    
+        NewGEOM = FGeom.Difference(MFGeom)
+        
+        FT = self._CreatFeature()
+        FT.SetGeometry(NewGEOM)    
+        FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
+        
+        return Feature(FT)   
+
     ###########################          
 
     @property
@@ -1006,4 +1035,137 @@ class Feature:
         Geom = eval(f'self._OGRGeometryRef.ExportTo{Type}()')
 
         return Geom
+
+
+    def TestIntersection(self, MFeature):
+        '''
+        Test if the feature intersects with another feature.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        
+        MFeature = self._CheckGMAFeature(MFeature)
+        
+        MFGeom = MFeature._OGRGeometryRef
+        FGeom = self._OGRGeometryRef
+    
+        return FGeom.Intersect(MFGeom)
+
+    def TestContains(self, MFeature):
+        '''
+        Test if the feature contains the other geometry.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        
+        MFeature = self._CheckGMAFeature(MFeature)
+        
+        MFGeom = MFeature._OGRGeometryRef
+        FGeom = self._OGRGeometryRef
+    
+        return FGeom.Contains(MFGeom)
+
+    def TestTouches(self, MFeature):
+        '''
+        Test if the feature and the other geometry are touching.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        
+        MFeature = self._CheckGMAFeature(MFeature)
+        
+        MFGeom = MFeature._OGRGeometryRef
+        FGeom = self._OGRGeometryRef
+    
+        return FGeom.Touches(MFGeom)
+
+    def TestValid(self):
+        '''
+        Test if the feature is valid.
+
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        return self._OGRGeometryRef.IsValid()
+    
+    def TestRing(self):
+        '''
+        Test if the feature is a ring.
+
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        return self._OGRGeometryRef.IsRing()
+
+    def TestOverlaps(self, MFeature):
+        '''
+        Test if the feature and the other feature overlap, that is their
+        intersection has a non-zero area.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        MFeature = self._CheckGMAFeature(MFeature)
+        
+        MFGeom = MFeature._OGRGeometryRef
+        FGeom = self._OGRGeometryRef
+        
+        return FGeom.Overlaps(MFGeom)
+
+    def Distance(self, MFeature):
+        '''
+        Compute distance between two features.
+
+        Parameters
+        ----------
+        MFeature: Feature.
+            Another GMA Feature!
+  
+        Returns
+        ----------
+        Type: bool.
+        
+        '''
+        
+        MFeature = self._CheckGMAFeature(MFeature)
+        
+        MFGeom = MFeature._OGRGeometryRef
+        FGeom = self._OGRGeometryRef
+    
+        return FGeom.Distance(MFGeom)
 

@@ -1,4 +1,4 @@
 # -*- coding: utf-8 -*-
 
-from . import Astronomy, ClimateIndex, Diagnosis, ET0
+from . import Astronomy, Index, Diagnosis, ET0
 

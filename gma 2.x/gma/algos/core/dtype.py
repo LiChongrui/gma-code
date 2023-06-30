@@ -142,9 +142,9 @@ def OGRFieldToPandasDT(OGRFDT):
 def OGRFieldDTToGDALCode(OGRFDT):
     '''ogr 字段数据类型 到 gdal 数据类型！'''
     if OGRFDT in ['Int', 'Integer',  0]:
-        return 3
-    elif OGRFDT in ['Int64', 'Integer64', 12]:
         return 5
+    elif OGRFDT in ['Int64', 'Integer64', 12]:
+        return 7
     elif OGRFDT in ['DateTime', 11]: 
         return 0
     elif OGRFDT in ['Real', 2]: 
