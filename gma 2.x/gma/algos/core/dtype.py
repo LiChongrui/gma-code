@@ -123,7 +123,7 @@ def GDALCodeToGMA(GDALDTCode):
     else:
         return 0   
 
-#### ogr 数据类型转换
+#### 矢量属性表数据类型转换
 def OGRFieldToPandasDT(OGRFDT):
     '''ogr 字段数据类型 到 pandas 数据类型！'''
     if OGRFDT in ['Int', 'Integer', 0]:
@@ -152,8 +152,25 @@ def OGRFieldDTToGDALCode(OGRFDT):
     elif OGRFDT in [3, 7, 13]:
         return 0
     else:
-        return 0  
+        return 0
 
+def OGRPandasToFieldDTCode(PDT):
+    '''pandas 数据类型 到 ogr 字段数据类型！'''
+    PDT = str(PDT)
+    
+    if PDT in ['int32', 'int16', 'int8', 'bool',
+               'uint32', 'uint16', 'uint8']:
+        return 0
+    elif PDT in ['int64', 'uint64']:
+        return 12
+    elif PDT.split('[')[0] in ['datetime64', 'timedelta']: 
+        return 11
+    elif PDT in ['object', 'string']: 
+        return 2
+    else:
+        return 4
+
+#### 几何数据类型转换
 def GMAToOGRCode(GMADT):
     ''' gma 几何数据类型 到 ogr 几何数据类型代码！'''
     if GMADT == 'Point':
