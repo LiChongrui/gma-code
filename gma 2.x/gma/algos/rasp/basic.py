@@ -17,7 +17,7 @@ class MultiInPro(RasterPro):
     def __init__(self, Inputs, Output, Format):
 
         super().__init__(Inputs, Output, Format)
-        self.GDALDataSet = self.DataSetsInfo.loc[0, 'GDALDataset']
+        self.GDALDataSet = list(self.DataSetsInfo['GDALDataset'])
 
     def BandSynthesis(self):
         '''
