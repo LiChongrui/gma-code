@@ -25,7 +25,7 @@ class LinearUnits:
     USSurveyFoot= 0.30480061
     Foot = 0.3048
     ClarkesFoot = 0.304797265
-    link = 0.201168
+    Link = 0.201168
     BritishChain = 20.116756
     ClarkesYard = 0.914391796
     Kilometer = 1000

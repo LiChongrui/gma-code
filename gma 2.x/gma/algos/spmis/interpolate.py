@@ -7,6 +7,7 @@ from ..core.iplib import spatial, optimize, interpolate, linalg
 from ..core.arrpro import ToNumericArray
 from ..spat.spatref import SpatialReference
 from ..core.check import ValueType
+from ..dataio.create import CreateFeature
 
 from .utils import INITWeights
 from .poly import SPINT, CreatePolygon, OrderPoly, CreatePolynomial, VoronoiVertices
@@ -25,20 +26,22 @@ class IPolate(SPINT):
     def _INITData(self, InProjection):
         '''根据坐标系确定距离矫正方式'''
 
-        self.InSpat = SpatialReference(InProjection)._Spat
-        self.InWKT = self.InExportToWkt()
+        self.InSpat = SpatialReference(InProjection)
         
-        if self.InIsProjected() == 0:
-            # 非投影坐标系
-            if self.InIsGeographic() == 1 and self.InGetAuthorityCode('GEOGCS') == '4326':
-                pass
-            else:
-                self.Points = Miscellaneous(self.Points, InProjection).TRANCoordinate('EPSG:4326')
-                self.XYs = Miscellaneous(self.XYs, InProjection).TRANCoordinate('EPSG:4326')
+        CRSType = self.InSpat.Type
+        
+        if CRSType == 'Geographic': # 地理坐标系
             self.GType = 'GEOGCS'
-        else:
-            # 投影坐标系
-            self.GType = 'PROJCS'  
+        elif CRSType == 'Projected': # 投影坐标系
+            self.GType = 'PROJCS'
+        else: # 其他坐标系
+            self.Points = Miscellaneous(self.Points, InProjection).TRANCoordinate('EPSG:4326')
+            self.XYs = Miscellaneous(self.XYs, InProjection).TRANCoordinate('EPSG:4326')
+                
+            self.GType = 'GEOGCS'            
+        # self.InSpat = SpatialReference(InProjection)._Spat
+        # self.InWKT = self.InExportToWkt()
+         
   
     def IDW(self, Power = 2, SearchRadius = 12):
         
@@ -79,35 +82,14 @@ class IPolate(SPINT):
     
     def _CreatMaskArray(self, BPoints):
         '''根据输入点组成的多边形生成掩膜数组'''
+
+        NewPolygon = CreateFeature(OrderPoly(BPoints), GeomType = 'Polygon', Projection = self.InSpat)
+
+        NewLayer = NewPolygon.ToLayer()
         
-        # 创建要素
-        NewPolygon = CreatePolygon(OrderPoly(BPoints))
-        
-        # 创建图层
-        Driver = ogr.GetDriverByName('Memory')
-        DS = Driver.CreateDataSource('')
-        LY = DS.CreateLayer('', srs = self.InSpat, geom_type = ogr.wkbMultiPolygon)
-        
-        # 定义要素
-        FeatureDefn = ogr.FeatureDefn()
-        FeatureDefn.SetGeomType(ogr.wkbMultiPolygon)
-        
-        # 写入要素    
-        FU = ogr.Feature(FeatureDefn)
-        FU.SetGeometry(NewPolygon)
-        LY.CreateFeature(FU)
-        
-        # 创建栅格数据集
-        DataSet = gdal.GetDriverByName('MEM').Create('', self.XLON, self.YLAT, 1, 1)
-        DataSet.SetProjection(self.InWKT)
-        DataSet.SetGeoTransform(self.Transform)   
-        
-        # 转换
-        gdal.RasterizeLayer(DataSet, [1], LY, burn_values = [1]) 
-        
-        # 获取掩膜数组
-        MaskArray = DataSet.ReadAsArray().astype(np.bool8)
-        
+        MaskDataSet = NewLayer.ToDataSet(Resolution = self.Resolution)
+        MaskArray = MaskDataSet.ToArray().astype(np.bool8)
+
         return MaskArray
 
     def NaturalNeighbor(self):
@@ -237,7 +219,7 @@ class Kriging(IPolate):
             self.Center = (self.Points.min(axis = 0) + self.Points.max(axis = 0)) * 0.5
             self.AnisotropyScaling = AnisotropyScaling
             self.AnisotropyAngle = AnisotropyAngle
-            self.DistanceMethod = spatial.cdist
+            self.DistanceMethod = spatial.distance.cdist
         else:
             # 方便后期优化
             self.Center = np.array([0,0])

@@ -117,8 +117,8 @@ def INITVariogramModel(Points, Values, NLags, GType):
         g = g[(indices[0, :, :] > indices[1, :, :])]
     elif GType == 'PROJCS':
         Points = INITPoint(Points)
-        d = spatial.pdist(Points, metric = "euclidean")
-        g = 0.5 * spatial.pdist(Values[:, None], metric = "sqeuclidean")
+        d = spatial.distance.pdist(Points, metric = "euclidean")
+        g = 0.5 * spatial.distance.pdist(Values[:, None], metric = "sqeuclidean")
     else:
         raise TypeError("This type is not supported {GType}!")
         

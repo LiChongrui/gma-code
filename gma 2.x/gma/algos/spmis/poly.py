@@ -83,15 +83,21 @@ class SPINT:
         if Resolution is None:
             self.Resolution = np.min([self.Right - self.Left, self.Top - self.Bottom]) * 0.1
         else:
-            self.Resolution = ValueType(Resolution, 'pnumber')
+            self.Resolution = ValueType(Resolution, 'preal')
             
     def _GetRangeArray(self):
         '''生成目标经纬度数组及长宽！'''
         
-        LON = np.arange(self.Left, self.Right + self.HR, self.Resolution)
-        LAT = np.arange(self.Top, self.Bottom - self.HR, -self.Resolution)
+        # LON = np.arange(self.Left, self.Right + self.HR, self.Resolution)
+        # LAT = np.arange(self.Top, self.Bottom - self.HR, -self.Resolution)
+
+        # self.XLON, self.YLAT = len(LON), len(LAT)
+
+        self.XLON = int(np.ceil((self.Right - self.Left) / self.Resolution))
+        self.YLAT = int(np.ceil((self.Top - self.Bottom) / self.Resolution))
         
-        self.XLON, self.YLAT = len(LON), len(LAT)
+        LON = np.arange(self.XLON) * self.Resolution + self.Left
+        LAT = self.Top - np.arange(self.YLAT) * self.Resolution     
 
         self.XYs = ToNumericArray(np.meshgrid(LON, LAT)).reshape(2, self.XLON * self.YLAT).T
 

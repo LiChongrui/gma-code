@@ -76,8 +76,8 @@ class DataSet:
         GEOT = self.GeoTransform
         C = self.Columns
         R = self.Rows
-        Boundary = [GEOT[0], GEOT[3] + GEOT[-1] * R,
-                    GEOT[0] + GEOT[1] * C, GEOT[3]]
+        Boundary = (GEOT[0], GEOT[3] + GEOT[-1] * R,
+                    GEOT[0] + GEOT[1] * C, GEOT[3])
         
         return Boundary
 

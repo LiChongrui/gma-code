@@ -36,8 +36,20 @@ class DataSource:
         LayersName = [self._VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
         return LayersName
     
-    def GetLayer(self, ID):
-        '''Get a layer.'''
+    def GetLayer(self, ID = 0):
+        '''
+        Get a layer.
+
+        **Optional
+        ----------
+        ID = int. Default 0.
+            Layer ID. Default first layer.
+            
+        Returns
+        ----------
+        Type: Layer.  
+
+        '''
         try:
             LY = self._VectorTran.GetLayer(ID)
         except:
@@ -357,11 +369,7 @@ class Layer:
         **Optional
         ----------
         Format = str. Default 'ESRI Shapefile'.
-            Output file format. For other formats, see vesp.ToOtherFormat.    
-
-        Returns
-        ----------
-        Type: Layer.
+            Output file format. For other formats, see vesp.ToOtherFormat.
 
         '''
         VePro = VEFORProcessing(Format)
@@ -409,21 +417,21 @@ class Layer:
         OGRLayer = self._OGRDataSource.GetLayer(0)
 
         # 2. 创建数据集
-        # 2.1 计算 X, Y 分辨率
+        SH = Resolution * 0.5
+        
+        # 2.1 计算 X, Y 分辨率，并配置仿射变换
         if Boundary is None:
             XMin, YMin, XMax, Ymax = self.Boundary
+            Transform = (XMin - SH, Resolution, 0, Ymax + SH, 0, -Resolution)
         else:
             XMin, YMin, XMax, Ymax = check.INITBoundary(Boundary)
-            
-        SH = Resolution * 0.5
-        XLON = int(np.ceil((XMax - XMin + SH) / Resolution))
-        YLAT = int(np.ceil((Ymax -SH - YMin) / Resolution))
-        
-        # 2.2 构建仿射变化
-        Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
+            Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
+
+        XLON = int(np.ceil((XMax - XMin) / Resolution))
+        YLAT = int(np.ceil((Ymax - YMin) / Resolution))
         
         FieldsInfo = self.FieldsInfo
-        # 2.3 构建转换参数
+        # 2.2 构建转换参数
         if Attribute is None:
             Options = {'burn_values': [1]}
             GMADT = 'Byte'
@@ -443,7 +451,7 @@ class Layer:
         else:
             NoData = check.ValueType(NoData, 'real')
         
-        # 2.4 创建栅格数据集
+        # 2.3 创建栅格数据集
         GDALDataSet = gdal.GetDriverByName('MEM').Create('', XLON, YLAT, 1, GDALDTCode)
         GDALDataSet.SetProjection(Projection)
         GDALDataSet.SetGeoTransform(Transform) 
@@ -566,7 +574,17 @@ class Layer:
         return Layer(SLayer)
     
     def GetFeature(self, FID = 0):
-        '''Get a feature.'''
+        '''
+        Get a feature.
+
+        FID = int. Default 0.
+            Feature ID. Default first feature.
+            
+        Returns
+        ----------
+        Type: Feature.  
+
+        '''
 
         try:
             FT = self._LayeriNFO['Features'][FID]

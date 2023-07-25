@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..spat.spatref import SpatialReference
-from ..core.iplib import ogr, gdal
+from ..core.iplib import ogr, gdal, np
 from ..core import dtype
 
 # 回调数据和回调函数
@@ -41,6 +41,7 @@ def CreateFieldDefn(FieldsDefn = {}):
 
 def CreateOGRFeature(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
     '''创建 OGR Feature!'''
+    Points = np.array(Points).tolist()
 
     OGRFieldsDefn = CreateFieldDefn(FieldsDefn)
     

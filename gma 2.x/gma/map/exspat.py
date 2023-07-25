@@ -5,9 +5,18 @@ from ..algos.spat.spatref import SpatialReference
 from ..algos.core.iplib import np
 
 class SpatRef(SpatialReference):
-    '''Coordinate system!'''
+    '''
+    Coordinate system!
     
-    def __init__(self, Proj):
+    **Optional
+    ----------
+    Proj = str, int or a class of gma SpatialReference. Default 'WGS84'.
+        Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters or SpatialReference class.
+
+    '''
+    
+    def __init__(self, Proj = 'WGS84'):
         
         if isinstance(Proj, SpatialReference):
             Proj = Proj._Spat
