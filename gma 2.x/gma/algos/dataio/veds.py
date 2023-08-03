@@ -196,6 +196,46 @@ class Layer:
         
         return self._AT
 
+    def MergeBy(self, FieldName):
+        '''
+        Merge features based on field values.
+
+        Parameters
+        ----------
+        FieldName: str or list.
+            The field name(s) used to merge Features!
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        AttributeTable = self.AttributeTable
+
+        GroupBy = AttributeTable.groupby(FieldName)
+        Groups = [list(v) for v in GroupBy.groups.values()]
+
+        # 添加 NaN 行
+        Groups = Groups + [list(set(range(len(AttributeTable))) - set(sum(Groups,[])))]
+        
+        Features = []
+
+        for IDs in Groups:
+
+            NewFT = self.GetFeature(IDs[0])
+            for i in IDs[1:]:
+                NewFT = NewFT.Union(self.GetFeature(i))
+
+            Features.append(NewFT)
+            
+        from .create import CreateLayer
+  
+        NewLayer = CreateLayer(*Features,
+                               Projection = self.Projection,
+                               GeomType = self.GeomType)
+         
+        return NewLayer
+
     def UpdateAttributeTable(self, NewTable):
         '''
         Update attribute table.
@@ -217,7 +257,7 @@ class Layer:
         UpdateLayer = self._OGRDataSource.GetLayer(0)
 
         # 保证 DataFrame 和 Layer 同行
-        NewTable = NewTable[:self.FeatureCount]
+        NewTable = NewTable[:min([self.FeatureCount, len(NewTable)])]
         NewTable.reset_index(drop = True, inplace = True)
 
         # 删除所有字段
