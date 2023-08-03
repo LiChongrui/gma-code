@@ -21,7 +21,11 @@ def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn
 def CreateLayer(*Features, Name = '', Projection = 'WGS84', GeomType = 'Polygon'):
     '''创建 gma Layer！'''
     Create = CreateLayerFromFeature('', 'Memory')
-    Layer = Create.Create(*Features, Name, Projection, GeomType)
+  
+    Layer = Create.Create(*Features,
+                          Name = Name,
+                          Projection = Projection,
+                          GeomType = GeomType)
     
     return Layer
 
@@ -100,7 +104,8 @@ class CreateLayerFromFeature(VEFORProcessing):
             self.InSpat = self._CSpatRef(Projection)
 
             if GeomType is None:
-                GeomType = F0.GeomType 
+                GeomType = F0.GeomType
+   
             self.TypeCode = dtype.GMAToOGRCode(GeomType)
             # self.GeomType = GeomType               
                 

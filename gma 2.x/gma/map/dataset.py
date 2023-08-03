@@ -137,9 +137,9 @@ class PlotDSUtils:
         elif isinstance(CMap, str):
             Palette = cor.Colormap(CMap).name
         elif isinstance(CMap, Iterable):
-            Palette = cor.ListedColormap(np.array(CMap) / 255)
+            Palette = cor.ListedColormap(list(CMap))
         elif isinstance(CMap, cor.Colormap):
-            pass
+            Palette = CMap
         else:
             Palette = None
 

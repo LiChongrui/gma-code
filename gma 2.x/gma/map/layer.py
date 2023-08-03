@@ -78,10 +78,14 @@ class PlotLUtils:
         for FID in self.FID:
             try:
                 FUOld = self.GMALayer.GetFeature(FID)
-                FU = FUOld.Intersection(self.WorldFeature)  
-                if FU.GeometryCount != 0:
-                    FU = FU.Reproject(self.BaseMapProj.Export())
+                if FUOld.TestIntersection(self.WorldFeature):
+                    FU = FUOld.Intersection(self.WorldFeature)
+                    FU = FU.Reproject('WGS84')
                     yield [FID, FU]
+                # FU = FUOld.Intersection(self.WorldFeature)  
+                # if FU.GeometryCount != 0:
+                #     FU = FU.Reproject(self.BaseMapProj.Export())
+                #     yield [FID, FU]
             except:
                 continue
 
@@ -229,7 +233,7 @@ class PlotLLine(PlotLUtils):
              FieldName = None, Connector = '', Zorder = None):
         
         '''绘制'''
-   
+
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
             
             LC, LS, LW = iGetLinePROP(i, LineColor, LineStyle, LineWidth) 

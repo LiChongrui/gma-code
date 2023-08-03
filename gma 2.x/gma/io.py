@@ -23,7 +23,7 @@ def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
         
     Returns
     ----------
-    Type: DataSet.        
+    Type: Layer.        
     '''
 
     Layer = _GCT.CreateLayer(*GMAFeature, '', Projection, GeomType)

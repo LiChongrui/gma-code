@@ -816,7 +816,7 @@ class MapFrame(Utils):
             Color map. For more, see matplotlib.color.Colormap.
             
             *Note:
-                1. If CMap is a list, the list must be in the format (R, G, B) or (R, G, B, A) (unlike matplotlib)!
+                1. If CMap is a list, the list must be in the format (R, G, B),(R, G, B, A) or HEX colors!
                     Otherwise, create your own matplotlib cmap!
                 2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
                     color table will be ignored. Color priority: CMap > ColorTable.
@@ -883,7 +883,7 @@ class MapFrame(Utils):
             Color map. For more, see matplotlib.color.Colormap.
             
             *Note:
-                1. If CMap is a list, the list must be in the format (R, G, B) or (R, G, B, A) (unlike matplotlib)!
+                1. If CMap is a list, the list must be in the format (R, G, B),(R, G, B, A) or HEX colors!
                     Otherwise, create your own matplotlib cmap!
                 2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
                     color table will be ignored. Color priority: CMap > ColorTable.

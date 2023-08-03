@@ -45,7 +45,7 @@ class PlotFUtils:
 
             if T.shape[-1] == 2:
                 self.ELECollection.append(T)
-  
+
         self.Artist = ''
         self.Label = ''
           

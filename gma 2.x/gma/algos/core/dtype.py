@@ -154,7 +154,7 @@ def OGRFieldDTToGDALCode(OGRFDT):
     else:
         return 0
 
-def OGRPandasToFieldDTCode(PDT):
+def PandasToFieldDTCode(PDT):
     '''pandas 数据类型 到 ogr 字段数据类型！'''
     PDT = str(PDT)
     
@@ -220,6 +220,10 @@ def OGRToGMADT(OGRDT):
         return 'MultiLine'
     elif OGRDT.upper() in ['MULTIPOLYGON', '6']:
         return 'MultiPolygon'
+    elif 'MULTIPOLYGON' in OGRDT.upper():
+        return 'MultiPolygon'
+    elif 'MULTILINE' in OGRDT.upper():
+        return 'MultiLine'
     else:
         return 'MultiPolygon'
     

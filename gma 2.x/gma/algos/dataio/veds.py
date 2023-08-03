@@ -196,6 +196,57 @@ class Layer:
         
         return self._AT
 
+    def UpdateAttributeTable(self, NewTable):
+        '''
+        Update attribute table.
+
+        Parameters
+        ----------
+        NewTable: DataFrame.
+            New attribute table!
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        if isinstance(NewTable, pd.DataFrame) is False:
+            raise ValueError('Please enter a pandas DataFrame!')
+        
+        # 需要更新的 ogr 图层
+        UpdateLayer = self._OGRDataSource.GetLayer(0)
+
+        # 保证 DataFrame 和 Layer 同行
+        NewTable = NewTable[:self.FeatureCount]
+        NewTable.reset_index(drop = True, inplace = True)
+
+        # 删除所有字段
+        LayerDefn = UpdateLayer.GetLayerDefn()
+        FieldsCount = LayerDefn.GetFieldCount()
+        for i in range(FieldsCount-1, -1, -1):
+            UpdateLayer.DeleteField(i)
+
+        # 为新 Layer 创建字段
+        DTypes = [dtype.PandasToFieldDTCode(dt) for dt in NewTable.dtypes]
+        for i, n in enumerate(NewTable.columns):
+            
+            FieldDefn = ogr.FieldDefn(n, DTypes[i])
+            
+            UpdateLayer.CreateField(FieldDefn)
+
+        # 为新 Layer 添加要素和值
+        for i, D in NewTable.iterrows():
+
+            Feature = UpdateLayer.GetFeature(i)
+
+            for n, v in D.items():
+                Feature.SetField(n, v)
+
+            UpdateLayer.SetFeature(Feature)        
+
+        return Layer(UpdateLayer)
+
+
     def _CreatLayer(self):
         '''创建图层'''
         Proj = SpatialReference(self.Projection)._Spat
@@ -355,7 +406,46 @@ class Layer:
                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
                          )
 
-        return Layer(self._oLayer)  
+        return Layer(self._oLayer)
+
+    def SelectIntersect(self, MLayer):
+        '''
+        Select the intersecting features.
+
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        MLayer = self._CheckGMALayer(MLayer) # ._OGRDataSource.GetLayer(0)
+
+        F1Count = self.FeatureCount
+        F2Count = MLayer.FeatureCount
+
+        IntFeatures = []
+
+        for r in range(F1Count):
+            F1 = self.GetFeature(r)
+
+            for n in range(F2Count):
+                F2 = MLayer.GetFeature(n) 
+                if F2.TestIntersection(F1):
+                    IntFeatures.append(F1)
+                    break
+
+        from .create import CreateLayer
+  
+        NewLayer = CreateLayer(*IntFeatures,
+                               Projection = self.Projection,
+                               GeomType = self.GeomType)
+         
+        return NewLayer
     
     def SaveAs(self, Output, Format = 'ESRI Shapefile'):
         '''
