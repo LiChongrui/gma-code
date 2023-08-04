@@ -216,12 +216,14 @@ class Layer:
         Groups = [list(v) for v in GroupBy.groups.values()]
 
         # 添加 NaN 行
-        Groups = Groups + [list(set(range(len(AttributeTable))) - set(sum(Groups,[])))]
-        
+        NaN = [list(set(range(len(AttributeTable))) - set(sum(Groups,[])))]
+        if NaN != [[]]:
+            Groups = Groups + NaN
+
         Features = []
 
         for IDs in Groups:
-
+            
             NewFT = self.GetFeature(IDs[0])
             for i in IDs[1:]:
                 NewFT = NewFT.Union(self.GetFeature(i))
@@ -299,7 +301,7 @@ class Layer:
         '''转到 GMA Layer'''
         if isinstance(MLayer, Layer) is False:
             raise RuntimeError(f'{MLayer} is not a GMA Layer!')
-        else:
+        else:            
             return MLayer
 
     def Clip(self, MLayer):
@@ -977,6 +979,7 @@ class Feature:
         if isinstance(MFeature, Feature) is False:
             raise RuntimeError(f'{MFeature} is not a GMA Feature!')
         else:
+            MFeature = MFeature.Reproject(self.Projection)
             return MFeature      
 
     def Intersection(self, MFeature):
@@ -995,7 +998,7 @@ class Feature:
 
         '''
 
-        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        MFeature = self._CheckGMAFeature(MFeature)
 
         MFGeom = MFeature._OGRGeometryRef.Clone()
         FGeom = self._OGRGeometryRef.Clone()
@@ -1051,7 +1054,7 @@ class Feature:
         Type: Feature.
         
         '''
-        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        MFeature = self._CheckGMAFeature(MFeature)
         
         MFGeom = MFeature._OGRGeometryRef.Clone()
         FGeom = self._OGRGeometryRef.Clone()
@@ -1081,7 +1084,7 @@ class Feature:
         
         '''
         
-        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        MFeature = self._CheckGMAFeature(MFeature)
         
         MFGeom = MFeature._OGRGeometryRef.Clone()
         FGeom = self._OGRGeometryRef.Clone()
@@ -1110,7 +1113,7 @@ class Feature:
         
         '''
         
-        MFeature = self._CheckGMAFeature(MFeature).Reproject(self.Projection)
+        MFeature = self._CheckGMAFeature(MFeature)
         
         MFGeom = MFeature._OGRGeometryRef.Clone()
         FGeom = self._OGRGeometryRef.Clone()
