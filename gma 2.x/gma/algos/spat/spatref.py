@@ -243,4 +243,28 @@ class SpatialReference:
  
         return CLONG     
 
+    def ShowInWorld(self):
+        '''Show the area of use on a world map.'''
+        from ...map import plot, inres
+
+        # XW = self.AeraOfUse[2] - self.AeraOfUse[0]
+        # YH = self.AeraOfUse[3] - self.AeraOfUse[1]
+
+        # Extent = [self.AeraOfUse[0] - XW * 0.2, self.AeraOfUse[1] - YH * 0.2,
+        #           self.AeraOfUse[2] + XW * 0.2, self.AeraOfUse[3] + YH * 0.2]
+
+        # MapF = plot.MapFrame(BaseMapProj = 4326, Extent = Extent)
+
+        MapF = plot.MapFrame(BaseMapProj = 4326)
+
+        MapL0 = MapF.AddLayer(inres.WorldLayer.Land, FaceColor = '#E6E6FA', EdgeColor = 'lightgray', LineWidth = 0.1)
+        # MapD0 = MapF.AddDataSetDiscrete(inres.WorldDataSet.NaturalEarth)
+
+        MapF0 = MapF.AddFeature(self.GetUseFeatureInWGS84(),
+                                FaceColor = [1, 0.84, 0, 0.4],
+                                EdgeColor = 'gray', LineWidth = 0.2)
+
+
+
+        
 
