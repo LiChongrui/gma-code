@@ -83,7 +83,7 @@ class PlotLUtils:
                 #     FU = FU.Reproject(self.BaseMapProj.Export())
                 #     yield [FID, FU]
                 FU = FUOld.Intersection(self.WorldFeature)  
-                if FU.GeometryCount != 0:
+                if FU._OGRFeature.GetGeometryRef().IsEmpty() == False:
                     FU = FU.Reproject(self.BaseMapProj.Export())
                     yield [FID, FU]
             except:

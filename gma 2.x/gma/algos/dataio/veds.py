@@ -785,7 +785,7 @@ class Feature:
     @property
     def FID(self):
         '''Feature ID.'''
-        return self._OGRFeature.GetFID()  
+        return max([0, self._OGRFeature.GetFID()])
 
     @property
     def FieldsInfo(self):
