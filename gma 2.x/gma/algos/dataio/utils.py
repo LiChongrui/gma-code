@@ -41,7 +41,8 @@ def CreateFieldDefn(FieldsDefn = {}):
 
 def CreateOGRFeature(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
     '''创建 OGR Feature!'''
-    Points = np.array(Points).tolist()
+    if isinstance(Points, np.ndarray):
+        Points = np.array(Points).tolist()
 
     OGRFieldsDefn = CreateFieldDefn(FieldsDefn)
     

@@ -15,7 +15,7 @@ class MultiOPro(RasterPro):
         self.DataSetInfo = self.DataSetsInfo.loc[0].to_dict()
         self.GDALDataSet = self.DataSetInfo['GDALDataset']
         
-        EXT = self._FormatSet.Extension
+        EXT = self.FormatPro.Extension
         self.OutFileBase = f"{self.Output}/{self.DataSetInfo['Name'][:-len(EXT)]}_%s{EXT}"
 
     def BandDecomposition(self, Bands = None):
