@@ -181,11 +181,13 @@ class DataSet:
                 BandList = [BandList]
                 
             Bands = self._RasterTran.RasterCount
-            BandListN = list(set(range(Bands)) & set(BandList))
-            BandListN.sort(key = BandList.index)         
+            BandListN = list(set(range(1, Bands + 1)) & set(BandList))
+            BandListN.sort(key = BandList.index)
+            
             if BandListN == []:
-                raise ValueError(f'All values are not in the allowed frequency band 0~{Bands - 1}!')
-            BandListN = [B + 1 for B in BandListN]
+                raise ValueError(f'All values are not in the allowed frequency band 1~{Bands}!')
+            
+            # BandListN = [B + 1 for B in BandListN]
 
         return self._RasterTran.ReadAsArray(xoff = LeftColumn, 
                                             yoff = TopRow, 
@@ -343,6 +345,7 @@ class DataSet:
         
         RMethods = {'Nearest': 0, 'Bilinear': 1, 'Cubic': 2, 'CubicSpline': 3, 
                     'Lanczos': 4, 'Average': 5, 'RMS': 6, 'Mode': 7}
+        
         if Method in RMethods:
             MethodCode = RMethods[Method]
         else:
@@ -354,7 +357,59 @@ class DataSet:
 
         GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
         
-        return DataSet(GDALResult)        
-                
+        return DataSet(GDALResult)
+
+    def GetColorTable(self, Band = 1):
+        '''
+        Get color table of the band.
+    
+        **Optional
+        ----------
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
         
+        Returns
+        ----------
+        Type: dict({Value:[R, G, B, A]}).        
+
+        '''
+
+        Band = check.ValueType(Band, 'int')
+
+        if Band < 1 or Band > self.Bands:
+            BandLimit = '～'.join(list(set(['1', str(self.Bands)])))
+            raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
+
+        CTable = self._RasterTran.GetRasterBand(Band).GetColorTable()
+    
+        if CTable is not None:
+            ColorTable = {i:list(CTable.GetColorEntry(i)) for i in range(CTable.GetCount())}
+        else:
+            ColorTable = {}
+
+        return ColorTable
+                
+    def ComputeStatistics(self):
+        '''
+        Calculate statistics.
+    
+        Returns
+        ----------
+        Type: DataFrame.        
+
+        '''
+
+        from ..core.iplib import pd
+
+        
+        CName = ['Band', 'Min', 'Max', 'Mean', 'Std']
+        Stats = pd.DataFrame(columns = CName)
+
+        for i in range(1, self.Bands + 1):
+
+            TempData = self._RasterTran.GetRasterBand(i)
+ 
+            Stats.loc[i - 1, CName] = [f'Band_{i}'] + TempData.ComputeStatistics(0)
+
+        return Stats      
         
