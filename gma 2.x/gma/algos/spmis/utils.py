@@ -14,7 +14,7 @@ def INITBoundary(Boundary):
     except:
         raise ValueError('Interpolation boundary must have 4 elements!')
 
-    Left, Bottom, Right, Top = [ValueType(b, 'rnumber') for b in Boundary]
+    Left, Bottom, Right, Top = [ValueType(b, 'real') for b in Boundary]
 
     if Left >= Right:
         raise ValueError(f'The right boundary ({Right}) must be larger than the left boundary ({Left})!')

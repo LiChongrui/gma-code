@@ -29,13 +29,13 @@ class PlotDSUtils:
         DSBands = self.GMADataSet.Bands
 
         if Bands is None:
-            Bands = list(range(DSBands))[:4]
+            Bands = list(range(1, DSBands + 1))[:4]
         elif isinstance(Bands, Iterable) is False:
             Bands = [Bands]            
 
-        self.BandsID = list(set(range(DSBands)) & set(Bands))[:4]
+        self.BandsID = list(set(range(1, DSBands + 1)) & set(Bands))[:4]
         if self.BandsID == []:
-            raise TypeError(f'Please make sure at least one band ID <= {DSBands - 1}!')
+            raise TypeError(f'Please make sure at least one band ID <= {DSBands}!')
             
         if isinstance(ExtentFeature, Feature):
             FrameFeature = ExtentFeature

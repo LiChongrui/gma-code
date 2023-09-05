@@ -421,7 +421,7 @@ class MapFrame(Utils):
         ShowLAT = bool. Default True.
             Whether to show the latitude grid.
         
-        LineColor = str or tuple, tuplt or None. Default 'gray'.
+        LineColor = str, tuplt or None. Default 'gray'.
             Grid line color. If None, a random color will be generated. For more, see matplotlib.
 
         LineStyle = str or tuple. Default (0, (6, 6)).
@@ -524,7 +524,7 @@ class MapFrame(Utils):
         UseWESN = bool. Default True.
             Whether to use 'W', 'E', 'N', 'S' after longitude or latitude.
         
-        LabelFont = str, None. Default None.
+        LabelFont = str or None. Default None.
             The font of the label. Default(None) depends on the matplotlib setting.
         
         LabelFontSize = float. Default 5.
@@ -656,17 +656,17 @@ class MapFrame(Utils):
         Width = float. Default 0.05.
             Compass width. It is a multiple of the length of the X-axis relative to the map frame.
 
-        Font = str, None. Default None.
+        Font = str or None. Default None.
             The font of the 'N'. Default(None) depends on the matplotlib setting.
         
-        FontSize = float or Nonr. Default None.
+        FontSize = float or None. Default None.
             The font size of the 'N'. Default(None) automatically scales according to the size of the compass.
 
         FontPROP = dict. Default {}.
             The other font properties of the 'N'. For more, see matplotlib.font_manager.FontProperties.
 
         Color = str, tuple or None. Default 'black'.
-            The color of 'N'. If None, a random color will be generated. For more, see matplotlib.
+            The color of compass. If None, a random color will be generated. For more, see matplotlib.
 
         Style = str. Default 'GMACompass1'.
             The style of the compass. Currently only supported 'GMACompass1'.
@@ -728,7 +728,7 @@ class MapFrame(Utils):
             Scale bar width. It is a multiple of the length of the X-axis relative to the map frame.
 
         BarUnit = str. Default 'km'.
-            Scale bar unit. May be 'km' or 'm'. For more, see gma.relation.constants.Length(Not all support).
+            Scale bar unit. May be 'km' or 'm'. For more, see gma.algos.unit.constants.Length(Not all support).
 
         Precision = int. Default 0.  
             The number of decimal places reserved when labeling the scale bar label.
