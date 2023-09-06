@@ -164,6 +164,10 @@ def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
     Projection = str or int. Default 'WGS84'.
         The data coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters.
+
+    Returns
+    ----------
+    Feature.
     
     '''
     Points = INITPoint(Points)

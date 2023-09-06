@@ -105,7 +105,7 @@ class CreateLayerFromFeature(VEFORProcessing):
 
             if GeomType is None:
                 GeomType = F0.GeomType
-   
+
             self.TypeCode = dtype.GMAToOGRCode(GeomType)
             # self.GeomType = GeomType               
                 

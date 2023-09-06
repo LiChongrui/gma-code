@@ -158,7 +158,7 @@ class PlotLPolygon(PlotLUtils):
             self.Artist.append(ART)
         
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
-        
+ 
         SetExtent(self.Axes)  
         
         return self.Artist
@@ -210,6 +210,7 @@ class PlotLPolygon(PlotLUtils):
         A list of matplotlib.text.Text.
 
         '''
+        
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
         for i, (FID, FU) in enumerate(self.DrawFeatureInfo):

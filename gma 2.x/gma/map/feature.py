@@ -31,6 +31,8 @@ class PlotFUtils:
             self.PlotFeature = GMAFeature
         else:
             raise TypeError('Please enter the gma Feature.')
+            
+        self.GeomType = GMAFeature.GeomType
 
         self.Axes = INITAxes(Axes, **kwargs)
         
@@ -46,8 +48,9 @@ class PlotFUtils:
             if T.shape[-1] == 2:
                 self.ELECollection.append(T)
 
-        self.Artist = ''
-        self.Label = ''
+        self.Artist = []
+        self.Labels = []
+        self.POptions = []
           
     def _COMBLabel(self, FieldName, Connector = ''):
         '''组合标注'''
@@ -72,13 +75,13 @@ class PlotFUtils:
         '''获取标注'''
         
         if Label is None and FieldName is None:
-            self.Label = self.Label
+            self.Labels = ['']
         elif Label is not None:
-            self.Label = str(Label)
+            self.Labels = [str(Label)]
         else:
-            self.Label = self._COMBLabel(FieldName, Connector)
+            self.Labels = [self._COMBLabel(FieldName, Connector)]
             
-        return self.Label 
+        return self.Labels[0]
     
     def _GetLimit(self, CALFUN = 'Area', Select = [0]):
         '''获取标注几何体的 ID'''
@@ -160,9 +163,10 @@ class PlotFPolygon(PlotFUtils):
             self.Axes.add_collection(Collection)
         
         # 更新标注和绘图集
-        self.Label = self._GetLabel(Label, FieldName, Connector)
-        self.Artist = Collection
-
+        self.Labels = self._GetLabel(Label, FieldName, Connector)
+        self.Artist = [Collection]
+        self.POptions = [list(PolygonPROP)]
+        
         return Collection
 
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
@@ -172,9 +176,9 @@ class PlotFPolygon(PlotFUtils):
         PROP = GetFontPROP(Font, FontSize, FontPROP)
         Color = GetColor(Color)
         FUN = GetPOSFUN(Position)
-                
+      
         Label = self._GetLabel(Label, FieldName, Connector)
-
+        
         Text = []
         
         Limit = self._GetLimit('Area', Select)
@@ -219,8 +223,9 @@ class PlotFLine(PlotFUtils):
         self.Axes.add_collection(Collection)
         
         # 更新标注和绘图集
-        self.Label = self._GetLabel(Label, FieldName, Connector)
-        self.Artist = Collection
+        self.Labels = self._GetLabel(Label, FieldName, Connector)
+        self.Artist = [Collection]
+        self.POptions = [[LineColor, LineStyle, LineWidth]]
         
         return Collection
     
@@ -280,8 +285,9 @@ class PlotFPoint(PlotFUtils):
                                        zorder = Zorder)
         
         # 更新标注和绘图集
-        self.Label = self._GetLabel(Label, FieldName, Connector)
-        self.Artist = Collection  
+        self.Labels = self._GetLabel(Label, FieldName, Connector)
+        self.Artist = [Collection]  
+        self.POptions = [[Color, Size, Marker]]
         
         return Collection   
     

@@ -26,7 +26,9 @@ def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     Type: Layer.        
     '''
 
-    Layer = _GCT.CreateLayer(*GMAFeature, '', Projection, GeomType)
+    Layer = _GCT.CreateLayer(*GMAFeature, Name = '',
+                             Projection = Projection,
+                             GeomType = GeomType)
     
     return Layer
     

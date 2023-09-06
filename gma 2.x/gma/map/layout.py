@@ -1051,7 +1051,7 @@ class MapFrame(Utils):
             PlotF.Plot(PointColor, PointSize, PointMarker, Label, 
                        FieldName, Connector, Zorder)
             
-        # self.PlotX.append(PlotL)
+        self.PlotX.append(PlotF)
         
         SetExtent(self.Axes)  
 
