@@ -751,8 +751,10 @@ class Feature:
                     ValidGeom = self._OGRGeometryRef.MakeValid()
                     if isinstance(ValidGeom, ogr.Geometry):
                         self._OGRGeometryRef = ValidGeom 
-
-            self._OSRSpatialReference = self._OGRGeometryRef.GetSpatialReference()
+            try:
+                self._OSRSpatialReference = self._OGRGeometryRef.GetSpatialReference()
+            except:
+                self._OSRSpatialReference = osr.SpatialReference()
             
     def ToLayer(self):
         '''To GMA Layer!'''
