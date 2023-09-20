@@ -18,7 +18,7 @@ class MultiDataSets:
             
     @property        
     def MDInfo(self):
-        '''Multidimensional data set information.'''
+        '''Multidimensional data set information.--> list'''
         return self._MDInfo
     
     def GetDataSet(self, DSID = 0):
@@ -28,6 +28,10 @@ class MultiDataSets:
         ----------
         DSID = int. Default 0.
             The ID of the sub dataset to get.
+            
+        Returns
+        ----------
+        Type: DataSet.
         
         '''
         
@@ -52,12 +56,12 @@ class DataSet:
     
     @property
     def Name(self):
-        '''Raster Name.'''
+        '''Raster Name.--> str'''
         return os.path.basename(self._RasterTran.GetDescription()).replace('"', '')
     
     @property
     def Info(self):
-        '''Raster information.'''
+        '''Raster information.--> dict'''
         DES = self._RasterTran.GetDescription()
         if DES == '':
             return {}
@@ -66,12 +70,12 @@ class DataSet:
     
     @property
     def Metadata(self):
-        '''Metadata.'''
+        '''Metadata.--> dict'''
         return self._RasterTran.GetMetadata_Dict()
 
     @property
     def Boundary(self):
-        '''Boundary.'''
+        '''Boundary.--> tuple'''
         
         GEOT = self.GeoTransform
         C = self.Columns
@@ -80,30 +84,36 @@ class DataSet:
                     GEOT[0] + GEOT[1] * C, GEOT[3])
         
         return Boundary
+    
+    @property
+    def Resolution(self):  
+        '''X, Y resolution.--> tuple'''
+        GTF = self.GeoTransform
+        return GTF[1], abs(GTF[-1])
 
     @property
     def Bands(self):
-        '''The number of raster bands.'''
+        '''The number of raster bands.--> int'''
         return self._RasterTran.RasterCount
 
     @property
     def Rows(self):
-        '''Raster rows (Y).'''
+        '''Raster rows (Y).--> int'''
         return self._RasterTran.RasterYSize
 
     @property
     def Columns(self):
-        '''Raster columns (X).'''
+        '''Raster columns (X).--> int'''
         return self._RasterTran.RasterXSize
 
     @property
     def Projection(self):
-        '''Raster coordinate system/projection.'''
+        '''Raster coordinate system/projection.--> str'''
         return self._RasterTran.GetProjection()
 
     @property
     def GeoTransform(self):
-        '''Affine transformation.'''
+        '''Affine transformation.--> tuple'''
         return self._RasterTran.GetGeoTransform()
 
     def ToArray(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
@@ -197,18 +207,18 @@ class DataSet:
 
     @property
     def DataType(self):
-        '''Raster data type.'''
+        '''Raster data type.--> str'''
         DT = self._RasterTran.GetRasterBand(1).DataType
         return dtype.GDALCodeToGMA(DT)
 
     @property
     def NoData(self):
-        '''Raster nodata values.'''
+        '''Raster nodata values.--> float'''
         return self._RasterTran.GetRasterBand(1).GetNoDataValue()
 
     @property
     def Driver(self):
-        '''Raster format.'''
+        '''Raster format.--> str'''
         Driver = self._RasterTran.GetDriver().ShortName
         return Driver
 

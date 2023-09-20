@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import ogr, osr, gdal, pd, np
+from ..core.iplib import ogr, osr, gdal, pd, np, io
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import VEFORProcessing
@@ -102,8 +102,8 @@ class Layer:
             if FU is not None:
                 Features.append(FU)
                 n += 1
-            i += 1    
-            
+            i += 1
+        
         self._LayeriNFO['Features'] = Features
         
         self._OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
@@ -111,6 +111,33 @@ class Layer:
 
         self._ATableChangeInfo = None
         
+    def GetAttributeTable(self, Encoding = 'UTF-8'):
+        '''Get layer attribute table.'''
+
+        ## 读取属性表信息到内存（二进制）
+        VirtualCSVPath = "/vsimem/output.csv"
+        VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
+
+        # 使用GDAL将矢量数据写入虚拟CSV文件
+        gdal.VectorTranslate(VirtualCSVPath, self._ToGDALDataSet(), format = "CSV")
+        gdal.VSIFCloseL(VirtualCSVFile)
+        # 关闭第一次转换内容
+
+        # 重新读取
+        VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'r')
+        gdal.VSIFSeekL(VirtualCSVFile, 0, 2)  # 将文件指针移动到文件末尾
+        FileSize = gdal.VSIFTellL(VirtualCSVFile)  # 获取当前文件指针位置
+        gdal.VSIFSeekL(VirtualCSVFile, 0, 0)  # 将文件指针移动到文件开头
+        
+        ATIO = gdal.VSIFReadL(1, FileSize, VirtualCSVFile)
+        DataBytes = bytes(ATIO).decode(Encoding)
+        gdal.VSIFCloseL(VirtualCSVFile)
+        
+        # 使用Pandas读取bytes数据
+        self._AT = pd.read_csv(io.StringIO(DataBytes))
+
+        return self._AT
+     
     def ToDataSource(self):
         '''To GMA DataSource.'''
         return DataSource(self._OGRDataSource)
@@ -167,7 +194,7 @@ class Layer:
     @property
     def AttributeTable(self):
         '''Layer attribute table.'''
-
+        
         AT = pd.DataFrame()
         
         FT = self.GetFeature(0)
