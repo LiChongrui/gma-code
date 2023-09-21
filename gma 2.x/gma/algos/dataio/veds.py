@@ -78,63 +78,61 @@ class Layer:
             raise RuntimeError(f'Does not support {GMALayer} to Layer!')
             
         self._LayeriNFO = {}
-        
+
         self._LayeriNFO['Metadata'] = GMALayer.GetMetadata_Dict()
         self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(GMALayer.GetGeomType())
         self._LayeriNFO['FeatureCount'] = GMALayer.GetFeatureCount()
         self._LayeriNFO['Name'] = GMALayer.GetName()
-        
+
         SpatRef = GMALayer.GetSpatialRef()
         if SpatRef is None:
             Projection = ''
         else:
-            Projection = SpatRef.ExportToWkt()
-            
+            Projection = SpatRef.ExportToWkt() 
         self._LayeriNFO['Projection'] = Projection
         
         Boundary = GMALayer.GetExtent()
         self._LayeriNFO['Boundary'] = (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
-        
-        i = n = 0
-        Features = []
-        while n < self._LayeriNFO['FeatureCount']:
-            FU = GMALayer.GetFeature(i)
-            if FU is not None:
-                Features.append(FU)
-                n += 1
-            i += 1
-        
-        self._LayeriNFO['Features'] = Features
-        
-        self._OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
-        self._OGRDataSource.CopyLayer(GMALayer, self.Name)
 
-        self._ATableChangeInfo = None
+        def _GenOGRDS():
+            _OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
+            _OGRDataSource.CopyLayer(GMALayer, self.Name)
+            return _OGRDataSource
+
+        self._OGRDataSource = _GenOGRDS()
         
-    def GetAttributeTable(self, Encoding = 'UTF-8'):
+        self._Encoding = 'UTF-8'
+        
+        self._AT = None
+
+    @property    
+    def AttributeTable(self):
         '''Get layer attribute table.'''
 
-        ## 读取属性表信息到内存（二进制）
+        # 写入属性表信息到内存（二进制）
         VirtualCSVPath = "/vsimem/output.csv"
-        VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
+        # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
 
-        # 使用GDAL将矢量数据写入虚拟CSV文件
+        ## 将属性表写入虚拟文件
         gdal.VectorTranslate(VirtualCSVPath, self._ToGDALDataSet(), format = "CSV")
-        gdal.VSIFCloseL(VirtualCSVFile)
+        # gdal.VSIFCloseL(VirtualCSVFile)
         # 关闭第一次转换内容
 
-        # 重新读取
+        # 以读取的方式打开虚拟文件
         VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'r')
         gdal.VSIFSeekL(VirtualCSVFile, 0, 2)  # 将文件指针移动到文件末尾
         FileSize = gdal.VSIFTellL(VirtualCSVFile)  # 获取当前文件指针位置
         gdal.VSIFSeekL(VirtualCSVFile, 0, 0)  # 将文件指针移动到文件开头
         
         ATIO = gdal.VSIFReadL(1, FileSize, VirtualCSVFile)
-        DataBytes = bytes(ATIO).decode(Encoding)
+        DataBytes = bytes(ATIO).decode(self._Encoding, errors = 'replace')
         gdal.VSIFCloseL(VirtualCSVFile)
         
-        # 使用Pandas读取bytes数据
-        self._AT = pd.read_csv(io.StringIO(DataBytes))
+        # 使用 Pandas 读取二进制属性表数据
+        try:
+            self._AT = pd.read_csv(io.StringIO(DataBytes))
+        except:
+            self._AT = pd.DataFrame()
 
         return self._AT
      
@@ -190,38 +188,6 @@ class Layer:
         FieldsInfo = FieldsInfo.drop('Values', axis = 1)
         
         return FieldsInfo
-    
-    @property
-    def AttributeTable(self):
-        '''Layer attribute table.'''
-        
-        AT = pd.DataFrame()
-        
-        FT = self.GetFeature(0)
-        Fields = FT.Fields
-        AT.loc[0, Fields.keys()] = list(Fields.values())
-        
-        FieldsInfo = FT.FieldsInfo
-        FieldsTypes = dict(zip(FieldsInfo['Field Name'], 
-                               [dtype.OGRFieldToPandasDT(v) for v in FieldsInfo['Data Type Code'].values]))
-
-        for i in range(1, self._LayeriNFO['FeatureCount']):
-            
-            FT = self._LayeriNFO['Features'][i]
-            if isinstance(FT, Feature):
-                Fields = FT.Fields
-            else:  
-                Fields = FT.items()
-
-            AT.loc[i, Fields.keys()] = list(Fields.values())
-            
-        self._AT = AT.astype(FieldsTypes)
-
-        self._ATableChangeInfo = pd.DataFrame(np.zeros(self._AT.shape, dtype = bool),
-                                              columns = self._AT.columns,
-                                              index = self._AT.index)
-        
-        return self._AT
 
     def MergeBy(self, FieldName):
         '''
@@ -237,7 +203,10 @@ class Layer:
         Type: Layer.
 
         '''
-        AttributeTable = self.AttributeTable
+        if self._AT is None:
+            AttributeTable = self.AttributeTable
+        else:
+            AttributeTable = self._AT
 
         GroupBy = AttributeTable.groupby(FieldName)
         Groups = [list(v) for v in GroupBy.groups.values()]
@@ -250,7 +219,7 @@ class Layer:
         Features = []
 
         for IDs in Groups:
-            
+
             NewFT = self.GetFeature(IDs[0])
             for i in IDs[1:]:
                 NewFT = NewFT.Union(self.GetFeature(i))
@@ -314,7 +283,6 @@ class Layer:
             UpdateLayer.SetFeature(Feature)        
 
         return Layer(UpdateLayer)
-
 
     def _CreatLayer(self):
         '''创建图层'''
@@ -746,17 +714,14 @@ class Layer:
         '''
 
         try:
-            FT = self._LayeriNFO['Features'][FID]
+            FT = self._OGRDataSource.GetLayer(0)[int(FID)]# self._LayeriNFO['Features'][FID]
         except:
             raise RuntimeError(f'Unable to read {FID} feature!') from None            
     
         if FT is None:
             raise RuntimeError(f'Unable to read {FID} feature!')
-            
-        if isinstance(FT, Feature):
-            return FT
-        else:  
-            return Feature(FT) 
+ 
+        return Feature(FT) 
         
 class Feature:
     

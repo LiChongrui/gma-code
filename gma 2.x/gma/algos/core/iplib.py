@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from osgeo import ogr, osr, gdal
-import os
+import os, io
 
 ogr.UseExceptions()
 gdal.UseExceptions()
