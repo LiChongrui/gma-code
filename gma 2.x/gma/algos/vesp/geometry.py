@@ -10,7 +10,7 @@ class GeomPro(VectorPro):
         '''矢量处理'''
         super().__init__([InFile, MethodFile], Output, Format)  
         self.InLayer = self.InVectorInfo.loc[0, 'GDALDataSet'].GetLayer(0)
-        self.MethodLayer = self.InVectorInfo.loc[1,  'GDALDataSet'].GetLayer(0)
+        self.MethodLayer = self.InVectorInfo.loc[1, 'GDALDataSet'].GetLayer(0)
         self._CreatLayer()
         
     def _CreatLayer(self):

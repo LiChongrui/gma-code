@@ -423,3 +423,47 @@ class DataSet:
 
         return Stats      
         
+    def Clip(self, MLayer):
+        '''
+        Clip off areas that are not covered by the method layer.
+        
+        Parameters
+        ----------
+        MLayer: Layer.
+            An GMA Layer!
+  
+        Returns
+        ----------
+        Type: DataSet.  
+
+        '''
+        
+        from .veds import Layer
+        
+        if isinstance(MLayer, Layer) is False:
+            raise RuntimeError(f'{MLayer} is not a GMA Layer!')
+        
+        if self.NoData is not None:
+            NoData = self.NoData
+        else:
+            NoData = dtype.GetDefaultNoDataValue(self.DataType)
+
+        ## 创建虚拟矢量
+        VirtualPath = "/vsimem/output.shp"
+        gdal.VectorTranslate(VirtualPath, MLayer._ToGDALDataSet(), 
+                             format = 'ESRI Shapefile', 
+                             accessMode = 'overwrite',
+                             skipFailures = True,
+                             makeValid = True,
+                             SQLStatement = f'SELECT FID FROM "{MLayer.Name}"')
+        
+        Options = gdal.WarpOptions(format = 'MEM', 
+                                   dstNodata = NoData,
+                                   cropToCutline = True,
+                                   cutlineDSName = VirtualPath)
+
+        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)     
+        
+        return DataSet(GDALResult)
+    
+    

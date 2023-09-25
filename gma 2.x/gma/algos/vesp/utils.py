@@ -77,6 +77,23 @@ class VectorPro(VEFORProcessing):
             pass
         elif '' in InProj:
             raise TypeError('The input vector must all-include or all-exclude coordinate systems!')
+        
+        ## 1.2 将其他所有矢量都投影到第一个坐标系上
+        BaseProj = self.InVectorInfo.loc[0, 'Projection']
+        if BaseProj == '':
+            return
+
+        for i, D in self.InVectorInfo[1:].iterrows():
+            
+            if D['Projection'] != BaseProj and D['Projection'] != '':
+                MLayer = D['Layer']
+                MLayerNew = MLayer.Reproject(BaseProj)
+                
+                self.InVectorInfo.loc[i, 'Layer'] = MLayerNew
+                self.InVectorInfo.loc[i, 'Projection'] = MLayerNew.Projection
+                
+                self.InVectorInfo.loc[i, 'DataSource'] = MLayerNew.ToDataSource
+                self.InVectorInfo.loc[i, 'GDALDataSet'] = MLayerNew._ToGDALDataSet()
 
 class VectorUpPro(VEFORProcessing):
     '''更新数据集，或创建外部数据！'''

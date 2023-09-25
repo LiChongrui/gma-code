@@ -98,7 +98,6 @@ class Layer:
             _OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
             _OGRDataSource.CopyLayer(GMALayer, self.Name)
             return _OGRDataSource
-
         self._OGRDataSource = _GenOGRDS()
         
         self._Encoding = 'UTF-8'
@@ -296,8 +295,15 @@ class Layer:
         '''转到 GMA Layer'''
         if isinstance(MLayer, Layer) is False:
             raise RuntimeError(f'{MLayer} is not a GMA Layer!')
-        else:            
-            return MLayer
+        else:
+            if self.Projection == '' or MLayer.Projection == '':
+                return MLayer
+            else:
+                Proj1 = SpatialReference(self.Projection)._Spat
+                Proj2 = SpatialReference(MLayer.Projection)._Spat     
+                if Proj1.IsSame(Proj2) == 0:
+                    MLayer = MLayer.Reproject(self.Projection)
+                return MLayer
 
     def Clip(self, MLayer):
         '''
@@ -313,15 +319,17 @@ class Layer:
         Type: Layer.
         
         '''
+
+        OGRDS = self._CheckGMALayer(MLayer)._OGRDataSource
+        MLayer = OGRDS.GetLayer(0)
         
-        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
         
         L0.Clip(MLayer, self._oLayer,
                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
                 )
-
+        
         return Layer(self._oLayer)
     
     def Erase(self, MLayer):
@@ -338,7 +346,9 @@ class Layer:
         Type: Layer.
 
         '''
-        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        OGRDS = self._CheckGMALayer(MLayer)._OGRDataSource
+        MLayer = OGRDS.GetLayer(0)
+        
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
         
@@ -362,8 +372,9 @@ class Layer:
         Type: Layer.
         
         '''
+        OGRDS = self._CheckGMALayer(MLayer)._OGRDataSource
+        MLayer = OGRDS.GetLayer(0)
         
-        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
         
@@ -387,7 +398,9 @@ class Layer:
         Type: Layer.
         
         '''
-        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        OGRDS = self._CheckGMALayer(MLayer)._OGRDataSource
+        MLayer = OGRDS.GetLayer(0)
+        
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
         
@@ -411,7 +424,9 @@ class Layer:
         Type: Layer.
         
         '''
-        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        OGRDS = self._CheckGMALayer(MLayer)._OGRDataSource
+        MLayer = OGRDS.GetLayer(0)
+        
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
         
@@ -435,7 +450,9 @@ class Layer:
         Type: Layer.
 
         '''
-        MLayer = self._CheckGMALayer(MLayer)._OGRDataSource.GetLayer(0)
+        OGRDS = self._CheckGMALayer(MLayer)._OGRDataSource
+        MLayer = OGRDS.GetLayer(0)
+        
         L0 = self._OGRDataSource.GetLayer(0)
         self._CreatLayer()
         
@@ -460,7 +477,7 @@ class Layer:
 
         '''
         
-        MLayer = self._CheckGMALayer(MLayer) # ._OGRDataSource.GetLayer(0)
+        MLayer = self._CheckGMALayer(MLayer)
 
         F1Count = self.FeatureCount
         F2Count = MLayer.FeatureCount
@@ -501,14 +518,16 @@ class Layer:
         '''
         VePro = VEFORProcessing(Format)
         Output = check.ParentPath(Output, VePro.Format)
+        
+        GDALDataSet = self._ToGDALDataSet()
 
-        oDS = ogr.GetDriverByName(VePro.Format).CreateDataSource(Output)
-        
-        SaveLayer = self._OGRDataSource.GetLayer(0) 
-  
-        oDS.CopyLayer(SaveLayer, self.Name)
-        
-        del oDS
+        Options = gdal.VectorTranslateOptions(format = VePro.Format,
+                                              skipFailures = True,
+                                              SQLDialect = "OGRSQL", 
+                                              layerCreationOptions = VePro.VLCOptions)
+
+        gdal.VectorTranslate(Output, GDALDataSet, options = Options)
+
         
     def ToDataSet(self, Resolution = 1, Attribute = None, Boundary = None, NoData = None):
         '''

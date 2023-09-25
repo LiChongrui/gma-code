@@ -21,18 +21,21 @@ class PlotLUtils:
         
         self._INITProjInfo()
             
-        # 记录需要绘制
-        if FID is None:
-            self.FID = np.arange(self.GMALayer.FeatureCount)
-        else:
-            FID = [F for F in FID if ValueType(F, 'uint') <= self.GMALayer.FeatureCount - 1]
-            self.FID = np.unique(FID)
-        
+        # 生成世界边界
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature
         else:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
-        
+            
+        # 生成绘图 Layer
+        WorldLayer = self.WorldFeature.ToLayer() # .Reproject(self.GMALayer.Projection)
+        self.GMALayer = self.GMALayer.Clip(WorldLayer)
+
+        # 记录需要绘制
+        if FID is not None:
+            print('FID has been removed in this version and serves no practical purpose.')
+
+        self.FID = range(self.GMALayer.FeatureCount)       
         self.DrawFeatureInfo = list(self._FeatureIterator())    
             
         # 统一 Axis 和数据
@@ -74,20 +77,12 @@ class PlotLUtils:
 
     def _FeatureIterator(self):
         '''要素迭代器'''
-
+        
         for FID in self.FID:
-            try:
-                FUOld = self.GMALayer.GetFeature(FID)
-                # if FUOld.TestIntersection(self.WorldFeature):
-                #     FU = FUOld.Intersection(self.WorldFeature)
-                #     FU = FU.Reproject(self.BaseMapProj.Export())
-                #     yield [FID, FU]
-                FU = FUOld.Intersection(self.WorldFeature)  
-                if FU._OGRFeature.GetGeometryRef().IsEmpty() == False:
-                    FU = FU.Reproject(self.BaseMapProj.Export())
-                    yield [FID, FU]
-            except:
-                continue
+            FT = self.GMALayer.GetFeature(FID)
+            FT = FT.Reproject(self.BaseMapProj.Export())
+            yield [FID, FT]
+
 
     def GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
