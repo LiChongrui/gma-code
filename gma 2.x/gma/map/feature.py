@@ -37,7 +37,7 @@ class PlotFUtils:
         self.Axes = INITAxes(Axes, **kwargs)
         
         self.ELECollection = []
-        
+
         for ELE in self.PlotFeature._ELEGeometry():
             T = np.array(ELE)
             if T.ndim != 2:
@@ -122,13 +122,12 @@ class PlotFPolygon(PlotFUtils):
         
         super().__init__(GMAFeature, Axes, **kwargs)
         
-    def Plot(self, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, 
-             Label = None, FieldName = None, Connector = '', Zorder = None):
+    def Plot(self, FaceColor = None, LineColor = None, Hatch = None, LineStyle = None, LineWidth = None, 
+             Label = None, FieldName = None, Connector = '', Zorder = None, **kwargs):
         '''绘图'''
         Zorder = GetZorder(Zorder)
+        PolygonPROP = GetPolygonPROP(FaceColor, LineColor, Hatch, LineStyle, LineWidth)
 
-        PolygonPROP = GetPolygonPROP(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth)
-        
         try: # 不保证完全正确，因此这里做一个尝试
             Codes = []
             for Points in self.ELECollection:
@@ -142,7 +141,7 @@ class PlotFPolygon(PlotFUtils):
             
             Path = ptc.Path(Verts, ALLCodes)
             Collection = ptc.PathPatch(Path,
-                                       facecolor = PolygonPROP[0],
+                                       facecolor =  PolygonPROP[0],
                                        edgecolor = PolygonPROP[1],
                                        hatch = PolygonPROP[2],
                                        linestyle = PolygonPROP[3],
@@ -170,7 +169,8 @@ class PlotFPolygon(PlotFUtils):
         return Collection
 
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
-                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
+                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None,
+                 **kwargs): 
         '''标注'''
         Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
@@ -208,7 +208,7 @@ class PlotFLine(PlotFUtils):
         
 
     def Plot(self, LineColor = None, LineStyle = None, LineWidth = None,
-             Label = None, FieldName = None, Connector = '', Zorder = None):
+             Label = None, FieldName = None, Connector = '', Zorder = None, **kwargs):
         '''绘制线'''
         Zorder = GetZorder(Zorder)
         
@@ -230,7 +230,9 @@ class PlotFLine(PlotFUtils):
         return Collection
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Geometric', 
-                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None): 
+                 Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None, 
+                 **kwargs):   
+        
         '''标注'''
         Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
@@ -268,7 +270,7 @@ class PlotFPoint(PlotFUtils):
         super().__init__(GMAFeature, Axes, **kwargs)    
     
     def Plot(self, Color = None, Size = None, Marker = None, Label = None, 
-             FieldName = None, Connector = '', Zorder = None):
+             FieldName = None, Connector = '', Zorder = None, **kwargs):
         '''绘制点'''
         Zorder = GetZorder(Zorder)
 
@@ -292,7 +294,9 @@ class PlotFPoint(PlotFUtils):
         return Collection   
     
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Color = 'black', 
-                          Font = None, FontSize = 9, FontPROP = {}, Offset = (0, 10), Zorder = None): 
+                 Font = None, FontSize = 9, FontPROP = {}, Offset = (0, 10), Zorder = None,
+                 **kwargs): 
+        
         '''标注图层'''
         Zorder = GetZorder(Zorder)
         PROP = GetFontPROP(Font, FontSize, FontPROP)
@@ -307,9 +311,7 @@ class PlotFPoint(PlotFUtils):
             for (X, Y) in ELE:
                 if ~np.isfinite([X, Y]).any():
                     continue
-                plt.annotate('Peak Point', xy = (1, 35),
-             textcoords = 'offset pixels', xytext = (10, 10))
-                
+ 
                 T = self.Axes.annotate(Label, 
                                        xy = (X, Y),
                                        textcoords = 'offset pixels',

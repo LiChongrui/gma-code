@@ -71,6 +71,33 @@ def CreateFeatureFromPoints(Points, GeomType = 'Polygon', Projection = 'WGS84', 
 
     return _GCT.CreateFeature(Points, GeomType, Projection, FieldsDefn)
 
+def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
+    '''
+    Read pandas DataFrame as gma Layer.
+    
+    Parameters
+    ----------
+    DataFrame: DataFrame.
+        The pandas DataFrame that needs to be read.
+
+    **Optional
+    ----------
+    Projection = str, int or None. Default None.
+        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters. The default is no coordinate system!
+        
+    KeepWKT = bool. Default False.
+        Whether to retain the WKT geometry field in the parsed Layer attribute table.     
+
+    Returns
+    ----------
+    Type: Layer.
+    
+    '''
+    
+    return _GCT.ReadDataFrameAsLayer(DataFrame, Projection, KeepWKT)
+    
+
 def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = None, NoData = None):
     '''
     Read NumPy array as gma DataSet.

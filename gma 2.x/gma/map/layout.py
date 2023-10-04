@@ -163,10 +163,10 @@ class MapFrame(Utils):
 
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
         
-    def AddLayer(self, GMALayer, FID = None, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
-                 Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
+    def AddLayer(self, GMALayer, FaceColor = '#BED2FF', Hatch = None, 
+                 LineColor = '#B2B2B2', LineStyle = None, LineWidth = 0.5, 
                  PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Labels = None,
-                 FieldName = None, Connector = '', Zorder = None, **kwargs):
+                 FieldName = None, Connector = '', AutoSimplify = True, Zorder = None, **kwargs):
        
         '''
         Add a layer to the map frame.
@@ -186,16 +186,16 @@ class MapFrame(Utils):
             The polygon fill color. Only for 'Polygon' layers. If None, a random color will
             be generated. If it is a list, assign a different color to each feature. For more,
             see matplotlib.
-        
-        EdgeColor = str, tuplt, list or None. Default '#B2B2B2'.
-            The polygon edge color. Only for 'Polygon' layers. If None, a random color will
-            be generated. If it is a list, assign a different color to each feature.
-            For more, see matplotlib.
 
         Hatch = str, list or None. Default None.
             Filling style. May be {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'} or a
             combination thereof. Only for 'Polygon' layers. Default(None) no filling style.
             If it is a list, assign a different hatch to each feature. For more, see matplotlib.
+        
+        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The polygon edge color. Only for 'Polygon' layers. If None, a random color will
+            be generated. If it is a list, assign a different color to each feature.
+            For more, see matplotlib.
 
         LineStyle = str, list, tuple, or None. Default None.
             Line style. May be {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}.If it is a list,
@@ -205,10 +205,6 @@ class MapFrame(Utils):
         LineWidth = float or list. Default 0.5.
             Line width. In font-size units. If it is a list, assign a different line width to each feature. 
         
-        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
-            The line color. Only for 'Line' layers. If None, a random color will be generated.If
-            it is a list, assign a different color to each feature. For more, see matplotlib.
-
         PointColor = str, tuplt, list or None. Default '#BED2FF'.
             The point color. Only for 'Point' layers. If None, a random color will be generated.
             If it is a list, assign a different color to each feature. For more, see matplotlib.
@@ -233,7 +229,10 @@ class MapFrame(Utils):
         
         Connector = str. Default ''.
             If 'FieldName' configures more than one field, the fields are connected with this symbol.
-        
+            
+        AutoSimplify = bool. Default True.
+            Whether to automatically simplify geometry. Simplifying geometry can accelerate plotting speed.         
+            
         Zorder = int or None. Default None.
             The layer order. Used to control the order of the layers. Default(None) depends on the
             matplotlib setting.
@@ -248,25 +247,12 @@ class MapFrame(Utils):
             pass
         else:
             raise TypeError('Please enter the gma layer.') 
-            
-        LType = GMALayer.GeomType.lower()
+ 
+        PlotL = PlotLayer(GMALayer, self.Axes, self.BaseMapProj, self.WorldFeature, AutoSimplify)
+        
+        PlotL.Plot(FaceColor, Hatch, LineColor, LineStyle, LineWidth, PointColor, 
+                   PointSize, PointMarker, Labels, FieldName, Connector, Zorder)
 
-        if 'polygon' in LType:
-            PlotL = PlotLPolygon(GMALayer, self.Axes, FID, self.BaseMapProj,
-                                 ExtentFeature = self.WorldFeature)
-            PlotL.Plot(FaceColor, EdgeColor, Hatch, LineStyle, 
-                       LineWidth, Labels, FieldName, Connector, Zorder)
-            
-        elif 'line' in LType:
-            
-            PlotL = PlotLLine(GMALayer, self.Axes, FID, self.BaseMapProj, 
-                              ExtentFeature = self.WorldFeature)
-            PlotL.Plot(LineColor, LineStyle, LineWidth, Labels, FieldName, 
-                       Connector, Zorder)
-        else:
-            PlotL = PlotLPoint(GMALayer, self.Axes, FID, self.BaseMapProj, 
-                               ExtentFeature = self.WorldFeature)
-            PlotL.Plot(PointColor, PointSize, PointMarker, Labels, FieldName, Connector, Zorder)
             
         self.PlotX.append(PlotL)
         
@@ -556,8 +542,8 @@ class MapFrame(Utils):
         
         # 步骤一：添加地图框
         Frame = PlotFPolygon(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
-        Frame.Plot(FaceColor = 'none',
-                   EdgeColor = FrameColor, LineWidth = FrameWidth, Zorder = 100)
+        Frame.Plot(FaceColor = 'none', LineColor = FrameColor, 
+                   LineWidth = FrameWidth, Zorder = 100)
         
         MapBoundary = self.FrameFeature.Boundary
         TickLength = (MapBoundary[2] - MapBoundary[0]) * TickLength
@@ -949,8 +935,8 @@ class MapFrame(Utils):
 
         return PlotD
     
-    def AddFeature(self, GMAFeature, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2',
-                   Hatch = None, LineStyle = None, LineWidth = 0.5, LineColor = '#B2B2B2',
+    def AddFeature(self, GMAFeature, FaceColor = '#BED2FF', LineColor = '#B2B2B2',
+                   Hatch = None, LineStyle = None, LineWidth = 0.5, 
                    PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Label = None,
                    FieldName = None, Connector = '', Zorder = None, **kwargs):
         '''
@@ -966,10 +952,10 @@ class MapFrame(Utils):
         FaceColor = str, tuplt, list or None. Default '#BED2FF'.
             The polygon fill color. Only for 'Polygon' features. If None, a random color will
             be generated. For more, see matplotlib.
-        
-        EdgeColor = str, tuplt, list or None. Default '#B2B2B2'.
-            The polygon edge color. Only for 'Polygon' features. If None, a random color will
-            be generated. For more, see matplotlib.
+
+        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
+            The line color. Only for 'Line' layers. If None, a random color will be generated. 
+            For more, see matplotlib.
 
         Hatch = str or None. Default None.
             Filling style. May be {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'} or a
@@ -982,10 +968,6 @@ class MapFrame(Utils):
 
         LineWidth = float. Default 0.5.
             Line width. In font-size units.
-        
-        LineColor = str, tuplt, list or None. Default '#B2B2B2'.
-            The line color. Only for 'Line' layers. If None, a random color will be generated. 
-            For more, see matplotlib.
 
         PointColor = str, tuplt, list or None. Default '#BED2FF'.
             The point color. Only for 'Point' features. If None, a random color will be generated.
@@ -1038,7 +1020,7 @@ class MapFrame(Utils):
         if 'polygon' in FType:
 
             PlotF = PlotFPolygon(GMAFeature, self.Axes)
-            PlotF.Plot(FaceColor, EdgeColor, Hatch, LineStyle, LineWidth, 
+            PlotF.Plot(FaceColor, LineColor, Hatch, LineStyle, LineWidth, 
                       Label, FieldName, Connector, Zorder)
             
         elif 'line' in FType:
@@ -1057,26 +1039,4 @@ class MapFrame(Utils):
 
         return PlotF        
         
-        
-    # def AddLine(self, Points, Proj = 'WGS84', LineColor = None, LineStyle = None, LineWidth = 0.5, Zorder = None):
-    #     '''添加线段'''
-    #     LineFeature = CreatePlotFeature(Points, Type = 'MultiLine', TargetProj = 'WGS84')
-        
-    #     # 裁剪
-    #     LineFeature = LineFeature.Intersection(self.WorldFeature)
-    #     if LineFeature is None:
-    #         return
-        
-    #     # 重投影
-    #     LineFeature = LineFeature.Reproject(self.ProjWKT)
-        
-    #     PlotF = PlotFLine(LineFeature, self.Axes)
-        
-    #     LineCollection = PlotF.Plot(LineColor = LineColor, 
-    #                      LineStyle = LineStyle, 
-    #                      LineWidth = LineWidth, 
-    #                      Zorder = Zorder)
-
-    #     return PlotF
-
-
+ 

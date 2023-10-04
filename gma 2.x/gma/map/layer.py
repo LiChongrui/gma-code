@@ -8,19 +8,24 @@ from .exspat import SpatRef
 class PlotLUtils:
     '''通用图层绘制'''
     
-    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, ExtentFeature = None, **kwargs):
-        
+    def __init__(self, GMALayer, Axes = None, BaseMapProj = 'WGS84', ExtentFeature = None, 
+                 AutoSimplify = True, **kwargs):
+         
         if isinstance(GMALayer, Layer):
             self.GMALayer = GMALayer
         else:
             raise TypeError('Please enter a gma layer.')
-        self.GeomType = GMALayer.GeomType
+   
+        self.GeomType = self.GMALayer.GeomType
             
         self.Axes = INITAxes(Axes, **kwargs)
-        self.BaseMapProj = BaseMapProj
         
-        self._INITProjInfo()
-            
+        # 绘图坐标系
+        if isinstance(BaseMapProj, SpatRef):
+            self.BaseMapProj = BaseMapProj
+        else: 
+            self.BaseMapProj = SpatRef(BaseMapProj)
+
         # 生成世界边界
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature
@@ -28,138 +33,149 @@ class PlotLUtils:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
             
         # 生成绘图 Layer
-        WorldLayer = self.WorldFeature.ToLayer() # .Reproject(self.GMALayer.Projection)
-        self.GMALayer = self.GMALayer.Clip(WorldLayer)
-
-        # 记录需要绘制
-        if FID is not None:
-            print('FID has been removed in this version and serves no practical purpose.')
-
-        self.FID = range(self.GMALayer.FeatureCount)       
-        self.DrawFeatureInfo = list(self._FeatureIterator())    
-            
-        # 统一 Axis 和数据
-    
-        self.DrawFeatureCount = len(self.DrawFeatureInfo)
+        self._SimplifyLayer(AutoSimplify)
         
-        self.Artist = [] 
+        WorldLayer = self.WorldFeature.ToLayer() # 
+        self.GMALayer = self.GMALayer.Clip(WorldLayer).Reproject(self.BaseMapProj)
+        self.DrawFeatureCount = self.GMALayer.FeatureCount
+        self.DrawFeatureInfo = [self.GMALayer.GetFeature(FID) for FID in range(self.DrawFeatureCount)]
+        
+        self.Texts = []
         self.Labels = [''] * self.DrawFeatureCount
         self.POptions = []
-        self.Texts = []
-
-    def _INITProjInfo(self):  
-        '''统一 Axis 和数据的坐标系'''
-        if isinstance(self.BaseMapProj, SpatRef):
-            pass
-        else:
-            try:
-                self.BaseMapProj = SpatRef(self.Axes.projection.to_wkt())
-            except:
-                try:
-                    self.BaseMapProj = SpatRef(self.BaseMapProj)
-                except:
-                    self.BaseMapProj = None 
-
-        try:
-            self.LayerProj = SpatRef(self.GMALayer.Projection)
-        except:
-            self.LayerProj = None 
-            
-        if self.LayerProj is None:
-            if self.BaseMapProj is None:
-                self.LayerProj = SpatRef('WGS84')
-                self.BaseMapProj = SpatRef('WGS84')
-            else:
-                self.LayerProj = self.BaseMapProj      
-        else:
-            if self.BaseMapProj is None:
-                self.BaseMapProj = self.LayerProj
-
-    def _FeatureIterator(self):
-        '''要素迭代器'''
+        self.Artist = [] 
         
-        for FID in self.FID:
-            FT = self.GMALayer.GetFeature(FID)
-            FT = FT.Reproject(self.BaseMapProj.Export())
-            yield [FID, FT]
-
-
-    def GetLabelFromField(self, FieldName, Connector = ''):
+        self.PlotF = []
+        
+        
+    def _SimplifyLayer(self, AutoSimplify):
+        '''自动简化几何'''
+        
+        LayerProj = SpatRef(self.GMALayer.Projection)
+        
+        if AutoSimplify != False:
+            if LayerProj.Type.lower() == 'geographic':
+               
+                if (5 >= self.GMALayer.FeatureCount >= 0):
+                    Tol = 0.005
+                elif (1000 >= self.GMALayer.FeatureCount > 5):
+                    Tol = 0.01
+                elif (3000 >= self.GMALayer.FeatureCount > 1000):
+                    Tol = 0.05
+                else:
+                    Tol = 0.1
+            else:
+                if (5 >= self.GMALayer.FeatureCount >= 0):
+                    Tol = 500
+                elif (1000 >= self.GMALayer.FeatureCount > 5):
+                    Tol = 1000
+                elif (3000 >= self.GMALayer.FeatureCount > 1000):
+                    Tol = 5000
+                else:
+                    Tol = 10000
+            self.GMALayer = self.GMALayer.Simplify(Tolerance = Tol)
+        else:
+            self.GMALayer = self.GMALayer      
+        
+          
+    def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
+        
         FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
         
-        if isinstance(FieldName, (tuple, list, set)):
-            pass
+        if isinstance(FieldName, (tuple, list, set, pd.Index)):
+            FieldName = list(FieldName)
         else:
             FieldName = [str(FieldName)]
-        
-        for F in FieldName:
-            if F not in FN:
-                raise ValueError(f'Field name "{F}" does not exist!')     
-                
+            
+        if (set(FieldName) <= set(FN)) == False:
+            raise ValueError(f'Field "{list(set(FieldName)-set(FN))}" does not exist!')   
+     
         LS = []
 
-        for FID, FU in self.DrawFeatureInfo:
-            Fields = FU.Fields
+        for FT in self.DrawFeatureInfo:
+            Fields = FT.Fields
             Label = str(Connector).join([str(Fields[F]) if Fields[F] is not None else ''
                                          for F in FieldName])
             LS.append(Label)    
             
-        return LS
+        return LS            
 
     def _GetLabelList(self, Labels, FieldName, Connector = ''):
         '''获取标注列表'''
-        NUM = len(self.Artist)
         if Labels is None and FieldName is None:
             LS = self.Labels
         elif Labels is not None:
             if isinstance(Labels, str):
-                LS = [Labels] * NUM
+                LS = [Labels] * self.DrawFeatureCount
             elif isinstance(Labels, Iterable):
                 LS = list(Labels)
-                if len(LS) < NUM:
-                    LS = LS + [''] * (NUM - len(LS))
+                if len(LS) < self.DrawFeatureCount:
+                    LS = LS + [''] * (self.DrawFeatureCount - len(LS))
                 else:
-                    LS = LS[:NUM]  
+                    LS = LS[:self.DrawFeatureCount]  
             else:
-                LS = [str(Labels)] * NUM
+                LS = [str(Labels)] * self.DrawFeatureCount
         else:
-            LS = self.GetLabelFromField(FieldName, Connector)
+            LS = self._GetLabelFromField(FieldName, Connector)
             
         return LS
+
+class PlotLayer(PlotLUtils):
     
-class PlotLPolygon(PlotLUtils):
-    '''绘制多边形图层'''
-    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
+    def __init__(self, GMALayer, Axes = None, BaseMapProj = 'WGS84', ExtentFeature = None, 
+                 AutoSimplify = True, **kwargs):
 
-        super().__init__(GMALayer, Axes, FID, BaseMapProj, **kwargs)
+        super().__init__(GMALayer, Axes, BaseMapProj, ExtentFeature, AutoSimplify, **kwargs)
         
-    
-    def Plot(self, FaceColor = '#BED2FF', EdgeColor = '#B2B2B2', Hatch = None,
-             LineStyle = None, LineWidth = 0.5, Labels = None, FieldName = None, 
-             Connector = '', Zorder = None):
-        '''绘制'''
-
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            
-            FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, EdgeColor, Hatch, LineStyle, LineWidth) 
-
-            PlotF = PlotFPolygon(FU, self.Axes)
-            
-            ART = PlotF.Plot(FaceColor = FC, EdgeColor = EC, Hatch = H, LineStyle = LS, 
-                             LineWidth = LW, Zorder = Zorder)
-          
-            self.POptions.append([FC, EC, H, LS, LW])
-            self.Artist.append(ART)
         
+    def Plot(self, FaceColor = '#BED2FF', Hatch = None, LineColor = '#B2B2B2',
+             LineStyle = None, LineWidth = 0.5,  PointColor = '#BED2FF', 
+             PointSize = 0.5, PointMarker = None, Labels = None,
+             FieldName = None, Connector = '', Zorder = None, **kwargs):
+        '''绘制矢量图层'''
+        
+        # 记录 Labels
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
+
+        for i, FT in enumerate(self.DrawFeatureInfo):
  
+            LType = FT.GeomType.lower()
+ 
+            if 'polygon' in LType:
+
+                FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, LineColor, Hatch, LineStyle, LineWidth)
+
+                PlotF = PlotFPolygon(FT, self.Axes)
+                ART = PlotF.Plot(FaceColor = FC, LineColor = EC, Hatch = H, LineStyle = LS, 
+                                 LineWidth = LW, Zorder = Zorder) 
+                self.POptions.append([FC, EC, H, LS, LW])    
+
+            elif 'line' in LType:
+                FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, LineColor, Hatch, LineStyle, LineWidth)
+                
+                PlotF = PlotFLine(FT, self.Axes)
+                ART = PlotF.Plot(LineColor = EC, LineStyle = LS, LineWidth = LW, Zorder = Zorder)                
+                self.POptions.append([FC, EC, H, LS, LW])  
+                
+            else:
+                C, S, M = iGetPointPROP(i, PointColor, PointSize, PointMarker)
+                PlotF = PlotFPoint(FT, self.Axes)
+    
+                ART = PlotF.Plot(Color = C, Size = S, Marker = M, Zorder = Zorder)
+                
+                self.POptions.append([C, S, M])    
+                
+            self.Artist.append(ART)
+            self.PlotF.append(PlotF)
+            
         SetExtent(self.Axes)  
         
         return self.Artist
-
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Select = 0, Color = 'black', 
-                    Font = None,  FontSize = 9, FontPROP = {}, Zorder = None):
+    
+    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Position = 'Gravity',                  
+                 Select = 0, Offset = (0, 10), Color = 'black', Font = None, FontSize = 9,
+                 FontPROP = {}, Zorder = None):
         '''
         Label the polygon layer.
 
@@ -170,7 +186,7 @@ class PlotLPolygon(PlotLUtils):
             Otherwise, the shortfall will be assigned as null. Default(None) no labels.
         
         FieldName = list, str or None. Default None.
-            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
+            Layer field used to configure the label. If 'FieldName' is configured, 'Labels' will be disabled.
             Default(None) no labels.
         
         Connector = str. Default ''.
@@ -180,193 +196,25 @@ class PlotLPolygon(PlotLUtils):
             If there are multiple geometries in an feature. Then label in these geometry.(Sorted by
             area in descending order.)
 
-        Color = str, list, tuple or None. Default 'black'.
-            The label color. If it is a list, assign a different color to each label. If None,
-            a random color will be generated. For more, see matplotlib.
-
-        Font = str, list or None. Default None.
-            The font of the label. If it is a list, assign a different font to each label.
-            Default(None) depends on the matplotlib setting.
-        
-        FontSize = float or list. Default 9.
-            The font size of the label. If it is a list, assign a different font size to each label.
-            For more, see matplotlib.font_manager.FontProperties.
-
-        FontPROP = dict or list. Default {}.
-            The other font properties of the label. If it is a list, assign a different properties to each label.
-            For more, see matplotlib.font_manager.FontProperties.
-             
-        Zorder = int or None. Default None.
-            The layer order. Used to control the order of the layers. Default(None) depends on the
-            matplotlib setting.
-            
-        Returns
-        ----------
-        A list of matplotlib.text.Text.
-
-        '''
-        
-        self.Labels = self._GetLabelList(Labels, FieldName, Connector)
-
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
-            PlotF = PlotFPolygon(FU, self.Axes)
-            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, Color = iGetColor(i, Color),
-                             Select = Select, FontPROP = iFontP, Zorder = Zorder)
-            self.Texts.append(T)
-
-        SetExtent(self.Axes)  
-            
-        return self.Texts
-    
-class PlotLLine(PlotLUtils):
-    '''绘制多边形图层'''
-    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
-        
-        super().__init__(GMALayer, Axes, FID, BaseMapProj, **kwargs)
-        
-    def Plot(self, LineColor = '#B2B2B2', LineStyle = None, LineWidth = 0.5, Labels = None, 
-             FieldName = None, Connector = '', Zorder = None):
-        
-        '''绘制'''
-
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            
-            LC, LS, LW = iGetLinePROP(i, LineColor, LineStyle, LineWidth) 
-
-            PlotF = PlotFLine(FU, self.Axes)
-            
-            ART = PlotF.Plot(LineColor = LC, LineStyle = LS, LineWidth = LW, Zorder = Zorder)
-
-            self.POptions.append([LC, LS, LW])  
-            self.Artist.append(ART)
-        
-        self.Labels = self._GetLabelList(Labels, FieldName, Connector)
-        
-        SetExtent(self.Axes)  
-        
-        return self.Artist
-    
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Color = None,
-                 Font = None, FontSize = 9, FontPROP = {}, Zorder = None):
-        '''
-        Label the line layer.
-
-        **Optional
-        ----------
-        Labels = str or None. Default None.
-            Manually set the feature labels. The number should be the same as the number of layer features.
-            Otherwise, the shortfall will be assigned as null. Default(None) no labels.
-        
-        FieldName = list, str or None. Default None.
-            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
-            Default(None) no labels.
-        
-        Connector = str. Default ''.
-            If 'FieldName' configures more than one field, the fields are connected with this symbol.
-
-        Color = str, list, tuple or None. Default 'black'.
-            The label color. If it is a list, assign a different color to each label. If None,
-            a random color will be generated. For more, see matplotlib.
-
-        Font = str, list or None. Default None.
-            The font of the label. If it is a list, assign a different font to each label.
-            Default(None) depends on the matplotlib setting.
-        
-        FontSize = float or list. Default 9.
-            The font size of the label. If it is a list, assign a different font size to each label.
-            For more, see matplotlib.font_manager.FontProperties.
-
-        FontPROP = dict or list. Default {}.
-            The other font properties of the label. If it is a list, assign a different properties to each label.
-            For more, see matplotlib.font_manager.FontProperties.
-             
-        Zorder = int or None. Default None.
-            The layer order. Used to control the order of the layers. Default(None) depends on the
-            matplotlib setting.
-            
-        Returns
-        ----------
-        A list of matplotlib.text.Text.
-
-        '''
-        self.Labels = self._GetLabelList(Labels, FieldName, Connector)
-
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
-            PlotF = PlotFLine(FU, self.Axes)
-            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, FontPROP = iFontP, 
-                                         Color = iGetColor(i, Color), Zorder = Zorder)
-            self.Texts.append(T)
-
-        SetExtent(self.Axes)  
-            
-        return self.Texts
-    
-class PlotLPoint(PlotLUtils):
-    '''绘制点图层'''
-    def __init__(self, GMALayer, Axes = None, FID = None, BaseMapProj = None, **kwargs):
-        
-        super().__init__(GMALayer, Axes, FID, BaseMapProj, **kwargs)
-    
-    def Plot(self, Color = None, Size = None, Marker = None, Labels = None,
-             FieldName = None, Connector = '', Zorder = None):
-        '''绘制点'''
-            
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
-            
-            C, S, M = iGetPointPROP(i, Color, Size, Marker)
-
-            PlotF = PlotFPoint(FU, self.Axes)
-
-            ART = PlotF.Plot(Color = C, Size = S, Marker = M, Zorder = Zorder)
-
-            self.POptions.append([C, S, M])  
-            self.Artist.append(ART)
-        
-        self.Labels = self._GetLabelList(Labels, FieldName, Connector)
-        
-        SetExtent(self.Axes)  
-        
-        return self.Artist 
-
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Color = None, Font = None,
-                 FontSize = 9, FontPROP = {}, Offset = (0, 10), Zorder = None):
-        '''
-        Label the point layer.
-
-        **Optional
-        ----------
-        Labels = str or None. Default None.
-            Manually set the feature labels. The number should be the same as the number of layer features.
-            Otherwise, the shortfall will be assigned as null. Default(None) no labels.
-        
-        FieldName = list, str or None. Default None.
-            Layer field used to configure the label. If 'FieldName' is configured, 'Label' will be disabled.
-            Default(None) no labels.
-        
-        Connector = str. Default ''.
-            If 'FieldName' configures more than one field, the fields are connected with this symbol.
-
-        Color = str, list, tuple or None. Default 'black'.
-            The label color. If it is a list, assign a different color to each label. If None,
-            a random color will be generated. For more, see matplotlib.
-
-        Font = str, list or None. Default None.
-            The font of the label. If it is a list, assign a different font to each label.
-            Default(None) depends on the matplotlib setting.
-        
-        FontSize = float or list. Default 9.
-            The font size of the label. If it is a list, assign a different font size to each label.
-            For more, see matplotlib.font_manager.FontProperties.
-
-        FontPROP = dict or list. Default {}.
-            The other font properties of the label. If it is a list, assign a different properties to each label.
-            For more, see matplotlib.font_manager.FontProperties.
-            
         Offset = float, tuple or list. Default (0, 10).
             Pixel offset in (X, Y) from the center of the point. If a list of (X, Y) tuples is provided, 
             a different offset is applied for each point. If it is a single value, then X = Y.
+
+        Color = str, list, tuple or None. Default 'black'.
+            The label color. If it is a list, assign a different color to each label. If None,
+            a random color will be generated. For more, see matplotlib.
+
+        Font = str, list or None. Default None.
+            The font of the label. If it is a list, assign a different font to each label.
+            Default(None) depends on the matplotlib setting.
+        
+        FontSize = float or list. Default 9.
+            The font size of the label. If it is a list, assign a different font size to each label.
+            For more, see matplotlib.font_manager.FontProperties.
+
+        FontPROP = dict or list. Default {}.
+            The other font properties of the label. If it is a list, assign a different properties to each label.
+            For more, see matplotlib.font_manager.FontProperties.
              
         Zorder = int or None. Default None.
             The layer order. Used to control the order of the layers. Default(None) depends on the
@@ -375,22 +223,22 @@ class PlotLPoint(PlotLUtils):
         Returns
         ----------
         A list of matplotlib.text.Text.
-        
-        '''
-        self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
-        for i, (FID, FU) in enumerate(self.DrawFeatureInfo):
+        '''
+   
+        self.Labels = self._GetLabelList(Labels, FieldName, Connector)
+        
+        for i, PlotF in enumerate(self.PlotF):
             iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
             iOffset = iGetOffset(i, Offset)
-            PlotF = PlotFPoint(FU, self.Axes)
-            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, Color = iGetColor(i, Color), 
-                               FontPROP = iFontP, Offset = iOffset, Zorder = Zorder)
-            self.Texts.append(T)	
+            T = PlotF.AddLabel(Label = self.Labels[i], Connector = Connector, Color = iGetColor(i, Color),
+                               Position = Position, Select = Select, FontPROP = iFontP, 
+                               Zorder = Zorder, Offset = iOffset)
+            self.Texts.append(T)
+
         SetExtent(self.Axes)  
             
-        return self.Texts
+        return self.Texts    
     
-
-
-
-
+    
+ 

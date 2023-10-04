@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..spat.spatref import SpatialReference
-from ..core.iplib import ogr
+from ..core.iplib import ogr, gdal, pd
 from ..format.driver import VEFORProcessing
 from ..core import dtype
 from ..format.summary import VectorSummary
@@ -29,8 +29,48 @@ def CreateLayer(*Features, Name = '', Projection = 'WGS84', GeomType = 'Polygon'
     
     return Layer
 
+
+def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
+    '''从 pandas DataFrame 创建 gma Layer！'''
+    
+    if isinstance(DataFrame, pd.DataFrame) is False:
+        raise ValueError(f'{DataFrame} is not a pandas DataFrame!')
+    
+    ColNames = list(DataFrame.columns)
+    if 'WKT' not in ColNames:
+        print('''The WKT column could not be identified in the current DataFrame, the generated layer will not contain geometries.''')
+    else:
+        if KeepWKT is False:
+            ColNames.remove('WKT')
+        ColNames.append('geometry')
+        
+    KeepField = '","'.join(map(str, ColNames))
+        
+        
+    BufCSV = DataFrame.to_csv(index = True)
+    VirtualCSVPath = "/vsimem/temp.csv"
+    gdal.FileFromMemBuffer(VirtualCSVPath, BufCSV)
+    
+    Proj = SpatialReference(Projection).Export()
+    
+    SQLStatement = f'''SELECT "{KeepField}" FROM "temp"'''
+
+    Options = gdal.VectorTranslateOptions(format = 'Memory',
+                                          srcSRS = Proj, 
+                                          dstSRS = Proj, 
+                                          skipFailures = True,
+                                          SQLDialect = "SQLITE",
+                                          SQLStatement = SQLStatement,
+                                          layerName = 'DataFrameLayer'
+                                          )
+
+    GDALResult = gdal.VectorTranslate('', VirtualCSVPath, options = Options)
+    
+    return Layer(GDALResult.GetLayer(0))
+    
+
 def ReadArrayAsDataSet(Array, DataType = None, Transform = None, Projection = None, NoData = None):
-    '''创建 gma DataSet！'''
+    '''从 NumPy 数组创建 gma DataSet！'''
     
     CreateRA = SaveArray(Array, '', 'MEM')
     DataSet = CreateRA.Write(DataType, Transform, Projection, NoData)    

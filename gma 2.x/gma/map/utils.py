@@ -6,30 +6,27 @@ import matplotlib.patches as ptc
 import matplotlib.markers as mk 
 import matplotlib.font_manager as fmg
 import matplotlib.collections as clt
+import matplotlib.lines as lines
 
 from ..algos.core.check import ValueType
-from ..algos.core.iplib import np, Iterable, pd
+from ..algos.core.iplib import np, Iterable, pd, re
 
 def GetZorder(Zorder):
     '''获取图层序号'''
     if isinstance(Zorder, int):
         pass
-        # if Zorder < 0:
-        #     Zorder = None
     else:
         Zorder = None
     
     return Zorder
 
 #######################
-
 def GetColor(Color):
     '''获取颜色'''
     try:
-        Color = cor.to_rgba(Color)
+        Color = cor.to_hex(Color, keep_alpha = True)
     except:
-        # Color = '#BED2FF'  
-        Color = tuple(np.random.uniform(size = 4))
+        Color = cor.to_hex(np.random.uniform(size = 4), keep_alpha = True)
         
     return Color
 
@@ -50,11 +47,22 @@ def GetHatch(Hatch):
 
 def GetLineStyle(LineStyle):
     '''获取线样式'''
-    try:
-        LineStyle = ptc.Patch(linestyle = LineStyle).get_linestyle()
-    except:
-        LineStyle = None
     
+    if LineStyle is None:
+        return '-'
+
+    LineStyle = str(LineStyle)
+    if LineStyle in lines.lineStyles:
+        LineStyle = LineStyle
+    else:
+        Pattern = r'\((\d+\.\d+|\d+), \((\d+\.\d+|\d+), (\d+\.\d+|\d+)\)\)'
+        Result = re.match(Pattern, LineStyle)
+        if Result:
+            LineStyle = (float(Result.group(1)), 
+                         (float(Result.group(2)), float(Result.group(3))))
+        else:    
+            LineStyle = '-'
+ 
     return LineStyle
 
 def GetLineWidth(LineWidth):
@@ -201,25 +209,18 @@ def iGetLineStyle(i, LineStyle):
         i = 0
     elif i < 0:
         i = 0
+    
     if isinstance(LineStyle, str):
         LS = LineStyle
-    elif isinstance(LineStyle, Iterable):
-        LineStyle = list(LineStyle)
+    elif isinstance(LineStyle, tuple):
+        LS = LineStyle
+    elif isinstance(LineStyle, list):
         L = len(LineStyle)
         ii = min([i, L - 1])
-        if L == 2:
-            if isinstance(LineStyle[0], (int, float)) and isinstance(LineStyle[1], (list, tuple, np.ndarray)):
-                if len(LineStyle[1]) == 3:
-                    LS = LineStyle
-                else:
-                    LS = LineStyle[ii]
-            else:
-                LS = LineStyle[ii]
-        else:
-            LS = LineStyle[ii]
+        LS = LineStyle[ii]
     else:
         LS = None   
-        
+
     return GetLineStyle(LS)
 
 #### 获取第 i 组参数 ######################

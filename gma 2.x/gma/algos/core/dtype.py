@@ -156,19 +156,18 @@ def OGRFieldDTToGDALCode(OGRFDT):
 
 def PandasToFieldDTCode(PDT):
     '''pandas 数据类型 到 ogr 字段数据类型！'''
-    PDT = str(PDT)
-    
+    PDT = str(PDT).lower()
     if PDT in ['int32', 'int16', 'int8', 'bool',
-               'uint32', 'uint16', 'uint8']:
+               'uint32', 'uint16', 'uint8','int64', 'uint64']:
         return 0
-    elif PDT in ['int64', 'uint64']:
-        return 12
+    # elif PDT in ['int64', 'uint64']:
+    #     return 12
     elif PDT.split('[')[0] in ['datetime64', 'timedelta']: 
         return 11
     elif PDT in ['object', 'string']: 
-        return 2
-    else:
         return 4
+    else:
+        return 2
 
 #### 几何数据类型转换
 def GMAToOGRCode(GMADT):
@@ -185,6 +184,8 @@ def GMAToOGRCode(GMADT):
         return 5
     elif GMADT == 'MultiPolygon':
         return 6
+    elif GMADT == 'GeometryCollection':
+        return 0
     else:
         raise ValueError(f'Undefined data type: {GMADT}! Please select one from {GeomType}!')  
     
@@ -202,6 +203,8 @@ def GMAToOGRDT(GMADT):
         return 'MULTILINESTRING'
     elif GMADT == 'MultiPolygon':
         return 'MULTIPOLYGON'
+    elif GMADT == 'GeometryCollection':
+        return 'GEOMETYYCOLLECTION'
     else:
         raise ValueError(f'Undefined data type: {GMADT}! Please select one from {GeomType}!')  
     
@@ -225,7 +228,7 @@ def OGRToGMADT(OGRDT):
     elif 'MULTILINE' in OGRDT.upper():
         return 'MultiLine'
     else:
-        return 'MultiPolygon'
+        return 'GeometryCollection'
     
         
 def GetDefaultNoDataValue(DT):

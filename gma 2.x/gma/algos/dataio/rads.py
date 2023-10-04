@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, os, ogr
+from ..core.iplib import gdal, os, ogr, cached_property
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import RAFORProcessing
@@ -16,7 +16,7 @@ class MultiDataSets:
         else:
             raise RuntimeError(f'Does not support {RasterTran} to multidimensional data set!')
             
-    @property        
+    @cached_property        
     def MDInfo(self):
         '''Multidimensional data set information.--> list'''
         return self._MDInfo
@@ -54,12 +54,12 @@ class DataSet:
         '''To gdal.GDALDataset.'''
         return self._RasterTran
     
-    @property
+    @cached_property
     def Name(self):
         '''Raster Name.--> str'''
         return os.path.basename(self._RasterTran.GetDescription()).replace('"', '')
     
-    @property
+    @cached_property
     def Info(self):
         '''Raster information.--> dict'''
         DES = self._RasterTran.GetDescription()
@@ -68,12 +68,12 @@ class DataSet:
         else: 
             return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
     
-    @property
+    @cached_property
     def Metadata(self):
         '''Metadata.--> dict'''
         return self._RasterTran.GetMetadata_Dict()
 
-    @property
+    @cached_property
     def Boundary(self):
         '''Boundary.--> tuple'''
         
@@ -85,33 +85,33 @@ class DataSet:
         
         return Boundary
     
-    @property
+    @cached_property
     def Resolution(self):  
         '''X, Y resolution.--> tuple'''
         GTF = self.GeoTransform
         return GTF[1], abs(GTF[-1])
 
-    @property
+    @cached_property
     def Bands(self):
         '''The number of raster bands.--> int'''
         return self._RasterTran.RasterCount
 
-    @property
+    @cached_property
     def Rows(self):
         '''Raster rows (Y).--> int'''
         return self._RasterTran.RasterYSize
 
-    @property
+    @cached_property
     def Columns(self):
         '''Raster columns (X).--> int'''
         return self._RasterTran.RasterXSize
 
-    @property
+    @cached_property
     def Projection(self):
         '''Raster coordinate system/projection.--> str'''
         return self._RasterTran.GetProjection()
 
-    @property
+    @cached_property
     def GeoTransform(self):
         '''Affine transformation.--> tuple'''
         return self._RasterTran.GetGeoTransform()
@@ -205,18 +205,18 @@ class DataSet:
                                             ysize= RowSize, 
                                             band_list = BandListN)
 
-    @property
+    @cached_property
     def DataType(self):
         '''Raster data type.--> str'''
         DT = self._RasterTran.GetRasterBand(1).DataType
         return dtype.GDALCodeToGMA(DT)
 
-    @property
+    @cached_property
     def NoData(self):
         '''Raster nodata values.--> float'''
         return self._RasterTran.GetRasterBand(1).GetNoDataValue()
 
-    @property
+    @cached_property
     def Driver(self):
         '''Raster format.--> str'''
         Driver = self._RasterTran.GetDriver().ShortName
