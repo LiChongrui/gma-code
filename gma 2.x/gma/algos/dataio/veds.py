@@ -120,7 +120,7 @@ class Layer:
 
     @cached_property    
     def AttributeTable(self):
-        '''Get layer attribute table.'''
+        '''Get layer attribute table. -> DataFrame'''
 
         # 写入属性表信息到内存（二进制）
         VirtualCSVPath = "/vsimem/temp.csv"
@@ -150,48 +150,48 @@ class Layer:
         return AT
      
     def ToDataSource(self):
-        '''To GMA DataSource.'''
+        '''To GMA DataSource. -> DataSource'''
         return DataSource(self._ToOGRDataSource())
   
     @cached_property
     def Name(self):
-        '''Layer name.'''
+        '''Layer name. -> str'''
         return self._LayeriNFO['Name']
     
     @cached_property
     def _FieldNames(self):
-        '''Layer name.'''
+        '''Layer name. -> str'''
         return list(map(str, self.FieldsInfo['Field Name']))
     
                   
     @cached_property
     def Metadata(self):
-        '''Layer metadata.'''
+        '''Layer metadata. -> dict'''
         return self._LayeriNFO['Metadata']
     
     @cached_property
     def GeomType(self):
-        '''Geometry type.'''
+        '''Geometry type. -> str'''
         return self._LayeriNFO['GeomType']
         
     @cached_property
     def FeatureCount(self):
-        '''The number of feature.'''
+        '''The number of feature. -> int'''
         return self._LayeriNFO['FeatureCount']
     
     @cached_property
     def Projection(self):
-        '''Layer coordinate system/projection.'''
+        '''Layer coordinate system/projection. -> str'''
         return self._LayeriNFO['Projection']
     
     @cached_property
     def Boundary(self):
-        '''The left, bottom, right, and top borders of the layer.'''
+        '''The left, bottom, right, and top borders of the layer. -> tuple'''
         return self._LayeriNFO['Boundary']
 
     @cached_property
     def FieldsInfo(self):
-        '''The name, data type, precision, and width of each field.'''
+        '''The name, data type, precision, and width of each field. -> DataFrame'''
         
         FT = self.GetFeature(0)
        
@@ -206,8 +206,8 @@ class Layer:
 
         Parameters
         ----------
-        FieldName: str or list.
-            The field name(s) used to merge Features!
+        FieldName: str, list or None.
+            The field name(s) used to merge Features! If it's None, then dissolve all features.
   
         Returns
         ----------
@@ -706,7 +706,26 @@ class Layer:
 
 
     def Buffer(self, Distance = 10, LineSide = 'Both', Dissolve = False):
+        '''
+        Creates buffer polygons around input features to a specified distance.
         
+        **Optional
+        ----------
+        Distance = float. Default 10.
+            The distance around the input features that will be buffered. 
+            
+        LineSide = str. Default 'Both'.
+            Specifies the sides of the input features that will be buffered. May be 'Both',
+            'Left' or 'Right'. 'Both' is only supported for Polygon.
+            
+        Dissolve = bool. Default False.
+            Whether to dissolve the buffers into one feature.
+
+        Returns
+        ----------
+        Type: Layer.  
+        
+        '''        
         
         Distance = check.ValueType(Distance, 'real')
         LineSide = check.ValueType(LineSide, 'str')
@@ -739,7 +758,7 @@ class Layer:
         
         **Optional
         ----------
-        Resolution = float. Default '1'.
+        Resolution = float. Default 1.
             Resolution of the DataSet.
             
         Attribute = str or None. Default None.
