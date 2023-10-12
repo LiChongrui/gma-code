@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..spat.spatref import SpatialReference
-from ..core.iplib import ogr, gdal, pd
+from ..core.iplib import ogr, gdal, pd, dt
 from ..format.driver import VEFORProcessing
 from ..core import dtype
 from ..format.summary import VectorSummary
@@ -37,9 +37,7 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
         raise ValueError(f'{DataFrame} is not a pandas DataFrame!')
     
     ColNames = list(DataFrame.columns)
-    if 'WKT' not in ColNames:
-        print('''The WKT column could not be identified in the current DataFrame, the generated layer will not contain geometries.''')
-    else:
+    if 'WKT' in ColNames:
         if KeepWKT is False:
             ColNames.remove('WKT')
         ColNames.append('geometry')
@@ -55,7 +53,7 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     
     SQLStatement = f'''SELECT "{KeepField}" FROM "temp"'''
 
-    Options = gdal.VectorTranslateOptions(format = 'Memory',
+    Options = gdal.VectorTranslateOptions(format = 'GPKG',
                                           srcSRS = Proj, 
                                           dstSRS = Proj, 
                                           skipFailures = True,
@@ -64,7 +62,8 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
                                           layerName = 'DataFrameLayer'
                                           )
 
-    GDALResult = gdal.VectorTranslate('', VirtualCSVPath, options = Options)
+    GDALResult = gdal.VectorTranslate(f'/vsimem/{dt.datetime.now().timestamp()}.gpkg', 
+                                      VirtualCSVPath, options = Options)
     
     return Layer(GDALResult.GetLayer(0))
     

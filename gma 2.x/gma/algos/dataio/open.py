@@ -107,9 +107,9 @@ def OpenVector(InFile, Mode = 0):
     
     try:
         DataSet = gdal.OpenEx(InFile, M)
-        VectorTran = ogr.Open(DataSet.GetDescription(), Mode)
+        # VectorTran = ogr.Open(DataSet.GetDescription(), Mode)
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
 
-    return DataSource(VectorTran)
+    return DataSource(DataSet)
 
