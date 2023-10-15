@@ -55,29 +55,25 @@ class PlotLUtils:
         
         if AutoSimplify != False:
             if LayerProj.Type.lower() == 'geographic':
-               
-                if (5 >= self.GMALayer.FeatureCount >= 0):
-                    Tol = 0.005
-                elif (1000 >= self.GMALayer.FeatureCount > 5):
+                if (10 >= self.GMALayer.FeatureCount >= 0):
+                    return
+                elif (1000 >= self.GMALayer.FeatureCount > 10):
                     Tol = 0.01
                 elif (3000 >= self.GMALayer.FeatureCount > 1000):
                     Tol = 0.05
                 else:
                     Tol = 0.1
             else:
-                if (5 >= self.GMALayer.FeatureCount >= 0):
-                    Tol = 500
-                elif (1000 >= self.GMALayer.FeatureCount > 5):
+                if (10 >= self.GMALayer.FeatureCount >= 0):
+                    return
+                elif (1000 >= self.GMALayer.FeatureCount > 10):
                     Tol = 1000
                 elif (3000 >= self.GMALayer.FeatureCount > 1000):
                     Tol = 5000
                 else:
                     Tol = 10000
             self.GMALayer = self.GMALayer.Simplify(Tolerance = Tol)
-        else:
-            self.GMALayer = self.GMALayer      
-        
-          
+
     def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
         

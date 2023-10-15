@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import (ogr, osr, gdal, pd, np, io, dt,
+from ..core.iplib import (ogr, osr, gdal, pd, np, io,
                           cached_property, lru_cache)
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
@@ -67,9 +67,9 @@ class DataSource:
     #     '''To ogr.DataSource.'''
     #     return self._VectorTran
     
-    def _ToGDALDataSet(self):
-        '''To gdal.DataSource.'''
-        return self._VectorTran # gdal.OpenEx(self._VectorTran.GetDescription())
+    # def _ToGDALDataSet(self):
+    #     '''To gdal.DataSource.'''
+    #     return self._VectorTran # gdal.OpenEx(self._VectorTran.GetDescription())
         
 class Layer:
     
@@ -86,16 +86,17 @@ class Layer:
             GDALDataSet = GDALDataSetOrOGRLayer
             Driver = GDALDataSet.GetDriver().ShortName.upper()
             FilePath = GDALDataSet.GetDescription().lower()
-            
+                
             if FilePath.startswith('/vsimem/') and Driver == 'GPKG':
                 pass
             else:
                 GDALDataSet = gdal.VectorTranslate(self._MEMTempPath, 
                                                    GDALDataSet,
+                                                   accessMode = 'update',
                                                    format = 'GPKG') 
             OGRLayer = GDALDataSet.GetLayer(0)      
         else:
-            raise RuntimeError(f'Does not support {OGRLayer} to Layer!')   
+            raise RuntimeError(f'Does not support {GDALDataSetOrOGRLayer} to Layer!')   
             
         self._GDALDataSet = GDALDataSet    
         self._LayeriNFO = {}
@@ -104,6 +105,9 @@ class Layer:
         self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(OGRLayer.GetGeomType())
         self._LayeriNFO['FeatureCount'] = OGRLayer.GetFeatureCount()
         self._LayeriNFO['Name'] = OGRLayer.GetName()
+        
+        Boundary = OGRLayer.GetExtent()
+        self._LayeriNFO['Boundary'] = (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
 
         SpatRef = OGRLayer.GetSpatialRef()
         if SpatRef is None:
@@ -113,19 +117,170 @@ class Layer:
         self._LayeriNFO['Projection'] = Projection     
 
         self._Encoding = 'UTF-8'
+        
+        OGRLayer = None
+        
+    @property
+    def _TempATBool(self):
+        '''Temporary boolean DataFrame.'''
+        TempATBool = pd.DataFrame(index = range(self.FeatureCount),
+                                  columns = self.FieldsInfo['Field Name'].values)
+        
+        return TempATBool
+        
+    def __getitem__(self, Indices):
+        '''Sclice[index, columns] Layer. -> Layer'''
+        TempATBool = self._TempATBool
+        try:
+            Result = TempATBool.loc[Indices]
+        except Exception as E:
+            raise KeyError(E.args[0]) from None
             
-    def _ToGDALDataSet(self):
-        '''To GDAL DataSet.''' 
-        return gdal.VectorTranslate(self._MEMTempPath, 
-                                    self._GDALDataSet,
-                                    format = 'GPKG') 
+        if isinstance(Result, pd.Series):
+            ColumnsList = [Result.name]
+        else:
+            ColumnsList = list(Result.columns)
+
+        Columns = ','.join([str(n) for n in ['geom'] + ColumnsList])
+        RowIDs = ','.join([str(i + self._FirstID) for i in Result.index])
         
-    # def _ToOGRDataSource(self):
-    #     '''To OGR DataSource.'''
-    #     _OGRDataSource = ogr.GetDriverByName('Memory').CreateDataSource('')
-    #     _OGRDataSource.CopyLayer(self._GDALDataSet.GetLayer(0), self.Name)
+        SQLStatement = f"""SELECT {Columns} FROM "{self.Name}" WHERE ROWID IN ({RowIDs})"""
+        SelectGDALDataSet = self._ExecuteSQLITE(SQLStatement = SQLStatement)               
         
-    #     return _OGRDataSource
+        return Layer(SelectGDALDataSet)
+
+    def __setitem__(self, Indices, Value):
+        '''Update [index, columns] Layer. -> Layer'''
+        TempATBool = self._TempATBool
+        try:
+            TempATBool.loc[Indices] = Value
+        except Exception as E:
+            raise KeyError(E.args[0]) from None
+
+        UpdateLayer = self._GDALDataSet.GetLayer(0)
+
+        OldNames = list(self.FieldsInfo['Field Name'])
+        
+        New = {}
+        # 新建字段
+        for n, DT in TempATBool.dtypes.items():
+            if n not in OldNames:
+                ODT = dtype.PandasToFieldDTCode(DT)
+                FieldDefn = ogr.FieldDefn(n, ODT)
+                UpdateLayer.CreateField(FieldDefn)   
+                New[n] = ODT
+                
+        # 为新 Layer 添加要素和值
+        for i, D in TempATBool.dropna(how = 'all').iterrows():
+            D = D.dropna()
+            if D.empty:
+                continue
+            Feature = UpdateLayer.GetFeature(i + self._FirstID)   
+  
+            for n, v in D.items():
+                Feature.SetField(n, v)
+                UpdateLayer.SetFeature(Feature) 
+
+        ### 新建 字符串 字段后在下次创建时会引起 Python 内核崩溃，
+        ### 如果新建了 字符串 字段，则重载数据
+        if 4 in New.values():
+            self._GDALDataSet.FlushCache()
+            MEMPath = self._GDALDataSet.GetDescription()
+            self._GDALDataSet = None
+            self._GDALDataSet = gdal.OpenEx(MEMPath, 1)
+        
+        # 清除缓存的属性表
+        if hasattr(self, 'AttributeTable'):
+            del self.AttributeTable
+            
+    def SelectWhere(self, Expr):
+        '''
+        Using SQL WHERE expressions to filter features by attribute table fields.
+        
+        Parameters
+        ----------
+        Expr: str.
+            The SQL query string expressions to evaluate. For example: 
+                SQLExpr = 'FID=1 OR Name IN ("GMA", "Layer")'
+                'FID' and 'Name' are the Layer field names.
+            
+            Available Comparison Operators: =, !=, <>, <, >, <=, >=
+            
+            Available Logical Operators: AND, OR, NOT
+            
+            Available Wildcard Search Symbols: LIKE
+            
+            Available Range Condition: BETWEEN, IN, NOT IN
+            
+            Available Null-Value Check Operators: IS NULL, IS NOT NULL
+            
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        SQLStatement = f'''SELECT * FROM "{self.Name}" WHERE {Expr}'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)        
+        
+    def CalculateSummaryStatistics(self, Statistics, Case, StatisticsTypes = 'mean'):
+        '''
+        Calculates summary statistics for fields in a table.
+        
+        Parameters
+        ----------
+        Statistics: str or list.
+            Specifies the numeric field or fields containing the attribute values 
+            that will be used to calculate the specified statistic. Multiple statistic 
+            and field combinations can be specified. 
+            
+        Case: str or list.
+            The field or fields in the input that will be used to calculate statistics 
+            separately for each unique attribute value (or combination of attribute values
+            when multiple fields are specified).
+            
+        **Optional
+        ----------    
+        StatisticsTypes = def, list of def, dict or str. Default 'mean'(numpy.mean).
+            If list of functions passed, the resulting pivot table will have hierarchical
+            columns whose top level are the function names (inferred from the function
+            objects themselves). If dict is passed, the key is column to aggregate and value
+            is function or list of functions.
+            
+        Returns
+        ----------
+        Type: DataFrame.
+
+        '''
+        try:
+            SummaryStatistics = pd.pivot_table(self.AttributeTable, values = Statistics, 
+                                               index = Case, aggfunc = StatisticsTypes)
+        except Exception as E:
+            raise eval(f'{type(E).__name__}("{E.args[0]}")') from None
+            
+        if isinstance(SummaryStatistics.columns, pd.MultiIndex):
+            SummaryStatistics.columns = SummaryStatistics.columns.map('_'.join)
+        
+        SummaryStatistics.reset_index(inplace = True) 
+        
+        return SummaryStatistics
+   
+    @cached_property       
+    def _FirstID(self):
+        '''First FID!'''
+        FFID = self._OGRFeatures[0].GetFID()
+        return FFID     
+            
+    def __len__(self):
+        '''Len of Layer. -> int'''
+        return self.FeatureCount
+         
+    def __str__(self):
+        '''Print Fields of Layer.'''
+        return self.AttributeTable.__str__()
     
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
@@ -134,7 +289,7 @@ class Layer:
     @property
     def _MEMTempPath(self):
         '''OGR Features. -> list'''
-        return f'/vsimem/{dt.datetime.now().timestamp()}.gpkg'
+        return f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg'
     
     @cached_property
     def _OGRFeatures(self):
@@ -146,7 +301,7 @@ class Layer:
         '''Get layer attribute table. -> DataFrame'''
 
         # 写入属性表信息到内存（二进制）
-        VirtualCSVPath = f'/vsimem/{dt.datetime.now().timestamp()}.csv'
+        VirtualCSVPath = f'/vsimem/{np.random.uniform(10000, 100000)}.csv'
         # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
 
         ## 将属性表写入虚拟文件
@@ -167,51 +322,53 @@ class Layer:
         # 使用 Pandas 读取二进制属性表数据
         try:
             AT = pd.read_csv(io.StringIO(DataBytes))
+            if len(self.FieldsInfo) == 1:
+                AT = AT.iloc[:, [0]]
         except:
             AT = pd.DataFrame()
 
         return AT
      
-    def ToDataSource(self):
-        '''To GMA DataSource. -> DataSource'''
-        return DataSource(self._ToOGRDataSource())
+    # def ToDataSource(self):
+    #     '''To GMA DataSource. -> DataSource'''
+    #     return DataSource(self._ToOGRDataSource())
   
-    @cached_property
+    @property
     def Name(self):
         '''Layer name. -> str'''
         return self._LayeriNFO['Name']
     
-    @cached_property
+    @property
     def _FieldNames(self):
         '''Layer name. -> str'''
         return list(map(str, self.FieldsInfo['Field Name']))
                 
-    @cached_property
+    @property
     def Metadata(self):
         '''Layer metadata. -> dict'''
         return self._LayeriNFO['Metadata']
     
-    @cached_property
+    @property
     def GeomType(self):
         '''Geometry type. -> str'''
         return self._LayeriNFO['GeomType']
         
-    @cached_property
+    @property
     def FeatureCount(self):
         '''The number of feature. -> int'''
         return self._LayeriNFO['FeatureCount']
     
-    @cached_property
+    @property
     def Projection(self):
         '''Layer coordinate system/projection. -> str'''
         return self._LayeriNFO['Projection']
     
-    @cached_property
+    @property
     def Boundary(self):
         '''The left, bottom, right, and top borders of the layer. -> tuple'''
         return self._LayeriNFO['Boundary']
 
-    @cached_property
+    @property
     def FieldsInfo(self):
         '''The name, data type, precision, and width of each field. -> DataFrame'''
         
@@ -312,60 +469,20 @@ class Layer:
 
         '''
         
-        from .create import ReadDataFrameAsLayer
-        PDGDALDataSet = ReadDataFrameAsLayer(NewTable)._GDALDataSet
-        PDLayer = PDGDALDataSet.GetLayer(0)
-        Name2 = PDLayer.GetName()
+        print('''This method have been removed in 2.0.2. Please use Layer[RowID, FieldName] = Values instead!''')
+
+        # from .create import ReadDataFrameAsLayer
+        # PDGDALDataSet = ReadDataFrameAsLayer(NewTable)._GDALDataSet
+        # PDLayer = PDGDALDataSet.GetLayer(0)
+        # Name2 = PDLayer.GetName()
         
-        Name1 = self.Name
-        PDGDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), Name1)
+        # Name1 = self.Name
+        # PDGDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), Name1)
         
-        SQLStatement = f'''SELECT a.geom, b.* FROM {Name1} a JOIN {Name2} b ON a.ROWID = b.ROWID'''
-        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement, 
-                                          GDALDataSet = PDGDALDataSet)
+        # SQLStatement = f'''SELECT a.geom, b.* FROM {Name1} a JOIN {Name2} b ON a.ROWID = b.ROWID'''
+        # GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
 
-        return Layer(GDALResult)
-            
-
-    # def UpdateAttributeTable(self, NewTable):
-    #     '''
-    #     Update attribute table.
-
-    #     Parameters
-    #     ----------
-    #     NewTable: DataFrame.
-    #         New attribute table!
-  
-    #     Returns
-    #     ----------
-    #     Type: Layer.
-
-    #     '''
-    #     if isinstance(NewTable, pd.DataFrame) is False:
-    #         raise ValueError('Please enter a pandas DataFrame!')
-        
-    #     NewTable = NewTable.loc[NewTable.index < self.FeatureCount].sort_index()
-        
-    #     RowID = ','.join([str(i) for i in NewTable.index])
-    #     SQLStatement = f"""SELECT geom FROM "{self.Name}" WHERE ROWID IN ({RowID})"""
-    #     SelectGDALDataSet = self._ExecuteSQLITE(SQLStatement = SQLStatement)        
-
-    #     UpdateLayer = SelectGDALDataSet.GetLayer(0) 
-    #     NewTable.reset_index(drop = True, inplace = True)
-        
-    #     # 为新 Layer 创建字段
-    #     for n, DT in NewTable.dtypes.items():
-    #         FieldDefn = ogr.FieldDefn(n, dtype.PandasToFieldDTCode(DT))
-    #         UpdateLayer.CreateField(FieldDefn)
-
-    #     # 为新 Layer 添加要素和值
-    #     for i, D in NewTable.iterrows():
-    #         Feature = UpdateLayer.GetFeature(i+1)
-    #         for n, v in D.items():
-    #             Feature.SetField(n, v)
-    #         UpdateLayer.SetFeature(Feature)
-
-    #     return Layer(UpdateLayer)
+        # return Layer(GDALResult)
     
     @lru_cache
     def CalculateGeometry(self, Length = True, Area = True, NumPoints = True,
@@ -443,7 +560,7 @@ class Layer:
         return GeometryAttribute                          
 
     @lru_cache
-    def ToDataFrame(self, AttributeTable = True, GeometryAttribute = True, WKTGeometry = True): 
+    def ToDataFrame(self, AttributeTable = True, GeometryAttribute = False, WKTGeometry = True): 
         '''
         Read vector information into a DataFrame.
 
@@ -452,7 +569,7 @@ class Layer:
         AttributeTable = bool. Default True.
             Whether to export the attribute table!
             
-        GeometryAttribute = bool. Default True.
+        GeometryAttribute = bool. Default False.
             Whether to export geometric attributes!
             
         WKTGeometry = bool. Default True.
@@ -482,7 +599,6 @@ class Layer:
         '''创建图层'''
         Proj = SpatialReference(self.Projection)._Spat
         OGTD = dtype.GMAToOGRCode(self.GeomType)
-        # self._oDS = ogr.GetDriverByName('GPKG').CreateDataSource(self._MEMTempPath)
         
         Driver = gdal.GetDriverByName('GPKG')
         self._oDS = Driver.Create(self._MEMTempPath, 0, 0, 0, 0)
@@ -872,7 +988,7 @@ class Layer:
                                               skipFailures = True,
                                               makeValid = True, 
                                               dstSRS = OutProj)
- 
+
         GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, options = Options)
         
         return Layer(GDALResult)
@@ -961,7 +1077,7 @@ class Layer:
 
         '''
         try:
-            FT = self._OGRFeatures[FID]
+            FT = self._GDALDataSet.GetLayer(0).GetFeature(FID + self._FirstID)
         except:
             raise RuntimeError(f'Unable to read {int(FID)} feature!') from None            
     
@@ -981,20 +1097,22 @@ class Feature:
   
             self._OGRGeometryRef = self._OGRFeature.GetGeometryRef()
             
+            try:
+                self._OSRSpatialReference = self._OGRGeometryRef.GetSpatialReference()
+            except:
+                self._OSRSpatialReference = osr.SpatialReference()
+            
             if self._OGRGeometryRef is not None:
-                
                 if self._OGRGeometryRef.IsValid() is False: 
         
                     if 'polygon' in self.GeomType.lower():
                         self._OGRGeometryRef.CloseRings()
                     ValidGeom = self._OGRGeometryRef.MakeValid()
                     if isinstance(ValidGeom, ogr.Geometry):
-                        self._OGRGeometryRef = ValidGeom 
-            try:
-                self._OSRSpatialReference = self._OGRGeometryRef.GetSpatialReference()
-            except:
-                self._OSRSpatialReference = osr.SpatialReference()
-            
+                        self._OGRGeometryRef = ValidGeom
+            # else:  
+            #     raise RuntimeError('There are no geometric points!')  
+
     def ToLayer(self):
         '''To GMA Layer!'''
         Driver = ogr.GetDriverByName('Memory')
@@ -1018,17 +1136,17 @@ class Feature:
 
         return Layer(OGRLayer)
 
-    @cached_property
+    @property
     def Fields(self):
         '''Feature attribute table fields.'''
         return self._OGRFeature.items()
     
-    @cached_property
+    @property
     def FID(self):
         '''Feature ID.'''
         return max([0, self._OGRFeature.GetFID()])
 
-    @cached_property
+    @property
     def FieldsInfo(self):
         '''Feature attribute table fields info.'''
 
@@ -1049,17 +1167,17 @@ class Feature:
         
         return FieldsInfo
 
-    @cached_property
+    @property
     def Projection(self):
         '''Feature projection.'''
         return self._OSRSpatialReference.ExportToWkt()
     
-    @cached_property
+    @property
     def GeomType(self):
         '''Geometry type name.'''    
         return dtype.OGRToGMADT(self._OGRGeometryRef.GetGeometryName())
     
-    @cached_property
+    @property
     def GeomPoints(self):
         '''Geometric points.'''
         
@@ -1116,7 +1234,7 @@ class Feature:
         P2D = sum(GeomsP, [])
         return P2D
     
-    @cached_property
+    @property
     def Boundary(self):
         '''The left, bottom, right, and top borders of the Feature.'''
         Points2D = self.Points2D
@@ -1124,7 +1242,7 @@ class Feature:
         Right, Top = np.max(Points2D, axis = 0)[:2]
         return Left, Bottom, Right, Top
         
-    @cached_property
+    @property
     def GeometricCenter(self):
         '''Geometric center of the Feature.'''
         GC = list(np.mean(self.Points2D, axis = 0))
@@ -1368,12 +1486,12 @@ class Feature:
 
     ###########################          
 
-    @cached_property
+    @property
     def GeometryCount(self):
         '''The number of geometry.'''
         return self._OGRGeometryRef.GetGeometryCount()
                   
-    @cached_property
+    @property
     def Area(self):
         '''The area of the feature (current coordinate system unit).'''
         GeometryCount =  self._OGRGeometryRef.GetGeometryCount()
@@ -1386,7 +1504,7 @@ class Feature:
                      for i in range(GeometryCount)])       
         return A
     
-    @cached_property
+    @property
     def Length(self):
         '''The length of the feature (current coordinate system unit).'''
         GeometryCount =  self._OGRGeometryRef.GetGeometryCount()

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..spat.spatref import SpatialReference
-from ..core.iplib import ogr, gdal, pd, dt
+from ..core.iplib import ogr, gdal, pd, np
 from ..format.driver import VEFORProcessing
 from ..core import dtype
 from ..format.summary import VectorSummary
@@ -18,7 +18,7 @@ def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn
     
     return NewF
 
-def CreateLayer(*Features, Name = '', Projection = 'WGS84', GeomType = 'Polygon'):
+def CreateLayer(*Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = 'Polygon'):
     '''创建 gma Layer！'''
     Create = CreateLayerFromFeature('', 'Memory')
   
@@ -62,7 +62,7 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
                                           layerName = 'DataFrameLayer'
                                           )
 
-    GDALResult = gdal.VectorTranslate(f'/vsimem/{dt.datetime.now().timestamp()}.gpkg', 
+    GDALResult = gdal.VectorTranslate(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
                                       VirtualCSVPath, options = Options)
     
     return Layer(GDALResult.GetLayer(0))
@@ -82,10 +82,15 @@ class CreateLayerFromFeature(VEFORProcessing):
         super().__init__(Format)
         
         self._CCreationFormat()
+        
+        self.Output = str(Output)
+        
         if self.Format == 'Memory':
-            self.Output = str(Output)
+            pass
+        elif self.Output.startswith('/vsimem/'):
+            pass
         else:
-            self.Output = ParentPath(Output, self.Format)   
+            self.Output = ParentPath(self.Output, self.Format)   
             
     def _CCreationFormat(self):
         '''创建格式检查'''
@@ -101,7 +106,7 @@ class CreateLayerFromFeature(VEFORProcessing):
 
         return CSpatRef
     
-    def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = ''):
+    def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = 'GMALayer'):
         '''生成 Layer!'''
         Driver = ogr.GetDriverByName(self.Format)
         DS = Driver.CreateDataSource(self.Output)
@@ -125,7 +130,7 @@ class CreateLayerFromFeature(VEFORProcessing):
 
         return Layer(OGRLayer)
      
-    def Create(self, *Features, Name = '', Projection = 'WGS84', GeomType = 'Polygon'):
+    def Create(self, *Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = 'Polygon'):
         '''创建图层'''
         Features = list(Features)
 
