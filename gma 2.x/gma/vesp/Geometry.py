@@ -22,14 +22,10 @@ def Clip(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
     
-    return _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Clip()
+    _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Clip()
 
 def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
 
@@ -52,12 +48,8 @@ def Erase(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
         
-    Returns
-    ----------
-    Type: Layer.
-
     '''
-    return _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Erase()
+    _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Erase()
 
 def Intersection(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -78,13 +70,9 @@ def Intersection(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
-    return _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Intersection()
+    _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Intersection()
 
 def Union(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -105,13 +93,9 @@ def Union(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
-    return _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Union()
+    _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Union()
 
 def Update(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -132,13 +116,9 @@ def Update(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
-    return _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Update()
+    _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).Update()
 
 def SymDifference(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -159,13 +139,9 @@ def SymDifference(InFile, MethodFile, OutFile, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
-    return _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).SymDifference()
+    _geom.GeomPro(InFile, MethodFile, OutFile, OutFormat).SymDifference()
 
 
 

@@ -67,9 +67,9 @@ class DataSource:
     #     '''To ogr.DataSource.'''
     #     return self._VectorTran
     
-    # def _ToGDALDataSet(self):
-    #     '''To gdal.DataSource.'''
-    #     return self._VectorTran # gdal.OpenEx(self._VectorTran.GetDescription())
+    def _ToGDALDataSet(self):
+        '''To gdal.DataSource.'''
+        return self._VectorTran # gdal.OpenEx(self._VectorTran.GetDescription())
         
 class Layer:
     
@@ -120,6 +120,10 @@ class Layer:
         
         OGRLayer = None
         
+    def _ToGDALDataSet(self):
+        '''To gdal.DataSource.'''
+        return self._GDALDataSet
+        
     @property
     def _TempATBool(self):
         '''Temporary boolean DataFrame.'''
@@ -133,13 +137,14 @@ class Layer:
         TempATBool = self._TempATBool
         try:
             Result = TempATBool.loc[Indices]
+
         except Exception as E:
             raise KeyError(E.args[0]) from None
             
         if isinstance(Result, pd.Series):
-            ColumnsList = [Result.name]
-        else:
-            ColumnsList = list(Result.columns)
+            Result = pd.DataFrame(Result).T
+            
+        ColumnsList = list(Result.columns)
 
         Columns = ','.join([str(n) for n in ['geom'] + ColumnsList])
         RowIDs = ','.join([str(i + self._FirstID) for i in Result.index])
@@ -202,17 +207,21 @@ class Layer:
         Expr: str.
             The SQL query string expressions to evaluate. For example: 
                 SQLExpr = 'FID=1 OR Name IN ("GMA", "Layer")'
-                'FID' and 'Name' are the Layer field names.
+                'FID' and 'Name' are the Layer field names. 
+                
+            Supported Rules:
+
+            Comparison Operators: =, !=, <>, <, >, <=, >=
             
-            Available Comparison Operators: =, !=, <>, <, >, <=, >=
+            Logical Operators: AND, OR, NOT
             
-            Available Logical Operators: AND, OR, NOT
+            Wildcard Search Symbols: LIKE
             
-            Available Wildcard Search Symbols: LIKE
+            Range Condition: BETWEEN, IN, NOT IN
             
-            Available Range Condition: BETWEEN, IN, NOT IN
+            Null-Value Check Operators: IS NULL, IS NOT NULL
             
-            Available Null-Value Check Operators: IS NULL, IS NOT NULL
+            Regular expression matching: REGEXP
             
         Returns
         ----------
@@ -248,7 +257,11 @@ class Layer:
             If list of functions passed, the resulting pivot table will have hierarchical
             columns whose top level are the function names (inferred from the function
             objects themselves). If dict is passed, the key is column to aggregate and value
-            is function or list of functions.
+            is function or list of functions. 
+            
+            Including: ‘first’, ‘last’, ‘min’, ‘max’, ‘sum’, ‘mean’, ‘median’, 
+            function, string function name, list of functions and/or function names, 
+            dict of axis labels -> functions, function names or list of such.
             
         Returns
         ----------
@@ -434,9 +447,13 @@ class Layer:
                                               layerName = self.Name,
                                               **kwargs
                                               )
-
-        GDALResult = gdal.VectorTranslate(self._MEMTempPath, 
-                                          GDALDataSet, options = Options)
+        
+        try:
+            GDALResult = gdal.VectorTranslate(self._MEMTempPath, 
+                                              GDALDataSet, 
+                                              options = Options)
+        except Exception as E:
+            raise eval(f'{type(E).__name__}("{E.args[0]}")') from None
 
         return GDALResult
     
@@ -453,37 +470,7 @@ class Layer:
             WKTGeometryDF = pd.DataFrame(index = range(self.FeatureCount))  
 
         return WKTGeometryDF
-    
-    def UpdateAttributeTable(self, NewTable):
-        '''
-        Update attribute table.
 
-        Parameters
-        ----------
-        NewTable: DataFrame.
-            New attribute table!
-  
-        Returns
-        ----------
-        Type: Layer.
-
-        '''
-        
-        print('''This method have been removed in 2.0.2. Please use Layer[RowID, FieldName] = Values instead!''')
-
-        # from .create import ReadDataFrameAsLayer
-        # PDGDALDataSet = ReadDataFrameAsLayer(NewTable)._GDALDataSet
-        # PDLayer = PDGDALDataSet.GetLayer(0)
-        # Name2 = PDLayer.GetName()
-        
-        # Name1 = self.Name
-        # PDGDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), Name1)
-        
-        # SQLStatement = f'''SELECT a.geom, b.* FROM {Name1} a JOIN {Name2} b ON a.ROWID = b.ROWID'''
-        # GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
-
-        # return Layer(GDALResult)
-    
     @lru_cache
     def CalculateGeometry(self, Length = True, Area = True, NumPoints = True,
                           NumGeometries = True, Centroid = False, GeomCenter = False):
@@ -618,6 +605,40 @@ class Layer:
                 if Proj1.IsSame(Proj2) == 0:
                     MLayer = MLayer.Reproject(self.Projection)
                 return MLayer
+            
+    def Identity(self, MLayer, MPREFIX = 'L2_'):
+        '''
+        Identify the features of this layer with the ones from the identity layer.
+        
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+            
+        **Optional
+        ----------
+        MPREFIX = str. Default 'L2_'.
+            Set a prefix for the field names that will be created from the
+            fields of the method layer.
+  
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+
+        OGRDS = self._CheckGMALayer(MLayer)._GDALDataSet
+        MLayer = OGRDS.GetLayer(0)
+        
+        L0 = self._GDALDataSet.GetLayer(0)
+        self._CreatLayer()
+        
+        L0.Identity(MLayer, self._oLayer,
+                options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
+                           f'METHOD_PREFIX={MPREFIX}']
+                )
+        
+        return Layer(self._oDS)
 
     def Clip(self, MLayer):
         '''
@@ -672,7 +693,7 @@ class Layer:
 
         return Layer(self._oDS)
 
-    def Intersection(self, MLayer):
+    def Intersection(self, MLayer, MPREFIX = 'L2_'):
         '''
         Intersection of two layers.
 
@@ -680,6 +701,12 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------
+        MPREFIX = str. Default 'L2_'.
+            Set a prefix for the field names that will be created from the
+            fields of the method layer.
   
         Returns
         ----------
@@ -693,12 +720,13 @@ class Layer:
         self._CreatLayer()
         
         L0.Intersection(MLayer, self._oLayer,
-                        options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                        options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES', 
+                                   f'METHOD_PREFIX={MPREFIX}']
                         )
 
         return Layer(self._oDS)
 
-    def Union(self, MLayer):
+    def Union(self, MLayer, MPREFIX = 'L2_'):
         '''
         Union of two layers.
 
@@ -706,6 +734,12 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------
+        MPREFIX = str. Default 'L2_'.
+            Set a prefix for the field names that will be created from the
+            fields of the method layer.
   
         Returns
         ----------
@@ -719,7 +753,8 @@ class Layer:
         self._CreatLayer()
         
         L0.Union(MLayer, self._oLayer,
-                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
+                            f'METHOD_PREFIX={MPREFIX}']
                  )
 
         return Layer(self._oDS)
@@ -750,7 +785,7 @@ class Layer:
 
         return Layer(self._oDS)
 
-    def SymDifference(self, MLayer):
+    def SymDifference(self, MLayer, MPREFIX = 'L2_'):
         '''
         Symmetrical difference of two layers.
 
@@ -758,6 +793,12 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------
+        MPREFIX = str. Default 'L2_'.
+            Set a prefix for the field names that will be created from the
+            fields of the method layer.
   
         Returns
         ----------
@@ -771,7 +812,8 @@ class Layer:
         self._CreatLayer()
         
         L0.SymDifference(MLayer, self._oLayer,
-                         options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
+                         options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
+                                    f'METHOD_PREFIX={MPREFIX}']
                          )
 
         return Layer(self._oDS)

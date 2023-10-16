@@ -20,7 +20,9 @@ class SpatialReference:
         if isinstance(Proj, osr.SpatialReference):
             self._Spat = Proj
         elif isinstance(Proj, SpatialReference):
-            self._Spat = Proj._Spat 
+            self._Spat = Proj._Spat
+        elif Proj == '':
+            self._Spat = osr.SpatialReference()           
         else:
             self._Spat = osr.SpatialReference()
             

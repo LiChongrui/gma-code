@@ -35,8 +35,7 @@ class GeomPro(VectorPro):
                        )
         
         self.oDS.FlushCache()
-        
-        return DataSource(self.oDS).GetLayer(0)
+
 
     def Erase(self):
         '''擦除'''
@@ -47,8 +46,7 @@ class GeomPro(VectorPro):
                        )
         
         self.oDS.FlushCache()
-        
-        return DataSource(self.oDS).GetLayer(0)
+
 
     def Intersection(self):
         '''相交'''
@@ -60,8 +58,6 @@ class GeomPro(VectorPro):
                                )
         
         self.oDS.FlushCache()
-        
-        return DataSource(self.oDS).GetLayer(0)
 
     def Union(self):
         '''联合'''
@@ -73,8 +69,7 @@ class GeomPro(VectorPro):
                         )
         
         self.oDS.FlushCache()
-        
-        return DataSource(self.oDS).GetLayer(0)
+
 
     def Update(self):
         '''更新'''
@@ -85,8 +80,7 @@ class GeomPro(VectorPro):
                          )
         
         self.oDS.FlushCache()
-        
-        return DataSource(self.oDS).GetLayer(0)
+
 
     def SymDifference(self):
         '''交集取反'''
@@ -97,10 +91,6 @@ class GeomPro(VectorPro):
                          )
         
         self.oDS.FlushCache()
-        
-        return DataSource(self.oDS).GetLayer(0)
-    
-    
-    
-    
+
+
         

@@ -14,7 +14,8 @@ class ExtToVector(VectorPro):
         '''矢量处理'''
         super().__init__([Input], Output, Format)
         self.GMALayer = self.InVectorInfo.loc[0, 'Layer']
-        self.EXT = self._FormatSet.Extension
+
+        self.EXT = self.FormatPro.Extension
         
     def _CheckLayerField(self, FieldName):
         '''核对图层属性表与设置的属性表'''
@@ -44,7 +45,7 @@ class ExtToVector(VectorPro):
             else:
                 AddName = i
 
-            OutName = f'{self.Output}/{AddName}.{self.EXT}' 
+            OutName = f'{self.Output}/{AddName}{self.EXT}' 
 
             GMAFeatureToLayer = GMAFeature.ToLayer()
             GMAFeatureToLayer.SaveAs(OutName, self.Format)
@@ -55,7 +56,7 @@ class ExtToRaster(VeToRaPro):
         '''矢量处理'''
         super().__init__(Input, Output, Format)
         self.GMALayer = self.DataSource.GetLayer(0)
-        self.OGRLayer = self.DataSource._ToOGRDataSource().GetLayer(0)
+        self.OGRLayer = self.GMALayer._GDALDataSet.GetLayer(0)
         self.Projection = self.GMALayer.Projection
         self.Boundary = self.GMALayer.Boundary
             
@@ -111,5 +112,3 @@ class ExtToRaster(VeToRaPro):
         
         GDALDataSet.FlushCache()
         
-        return DataSet(GDALDataSet)
-    

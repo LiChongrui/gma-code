@@ -22,14 +22,10 @@ def Reproject(InFile, OutFile, Projection, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
 
-    return _bas.SingleInPro(InFile, OutFile, OutFormat).Reproject(Projection)
+    _bas.SingleInPro(InFile, OutFile, OutFormat).Reproject(Projection)
 
 def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -54,13 +50,9 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
             'FlatGeobuf', 'Geoconcept', 'GeoRSS', 'ODS', 'XLSX',
             'JML', 'VDV', 'MVT', 'MapML'.
 
-    Returns
-    ----------
-    Type: Layer.
-
     '''
     
-    return _bas.SingleInPro(InFile, OutFile, OutFormat).ToOtherFormat()
+    _bas.SingleInPro(InFile, OutFile, OutFormat).ToOtherFormat()
     
 def ChangeGeometryType(InFile, OutFile, GType = 'MultiPolygon', OutFormat = 'ESRI Shapefile'):
     '''
@@ -83,14 +75,10 @@ def ChangeGeometryType(InFile, OutFile, GType = 'MultiPolygon', OutFormat = 'ESR
 
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''    
     
-    return _bas.SingleInPro(InFile, OutFile, OutFormat).ChangeGeometryType(GType)
+    _bas.SingleInPro(InFile, OutFile, OutFormat).ChangeGeometryType(GType)
 
 def FixGeometry(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''
@@ -108,14 +96,10 @@ def FixGeometry(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     ----------
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
     
     '''
  
-    return _bas.SingleInPro(InFile, OutFile, OutFormat).FixGeometry()
+    _bas.SingleInPro(InFile, OutFile, OutFormat).FixGeometry()
 
 def Simplify(InFile, OutFile, Tolerance = 0.0, OutFormat = 'ESRI Shapefile'):
     '''
@@ -136,14 +120,10 @@ def Simplify(InFile, OutFile, Tolerance = 0.0, OutFormat = 'ESRI Shapefile'):
         
     OutFormat = str or a class of gma VectorFormat. Default 'ESRI Shapefile'.
         Output file format. For more, see vesp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: Layer.
 
     '''
     
-    return _bas.SingleInPro(InFile, OutFile, OutFormat).Simplify(Tolerance)
+    _bas.SingleInPro(InFile, OutFile, OutFormat).Simplify(Tolerance)
 
 def Check(InFile):
     '''
@@ -160,5 +140,5 @@ def Check(InFile):
 
     '''
 
-    return _bas.SingleSelfPro(InFile).Check()
+    _bas.SingleSelfPro(InFile).Check()
 

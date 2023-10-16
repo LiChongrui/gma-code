@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, os, ogr, cached_property
+from ..core.iplib import gdal, os, ogr, cached_property, np
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import RAFORProcessing
@@ -423,7 +423,7 @@ class DataSet:
 
         return Stats      
         
-    def Clip(self, MLayer):
+    def Clip(self, MLayer, FID = None):
         '''
         Clip off areas that are not covered by the method layer.
         
@@ -431,6 +431,11 @@ class DataSet:
         ----------
         MLayer: Layer.
             An GMA Layer!
+               
+        **Optional
+        ----------    
+        FID = list. Default None.
+            Feature ID of the mask layer. Default masks all features (None).
   
         Returns
         ----------
@@ -442,25 +447,36 @@ class DataSet:
         
         if isinstance(MLayer, Layer) is False:
             raise RuntimeError(f'{MLayer} is not a GMA Layer!')
+            
+        # MLayer = MLayer.FixGeometry()
         
         if self.NoData is not None:
-            NoData = self.NoData
+            NoData = check.ValueType(self.NoData, 'real')
         else:
             NoData = dtype.GetDefaultNoDataValue(self.DataType)
+            
+        # 要素检查
+        if FID is None:
+            SQLWhere = None
+        else:
+            FirstID = MLayer._FirstID
+            
+            FIDs = [i + FirstID for i in check.IterOBJ(FID)]
+            
+            FeatureCount = MLayer.FeatureCount
+            FeatureIDs = range(FirstID, FeatureCount + FirstID)
+            
+            FID = tuple(set(FIDs) & set(FeatureIDs))
+            if FID == ():
+                raise RuntimeError(f'All FeatureID must be between 0 and {FeatureCount - 1}!')
+ 
+            SQLWhere = f"ROWID in ({','.join(map(str, FID))})" 
 
-        ## 创建虚拟矢量
-        VirtualPath = "/vsimem/output.shp"
-        gdal.VectorTranslate(VirtualPath, MLayer._ToGDALDataSet(), 
-                             format = 'ESRI Shapefile', 
-                             accessMode = 'overwrite',
-                             skipFailures = True,
-                             makeValid = True,
-                             SQLStatement = f'SELECT FID FROM "{MLayer.Name}"')
-        
         Options = gdal.WarpOptions(format = 'MEM', 
                                    dstNodata = NoData,
                                    cropToCutline = True,
-                                   cutlineDSName = VirtualPath)
+                                   cutlineWhere = SQLWhere,
+                                   cutlineDSName = MLayer._GDALDataSet.GetDescription())
 
         GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)     
         

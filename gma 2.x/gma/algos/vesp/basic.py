@@ -2,7 +2,7 @@
 
 from ..core.iplib import gdal, ogr
 from ..core import dtype, check
-from ..dataio.veds import Layer
+# from ..dataio.veds import Layer
 from ..spat.spatref import SpatialReference
 from .utils import VectorPro, VectorUpPro, CallBack, CallBackData
 
@@ -29,7 +29,6 @@ class SingleInPro(VectorPro):
 
         GDALResult = gdal.VectorTranslate(self.Output, self.GDALDataSet, options = Options)
         
-        return Layer(GDALResult.GetLayer(0))
         
     def ToOtherFormat(self):
         '''矢量【格式转换】。'''
@@ -43,7 +42,6 @@ class SingleInPro(VectorPro):
 
         GDALResult = gdal.VectorTranslate(self.Output, self.GDALDataSet, options = Options)
         
-        return Layer(GDALResult.GetLayer(0))
 
     def ChangeGeometryType(self, GeomType = 'MultiPolygon'):
         '''几何类型转换'''
@@ -59,8 +57,7 @@ class SingleInPro(VectorPro):
                                               callback_data = CallBackData)
     
         GDALResult = gdal.VectorTranslate(self.Output, self.GDALDataSet, options = Options)
-        
-        return Layer(GDALResult.GetLayer(0))
+
 
     def FixGeometry(self):
         '''修复几何'''
@@ -74,8 +71,7 @@ class SingleInPro(VectorPro):
                                               callback_data = CallBackData)
     
         GDALResult = gdal.VectorTranslate(self.Output, self.GDALDataSet, options = Options)
-        
-        return Layer(GDALResult.GetLayer(0))
+
     
     def Simplify(self, Tolerance = 0):
         '''简化几何'''
@@ -105,8 +101,7 @@ class SingleInPro(VectorPro):
             SLayer.SetFeature(FT)            
             
         DS.FlushCache()         
-        
-        return Layer(SLayer)
+
 
 class SingleSelfPro(VectorUpPro):
     '''单文件输入 => 单文件自身'''
@@ -117,17 +112,19 @@ class SingleSelfPro(VectorUpPro):
     def Check(self):
         '''【检查】文件每个要素的有效性。'''
 
-        Layer = self.OGRDataSource.GetLayer(0)
+        GMALayer = self.OGRDataSource.GetLayer(0)
         
         InvalidFID = []
-        Feature = Layer.GetNextFeature()
+        Feature = GMALayer.GetNextFeature()
         while Feature is not None:
             FGeometry = Feature.GetGeometryRef()
             if not ogr.Geometry.IsValid(FGeometry):
                 InvalidFID.append(Feature.GetFID())
-            Feature = Layer.GetNextFeature()
+            Feature = GMALayer.GetNextFeature()
 
         if not InvalidFID:
             return 'Pass'
         else:
             return InvalidFID   
+        
+        

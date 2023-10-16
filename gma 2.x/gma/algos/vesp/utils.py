@@ -101,7 +101,7 @@ class VectorUpPro(VEFORProcessing):
     def __init__(self, Input, Mode = 0):
         
         GMADataSource = OpenNORVector(Input, Mode)
-        self.OGRDataSource = GMADataSource._ToOGRDataSource()
+        self.OGRDataSource = GMADataSource._ToGDALDataSet()
         
 
 class VeToRaPro(RAFORProcessing):

@@ -20,14 +20,15 @@ def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn
 
 def CreateLayer(*Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = 'Polygon'):
     '''创建 gma Layer！'''
-    Create = CreateLayerFromFeature('', 'Memory')
+    Create = CreateLayerFromFeature(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
+                                    'GPKG')
   
-    Layer = Create.Create(*Features,
+    NewLayer = Create.Create(*Features,
                           Name = Name,
                           Projection = Projection,
                           GeomType = GeomType)
-    
-    return Layer
+
+    return Layer(NewLayer)
 
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
@@ -108,14 +109,13 @@ class CreateLayerFromFeature(VEFORProcessing):
     
     def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = 'GMALayer'):
         '''生成 Layer!'''
-        Driver = ogr.GetDriverByName(self.Format)
-        DS = Driver.CreateDataSource(self.Output)
+        Driver = gdal.GetDriverByName(self.Format)
+        GDALDataSet = Driver.Create(self.Output, 0, 0, 0, 0)
 
-        OGRLayer = DS.CreateLayer(str(Name), srs = self.InSpat._Spat, 
-                                  geom_type = self.TypeCode) 
+        OGRLayer = GDALDataSet.CreateLayer(str(Name), srs = self.InSpat._Spat, 
+                                           geom_type = self.TypeCode) 
         
         for i, D in FieldsInfo.iterrows():
-            
             # 创建字段
             FieldD = ogr.FieldDefn(D['Field Name'], D['Data Type Code'])
             FieldD.SetPrecision(D['Precision'])
@@ -124,11 +124,11 @@ class CreateLayerFromFeature(VEFORProcessing):
             # 添加字段到 Layer
             OGRLayer.CreateField(FieldD)
         
-        for OGRF in OGRFeatures:
-
+        for i, OGRF in enumerate(OGRFeatures):
+            OGRF.SetField('RowID', i)
             OGRLayer.CreateFeature(OGRF)
-
-        return Layer(OGRLayer)
+            
+        return Layer(GDALDataSet)
      
     def Create(self, *Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = 'Polygon'):
         '''创建图层'''

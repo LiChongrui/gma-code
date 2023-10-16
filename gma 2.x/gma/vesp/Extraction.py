@@ -34,7 +34,7 @@ def Split(InFile, OutPath, FieldName = None, Connector = None, OutFormat = 'ESRI
 
     '''
 
-    return _ex.ExtToVector(InFile, OutPath, OutFormat).SplitFeature(FieldName, Connector)
+    _ex.ExtToVector(InFile, OutPath, OutFormat).SplitFeature(FieldName, Connector)
    
 def ToRaster(InFile, OutFile, Resolution, Boundary = None, Attribute = None, NoData = None, OutFormat = 'GTiff'):
     '''
@@ -63,13 +63,9 @@ def ToRaster(InFile, OutFile, Resolution, Boundary = None, Attribute = None, NoD
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.
-        
-    Returns
-    ----------
-    Type: DataSet.
 
     '''
-    return _ex.ExtToRaster(InFile, OutFile, OutFormat).ToRaster(Resolution, Boundary, Attribute, NoData)
+    _ex.ExtToRaster(InFile, OutFile, OutFormat).ToRaster(Resolution, Boundary, Attribute, NoData)
 
 
 
