@@ -396,9 +396,9 @@ class Layer:
         '''
         Dissolve features based on field values.
 
-        Parameters
-        ----------
-        FieldName: str, list or None.
+        **Optional
+        ----------    
+        FieldName = str, list or None. Default None.
             The field name(s) used to merge Features! If it's None, then dissolve all features.
   
         Returns
@@ -427,7 +427,7 @@ class Layer:
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
         return Layer(GDALResult)
-    
+
     def _ExecuteSQLITE(self, SQLStatement = None, GDALDataSet = None, **kwargs):
         '''gdal.DataSet -> gdal.DataSet'''
         
@@ -639,7 +639,145 @@ class Layer:
                 )
         
         return Layer(self._oDS)
+    
+    def Envelope(self, Union = False):
+        '''
+        The envelope of a geometry is the bounding rectangle. 
 
+        **Optional
+        ----------    
+        Union = bool. Default True.
+            Whether to first integrate all elements before calculating.
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+
+        if check.ValueType(Union, 'bool') == True:
+            MDSQL = 'ST_Union(ST_Envelope(geom))'
+        else:
+            MDSQL = 'ST_Envelope(geom)'
+
+        SQLStatement = f'''SELECT {MDSQL} AS geom,* FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)
+    
+    def Centroid(self):
+        '''
+        The points representing the centroid of each geometry.
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        SQLStatement = f'''SELECT ST_Centroid(geom) AS geom, * FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)    
+    
+    def ConvexHull(self, Union = False):
+        '''
+        The convex hull of a geometry is the smallest convex Polygon containing all 
+        the points in each geometry.
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        if check.ValueType(Union, 'bool') == True:
+            MDSQL = 'ST_Union(ST_ConvexHull(geom))'
+        else:
+            MDSQL = 'ST_ConvexHull(geom)'
+ 
+        SQLStatement = f'''SELECT {MDSQL} AS geom, * FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+    
+    def Collect(self, FieldName = None):
+        '''
+        Collect features based on field values.
+
+        **Optional
+        ----------    
+        FieldName = str, list or None. Default None.
+            The field name(s) used to merge Features! If it's None, then dissolve all features.
+  
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        ATNames = set(self.FieldsInfo['Field Name'])
+        # KeepField = '","'.join(ATNames) 
+        
+        if FieldName is None:
+            Group = ''
+        else:
+            FieldName = set([FieldName]) if isinstance(FieldName, str) else set(FieldName)
+
+            if FieldName.issubset(ATNames) is False:
+                raise ValueError(f'{list(FieldName - ATNames)} are not attribute table field names.')
+    
+            SQLField =  '","'.join(FieldName)
+            Group = f'GROUP BY "{SQLField}"'
+        
+        MDSQL = 'ST_Collect(geom)'
+        SQLStatement = f'''SELECT {MDSQL} AS geom,* FROM "{self.Name}" {Group}'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)
+    
+    def DelaunayTriangulation(self, Tolerance = 0):
+        '''
+        Return a Delaunay triangulation of the vertices of the geometry.
+        
+        **Optional
+        ----------
+        Tolerance = float. Default 0.0.
+            Snapping tolerance to use for improved robustness.
+   
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+    
+        Tolerance = check.ValueType(Tolerance, 'ureal')
+        
+        MDSQL = f'ST_DelaunayTriangulation(geom, {Tolerance})'
+        SQLStatement = f'SELECT {MDSQL} AS geom, * FROM "{self.Name}"'    
+ 
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)
+    
+    def PointOnSurface(self):
+        '''
+        Computes a point guaranteed to lie in a polygon, or on a geometry. 
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+ 
+        SQLStatement = f'''SELECT ST_PointOnSurface(geom) AS geom, * FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)   
+    
     def Clip(self, MLayer):
         '''
         Clip off areas that are not covered by the method layer.
@@ -1082,7 +1220,7 @@ class Layer:
         
         return Layer(GDALResult)    
     
-    def Simplify(self, Tolerance = 0):
+    def Simplify(self, Tolerance = 0, PreserveTopology = False):
         '''
         Simplify geometries in the Layer.
 
@@ -1090,6 +1228,9 @@ class Layer:
         ----------
         Tolerance = float. Default 0.0.
             Tolerance allowed when simplifying geometric features.
+            
+        PreserveTopology = bool. Default False.            
+            Simplify the geometry while preserving topology.    
 
         Returns
         ----------
@@ -1097,10 +1238,16 @@ class Layer:
         
         '''
         Tolerance = check.ValueType(Tolerance, 'ureal')
+        PreserveTopology = check.ValueType(PreserveTopology, 'bool')
         
         ATNames = '","'.join(self._FieldNames)
         
-        SQLStatement = f'SELECT ST_Simplify(geom, {Tolerance}) AS geom, "{ATNames}" FROM "{self.Name}"'        
+        if PreserveTopology:
+            MDSQL = 'ST_SimplifyPreserveTopology'
+        else:
+            MDSQL = 'ST_Simplify'
+         
+        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom, "{ATNames}" FROM "{self.Name}"'        
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         

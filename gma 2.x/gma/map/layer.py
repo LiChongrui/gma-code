@@ -34,9 +34,10 @@ class PlotLUtils:
             
         # 生成绘图 Layer
         self._SimplifyLayer(AutoSimplify)
-        
         WorldLayer = self.WorldFeature.ToLayer() # 
+
         self.GMALayer = self.GMALayer.Clip(WorldLayer).Reproject(self.BaseMapProj)
+        
         self.DrawFeatureCount = self.GMALayer.FeatureCount
         self.DrawFeatureInfo = [self.GMALayer.GetFeature(FID) for FID in range(self.DrawFeatureCount)]
         
