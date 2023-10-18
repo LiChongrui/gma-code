@@ -15,22 +15,22 @@ class DataSource:
         else:
             raise RuntimeError(f'Does not support {VectorTran} to DataSource!')
         
-    @cached_property
+    @property
     def Metadata(self):
         '''Vector metadata.'''
         return self._VectorTran.GetMetadata_Dict()
             
-    @cached_property
+    @property
     def Driver(self):
         '''Vector format.'''
         return self._VectorTran.GetDriver().ShortName
     
-    @cached_property
+    @property
     def LayerCount(self):
         '''The number of layer.'''
         return self._VectorTran.GetLayerCount()
     
-    @cached_property
+    @property
     def LayerNames(self):
         '''Names of each layer.''' 
         LayerCount = self._VectorTran.GetLayerCount()
@@ -142,8 +142,8 @@ class Layer:
             raise KeyError(E.args[0]) from None
             
         if isinstance(Result, pd.Series):
-            Result = pd.DataFrame(Result).T
-            
+            Result = pd.DataFrame(Result)
+
         ColumnsList = list(Result.columns)
 
         Columns = ','.join([str(n) for n in ['geom'] + ColumnsList])
@@ -194,9 +194,10 @@ class Layer:
             self._GDALDataSet = None
             self._GDALDataSet = gdal.OpenEx(MEMPath, 1)
         
-        # 清除缓存的属性表
-        if hasattr(self, 'AttributeTable'):
-            del self.AttributeTable
+        # 清除缓存
+        self._ClearCaches()
+        # if hasattr(self, 'AttributeTable'):
+        #     del self.AttributeTable
             
     def SelectWhere(self, Expr):
         '''
@@ -259,7 +260,7 @@ class Layer:
             objects themselves). If dict is passed, the key is column to aggregate and value
             is function or list of functions. 
             
-            Including: ‘first’, ‘last’, ‘min’, ‘max’, ‘sum’, ‘mean’, ‘median’, 
+            Including: 'first', 'last', 'min', 'max', 'sum', 'mean', 'median', 
             function, string function name, list of functions and/or function names, 
             dict of axis labels -> functions, function names or list of such.
             
@@ -281,7 +282,7 @@ class Layer:
         
         return SummaryStatistics
    
-    @cached_property       
+    @property       
     def _FirstID(self):
         '''First FID!'''
         FFID = self._OGRFeatures[0].GetFID()
@@ -295,6 +296,17 @@ class Layer:
         '''Print Fields of Layer.'''
         return self.AttributeTable.__str__()
     
+    @property
+    def _FieldsSQL(self):
+        '''Fields name of select. -> str'''
+        ATNames = set(n for n in self.FieldsInfo['Field Name'] if n not in ['geom'])
+        if ATNames:
+            KeepField = f'''"{'","'.join(ATNames)}"'''
+        else:
+            KeepField = '*' 
+        
+        return KeepField
+
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
         return self.AttributeTable._repr_html_()
@@ -308,7 +320,20 @@ class Layer:
     def _OGRFeatures(self):
         '''OGR Features. -> list'''
         return list(self._GDALDataSet.GetLayer(0))
-
+    
+    def _ClearCaches(self):
+        '''Clear cache results.'''
+        
+        PropertyCache = ['AttributeTable', '_OGRFeatures']
+        for Property in PropertyCache:
+            if hasattr(self, Property):
+                exec(f'del self.{Property}')
+                     
+        LruCache = ['GetWKTGeometry', 'CalculateGeometry', 'ToDataFrame']  
+        for LruCache in LruCache:
+            if hasattr(self, LruCache):
+                exec(f'self.{LruCache}.cache_clear()')
+                        
     @cached_property    
     def AttributeTable(self):
         '''Get layer attribute table. -> DataFrame'''
@@ -400,38 +425,46 @@ class Layer:
         ----------    
         FieldName = str, list or None. Default None.
             The field name(s) used to merge Features! If it's None, then dissolve all features.
-  
+ 
         Returns
         ----------
         Type: Layer.
 
         '''
-        ATNames = set(self.FieldsInfo['Field Name'])
-        KeepField = '","'.join(ATNames) 
-        
+
         if FieldName is None:
             Group = ''
         else:
             FieldName = set([FieldName]) if isinstance(FieldName, str) else set(FieldName)
-    
+            ATNames = set(self.FieldsInfo['Field Name'])
+            
             if FieldName.issubset(ATNames) is False:
                 
                 raise ValueError(f'{list(FieldName - ATNames)} are not attribute table field names.')
     
             SQLField =  '","'.join(FieldName)
             Group = f'GROUP BY "{SQLField}"'
-        
+            
         MDSQL = 'ST_Union(geom)'
-        SQLStatement = f'''SELECT {MDSQL} AS geom, "{KeepField}" FROM "{self.Name}" {Group}'''
+            
+        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}" {Group}'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
         return Layer(GDALResult)
 
-    def _ExecuteSQLITE(self, SQLStatement = None, GDALDataSet = None, **kwargs):
+    def _ExecuteSQLITE(self, SQLStatement = None, GDALDataSet = None, ModifySelf = False, 
+                       **kwargs):
         '''gdal.DataSet -> gdal.DataSet'''
         
         GDALDataSet = self._GDALDataSet if GDALDataSet is None else GDALDataSet
+        
+        if ModifySelf == True:
+            OutPath = self._GDALDataSet.GetDescription()
+            accessMode = 'update'
+        else:
+            OutPath = self._MEMTempPath
+            accessMode = None
 
         if self.Projection == '':
             Proj = None
@@ -439,6 +472,7 @@ class Layer:
             Proj = self.Projection
             
         Options = gdal.VectorTranslateOptions(format = 'GPKG',
+                                              accessMode = accessMode,
                                               srcSRS = Proj, 
                                               dstSRS = Proj, 
                                               skipFailures = True,
@@ -449,7 +483,7 @@ class Layer:
                                               )
         
         try:
-            GDALResult = gdal.VectorTranslate(self._MEMTempPath, 
+            GDALResult = gdal.VectorTranslate(OutPath, 
                                               GDALDataSet, 
                                               options = Options)
         except Exception as E:
@@ -472,7 +506,7 @@ class Layer:
         return WKTGeometryDF
 
     @lru_cache
-    def CalculateGeometry(self, Length = True, Area = True, NumPoints = True,
+    def CalculateGeometry(self, Length = True, Area = True, Circularity = False, NumPoints = True,
                           NumGeometries = True, Centroid = False, GeomCenter = False):
         '''
         Calculate geometry attribute. 
@@ -484,6 +518,9 @@ class Layer:
             
         Area = bool. Default True.
             Whether to calculate the area of the polygon.
+            
+        Circularity = bool. Default False.  
+            Whether to computes the Circularity Index from the given Geometry.
             
         NumPoints = bool. Default True.
             Whether to count the number of inflection points.
@@ -509,12 +546,17 @@ class Layer:
             Select += '''CASE 
                             WHEN ST_GeometryType(geom) LIKE "%POLYGON%" THEN ST_Perimeter(geom)
                             ELSE ST_Length(geom)
-                         END AS Length,'''
+                          END AS Length,'''            
+            # Select += '''GeodesicLength(geom) AS Length,'''               
             Columns.append('Length')
             
         if Area is True:
             Select += '''ST_Area(geom) AS Area,'''  
             Columns.append('Area')
+            
+        if Circularity is True:
+            Select += '''Circularity(geom) AS Circularity,'''  
+            Columns.append('Circularity')
             
         if NumPoints is True:
             Select += '''ST_NPoints(geom) AS NumPoints,'''    
@@ -660,7 +702,7 @@ class Layer:
         else:
             MDSQL = 'ST_Envelope(geom)'
 
-        SQLStatement = f'''SELECT {MDSQL} AS geom,* FROM "{self.Name}"'''
+        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -675,13 +717,13 @@ class Layer:
         Type: Layer.
 
         '''
-        SQLStatement = f'''SELECT ST_Centroid(geom) AS geom, * FROM "{self.Name}"'''
+        SQLStatement = f'''SELECT ST_Centroid(geom) AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
         return Layer(GDALResult)    
     
-    def ConvexHull(self, Union = False):
+    def ConvexHull(self):
         '''
         The convex hull of a geometry is the smallest convex Polygon containing all 
         the points in each geometry.
@@ -692,12 +734,66 @@ class Layer:
 
         '''
         
-        if check.ValueType(Union, 'bool') == True:
-            MDSQL = 'ST_Union(ST_ConvexHull(geom))'
-        else:
-            MDSQL = 'ST_ConvexHull(geom)'
+        MDSQL = 'ST_ConvexHull(geom)'
  
-        SQLStatement = f'''SELECT {MDSQL} AS geom, * FROM "{self.Name}"'''
+        SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+    
+    def ConcaveHull(self):
+        '''
+        The concave hull of a geometry is the smallest concave Polygon containing 
+        all the points in each geometry.
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        MDSQL = 'ST_ConcaveHull(geom)'
+ 
+        SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
+        
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+      
+    def ExteriorRing(self):
+        '''
+        Returns a of LinearRings representing the outer boundary of each polygon.
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        MDSQL = 'ST_ExteriorRing(geom)'
+ 
+        SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
+        
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)     
+    
+
+    def VoronojDiagram(self):
+        '''
+        Return a geometric object representing the Voronoj Diagram corresponding
+        to the input Geometry
+        
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+
+        MDSQL = 'ST_VoronojDiagram(geom)'
+ 
+        SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -732,7 +828,7 @@ class Layer:
             Group = f'GROUP BY "{SQLField}"'
         
         MDSQL = 'ST_Collect(geom)'
-        SQLStatement = f'''SELECT {MDSQL} AS geom,* FROM "{self.Name}" {Group}'''
+        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}" {Group}'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -756,7 +852,7 @@ class Layer:
         Tolerance = check.ValueType(Tolerance, 'ureal')
         
         MDSQL = f'ST_DelaunayTriangulation(geom, {Tolerance})'
-        SQLStatement = f'SELECT {MDSQL} AS geom, * FROM "{self.Name}"'    
+        SQLStatement = f'SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}"'    
  
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -772,7 +868,7 @@ class Layer:
 
         '''
  
-        SQLStatement = f'''SELECT ST_PointOnSurface(geom) AS geom, * FROM "{self.Name}"'''
+        SQLStatement = f'''SELECT ST_PointOnSurface(geom) AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -1062,7 +1158,7 @@ class Layer:
         if Dissolve == True:
             MDSQL = f'ST_Union({MDSQL})'
             
-        SQLStatement = f'SELECT {MDSQL} AS geom,* FROM "{self.Name}"'
+        SQLStatement = f'SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}"'
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -1152,9 +1248,9 @@ class Layer:
         '''
         Reproject to another coordinate system.
         
-        Parameters
+        **Optional
         ----------
-        NewProj: str or int.
+        NewProj = str, int or class. Default 'WGS84'.
             The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
             characters.
 
@@ -1184,14 +1280,66 @@ class Layer:
         '''        
 
         Options = gdal.VectorTranslateOptions(format = 'GPKG',
-                                              accessMode = 'overwrite',
+                                              # accessMode = 'update',
                                               skipFailures = True,
                                               makeValid = True)
 
-        GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, options = Options)
+        GDALResult = gdal.VectorTranslate(self._MEMTempPath,
+                                          # self._GDALDataSet.GetDescription(), 
+                                          self._GDALDataSet,
+                                          options = Options)
         
-        return Layer(GDALResult)       
+        return Layer(GDALResult)      
         
+    def RemoveRepeatedPoints(self):
+        '''
+        Remove all duplicate points.
+        
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''        
+        
+        SQLStatement = f'''SELECT RemoveRepeatedPoints(geom) AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
+        
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)    
+    
+    def GenGrid(self, GridType = 'Square', Size = 1):
+        '''
+        Gen a grid of cells (having the edge length of size) precisely covering the 
+        input Layer.
+        
+        **Optional
+        ----------
+        GridType = str. Default 'Square'.
+            Grid type.Can be 'Square', 'Triangular', 'Hexagonal'.
+        
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        
+        Size = check.ValueType(Size, 'preal')
+
+        if GridType == 'Square':
+            MDSQL = f'ST_SquareGrid(geom, {Size})'
+        elif GridType == 'Triangular':
+            MDSQL = f'ST_TriangularGrid(geom, {Size})'    
+        elif GridType == 'Hexagonal':
+            MDSQL = f'ST_HexagonalGrid(geom, {Size})'    
+        else:
+            raise ValueError("Please select one GridType from ['Square', 'Triangular', 'Hexagonal'].")
+        
+        SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
+        
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+
         
     def ToOtherGeomType(self, NewGeomType = 'MultiPolygon'):        
         '''
@@ -1216,7 +1364,8 @@ class Layer:
                                               makeValid = True, 
                                               geometryType = GType)
     
-        GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, options = Options)
+        GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, 
+                                          options = Options)
         
         return Layer(GDALResult)    
     
@@ -1240,14 +1389,12 @@ class Layer:
         Tolerance = check.ValueType(Tolerance, 'ureal')
         PreserveTopology = check.ValueType(PreserveTopology, 'bool')
         
-        ATNames = '","'.join(self._FieldNames)
-        
         if PreserveTopology:
             MDSQL = 'ST_SimplifyPreserveTopology'
         else:
             MDSQL = 'ST_Simplify'
          
-        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom, "{ATNames}" FROM "{self.Name}"'        
+        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom,{self._FieldsSQL} FROM "{self.Name}"'        
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
