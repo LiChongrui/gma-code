@@ -142,7 +142,7 @@ class Layer:
             raise KeyError(E.args[0]) from None
             
         if isinstance(Result, pd.Series):
-            Result = pd.DataFrame(Result)
+            Result = pd.DataFrame(Result).T
 
         ColumnsList = list(Result.columns)
 
@@ -299,7 +299,7 @@ class Layer:
     @property
     def _FieldsSQL(self):
         '''Fields name of select. -> str'''
-        ATNames = set(n for n in self.FieldsInfo['Field Name'] if n not in ['geom'])
+        ATNames = self._FieldNames
         if ATNames:
             KeepField = f'''"{'","'.join(ATNames)}"'''
         else:
@@ -364,9 +364,12 @@ class Layer:
                 AT = AT.iloc[:, [0]]
         except:
             AT = pd.DataFrame()
+            
+        # 清理虚拟文件    
+        gdal.Unlink(VirtualCSVPath)
 
         return AT
-     
+        
     # def ToDataSource(self):
     #     '''To GMA DataSource. -> DataSource'''
     #     return DataSource(self._ToOGRDataSource())
@@ -648,7 +651,23 @@ class Layer:
                     MLayer = MLayer.Reproject(self.Projection)
                 return MLayer
             
-    def Identity(self, MLayer, MPREFIX = 'L2_'):
+    def _MergeLayers(self, *MLayer):
+        '''合并所有 Layer 到同一个 DataSet！方便后续执行 SQL 语句。'''
+        
+        for LY in MLayer:
+            if isinstance(LY, Layer) is False:
+                raise RuntimeError(f'{LY} is not a GMA Layer!')
+
+        Driver = gdal.GetDriverByName('GPKG')
+        GDALDataSet = Driver.Create(self._MEMTempPath, 0, 0, 0, 0)
+        GDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), self.Name)
+        
+        for i, LY in enumerate(MLayer):
+            GDALDataSet.CopyLayer(LY._GDALDataSet.GetLayer(0), f'L{i+1}')
+            
+        return GDALDataSet
+
+    def Identity(self, MLayer, MPREFIX = 'L1_'):
         '''
         Identify the features of this layer with the ones from the identity layer.
         
@@ -659,7 +678,7 @@ class Layer:
             
         **Optional
         ----------
-        MPREFIX = str. Default 'L2_'.
+        MPREFIX = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
   
@@ -676,7 +695,7 @@ class Layer:
         self._CreatLayer()
         
         L0.Identity(MLayer, self._oLayer,
-                options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
+                    options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
                            f'METHOD_PREFIX={MPREFIX}']
                 )
         
@@ -703,6 +722,22 @@ class Layer:
             MDSQL = 'ST_Envelope(geom)'
 
         SQLStatement = f'''SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)     
+
+    def Extent(self):
+        '''
+        The extent of a geometry is the bounding rectangle. 
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+
+        SQLStatement = f'''SELECT Extent(geom) AS geom FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -779,25 +814,63 @@ class Layer:
         
         return Layer(GDALResult)     
     
-
-    def VoronojDiagram(self):
+    def VoronojDiagram(self, ExtraFrameSize = 5):
         '''
         Return a geometric object representing the Voronoj Diagram corresponding
         to the input Geometry
+        
+        **Optional
+        ----------    
+        ExtraFrameSize = float. Default 5.
+            Allows to arbitrarily set the percent extension of the bounding frame.
         
         Returns
         ----------
         Type: Layer.
 
         '''
+        ExtraFrameSize = check.ValueType(ExtraFrameSize, 'real')
 
-        MDSQL = 'ST_VoronojDiagram(geom)'
+        MDSQL = f'ST_VoronojDiagram(ST_Collect(geom), FALSE, {ExtraFrameSize}, 0.1)'
  
         SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
         return Layer(GDALResult) 
+    
+    def Multi(self):
+        '''
+        Make single part geometry into their multi counterpart.
+        
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+ 
+        SQLStatement = f'''SELECT ST_Multi(geom) AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+    
+    def Single(self):
+        '''
+        Make multi part geometry into their single counterpart.
+        
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        SQLStatement = f'''SELECT CastToSingle(geom) AS geom,{self._FieldsSQL} FROM "{self.Name}"'''
+        
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+
     
     def Collect(self, FieldName = None):
         '''
@@ -851,8 +924,8 @@ class Layer:
     
         Tolerance = check.ValueType(Tolerance, 'ureal')
         
-        MDSQL = f'ST_DelaunayTriangulation(geom, {Tolerance})'
-        SQLStatement = f'SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}"'    
+        MDSQL = f'ST_DelaunayTriangulation(ST_Collect(geom), {Tolerance})'
+        SQLStatement = f'SELECT {MDSQL} AS geom FROM "{self.Name}"'    
  
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -927,7 +1000,7 @@ class Layer:
 
         return Layer(self._oDS)
 
-    def Intersection(self, MLayer, MPREFIX = 'L2_'):
+    def Intersection(self, MLayer, MPREFIX = 'L1_'):
         '''
         Intersection of two layers.
 
@@ -938,7 +1011,7 @@ class Layer:
             
         **Optional
         ----------
-        MPREFIX = str. Default 'L2_'.
+        MPREFIX = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
   
@@ -960,7 +1033,7 @@ class Layer:
 
         return Layer(self._oDS)
 
-    def Union(self, MLayer, MPREFIX = 'L2_'):
+    def Union(self, MLayer, MPREFIX = 'L1_'):
         '''
         Union of two layers.
 
@@ -971,7 +1044,7 @@ class Layer:
             
         **Optional
         ----------
-        MPREFIX = str. Default 'L2_'.
+        MPREFIX = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
   
@@ -1019,7 +1092,7 @@ class Layer:
 
         return Layer(self._oDS)
 
-    def SymDifference(self, MLayer, MPREFIX = 'L2_'):
+    def SymDifference(self, MLayer, MPREFIX = 'L1_'):
         '''
         Symmetrical difference of two layers.
 
@@ -1030,7 +1103,7 @@ class Layer:
             
         **Optional
         ----------
-        MPREFIX = str. Default 'L2_'.
+        MPREFIX = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
   
@@ -1068,28 +1141,24 @@ class Layer:
         '''
         
         MLayer = self._CheckGMALayer(MLayer)
+        # MLayer2 = MLayer.Dissolve()
 
-        F1Count = self.FeatureCount
-        F2Count = MLayer.FeatureCount
+        GDALDataSet = self._MergeLayers(MLayer)
 
-        IntFeatures = []
+        SQLStatement = f'''
+                            SELECT
+                                a0.*
+                            FROM 
+                                "{self.Name}" AS a0,
+                                "L1" AS a1
+                            WHERE
+                                ST_Intersects(a0.geom, a1.geom)     
+                       '''
 
-        for r in range(F1Count):
-            F1 = self.GetFeature(r)
-
-            for n in range(F2Count):
-                F2 = MLayer.GetFeature(n) 
-                if F2.TestIntersection(F1):
-                    IntFeatures.append(F1)
-                    break
-
-        from .create import CreateLayer
-  
-        NewLayer = CreateLayer(*IntFeatures,
-                               Projection = self.Projection,
-                               GeomType = self.GeomType)
-         
-        return NewLayer
+        GDALResult = self._ExecuteSQLITE(GDALDataSet = GDALDataSet, 
+                                         SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)         
     
     def SaveAs(self, Output, Format = 'ESRI Shapefile'):
         '''
