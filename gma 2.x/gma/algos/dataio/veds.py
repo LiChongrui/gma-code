@@ -373,7 +373,7 @@ class Layer:
     # def ToDataSource(self):
     #     '''To GMA DataSource. -> DataSource'''
     #     return DataSource(self._ToOGRDataSource())
-  
+
     @property
     def Name(self):
         '''Layer name. -> str'''
@@ -812,8 +812,32 @@ class Layer:
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
-        return Layer(GDALResult)     
+        return Layer(GDALResult)
     
+    def _DecFeatureCollection(self, GDALDataSet):
+        '''Decompose the FeatureCollection into Polygon!'''
+        
+        NLY = GDALDataSet.GetLayer(0)
+        Spat = NLY.GetSpatialRef()
+        
+        NFTs = list(NLY)
+        Geoms = sum([list(NFT.GetGeometryRef()) for NFT in NFTs], [])
+
+        GDALDataSet.DeleteLayer(0)
+        NewLY = GDALDataSet.CreateLayer(self.Name, Spat, geom_type = 6)
+        
+        # FieldDefn = ogr.FieldDefn('FID', ogr.OFTInteger)
+        # NewLY.CreateField(FieldDefn) 
+        FDefn = NewLY.GetLayerDefn()
+        
+        for i, Geom in enumerate(Geoms):
+            NewFT = ogr.Feature(FDefn)
+            NewFT.SetGeometry(Geom)
+            # NewFT.SetField('FID', i)
+            NewLY.CreateFeature(NewFT)
+            
+        return GDALDataSet
+        
     def VoronojDiagram(self, ExtraFrameSize = 5):
         '''
         Return a geometric object representing the Voronoj Diagram corresponding
@@ -831,12 +855,14 @@ class Layer:
         '''
         ExtraFrameSize = check.ValueType(ExtraFrameSize, 'real')
 
-        MDSQL = f'ST_VoronojDiagram(ST_Collect(geom), FALSE, {ExtraFrameSize}, 0.1)'
+        MDSQL = f'ST_VoronojDiagram(ST_Collect(geom), FALSE, {ExtraFrameSize})'
  
         SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
+        GDALResult = self._DecFeatureCollection(GDALResult)
+
         return Layer(GDALResult) 
     
     def Multi(self):
@@ -928,6 +954,7 @@ class Layer:
         SQLStatement = f'SELECT {MDSQL} AS geom FROM "{self.Name}"'    
  
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        GDALResult = self._DecFeatureCollection(GDALResult)
         
         return Layer(GDALResult)
     
@@ -1395,17 +1422,18 @@ class Layer:
         Size = check.ValueType(Size, 'preal')
 
         if GridType == 'Square':
-            MDSQL = f'ST_SquareGrid(geom, {Size})'
+            MDSQL = f'ST_SquareGrid(ST_Union(geom), {Size})'
         elif GridType == 'Triangular':
-            MDSQL = f'ST_TriangularGrid(geom, {Size})'    
+            MDSQL = f'ST_TriangularGrid(ST_Union(geom), {Size})'    
         elif GridType == 'Hexagonal':
-            MDSQL = f'ST_HexagonalGrid(geom, {Size})'    
+            MDSQL = f'ST_HexagonalGrid(ST_Union(geom), {Size})'    
         else:
             raise ValueError("Please select one GridType from ['Square', 'Triangular', 'Hexagonal'].")
         
         SQLStatement = f'''SELECT {MDSQL} AS geom FROM "{self.Name}"'''
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        GDALResult = self._DecFeatureCollection(GDALResult)
         
         return Layer(GDALResult) 
 
