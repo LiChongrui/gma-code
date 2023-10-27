@@ -826,14 +826,14 @@ class Layer:
         GDALDataSet.DeleteLayer(0)
         NewLY = GDALDataSet.CreateLayer(self.Name, Spat, geom_type = 6)
         
-        # FieldDefn = ogr.FieldDefn('FID', ogr.OFTInteger)
-        # NewLY.CreateField(FieldDefn) 
+        FieldDefn = ogr.FieldDefn('PolyID', ogr.OFTInteger)
+        NewLY.CreateField(FieldDefn) 
         FDefn = NewLY.GetLayerDefn()
         
         for i, Geom in enumerate(Geoms):
             NewFT = ogr.Feature(FDefn)
             NewFT.SetGeometry(Geom)
-            # NewFT.SetField('FID', i)
+            NewFT.SetField('PolyID', i)
             NewLY.CreateFeature(NewFT)
             
         return GDALDataSet
@@ -1500,7 +1500,9 @@ class Layer:
     def GetFeature(self, FID = 0):
         '''
         Get a feature.
-
+        
+        **Optional
+        ----------
         FID = int. Default 0.
             Feature ID. Default first feature.
             
@@ -1545,43 +1547,68 @@ class Feature:
                         self._OGRGeometryRef = ValidGeom
             # else:  
             #     raise RuntimeError('There are no geometric points!')  
-
-    def ToLayer(self):
-        '''To GMA Layer!'''
-        Driver = ogr.GetDriverByName('Memory')
-        oDS = Driver.CreateDataSource('')
- 
-        OGTD = dtype.GMAToOGRCode(self.GeomType)
-        OGRLayer = oDS.CreateLayer("", srs = self._OSRSpatialReference,
-                                 geom_type = OGTD)
-        
-        for i, D in self.FieldsInfo.iterrows():
             
-            # 创建字段
-            FieldD = ogr.FieldDefn(D['Field Name'], D['Data Type Code'])
-            FieldD.SetPrecision(D['Precision'])
-            FieldD.SetWidth(D['Width'])
-
-            # 添加字段到 Layer
+    def ToLayer(self, Name = 'GMALayer'):
+        '''
+        To GMA Layer!
+        
+        **Optional
+        ----------
+        Name = str. Default 'GMALayer'.
+            Layer name.
+            
+        Returns
+        ----------
+        Type: Layer.          
+        
+        '''
+        
+        Driver = gdal.GetDriverByName('GPKG')
+        oDS = Driver.Create(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
+                                  0, 0, 0, 0)
+        
+        OGTD = dtype.GMAToOGRCode(self.GeomType)
+        OGRLayer = oDS.CreateLayer(f'{Name}', srs = self._OSRSpatialReference,
+                                   geom_type = OGTD)
+        
+        if self._OGRFeature.items() == {}:
+            FieldD = ogr.FieldDefn('GmaFID', ogr.OFTInteger)
             OGRLayer.CreateField(FieldD)
             
-        OGRLayer.CreateFeature(self._OGRFeature)
+            FTNew = ogr.Feature(OGRLayer.GetLayerDefn())
+            FTNew.SetGeometry(self._OGRGeometryRef)
+            FTNew.SetField('GmaFID', self.FID)
+            
+            OGRLayer.CreateFeature(FTNew)
+
+        else:
+            for i, D in self.FieldsInfo.iterrows():
+                
+                # 创建字段
+                FieldD = ogr.FieldDefn(D['Field Name'], D['Data Type Code'])
+                FieldD.SetPrecision(D['Precision'])
+                FieldD.SetWidth(D['Width'])
+    
+                # 添加字段到 Layer
+                OGRLayer.CreateField(FieldD)
+            
+            OGRLayer.CreateFeature(self._OGRFeature)
 
         return Layer(OGRLayer)
 
     @property
     def Fields(self):
-        '''Feature attribute table fields.'''
+        '''Feature attribute table fields. -> dict'''
         return self._OGRFeature.items()
     
     @property
     def FID(self):
-        '''Feature ID.'''
+        '''Feature ID. -> int'''
         return max([0, self._OGRFeature.GetFID()])
 
     @property
     def FieldsInfo(self):
-        '''Feature attribute table fields info.'''
+        '''Feature attribute table fields info. -> DataFrame'''
 
         ColumnsDT = {'Field Name':'object', 'Values': 'object', 
                       'Data Type': 'object', 'Data Type Code': 'int64',
@@ -1602,17 +1629,17 @@ class Feature:
 
     @property
     def Projection(self):
-        '''Feature projection.'''
+        '''Feature projection. -> str'''
         return self._OSRSpatialReference.ExportToWkt()
     
     @property
     def GeomType(self):
-        '''Geometry type name.'''    
+        '''Geometry type name. -> str'''    
         return dtype.OGRToGMADT(self._OGRGeometryRef.GetGeometryName())
     
     @property
     def GeomPoints(self):
-        '''Geometric points.'''
+        '''Geometric points. -> list'''
         
         GeomJson = self._OGRGeometryRef.ExportToJson()
         if GeomJson is None:
@@ -1662,14 +1689,14 @@ class Feature:
     
     @cached_property
     def Points2D(self):
-        '''2-dimensional folding point.'''
+        '''2-dimensional folding point. -> list'''
         GeomsP = self._ELEGeometry()
         P2D = sum(GeomsP, [])
         return P2D
     
     @property
     def Boundary(self):
-        '''The left, bottom, right, and top borders of the Feature.'''
+        '''The left, bottom, right, and top borders of the Feature. -> tuple'''
         Points2D = self.Points2D
         Left, Bottom = np.min(Points2D, axis = 0)[:2]
         Right, Top = np.max(Points2D, axis = 0)[:2]
@@ -1677,7 +1704,7 @@ class Feature:
         
     @property
     def GeometricCenter(self):
-        '''Geometric center of the Feature.'''
+        '''Geometric center of the Feature. -> list'''
         GC = list(np.mean(self.Points2D, axis = 0))
         return GC
     
@@ -1695,9 +1722,9 @@ class Feature:
         '''
         Reproject to another coordinate system.
         
-        Parameters
+        **Optional
         ----------
-        NewProj: str or int.
+        NewProj = str or int.
             The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
             characters.
 
@@ -1921,12 +1948,12 @@ class Feature:
 
     @property
     def GeometryCount(self):
-        '''The number of geometry.'''
+        '''The number of geometry. -> int'''
         return self._OGRGeometryRef.GetGeometryCount()
                   
     @property
     def Area(self):
-        '''The area of the feature (current coordinate system unit).'''
+        '''The area of the feature (current coordinate system unit). -> float'''
         GeometryCount =  self._OGRGeometryRef.GetGeometryCount()
         if GeometryCount == 0:
             A = self._OGRGeometryRef.Area()
@@ -1939,7 +1966,7 @@ class Feature:
     
     @property
     def Length(self):
-        '''The length of the feature (current coordinate system unit).'''
+        '''The length of the feature (current coordinate system unit). -> float'''
         GeometryCount =  self._OGRGeometryRef.GetGeometryCount()
         if GeometryCount == 0:
             L = self._OGRGeometryRef.Length()
