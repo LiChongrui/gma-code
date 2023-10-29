@@ -32,11 +32,11 @@ class PlotLUtils:
         else:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
             
+        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
+        self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
+        
         # 生成绘图 Layer
         self._SimplifyLayer(AutoSimplify)
-        WorldLayer = self.WorldFeature.ToLayer() # 
-
-        self.GMALayer = self.GMALayer.Clip(WorldLayer).Reproject(self.BaseMapProj)
         
         self.DrawFeatureCount = self.GMALayer.FeatureCount
         self.DrawFeatureInfo = [self.GMALayer.GetFeature(FID) for FID in range(self.DrawFeatureCount)]

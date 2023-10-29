@@ -20,7 +20,7 @@ def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn
 
 def CreateLayer(*Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = 'Polygon'):
     '''创建 gma Layer！'''
-    Create = CreateLayerFromFeature(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
+    Create = CreateLayerFromFeature(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg',
                                     'GPKG')
   
     NewLayer = Create.Create(*Features,
@@ -28,7 +28,7 @@ def CreateLayer(*Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = '
                           Projection = Projection,
                           GeomType = GeomType)
 
-    return Layer(NewLayer)
+    return NewLayer
 
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
@@ -107,13 +107,15 @@ class CreateLayerFromFeature(VEFORProcessing):
 
         return CSpatRef
     
-    def _CreateLayer(self, OGRFeatures, FieldsInfo, Name = 'GMALayer'):
+    def _CreateLayer(self, Features, Name = 'GMALayer'):
         '''生成 Layer!'''
         Driver = gdal.GetDriverByName(self.Format)
         GDALDataSet = Driver.Create(self.Output, 0, 0, 0, 0)
 
         OGRLayer = GDALDataSet.CreateLayer(str(Name), srs = self.InSpat._Spat, 
                                            geom_type = self.TypeCode) 
+        
+        FieldsInfo = pd.concat([FT.FieldsInfo for FT in Features]).drop_duplicates('Field Name')
         
         for i, D in FieldsInfo.iterrows():
             # 创建字段
@@ -124,11 +126,17 @@ class CreateLayerFromFeature(VEFORProcessing):
             # 添加字段到 Layer
             OGRLayer.CreateField(FieldD)
         
-        for i, OGRF in enumerate(OGRFeatures):
-            OGRF.SetField('RowID', i)
-            OGRLayer.CreateFeature(OGRF)
+        LayerDF = OGRLayer.GetLayerDefn()
+        for GMAF in Features:
+            OGRFeature = ogr.Feature(LayerDF)
+            OGRFeature.SetGeometry(GMAF._OGRGeometryRef)
+
+            for k, v in GMAF.Fields.items():
+                OGRFeature.SetField(k, v)  
+
+            OGRLayer.CreateFeature(OGRFeature)
             
-        return Layer(GDALDataSet)
+        return Layer(OGRLayer)
      
     def Create(self, *Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = 'Polygon'):
         '''创建图层'''
@@ -141,25 +149,18 @@ class CreateLayerFromFeature(VEFORProcessing):
                 
         if Features:
            
-            F0 = Features[0]
-            
             if Projection is None:
-                Projection = F0.Projection
+                Projection = 'WGS84'
             self.InSpat = self._CSpatRef(Projection)
 
             if GeomType is None:
-                GeomType = F0.GeomType
-
+                GeomType = 'GeometryCollection'
             self.TypeCode = dtype.GMAToOGRCode(GeomType)
-            # self.GeomType = GeomType               
-                
-            FieldsInfo = F0.FieldsInfo
 
-            OGRFeatures = [utils.GMAFeatureToOGR(F) for F in Features]
-                
-            LYNew = self._CreateLayer(OGRFeatures, FieldsInfo, Name = str(Name))
-      
-            return LYNew     
+            LYNew = self._CreateLayer(Features, Name = str(Name))
+            
+            return LYNew              
+            
 
     
 

@@ -137,19 +137,25 @@ class Layer:
         TempATBool = self._TempATBool
         try:
             Result = TempATBool.loc[Indices]
-
         except Exception as E:
             raise KeyError(E.args[0]) from None
             
-        if isinstance(Result, pd.Series):
-            Result = pd.DataFrame(Result).T
+        if isinstance(Result, pd.Series):      
+            if isinstance(Result.name, int):
+                Result = pd.DataFrame(Result).T 
+            else:
+                Result = pd.DataFrame(Result)    
+        elif isinstance(Result, float):   
+            Result = pd.DataFrame(Result, 
+                                  index = [Indices[0]], 
+                                  columns = [Indices[1]])     
 
         ColumnsList = list(Result.columns)
 
-        Columns = ','.join([str(n) for n in ['geom'] + ColumnsList])
+        Columns = '","'.join([str(n) for n in ColumnsList])
         RowIDs = ','.join([str(i + self._FirstID) for i in Result.index])
         
-        SQLStatement = f"""SELECT {Columns} FROM "{self.Name}" WHERE ROWID IN ({RowIDs})"""
+        SQLStatement = f"""SELECT geom,"{Columns}" FROM "{self.Name}" WHERE ROWID IN ({RowIDs})"""
         SelectGDALDataSet = self._ExecuteSQLITE(SQLStatement = SQLStatement)               
         
         return Layer(SelectGDALDataSet)
@@ -162,10 +168,12 @@ class Layer:
         except Exception as E:
             raise KeyError(E.args[0]) from None
 
-        UpdateLayer = self._GDALDataSet.GetLayer(0)
-
         OldNames = list(self.FieldsInfo['Field Name'])
         
+        # 清除缓存
+        self._ClearCaches()
+
+        UpdateLayer = self._GDALDataSet.GetLayer(0)
         New = {}
         # 新建字段
         for n, DT in TempATBool.dtypes.items():
@@ -185,19 +193,6 @@ class Layer:
             for n, v in D.items():
                 Feature.SetField(n, v)
                 UpdateLayer.SetFeature(Feature) 
-
-        ### 新建 字符串 字段后在下次创建时会引起 Python 内核崩溃，
-        ### 如果新建了 字符串 字段，则重载数据
-        if 4 in New.values():
-            self._GDALDataSet.FlushCache()
-            MEMPath = self._GDALDataSet.GetDescription()
-            self._GDALDataSet = None
-            self._GDALDataSet = gdal.OpenEx(MEMPath, 1)
-        
-        # 清除缓存
-        self._ClearCaches()
-        # if hasattr(self, 'AttributeTable'):
-        #     del self.AttributeTable
             
     def SelectWhere(self, Expr):
         '''
@@ -291,11 +286,49 @@ class Layer:
     def __len__(self):
         '''Len of Layer. -> int'''
         return self.FeatureCount
-         
-    def __str__(self):
-        '''Print Fields of Layer.'''
-        return self.AttributeTable.__str__()
+
+    def __reduce__(self):
+        '''For Spyder. -> tuple'''
+        class GMAAttributeTable(pd.DataFrame):
+            def __init__(self, Data):
+                super().__init__(Data)   
+                
+        Reduce = GMAAttributeTable(self.AttributeTable).__reduce__()
+        
+        return Reduce
     
+    # def __str__(self):
+    #     '''Print Fields of Layer. -> str'''
+    #     return self.AttributeTable.__str__()
+    
+    def __add__(self, MLayer):
+        '''Layer + MLayer. -> Layer'''
+        return self.Union(MLayer)
+    
+    def __sub__(self, MLayer):
+        '''Layer - MLayer. -> Layer'''
+        return self.Erase(MLayer)    
+    
+    def __and__(self, MLayer):
+        '''Layer & MLayer. -> Layer'''
+        return self.Intersection(MLayer)
+    
+    def __or__(self, MLayer):
+        '''Layer | MLayer. -> Layer'''
+        return self.Update(MLayer)
+    
+    def __iter__(self):
+        self._Index = 0
+        return self
+
+    def __next__(self):
+        if self._Index < len(self):
+            Result = self.GetFeature(self._Index)
+            self._Index += 1
+            return Result
+        else:
+            raise StopIteration
+
     @property
     def _FieldsSQL(self):
         '''Fields name of select. -> str'''
@@ -1491,7 +1524,7 @@ class Layer:
         else:
             MDSQL = 'ST_Simplify'
          
-        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom,{self._FieldsSQL} FROM "{self.Name}"'        
+        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom,{self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
