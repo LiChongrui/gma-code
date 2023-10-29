@@ -488,6 +488,24 @@ class Layer:
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
         return Layer(GDALResult)
+    
+    def SQLQuery(self, SQLExpr):
+        '''
+        Query the data of a Layer with a SQL expression.
+
+        Parameters
+        ---------- 
+        SQLExpr: str.
+            The query string to evaluate.
+ 
+        Returns
+        ----------
+        Type: Layer.        
+
+        '''
+        
+        return Layer(self._ExecuteSQLITE(SQLExpr))
+        
 
     def _ExecuteSQLITE(self, SQLStatement = None, GDALDataSet = None, ModifySelf = False, 
                        **kwargs):
@@ -1524,7 +1542,7 @@ class Layer:
         else:
             MDSQL = 'ST_Simplify'
          
-        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom,{self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
+        SQLStatement = f'SELECT MakeValid({MDSQL}(geom, {Tolerance})) AS geom,{self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
