@@ -103,7 +103,11 @@ class Layer:
 
         self._LayeriNFO['Metadata'] = OGRLayer.GetMetadata_Dict()
         self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(OGRLayer.GetGeomType())
-        self._LayeriNFO['FeatureCount'] = OGRLayer.GetFeatureCount()
+        try:
+            self._LayeriNFO['FeatureCount'] = OGRLayer.GetFeatureCount()
+        except:
+            self._LayeriNFO['FeatureCount'] = 0
+            
         self._LayeriNFO['Name'] = OGRLayer.GetName()
         
         Boundary = OGRLayer.GetExtent()
@@ -114,6 +118,7 @@ class Layer:
             Projection = ''
         else:
             Projection = SpatRef.ExportToWkt() 
+            
         self._LayeriNFO['Projection'] = Projection     
 
         self._Encoding = 'UTF-8'
@@ -174,15 +179,13 @@ class Layer:
         self._ClearCaches()
 
         UpdateLayer = self._GDALDataSet.GetLayer(0)
-        New = {}
         # 新建字段
         for n, DT in TempATBool.dtypes.items():
             if n not in OldNames:
                 ODT = dtype.PandasToFieldDTCode(DT)
                 FieldDefn = ogr.FieldDefn(n, ODT)
                 UpdateLayer.CreateField(FieldDefn)   
-                New[n] = ODT
-                
+
         # 为新 Layer 添加要素和值
         for i, D in TempATBool.dropna(how = 'all').iterrows():
             D = D.dropna()
@@ -1042,7 +1045,7 @@ class Layer:
 
         OGRDS = self._CheckGMALayer(MLayer)._GDALDataSet
         MLayer = OGRDS.GetLayer(0)
-        
+
         L0 = self._GDALDataSet.GetLayer(0)
         self._CreatLayer()
         
@@ -1542,7 +1545,7 @@ class Layer:
         else:
             MDSQL = 'ST_Simplify'
          
-        SQLStatement = f'SELECT MakeValid({MDSQL}(geom, {Tolerance})) AS geom,{self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
+        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom,{self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         

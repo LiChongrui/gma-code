@@ -32,14 +32,14 @@ class PlotLUtils:
         else:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
             
+        # 生成绘图 Layer    
         self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
+        self._SimplifyLayer(AutoSimplify) 
+        
         self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-        
-        # 生成绘图 Layer
-        self._SimplifyLayer(AutoSimplify)
-        
+
         self.DrawFeatureCount = self.GMALayer.FeatureCount
-        self.DrawFeatureInfo = [self.GMALayer.GetFeature(FID) for FID in range(self.DrawFeatureCount)]
+        # self.DrawFeatureInfo = list(self.GMALayer)
         
         self.Texts = []
         self.Labels = [''] * self.DrawFeatureCount
@@ -52,28 +52,16 @@ class PlotLUtils:
     def _SimplifyLayer(self, AutoSimplify):
         '''自动简化几何'''
         
-        LayerProj = SpatRef(self.GMALayer.Projection)
-        
         if AutoSimplify != False:
-            if LayerProj.Type.lower() == 'geographic':
-                if (10 >= self.GMALayer.FeatureCount >= 0):
-                    return
-                elif (1000 >= self.GMALayer.FeatureCount > 10):
-                    Tol = 0.01
-                elif (3000 >= self.GMALayer.FeatureCount > 1000):
-                    Tol = 0.05
-                else:
-                    Tol = 0.1
-            else:
-                if (10 >= self.GMALayer.FeatureCount >= 0):
-                    return
-                elif (1000 >= self.GMALayer.FeatureCount > 10):
-                    Tol = 1000
-                elif (3000 >= self.GMALayer.FeatureCount > 1000):
-                    Tol = 5000
-                else:
-                    Tol = 10000
-            self.GMALayer = self.GMALayer.Simplify(Tolerance = Tol)
+        
+            SQLQuery = f'''
+                        SELECT
+                            ST_Simplify(geom, 
+                                        MIN(ST_MaxX(geom) - ST_MinX(geom), ST_MaxY(geom) - ST_MinY(geom))/100),
+                            *
+                        FROM {self.GMALayer.Name}
+                        '''
+            self.GMALayer = self.GMALayer.SQLQuery(SQLQuery)
 
     def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
@@ -90,7 +78,7 @@ class PlotLUtils:
      
         LS = []
 
-        for FT in self.DrawFeatureInfo:
+        for FT in self.GMALayer:
             Fields = FT.Fields
             Label = str(Connector).join([str(Fields[F]) if Fields[F] is not None else ''
                                          for F in FieldName])
@@ -135,8 +123,8 @@ class PlotLayer(PlotLUtils):
         # 记录 Labels
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
-        for i, FT in enumerate(self.DrawFeatureInfo):
- 
+        for i, FT in enumerate(self.GMALayer):
+
             LType = FT.GeomType.lower()
  
             if 'polygon' in LType:
