@@ -144,11 +144,10 @@ class PlotLayer(PlotLUtils):
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
         for i, FT in enumerate(self.GMALayer):
-            if FT._OGRGeometryRef is None:
-                print(i, FT)
-            continue
-
-            LType = FT.GeomType.lower()
+            try:
+                LType = FT.GeomType.lower()
+            except:
+                continue
  
             if 'polygon' in LType:
 
