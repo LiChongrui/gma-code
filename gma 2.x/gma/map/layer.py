@@ -4,6 +4,7 @@ from .feature import *
 from ..algos.dataio.veds import Layer
 from ..algos.core.check import ValueType
 from .exspat import SpatRef
+from ..algos.core.iplib import gdal
 
 class PlotLUtils:
     '''通用图层绘制'''
@@ -33,14 +34,12 @@ class PlotLUtils:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
             
         # 生成绘图 Layer    
-        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
-        self._SimplifyLayer(AutoSimplify) 
         
-        self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
+        self._GenPlotLayer(AutoSimplify) 
 
         self.DrawFeatureCount = self.GMALayer.FeatureCount
         # self.DrawFeatureInfo = list(self.GMALayer)
-        
+
         self.Texts = []
         self.Labels = [''] * self.DrawFeatureCount
         self.POptions = []
@@ -49,20 +48,41 @@ class PlotLUtils:
         self.PlotF = []
         
         
-    def _SimplifyLayer(self, AutoSimplify):
-        '''自动简化几何'''
+    def _GenPlotLayer(self, AutoSimplify):
+        '''生成绘图图层'''
         
+        TempFile = []
+        
+        ## 1. 裁剪矢量
+        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
+        TempFile.append(self.GMALayer._GDALDataSet.GetDescription())
+        
+        ## 2.裁剪矢量
         if AutoSimplify != False:
         
             SQLQuery = f'''
                         SELECT
                             ST_Simplify(geom, 
-                                        MIN(ST_MaxX(geom) - ST_MinX(geom), ST_MaxY(geom) - ST_MinY(geom))/100),
+                                        MIN(ST_MaxX(geom) - ST_MinX(geom), 
+                                            ST_MaxY(geom) - ST_MinY(geom))/400
+                                        ),
                             *
                         FROM {self.GMALayer.Name}
                         '''
             self.GMALayer = self.GMALayer.SQLQuery(SQLQuery)
-
+            TempFile.append(self.GMALayer._GDALDataSet.GetDescription())
+            
+        ## 3.重投影矢量  
+        self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
+        TempFile.append(self.GMALayer._GDALDataSet.GetDescription())
+        
+        ## 4.清理 NULL 要素
+        self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL')
+        
+        ## 5.清除临时文件
+        for tf in TempFile:
+            gdal.Unlink(tf)
+        
     def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
         
@@ -124,6 +144,9 @@ class PlotLayer(PlotLUtils):
         self.Labels = self._GetLabelList(Labels, FieldName, Connector)
 
         for i, FT in enumerate(self.GMALayer):
+            if FT._OGRGeometryRef is None:
+                print(i, FT)
+            continue
 
             LType = FT.GeomType.lower()
  
