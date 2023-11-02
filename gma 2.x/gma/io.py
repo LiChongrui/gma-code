@@ -3,7 +3,7 @@
 from .algos.dataio import create as _GCT
 from .algos.dataio import save as _SAV
 
-from .algos.dataio.open import Open
+from .algos.dataio.open import Open, ReadVector
 
 def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     '''

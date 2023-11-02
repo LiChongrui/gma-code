@@ -402,6 +402,8 @@ class DataSet:
     def ComputeStatistics(self):
         '''
         Calculate statistics.
+        
+        Includes Max, Min, Mean, and Std Deviation (NoData is not counted).
     
         Returns
         ----------

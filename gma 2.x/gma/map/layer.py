@@ -46,43 +46,37 @@ class PlotLUtils:
         self.Artist = [] 
         
         self.PlotF = []
-        
-        
+
     def _GenPlotLayer(self, AutoSimplify):
         '''生成绘图图层'''
         
-        TempFile = []
+        ## 1. 裁剪
+        NewLayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
         
-        ## 1. 裁剪矢量
-        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
-        TempFile.append(self.GMALayer._GDALDataSet.GetDescription())
+        if NewLayer.FeatureCount == 0:
+            self.GMALayer = NewLayer
+            return
         
-        ## 2.裁剪矢量
+        ## 2.简化
         if AutoSimplify != False:
         
             SQLQuery = f'''
                         SELECT
-                            ST_Simplify(geom, 
-                                        MIN(ST_MaxX(geom) - ST_MinX(geom), 
-                                            ST_MaxY(geom) - ST_MinY(geom))/400
-                                        ),
+                            Simplify(geom, 
+                                     MIN(ST_MaxX(geom) - ST_MinX(geom), 
+                                         ST_MaxY(geom) - ST_MinY(geom))/400
+                                     ) AS geom,
                             *
-                        FROM {self.GMALayer.Name}
+                        FROM "{self.GMALayer.Name}"
                         '''
-            self.GMALayer = self.GMALayer.SQLQuery(SQLQuery)
-            TempFile.append(self.GMALayer._GDALDataSet.GetDescription())
+            NewLayer = NewLayer.SQLQuery(SQLQuery)
             
-        ## 3.重投影矢量  
-        self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-        TempFile.append(self.GMALayer._GDALDataSet.GetDescription())
+        ## 3.重投影
+        NewLayer = NewLayer.Reproject(self.BaseMapProj)
         
         ## 4.清理 NULL 要素
-        self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL')
-        
-        ## 5.清除临时文件
-        for tf in TempFile:
-            gdal.Unlink(tf)
-        
+        self.GMALayer = NewLayer.SelectWhere('geom IS NOT NULL AND NOT ST_IsEmpty(geom)')
+
     def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
         

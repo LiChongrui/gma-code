@@ -94,37 +94,64 @@ class Layer:
                                                    GDALDataSet,
                                                    accessMode = 'update',
                                                    format = 'GPKG') 
-            OGRLayer = GDALDataSet.GetLayer(0)      
+              
         else:
             raise RuntimeError(f'Does not support {GDALDataSetOrOGRLayer} to Layer!')   
             
-        self._GDALDataSet = GDALDataSet    
-        self._LayeriNFO = {}
-
-        self._LayeriNFO['Metadata'] = OGRLayer.GetMetadata_Dict()
-        self._LayeriNFO['GeomType'] = dtype.OGRToGMADT(OGRLayer.GetGeomType())
-        try:
-            self._LayeriNFO['FeatureCount'] = OGRLayer.GetFeatureCount()
-        except:
-            self._LayeriNFO['FeatureCount'] = 0
-            
-        self._LayeriNFO['Name'] = OGRLayer.GetName()
+        self._GDALDataSet = GDALDataSet  
         
-        Boundary = OGRLayer.GetExtent()
-        self._LayeriNFO['Boundary'] = (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
-
-        SpatRef = OGRLayer.GetSpatialRef()
-        if SpatRef is None:
-            Projection = ''
-        else:
-            Projection = SpatRef.ExportToWkt() 
-            
-        self._LayeriNFO['Projection'] = Projection     
-
         self._Encoding = 'UTF-8'
+ 
+        ## 移除临时文件
+        gdal.Unlink(self._GDALDataSet.GetDescription())
+    
+    @cached_property
+    def Info(self):
+        '''Layer info. -> DataFrame'''
         
-        OGRLayer = None
+        OGRLayer = self._GDALDataSet.GetLayer(0)    
         
+        LayerInfo = pd.DataFrame()
+        try:
+            Metadata = [OGRLayer.GetMetadata_Dict()] 
+        except:
+            Metadata = [{}] 
+        LayerInfo.loc['Metadata', 'Value'] = Metadata
+        
+        try:
+            GeomType = dtype.OGRToGMADT(OGRLayer.GetGeomType())
+        except:
+            GeomType = 'Unknown'
+        LayerInfo.loc['GeomType', 'Value'] = GeomType
+
+        try:
+            FTCount = OGRLayer.GetFeatureCount()
+        except:
+            FTCount = 0
+        LayerInfo.loc['FeatureCount', 'Value'] = FTCount
+            
+        try:
+            Name = OGRLayer.GetName()
+        except:
+            Name = self._GDALDataSet.GetDescription()
+        LayerInfo.loc['Name', 'Value'] = Name
+               
+        try:
+            Boundary = OGRLayer.GetExtent()
+            Boundary = (Boundary[0], Boundary[2], Boundary[1], Boundary[3])
+        except:
+            Boundary = (0, 0, 1, 1)
+        LayerInfo.loc['Boundary', 'Value'] = Boundary
+            
+        try:
+            SpatRef = OGRLayer.GetSpatialRef()
+            Projection = SpatRef.ExportToWkt() 
+        except:
+            Projection = ''
+        LayerInfo.loc['Projection', 'Value'] = Projection
+            
+        return LayerInfo
+
     def _ToGDALDataSet(self):
         '''To gdal.DataSource.'''
         return self._GDALDataSet
@@ -161,7 +188,7 @@ class Layer:
         RowIDs = ','.join([str(i + self._FirstID) for i in Result.index])
         
         SQLStatement = f"""SELECT geom,"{Columns}" FROM "{self.Name}" WHERE ROWID IN ({RowIDs})"""
-        SelectGDALDataSet = self._ExecuteSQLITE(SQLStatement = SQLStatement)               
+        SelectGDALDataSet = self._ExecuteSQLITE(SQLStatement = SQLStatement) 
         
         return Layer(SelectGDALDataSet)
 
@@ -379,7 +406,8 @@ class Layer:
         # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
 
         ## 将属性表写入虚拟文件
-        gdal.VectorTranslate(VirtualCSVPath, self._GDALDataSet, format = "CSV")
+        gdal.VectorTranslate(VirtualCSVPath, self._GDALDataSet, format = "CSV",
+                             skipFailures = True)
         # gdal.VSIFCloseL(VirtualCSVFile)
         # 关闭第一次转换内容
 
@@ -413,7 +441,7 @@ class Layer:
     @property
     def Name(self):
         '''Layer name. -> str'''
-        return self._LayeriNFO['Name']
+        return self.Info.loc['Name', 'Value']
     
     @property
     def _FieldNames(self):
@@ -423,27 +451,27 @@ class Layer:
     @property
     def Metadata(self):
         '''Layer metadata. -> dict'''
-        return self._LayeriNFO['Metadata']
+        return self.Info.loc['Metadata', 'Value']
     
     @property
     def GeomType(self):
         '''Geometry type. -> str'''
-        return self._LayeriNFO['GeomType']
+        return self.Info.loc['GeomType', 'Value']
         
     @property
     def FeatureCount(self):
         '''The number of feature. -> int'''
-        return self._LayeriNFO['FeatureCount']
+        return self.Info.loc['FeatureCount', 'Value']
     
     @property
     def Projection(self):
         '''Layer coordinate system/projection. -> str'''
-        return self._LayeriNFO['Projection']
+        return self.Info.loc['Projection', 'Value']
     
     @property
     def Boundary(self):
         '''The left, bottom, right, and top borders of the layer. -> tuple'''
-        return self._LayeriNFO['Boundary']
+        return self.Info.loc['Boundary', 'Value']
 
     @property
     def FieldsInfo(self):
@@ -634,7 +662,7 @@ class Layer:
             
             Columns += ['GeomCenterX', 'GeomCenterY']
                          
-        SQLStatement = f'''SELECT {Select[:-1]} FROM {self.Name}'''    
+        SQLStatement = f'''SELECT {Select[:-1]} FROM "{self.Name}"'''    
 
         try:
             GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
@@ -1489,7 +1517,7 @@ class Layer:
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         GDALResult = self._DecFeatureCollection(GDALResult)
         
-        return Layer(GDALResult) 
+        return Layer(GDALResult)
 
         
     def ToOtherGeomType(self, NewGeomType = 'MultiPolygon'):        
@@ -1571,8 +1599,8 @@ class Layer:
             raise RuntimeError(f'Unable to read {int(FID)} feature!') from None            
     
         if FT is None:
-            raise RuntimeError(f'Unable to read {int(FID)} feature!')
- 
+            FT = ogr.Feature(self._GDALDataSet.GetLayer(0).GetLayerDefn())
+            # raise RuntimeError(f'Unable to read {int(FID)} feature!')
         return Feature(FT) 
         
 class Feature:

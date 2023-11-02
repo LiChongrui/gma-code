@@ -193,7 +193,7 @@ class MapFrame(Utils):
             If it is a list, assign a different hatch to each feature. For more, see matplotlib.
         
         LineColor = str, tuplt, list or None. Default '#B2B2B2'.
-            The polygon edge color. Only for 'Polygon' layers. If None, a random color will
+            The polygon edge or line color. For 'Polygon' or 'Line' layers. If None, a random color will
             be generated. If it is a list, assign a different color to each feature.
             For more, see matplotlib.
 

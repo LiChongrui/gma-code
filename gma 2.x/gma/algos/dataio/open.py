@@ -39,7 +39,7 @@ def Open(InFile, Mode = 0):
         return OpenVector(InFile, Mode)
     except:
         raise RuntimeError(f'Unable to read {InFile}! Unsupported raster/vector file!') from None
-            
+         
 def OpenRaster(InFile, Mode = 0):
     '''
     Open a raster data file.
@@ -112,4 +112,90 @@ def OpenVector(InFile, Mode = 0):
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
 
     return DataSource(DataSet)
+
+def ReadVector(InFile, LayerID = 0, Encoding = None, **kwargs):
+    '''
+    Read a vector data file as Layer.
+    
+    Parameters
+    ----------
+    InFile: str.
+        The input vector file path.
+
+    **Optional
+    ----------
+    LayerID = int. Default 0.
+        Layer ID of the file to read.
+        
+    Encoding = str or None. Default None.
+        The character encoding of the attribute table field. The default is automatically 
+        recognized. If it appears garbled, try changing the character encoding.
+        
+    **kwargs:
+        Keyword args to be passed to the engine. For more information on possible keywords,
+        see gdal.OpenEx.
+        
+    Returns
+    ----------
+    Type: Layer.
+    
+    '''    
+
+    try:
+        GMADataSource = DataSource(gdal.OpenEx(InFile, **kwargs))
+    except:
+        raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
+    
+    GMALayer = GMADataSource.GetLayer(LayerID)
+    
+    if Encoding is not None:
+        ## 解码属性表
+        GMALayer._Encoding = Encoding
+        ## 移除并更新属性表
+        AT = GMALayer.AttributeTable
+        GMALayer = GMALayer.SQLQuery(f"SELECT geom FROM {GMALayer.Name}")
+        GMALayer[:, AT.columns] = AT
+
+    return GMALayer
+
+def ReadRaster(InFile, DataSetID = 0, **kwargs):
+    '''
+    Read a raster data file as DataSet
+    
+    Parameters
+    ----------
+    InFile: str.
+        The input vector file path.
+
+    **Optional
+    ----------
+    DataSetID = int. Default 0.
+        DataSet ID of the file to read if the file has more than one DataSet.
+        
+    **kwargs:
+        Keyword args to be passed to the engine. For more information on possible keywords,
+        see gdal.OpenEx.
+        
+    Returns
+    ----------
+    Type: Layer.
+    
+    '''    
+
+    try:
+        GMADataSource = DataSource(gdal.OpenEx(InFile, **kwargs))
+    except:
+        raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
+    
+    GMALayer = GMADataSource.GetLayer(LayerID)
+    
+    if Encoding is not None:
+        ## 解码属性表
+        GMALayer._Encoding = Encoding
+        ## 移除并更新属性表
+        AT = GMALayer.AttributeTable
+        GMALayer = GMALayer.SQLQuery(f"SELECT geom FROM {GMALayer.Name}")
+        GMALayer[:, AT.columns] = AT
+
+    return GMALayer
 
