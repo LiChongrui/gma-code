@@ -50,32 +50,29 @@ class PlotLUtils:
     def _GenPlotLayer(self, AutoSimplify):
         '''生成绘图图层'''
         
-        ## 1. 裁剪
-        NewLayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
-        
-        if NewLayer.FeatureCount == 0:
-            self.GMALayer = NewLayer
-            return
-        
-        ## 2.简化
+        ## 0.裁切面
+        ClipLayer = self.WorldFeature.ToLayer().Reproject(self.GMALayer.Projection)
+
+        ## 1.简化
         if AutoSimplify != False:
+            B0 = self.GMALayer.Boundary
+            B1 = ClipLayer.Boundary
+            TO = min([abs(B0[2] - B0[0]), abs(B0[3] - B0[1]), 
+                      abs(B1[2] - B1[0]), abs(B1[3] - B1[1])]
+                     ) / 2500
+            self.GMALayer = self.GMALayer.Simplify(TO)
+
+        ## 2. 裁剪(裁剪更慢，所以放后面)
+        self.GMALayer = self.GMALayer.Clip(ClipLayer)
         
-            SQLQuery = f'''
-                        SELECT
-                            Simplify(geom, 
-                                     MIN(ST_MaxX(geom) - ST_MinX(geom), 
-                                         ST_MaxY(geom) - ST_MinY(geom))/400
-                                     ) AS geom,
-                            *
-                        FROM "{self.GMALayer.Name}"
-                        '''
-            NewLayer = NewLayer.SQLQuery(SQLQuery)
+        if self.GMALayer.FeatureCount == 0:
+            return
             
         ## 3.重投影
-        NewLayer = NewLayer.Reproject(self.BaseMapProj)
+        self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
         
         ## 4.清理 NULL 要素
-        self.GMALayer = NewLayer.SelectWhere('geom IS NOT NULL AND NOT ST_IsEmpty(geom)')
+        self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL AND NOT ST_IsEmpty(geom)')
 
     def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
