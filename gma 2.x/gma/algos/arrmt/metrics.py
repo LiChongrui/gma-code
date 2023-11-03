@@ -77,11 +77,13 @@ class Evaluation(EvaUtils):
             
     def R2(self):
         '''决定系数'''
-        
-        DUp = ((self.S - self.M)**2).sum(axis = self.Axis)
-        MAVG = ((self.M - self.M.mean(axis = self.Axis, keepdims = True))**2).sum(axis = self.Axis)
 
-        return 1 - (DUp / MAVG)  
+        SSE = ((self.S - self.M)**2).sum(axis = self.Axis)
+        SSR = ((self.M - self.M.mean(axis = self.Axis, keepdims = True))**2).sum(axis = self.Axis)
+        SST = SSR + SSE
+        
+        
+        return 1 - (SSE / SST)  
 
     def MaxAE(self):
         '''最大绝对误差'''

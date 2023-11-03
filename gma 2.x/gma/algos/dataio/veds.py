@@ -103,8 +103,34 @@ class Layer:
         self._Encoding = 'UTF-8'
  
         ## 移除临时文件
-        gdal.Unlink(self._GDALDataSet.GetDescription())
-    
+        try:
+            gdal.Unlink(self._GDALDataSet.GetDescription())
+        except:
+            pass
+        
+    def Preview(self, **kwargs):
+        '''
+        Preview Layer in WGS84.
+        
+        **Optional
+        ----------    
+        **kwargs:
+            Optional parameter inherited from gma.map.plot.MapFrame.AddLayer.
+        
+        Returns
+        ----------
+        Type: <gma.map.layer.PlotLayer>.         
+        
+        '''
+        
+        from ...map import plot
+
+        MapF = plot.MapFrame()
+
+        PL = MapF.AddLayer(self, **kwargs)
+        
+        return PL
+        
     @cached_property
     def Info(self):
         '''Layer info. -> DataFrame'''
