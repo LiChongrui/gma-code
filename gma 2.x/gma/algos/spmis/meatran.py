@@ -74,7 +74,7 @@ def RecursionHaversine(Points, R = None):
 def Euclidean(Point1, Point2):
     '''欧式距离'''
     Point1, Point2 = INITPoint(Point1, Point2)
-    return spatial.cdist(Point1, Point2) 
+    return spatial.distance.cdist(Point1, Point2) 
 
 def RecursionEuclidean(Points):
     '''获取相邻两点之间的欧式距离'''

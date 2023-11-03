@@ -112,6 +112,8 @@ class Layer:
         OGRLayer = self._GDALDataSet.GetLayer(0)    
         
         LayerInfo = pd.DataFrame()
+        LayerInfo.columns.name = 'Item'
+        
         try:
             Metadata = [OGRLayer.GetMetadata_Dict()] 
         except:
@@ -222,7 +224,7 @@ class Layer:
   
             for n, v in D.items():
                 Feature.SetField(n, v)
-                UpdateLayer.SetFeature(Feature) 
+                UpdateLayer.SetFeature(Feature)
             
     def SelectWhere(self, Expr):
         '''
@@ -733,8 +735,8 @@ class Layer:
                     MLayer = MLayer.Reproject(self.Projection)
                 return MLayer
             
-    def _MergeLayers(self, *MLayer):
-        '''合并所有 Layer 到同一个 DataSet！方便后续执行 SQL 语句。'''
+    def _MergeLayersToGDALDataSet(self, *MLayer):
+        '''合并所有 Layer 到同一个 gdal DataSet！方便后续执行 SQL 语句。'''
         
         for LY in MLayer:
             if isinstance(LY, Layer) is False:
@@ -742,12 +744,97 @@ class Layer:
 
         Driver = gdal.GetDriverByName('GPKG')
         GDALDataSet = Driver.Create(self._MEMTempPath, 0, 0, 0, 0)
-        GDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), self.Name)
+        GDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), 'L1')
         
         for i, LY in enumerate(MLayer):
-            GDALDataSet.CopyLayer(LY._GDALDataSet.GetLayer(0), f'L{i+1}')
+            GDALDataSet.CopyLayer(LY._GDALDataSet.GetLayer(0), f'L{i+2}')
+            
+        ## 移除临时文件
+        gdal.Unlink(GDALDataSet.GetDescription())
             
         return GDALDataSet
+
+    def Distance(self, MLayer, DMethod = None, UseEllipsoid = False, DensifyFract = 0.1):
+        '''
+        Calculates the distance between all geometric shapes within two Layers. 
+        
+        Parameters
+        ----------
+        MLayer: Layer.
+            Another GMA Layer!
+            
+        **Optional
+        ----------
+        DMethod = str or None. Default None.
+            Calculate method. May be None(normal distance), 'Hausdorff' or 'Frechet'.
+
+        UseEllipsoid = bool. Default False.
+            Only for DMethod = None. Whether to use ellipsoids to calculate distances. 
+            This parameter is only valid for geographic coordinate systems.
+            
+        DensifyFract = float. Default 0.1.
+            A value between 0 and 1, that splits each subsegment of a line string
+            into equal length segments, making the approximation less coarse.
+            A densify value of 0.5 will add a point halfway between each pair of
+            points. A densify value of 0.25 will add a point every quarter of the way
+            between each pair of points.
+  
+        Returns
+        ----------
+        Type: DataFrame(len(Layer) × len(MLayer)).
+        
+        '''
+        
+        if DMethod is None:
+
+            UseEllipsoid = check.ValueType(UseEllipsoid, 'bool')
+            
+            PType = SpatialReference(self.Projection).Type
+            
+            if PType == 'Geographic':
+                if UseEllipsoid:
+                    UE = ', True'
+                else:
+                    UE = ''
+            else:
+                UE = ''
+                
+            DM = f'ST_Distance(a1.geom, a2.geom{UE}) AS Dis'
+            
+        elif DMethod in ['Hausdorff', 'Frechet']:
+            
+            DensifyFract  = check.ValueType(DensifyFract, 'preal')
+            DensifyFract  = DensifyFract if DensifyFract  <= 1 else 0.99999
+            
+            DM = f'ST_{DMethod}Distance(a1.geom, a2.geom, {DensifyFract}) AS Dis'
+            
+        else:
+            raise ValueError(f'''Unsupported methods: {DMethod}]. Please select one from [None, 'Hausdorff', 'Frechet'].''')
+        
+        GDALDataSet = self._MergeLayersToGDALDataSet(MLayer)
+        Len1 = len(str(self.FeatureCount))
+        Len2 = len(str(MLayer.FeatureCount))
+
+        SQLStatement = f'''
+                            SELECT 
+                                {DM},
+                                printf("L1Geom%0{Len1}d", a1.RowID) AS A1,
+                                printf("L2Geom%0{Len2}d", a2.RowID) AS A2
+                            FROM 
+                                "L1" AS a1,
+                                "L2" AS a2
+                        '''
+                        
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement,
+                                         GDALDataSet = GDALDataSet)
+        
+        GMALayer = Layer(GDALResult)
+        
+        Out = pd.pivot_table(GMALayer.AttributeTable, values = 'Dis', index = 'A1', columns = 'A2')
+        Out.index.name = None
+        Out.columns.name = None
+        
+        return Out
 
     def Identity(self, MLayer, MPREFIX = 'L1_'):
         '''
@@ -1250,18 +1337,18 @@ class Layer:
         '''
         
         MLayer = self._CheckGMALayer(MLayer)
-        # MLayer2 = MLayer.Dissolve()
+        MLayer2 = MLayer.Dissolve()
 
-        GDALDataSet = self._MergeLayers(MLayer)
+        GDALDataSet = self._MergeLayersToGDALDataSet(MLayer2)
 
-        SQLStatement = f'''
+        SQLStatement = '''
                             SELECT
-                                a0.*
+                                a1.*
                             FROM 
-                                "{self.Name}" AS a0,
-                                "L1" AS a1
+                                "L1" AS a1,
+                                "L2" AS a2
                             WHERE
-                                ST_Intersects(a0.geom, a1.geom)     
+                                ST_Intersects(a1.geom, a2.geom)     
                        '''
 
         GDALResult = self._ExecuteSQLITE(GDALDataSet = GDALDataSet, 

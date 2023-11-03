@@ -60,13 +60,16 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
                                           skipFailures = True,
                                           SQLDialect = "SQLITE",
                                           SQLStatement = SQLStatement,
-                                          layerName = 'DataFrameLayer'
+                                          layerName = 'GMALayer'
                                           )
 
     GDALResult = gdal.VectorTranslate(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
                                       VirtualCSVPath, options = Options)
     
-    return Layer(GDALResult.GetLayer(0))
+    ## 移除临时文件
+    gdal.Unlink(VirtualCSVPath)
+    
+    return Layer(GDALResult)
     
 
 def ReadArrayAsDataSet(Array, DataType = None, Transform = None, Projection = None, NoData = None):

@@ -2,7 +2,8 @@
 
 from .rads import DataSet, MultiDataSets
 from .veds import DataSource
-from ..core.iplib import gdal, ogr
+from .create import ReadDataFrameAsLayer
+from ..core.iplib import gdal# , ogr
 
 def Open(InFile, Mode = 0):
     '''
@@ -149,12 +150,9 @@ def ReadVector(InFile, LayerID = 0, Encoding = None, **kwargs):
     GMALayer = GMADataSource.GetLayer(LayerID)
     
     if Encoding is not None:
-        ## 解码属性表
+        ## 重新解码属性表
         GMALayer._Encoding = Encoding
-        ## 移除并更新属性表
-        AT = GMALayer.AttributeTable
-        GMALayer = GMALayer.SQLQuery(f"SELECT geom FROM {GMALayer.Name}")
-        GMALayer[:, AT.columns] = AT
+        GMALayer = ReadDataFrameAsLayer(GMALayer.ToDataFrame())
 
     return GMALayer
 
