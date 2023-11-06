@@ -164,7 +164,7 @@ class MapFrame(Utils):
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
         
     def AddLayer(self, GMALayer, FaceColor = '#BED2FF', Hatch = None, 
-                 LineColor = '#B2B2B2', LineStyle = None, LineWidth = 0.5, 
+                 LineColor = '#B2B2B2', LineStyle = None, LineWidth = 0.1, 
                  PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Labels = None,
                  FieldName = None, Connector = '', AutoSimplify = True, Zorder = None, **kwargs):
        
@@ -178,10 +178,6 @@ class MapFrame(Utils):
 
         **Optional
         ----------
-        FID = list or None. Default None.
-            The feature ID of the vector to plot. Default(None) all feature.
-            For more, see gma.~.Layer.
-
         FaceColor = str, tuplt, list or None. Default '#BED2FF'.
             The polygon fill color. Only for 'Polygon' layers. If None, a random color will
             be generated. If it is a list, assign a different color to each feature. For more,

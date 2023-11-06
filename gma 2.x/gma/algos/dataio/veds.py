@@ -250,7 +250,8 @@ class Layer:
   
             for n, v in D.items():
                 Feature.SetField(n, v)
-                UpdateLayer.SetFeature(Feature)
+                
+            UpdateLayer.SetFeature(Feature)
             
     def SelectWhere(self, Expr):
         '''
@@ -455,8 +456,8 @@ class Layer:
             if len(self.FieldsInfo) == 1:
                 AT = AT.iloc[:, [0]]
         except:
-            AT = pd.DataFrame()
-            
+            AT = pd.DataFrame(index = range(self.FeatureCount))
+
         # 清理虚拟文件    
         gdal.Unlink(VirtualCSVPath)
 
@@ -1009,34 +1010,59 @@ class Layer:
         
         return Layer(GDALResult)
     
-    def _DecFeatureCollection(self, GDALDataSet):
+    def _DecFeatureCollection(self, GDALDataSet, GeomType = 'MultiPolygon'):
         '''Decompose the FeatureCollection into Polygon!'''
         
         NLY = GDALDataSet.GetLayer(0)
         Spat = NLY.GetSpatialRef()
-        
+        Schema = NLY.schema
         NFTs = list(NLY)
-        Geoms = sum([list(NFT.GetGeometryRef()) for NFT in NFTs], [])
-
-        GDALDataSet.DeleteLayer(0)
-        NewLY = GDALDataSet.CreateLayer(self.Name, Spat, geom_type = 6)
         
-        FieldDefn = ogr.FieldDefn('PolyID', ogr.OFTInteger)
-        NewLY.CreateField(FieldDefn) 
+        GDALDataSet.DeleteLayer(0)
+        
+        GeomType = dtype.GMAToOGRCode(GeomType)
+        NewLY = GDALDataSet.CreateLayer(self.Name, Spat, geom_type = GeomType)
+        NewLY.CreateFields(Schema)
+
         FDefn = NewLY.GetLayerDefn()
         
-        for i, Geom in enumerate(Geoms):
-            NewFT = ogr.Feature(FDefn)
-            NewFT.SetGeometry(Geom)
-            NewFT.SetField('PolyID', i)
-            NewLY.CreateFeature(NewFT)
+        for NFT in NFTs:
+
+            Geoms = list(NFT.GetGeometryRef())
+            if len(Geoms) == 1:
+                NewLY.CreateFeature(NFT)
+                continue
             
-        return GDALDataSet
+            Fields = NFT.items()
+            for i, Geom in enumerate(Geoms):
+                NewFT = ogr.Feature(FDefn)
+                NewFT.SetGeometry(Geom)
+                for n, v in Fields.items():
+                    NewFT.SetField(n, v)
         
+                NewLY.CreateFeature(NewFT)
+                
+        return GDALDataSet
+    
+    def Explode(self):
+        '''
+        Separate a selected multipart feature into its individual.
+        
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        GDALDataSet = Layer(self._GDALDataSet.GetLayer(0))._GDALDataSet
+
+        GDALResult = self._DecFeatureCollection(GDALDataSet, self.GeomType)
+        
+        return Layer(GDALResult) 
+
     def VoronojDiagram(self, ExtraFrameSize = 5):
         '''
         Return a geometric object representing the Voronoj Diagram corresponding
-        to the input Geometry
+        to the input Geometry.
         
         **Optional
         ----------    
@@ -1076,6 +1102,23 @@ class Layer:
         
         return Layer(GDALResult) 
     
+    
+    def VerticesToPoints(self):
+        '''
+        Creates points generated from specified vertices or locations.
+        
+        Returns
+        ----------
+        Type: Layer.
+
+        '''        
+        
+        SQLStatement = f'''SELECT ST_DissolvePoints(geom) AS geom, {self._FieldsSQL} FROM "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult)         
+
     def Single(self):
         '''
         Make multi part geometry into their single counterpart.
