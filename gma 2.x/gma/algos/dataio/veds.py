@@ -327,7 +327,7 @@ class Layer:
             SummaryStatistics = pd.pivot_table(self.AttributeTable, values = Statistics, 
                                                index = Case, aggfunc = StatisticsTypes)
         except Exception as E:
-            raise eval(f'{type(E).__name__}("{E.args[0]}")') from None
+            raise eval(f'{type(E).__name__}("""{E.args[0]}""")') from None
             
         if isinstance(SummaryStatistics.columns, pd.MultiIndex):
             SummaryStatistics.columns = SummaryStatistics.columns.map('_'.join)
@@ -601,7 +601,7 @@ class Layer:
                                               GDALDataSet, 
                                               options = Options)
         except Exception as E:
-            raise eval(f'{type(E).__name__}("{E.args[0]}")') from None
+            raise eval(f'{type(E).__name__}("""{E.args[0]}""")') from None
 
         return GDALResult
     
@@ -700,7 +700,36 @@ class Layer:
             GeometryAttribute = pd.DataFrame(index = range(self.FeatureCount),
                                              columns = Columns)
 
-        return GeometryAttribute                          
+        return GeometryAttribute     
+
+    @lru_cache
+    def GeomSelfTest(self):
+        '''
+        Geometry self-test. Include: Empty, Simple, Valid, 3D, Measured, Valid Reason,
+        Polygon Clockwise Rule(Counter-Clockwise Rule).        
+        
+        Returns
+        ----------
+        Type: DataFrame.
+        '''
+        SQLStatement = f'''SELECT 
+                                ST_IsEmpty(geom) AS IsEmpty,
+                                ST_IsSimple(geom) AS IsSimple,
+                                ST_IsValid(geom) AS IsValid,
+                                ST_IsRing(geom) AS IsRing,
+                                ST_Is3D(geom) AS Is3D,
+                                ST_IsMeasured(geom) AS IsMeasured,
+                                ST_IsValidReason(geom) AS IsValidReason,
+                                ST_IsPolygonCW(geom) AS IsPolygonCW,
+                                ST_IsPolygonCCW(geom) AS IsPolygonCCW
+                           FROM 
+                               "{self.Name}"'''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        GeomTestRe = Layer(GDALResult).AttributeTable
+        GeomTestRe.replace([-1, 0, 1], [False, False, True], inplace = True)
+        
+        return GeomTestRe                     
 
     @lru_cache
     def ToDataFrame(self, AttributeTable = True, GeometryAttribute = False, WKTGeometry = True): 
@@ -1533,15 +1562,15 @@ class Layer:
         OGRLayer = self._GDALDataSet.GetLayer(0)
 
         # 2. 创建数据集
-        SH = Resolution * 0.5
+        # SH = Resolution * 0.5
         
         # 2.1 计算 X, Y 分辨率，并配置仿射变换
         if Boundary is None:
             XMin, YMin, XMax, Ymax = self.Boundary
-            Transform = (XMin - SH, Resolution, 0, Ymax + SH, 0, -Resolution)
+            # Transform = (XMin - SH, Resolution, 0, Ymax + SH, 0, -Resolution)
         else:
             XMin, YMin, XMax, Ymax = check.INITBoundary(Boundary)
-            Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
+        Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
 
         XLON = int(np.ceil((XMax - XMin) / Resolution))
         YLAT = int(np.ceil((Ymax - YMin) / Resolution))
