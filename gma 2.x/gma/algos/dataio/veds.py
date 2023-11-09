@@ -103,11 +103,11 @@ class Layer:
         self._Encoding = 'UTF-8'
  
         ## 移除临时文件
-        try:
-            gdal.Unlink(self._GDALDataSet.GetDescription())
-        except:
-            pass
-        
+        # try:
+        #     gdal.Unlink(self._GDALDataSet.GetDescription())
+        # except:
+        #     pass
+
     def Preview(self, **kwargs):
         '''
         Preview Layer in WGS84.
@@ -716,10 +716,10 @@ class Layer:
                                 ST_IsEmpty(geom) AS IsEmpty,
                                 ST_IsSimple(geom) AS IsSimple,
                                 ST_IsValid(geom) AS IsValid,
+                                ST_IsValidReason(geom) AS IsValidReason,
                                 ST_IsRing(geom) AS IsRing,
                                 ST_Is3D(geom) AS Is3D,
                                 ST_IsMeasured(geom) AS IsMeasured,
-                                ST_IsValidReason(geom) AS IsValidReason,
                                 ST_IsPolygonCW(geom) AS IsPolygonCW,
                                 ST_IsPolygonCCW(geom) AS IsPolygonCCW
                            FROM 

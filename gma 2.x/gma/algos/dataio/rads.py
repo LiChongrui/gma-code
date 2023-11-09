@@ -421,7 +421,7 @@ class DataSet:
 
             TempData = self._RasterTran.GetRasterBand(i)
  
-            Stats.loc[i - 1, CName] = [f'Band_{i}'] + TempData.ComputeStatistics(0)
+            Stats.loc[i - 1, CName] = [f'Band{i}'] + TempData.ComputeStatistics(0)
 
         return Stats      
         
@@ -484,4 +484,25 @@ class DataSet:
         
         return DataSet(GDALResult)
     
-    
+    def Preview(self, **kwargs):
+        '''
+        Preview DataSet in WGS84.
+        
+        **Optional
+        ----------    
+        **kwargs:
+            Optional parameter inherited from gma.map.plot.MapFrame.AddDataSetDiscrete.
+        
+        Returns
+        ----------
+        Type: <gma.map.dataset.PlotDataSet>.         
+        
+        '''
+        
+        from ...map import plot
+
+        MapF = plot.MapFrame()
+
+        PD = MapF.AddDataSetDiscrete(self, **kwargs)
+        
+        return PD    

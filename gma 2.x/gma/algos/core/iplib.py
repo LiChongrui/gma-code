@@ -4,6 +4,7 @@ from osgeo import ogr, osr, gdal
 import os, io
 import datetime as dt
 
+os.environ['GDAL_DISABLE_ALL_WARNINGS'] = 'TRUE' 
 ogr.UseExceptions()
 gdal.UseExceptions()
 gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
