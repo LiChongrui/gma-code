@@ -178,22 +178,23 @@ def ReadRaster(InFile, DataSetID = 0, **kwargs):
     ----------
     Type: Layer.
     
-    '''    
+    '''
 
     try:
-        GMADataSource = DataSource(gdal.OpenEx(InFile, **kwargs))
+        GDALDataSet = gdal.OpenEx(InFile, **kwargs)
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
+        
+    SubDS = GDALDataSet.GetSubDatasets()
+    SubLen = 1 if SubDS == [] else len(SubDS)
+    SubDSIDs = list(range(SubLen))
     
-    GMALayer = GMADataSource.GetLayer(LayerID)
+    if DataSetID not in SubDSIDs:
+        raise RuntimeError(f'Cannot get a dataset with ID {DataSetID}.') from None    
+
+    if SubDS == []:
+        pass
+    else:
+        GDALDataSet = gdal.OpenEx(SubDS[DataSetID][0], **kwargs)
     
-    if Encoding is not None:
-        ## 解码属性表
-        GMALayer._Encoding = Encoding
-        ## 移除并更新属性表
-        AT = GMALayer.AttributeTable
-        GMALayer = GMALayer.SQLQuery(f"SELECT geom FROM {GMALayer.Name}")
-        GMALayer[:, AT.columns] = AT
-
-    return GMALayer
-
+    return DataSet(GDALDataSet)    

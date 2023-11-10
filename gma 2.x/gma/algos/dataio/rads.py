@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, os, ogr, cached_property, np
+from ..core.iplib import gdal, os, ogr, cached_property # , np
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import RAFORProcessing
