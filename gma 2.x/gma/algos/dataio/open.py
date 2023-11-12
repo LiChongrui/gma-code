@@ -143,7 +143,7 @@ def ReadVector(InFile, LayerID = 0, Encoding = None, **kwargs):
     '''    
 
     try:
-        GMADataSource = DataSource(gdal.OpenEx(InFile, **kwargs))
+        GMADataSource = DataSource(gdal.OpenEx(InFile, gdal.OF_VECTOR, **kwargs))
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
     
@@ -181,7 +181,7 @@ def ReadRaster(InFile, DataSetID = 0, **kwargs):
     '''
 
     try:
-        GDALDataSet = gdal.OpenEx(InFile, **kwargs)
+        GDALDataSet = gdal.OpenEx(InFile, gdal.OF_RASTER, **kwargs)
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
         
@@ -195,6 +195,6 @@ def ReadRaster(InFile, DataSetID = 0, **kwargs):
     if SubDS == []:
         pass
     else:
-        GDALDataSet = gdal.OpenEx(SubDS[DataSetID][0], **kwargs)
+        GDALDataSet = gdal.OpenEx(SubDS[DataSetID][0], gdal.OF_RASTER, **kwargs)
     
     return DataSet(GDALDataSet)    

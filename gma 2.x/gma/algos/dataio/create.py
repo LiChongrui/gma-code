@@ -40,20 +40,22 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     ColNames = list(DataFrame.columns)
     if 'WKT' in ColNames:
         if KeepWKT is False:
-            ColNames.remove('WKT')
-        ColNames.append('geometry')
-        
+            ColNames.remove('WKT')   
+        GeomC = 'geometry AS geom,'
+    else:
+        GeomC = ''
+   
     KeepField = '","'.join(map(str, ColNames))
-        
-        
+    
+  
     BufCSV = DataFrame.to_csv(index = True)
     VirtualCSVPath = "/vsimem/temp.csv"
     gdal.FileFromMemBuffer(VirtualCSVPath, BufCSV)
     
     Proj = SpatialReference(Projection).Export()
     
-    SQLStatement = f'''SELECT "{KeepField}" FROM "temp"'''
-
+    SQLStatement = f'''SELECT {GeomC}"{KeepField}" FROM "temp"'''
+    
     Options = gdal.VectorTranslateOptions(format = 'GPKG',
                                           srcSRS = Proj, 
                                           dstSRS = Proj, 
