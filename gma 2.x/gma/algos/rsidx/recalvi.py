@@ -24,13 +24,13 @@ class MoistureVI(RSVIPreparation):
           
         # 格式化有效VI和LST
         
-        ValidMinVI = ValueType(ValidVIRange[0], 'rnumber')
-        ValidMaxVI = ValueType(ValidVIRange[1], 'rnumber')
+        ValidMinVI = ValueType(ValidVIRange[0], 'real')
+        ValidMaxVI = ValueType(ValidVIRange[1], 'real')
         
-        ValidMinLST = ValueType(ValidLSTRange[0], 'rnumber')
-        ValidMaxLST = ValueType(ValidLSTRange[1], 'rnumber')
+        ValidMinLST = ValueType(ValidLSTRange[0], 'real')
+        ValidMaxLST = ValueType(ValidLSTRange[1], 'real')
         
-        Delta = ValueType(Delta, 'pnumber')
+        Delta = ValueType(Delta, 'preal')
         
         OutNoData = ToNumericArray(OutNoData).flatten()[0]
 

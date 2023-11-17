@@ -9,6 +9,92 @@ from ..core.check import ValueType
 
 from .utils import ParameterFitting, DataPreparation, GetDistribution
 
+
+class Indices(DataPreparation):
+    
+    def __init__(self, Data, Axis = None, Scale = 1, Periodicity = 12):
+        ''''''
+        ## 0. 普通参数
+        self.Scale = ValueType(Scale, 'uint')
+        self.Periodicity = ValueType(Periodicity, 'pint')
+
+        self.FitPars = None
+        
+        ## 1. 准备数据
+        super().__init__(Data, Axis)
+        
+        self.Data = self.Data.SumScale(self.Scale)
+        
+        # ### 1.1 交换主轴到 0 轴
+        # self.Data = self.Data.swapaxes(0, self.Axis)
+        
+        # ### 1.2 按周期切分 0 轴
+        # self.Data = self.Data.reshape()
+        
+    def _ReshapeAndExtend(self):
+        '''更改输入数据维度为 （Axis / Periodicity, Periodicity, N），并补充末尾缺失数据'''
+        # 交换设置轴到 0 
+        if self.Data.ndim > 1:
+            Data = np.swapaxes(self.Data, 0, self.Axis)
+            S = Data.shape
+            S0, S1 = S[0], np.prod(S[1:], dtype = int)
+            Data = Data.reshape((S0, S1))
+        else:
+            Data = np.expand_dims(self.Data, -1)
+        
+        # 填充不足 Data.shape[0] / Periodicity
+        B = Data.shape[0] % self.Periodicity
+        PW = 0 if B == 0 else self.Periodicity - B
+        
+        Data = np.pad(Data, ((0, PW), (0,0)), mode = "constant", constant_values = np.nan)
+        
+        # 更改为目标维度（3维）
+        PeriodicityTimes = Data.shape[0] // self.Periodicity 
+        
+        Data = Data.reshape(PeriodicityTimes, self.Periodicity, Data.shape[1])   
+
+        return Data
+        
+    def _RestoreReshapeAndExtend(self, Data, Axis, Shape):
+        '''对 _ReshapeAndExtend 修改的维度和数据进行还原'''
+        # 还原为原始维度（2维）
+        Data = Data.reshape(np.prod(Data.shape[:2]), *Data.shape[2:])
+    
+        # 去除尾部填充值
+        Data = Data[:Shape[Axis]]
+    
+        # 还原到初始状态
+        SHP = list(Shape)
+        SHP.pop(Axis)
+        SHP = [Shape[Axis]] + SHP
+    
+        Data = Data.reshape(SHP)
+        Data = np.swapaxes(Data, Axis, 0)
+        
+        return Data        
+
+    def AutoFit(self, Distribution = 'LogLogistic', Calibration = None):
+        '''自动拟合参数'''
+        
+        ## 1. 拟合参数
+        if Calibration is None:
+            self.Slice = None
+        else:
+            if isinstance(Calibration, slice):
+                self.Slice = Calibration
+            else:
+                try:
+                    Calibration = [int(c) for c in Calibration]
+                    self.Slice = slice(*Calibration)
+                except:
+                    raise ValueError(f'Incorrect calibration interval: {Calibration}!') from None
+
+        self.Distribution = GetDistribution(Distribution)         
+        
+        FitData = self.Data[self.Slice]
+        
+
+
 def _SliceCAL(Data, Axis, CALMethod):
     '''切片运算'''
     ### 为节约内存并提高效率
@@ -150,6 +236,7 @@ def _Fit(WBInScale, Periodicity, Distribution):
         
     # 2.生成结果
     OutInScale = stats.norm.ppf(Probabilities)
+    
     return OutInScale
 
 def _API(WBInScale, Axis):

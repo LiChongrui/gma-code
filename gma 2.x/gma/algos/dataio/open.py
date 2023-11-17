@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 
 from .rads import DataSet, MultiDataSets
-from .veds import DataSource
+from .veds import DataSource, Layer
 from .create import ReadDataFrameAsLayer
-from ..core.iplib import gdal# , ogr
+from ..core.iplib import gdal, np# , ogr
 
 def Open(InFile, Mode = 0):
     '''
@@ -143,11 +143,19 @@ def ReadVector(InFile, LayerID = 0, Encoding = None, **kwargs):
     '''    
 
     try:
-        GMADataSource = DataSource(gdal.OpenEx(InFile, gdal.OF_VECTOR, **kwargs))
+        GDALResult = gdal.OpenEx(InFile, gdal.OF_VECTOR, **kwargs) 
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
-    
-    GMALayer = GMADataSource.GetLayer(LayerID)
+
+    try:
+        ## 将数据读取到虚拟文件系统  
+        LName = GDALResult.GetLayer(LayerID).GetName()
+        GDALResult = gdal.VectorTranslate(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
+                                          GDALResult, format = 'GPKG', layers = [LName])    
+        
+        GMALayer = Layer(GDALResult)
+    except:
+        raise RuntimeError(f'Cannot get a Layer with ID {LayerID}.') from None 
     
     if Encoding is not None:
         ## 重新解码属性表
@@ -183,15 +191,14 @@ def ReadRaster(InFile, DataSetID = 0, **kwargs):
     try:
         GDALDataSet = gdal.OpenEx(InFile, gdal.OF_RASTER, **kwargs)
     except:
-        raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
+        raise RuntimeError(f'Unable to open {InFile}! Unsupported raster file!') from None
         
     SubDS = GDALDataSet.GetSubDatasets()
     SubLen = 1 if SubDS == [] else len(SubDS)
     SubDSIDs = list(range(SubLen))
     
     if DataSetID not in SubDSIDs:
-        raise RuntimeError(f'Cannot get a dataset with ID {DataSetID}.') from None    
-
+        raise RuntimeError(f'Cannot get a DataSet with ID {DataSetID}.') 
     if SubDS == []:
         pass
     else:

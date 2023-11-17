@@ -11,9 +11,11 @@ from . import utils
 from .save import SaveArray
 from .veds import Layer, Feature
 
-def CreateFeature(Points, GeomType = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
+def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
     '''创建 gma Feature！'''
-    OGRFT = utils.CreateOGRFeature(Points, GeomType, Projection, FieldsDefn)
+    OGRFT = utils.CreateOGRFeature(GeomStrOrPoints, 
+                                   Proj = Projection, 
+                                   GeomType = GeomType)
     NewF = Feature(OGRFT)
     
     return NewF

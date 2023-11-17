@@ -52,24 +52,53 @@ def CreateFeatureFromPoints(Points, GeomType = 'Polygon', Projection = 'WGS84', 
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters.
         
-    FieldsDefn = dict. Default {}.
-        Definition of Field Format. The format is: 
-            
-            {
-                Field Name:
-                {
-                    'Data Type Code': int,
-                    'Precision': int, 
-                    'Width': int
-                    }
-                }
-
     Returns
     ----------
     Type: Feature.
     '''
+    
+    print("This function is deprecated, use CreateFeature instead.")
 
-    return _GCT.CreateFeature(Points, GeomType, Projection, FieldsDefn)
+    return _GCT.CreateFeature(Points, GeomType, Projection)
+
+def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
+    r'''
+    Creating Features from Points or Geometric Strings.
+    
+    Parameters
+    ----------
+    GeomStrOrPoints: list or str.
+        Geometry text or list of geometry points. For example:
+            
+            list: GeomStrOrPoints = [[130.1, 45.2], [131.5, 40.2]]
+            
+            Wkt: GeomStrOrPoints = 'MULTIPOINT ((130.1 45.2),(131.5 40.2))'
+            
+            Json: GeomStrOrPoints = '{ "type": "MultiPoint", "coordinates": [ [ 130.1, 45.2 ], [ 131.5, 40.2 ] ] }'
+
+            GML: GeomStrOrPoints = """<gml:MultiPoint srsName="EPSG:4326"><gml:pointMember><gml:Point>
+                                      <gml:coordinates>130.1,45.2</gml:coordinates></gml:Point>
+                                      </gml:pointMember><gml:pointMember><gml:Point>
+                                      <gml:coordinates>131.5,40.2</gml:coordinates>
+                                      </gml:Point></gml:pointMember></gml:MultiPoint>"""
+            
+            Wkb: GeomStrOrPoints = bytearray(b"\x00\x00\x00\x00\x04\x00\x00\x00\x02\x00\x00\x00\x00\
+                                             x01@`C33333@F\x99\x99\x99\x99\x99\x9a\x00\x00\x00\x00\
+                                             x01@`p\x00\x00\x00\x00\x00@D\x19\x99\x99\x99\x99\x9a'
+                                             
+    **Optional
+    ----------
+    GeomType = str. Default 'Polygon'.
+        Only for list of geometry points! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 'MultiPolygon' or 'Polygon'.
+    
+    Projection = str or int. Default 'WGS84'.
+        The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+        characters.
+        
+    Type: Feature.
+    '''
+
+    return _GCT.CreateFeature(GeomStrOrPoints, GeomType, Projection)
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     '''
