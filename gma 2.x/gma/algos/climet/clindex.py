@@ -7,7 +7,7 @@ from ..core.iplib import np, stats
 from ..core.arrpro import ToNumArraysWithSameShape
 from ..core.check import ValueType
 
-from .utils import ParameterFitting, DataPreparation, GetDistribution
+from .utils import ParameterFitting, DataPreparation, GetDistribution, UAxisInit
 
 
 class Indices(DataPreparation):
@@ -23,62 +23,84 @@ class Indices(DataPreparation):
         ## 1. 准备数据
         super().__init__(Data, Axis)
         
-        self.Data = self.Data.SumScale(self.Scale)
-        
-        # ### 1.1 交换主轴到 0 轴
-        # self.Data = self.Data.swapaxes(0, self.Axis)
-        
-        # ### 1.2 按周期切分 0 轴
-        # self.Data = self.Data.reshape()
+        self.Data = self.SumScale(self.Scale)
         
     def _ReshapeAndExtend(self):
         '''更改输入数据维度为 （Axis / Periodicity, Periodicity, N），并补充末尾缺失数据'''
         # 交换设置轴到 0 
         if self.Data.ndim > 1:
             Data = np.swapaxes(self.Data, 0, self.Axis)
-            S = Data.shape
-            S0, S1 = S[0], np.prod(S[1:], dtype = int)
-            Data = Data.reshape((S0, S1))
         else:
             Data = np.expand_dims(self.Data, -1)
         
         # 填充不足 Data.shape[0] / Periodicity
         B = Data.shape[0] % self.Periodicity
-        PW = 0 if B == 0 else self.Periodicity - B
+        self.AddRows = 0 if B == 0 else self.Periodicity - B
         
-        Data = np.pad(Data, ((0, PW), (0,0)), mode = "constant", constant_values = np.nan)
+        Pad = [(0, self.AddRows)] + [(0, 0)] * (Data.ndim - 1)
+        Data = np.pad(Data, Pad, mode = "constant", constant_values = np.nan)
         
         # 更改为目标维度（3维）
         PeriodicityTimes = Data.shape[0] // self.Periodicity 
         
-        Data = Data.reshape(PeriodicityTimes, self.Periodicity, Data.shape[1])   
+        Data = Data.reshape(PeriodicityTimes, self.Periodicity, *Data.shape[1:])   
 
         return Data
-        
-    def _RestoreReshapeAndExtend(self, Data, Axis, Shape):
+         
+    def _RestoreReshapeAndExtend(self, ScaleData):
         '''对 _ReshapeAndExtend 修改的维度和数据进行还原'''
         # 还原为原始维度（2维）
-        Data = Data.reshape(np.prod(Data.shape[:2]), *Data.shape[2:])
-    
-        # 去除尾部填充值
-        Data = Data[:Shape[Axis]]
-    
-        # 还原到初始状态
-        SHP = list(Shape)
-        SHP.pop(Axis)
-        SHP = [Shape[Axis]] + SHP
-    
-        Data = Data.reshape(SHP)
-        Data = np.swapaxes(Data, Axis, 0)
-        
-        return Data        
+        ScaleData = ScaleData.reshape(np.prod(ScaleData.shape[:2]), *ScaleData.shape[2:])
 
-    def AutoFit(self, Distribution = 'LogLogistic', Calibration = None):
-        '''自动拟合参数'''
+        # 去除尾部填充值
+        ScaleData = ScaleData[:len(ScaleData) - self.AddRows]
+
+        ScaleData = np.swapaxes(ScaleData, self.Axis, 0).reshape(self.Data.shape)
         
-        ## 1. 拟合参数
+        return ScaleData   
+
+    def AutoFit(self, Distribution = 'Gamma', FitMethod = 'MLE', Calibration = None):
+        '''自动拟合参数'''
+
+        if getattr(Probabilities, Distribution, False) == False:
+            PFs = [pf for pf in dir(Probabilities) if '_' not in pf]
+            raise TypeError(f"Unsupported fitting method:'{Distribution}'. Please select one from: {PFs}.") from None
+            
+        FitData = self._ReshapeAndExtend()
+        
+        # 1. 计算累积概率
+        Prob = Probabilities(FitData, 0, FitMethod = FitMethod, Calibration = Calibration)
+            
+        ProResult = getattr(Prob, Distribution)()
+        
+        if self.Periodicity == 1:
+            ProResult = np.expand_dims(ProResult, 1)
+            
+        # 2.生成结果
+        OutInScale = stats.norm.ppf(ProResult)
+
+        # 3.还原数据
+        OutInScale = self._RestoreReshapeAndExtend(OutInScale)    
+        
+        return OutInScale
+    
+        
+        
+        
+
+class Probabilities:
+    '''计算累积分布概率'''
+    
+    def __init__(self, Data, Axis, FitMethod = 'MLE', Calibration = None):
+
+        self.Data, self.Axis = UAxisInit(Data, Axis)
+        
+        if getattr(ParameterFitting, FitMethod, False) == False:
+            PFs = [pf for pf in dir(ParameterFitting) if '_' not in pf]
+            raise TypeError(f"Unsupported fitting method:'{FitMethod}'. Please select one from: {PFs}.") from None
+            
         if Calibration is None:
-            self.Slice = None
+            self.Slice = slice(None)
         else:
             if isinstance(Calibration, slice):
                 self.Slice = Calibration
@@ -89,37 +111,82 @@ class Indices(DataPreparation):
                 except:
                     raise ValueError(f'Incorrect calibration interval: {Calibration}!') from None
 
-        self.Distribution = GetDistribution(Distribution)         
+        self.FitMethod = FitMethod
+  
+    def _FitPars(self, MakePositive = True):
+        '''gamma 分布累积概率'''
         
         FitData = self.Data[self.Slice]
+        if MakePositive == True:
+            if np.nanmin(FitData) < 0:
+                FitData = FitData + np.abs(np.nanmin(FitData)) * 2
+                        
+        PF = ParameterFitting(FitData, self.Axis)
+        Pars = getattr(PF, self.FitMethod)()
         
+        return Pars
+    
+    def Gamma(self):
+        '''gamma 分布累积概率'''
+    
+        # 计算 0 值概率并填充 0 值 为 NaN
+        Zeros = (self.Data == 0).sum(axis = self.Axis, keepdims = True)
+        ProOfZero = Zeros / self.Data.shape[self.Axis]
+        self.Data[self.Data == 0] = np.nan
+        
+        Pars = self._FitPars()
+        if len(Pars) == 3:
+            Alpha, Beta = Pars[0], Pars[1]
+        else:
+            Alpha, Beta = Pars
 
+        # 使用gamma CDF 查找 gamma 概率值
+        GammaPro = stats.gamma.cdf(self.Data, a = Alpha, scale = Beta)
+        
+        GammaPro = ProOfZero + (1 - ProOfZero) * GammaPro
+        
+        return GammaPro
+    
+    def LogLogistic(self):
+        '''Log-Logistic 分布累积概率'''
+        Pars = self._FitPars(MakePositive = False)
+        
+        if len(Pars) == 3:
+            Alpha, Beta, Gamma1 = Pars
+        else:
+            Alpha, Beta, Gamma1 = *Pars, 0
 
-def _SliceCAL(Data, Axis, CALMethod):
-    '''切片运算'''
-    ### 为节约内存并提高效率
-    # 展开数组
-    Shape = Data.shape
-    DL = Shape[Axis]
-    
-    WBInScaleData = np.swapaxes(Data, 0, Axis)
-    S = WBInScaleData.shape
-    S0, S1 = S[0], np.prod(S[1:], dtype = int)
-    WBInScaleData = WBInScaleData.reshape((S0, S1))
-    
-    # 每次切片的长度
-    SPLen = 2000 ** 2 // DL + 1
-    ####
-    
-    CALResult = np.zeros((S0, S1), dtype = WBInScaleData.dtype)
-    for i in range(0, S1, SPLen):
-        CALResult[:, i: i + SPLen] = eval(CALMethod)(WBInScaleData[:, i: i + SPLen])
-    
-    ### 还原切片和形状
-    CALResult.resize(S)
-    CALResult = np.swapaxes(CALResult, Axis, 0)
-    
-    return CALResult
+        LogLogisticPro = 1 / (1 + (Alpha / (self.Data - Gamma1)) ** Beta)
+        # Probabilities = stats.fisk.cdf(PF.Data, Beta, loc = Gamma1, scale = Alpha)
+
+        return LogLogisticPro
+
+    def Pearson3(self):
+        '''pearson III 分布累积概率'''  
+        
+        Pars = self._FitPars()
+        if len(Pars) == 3:
+            Scale, Skew, Loc = Pars
+        else:
+            Scale, Skew, Loc = *Pars, 0
+
+        Alpha = 4.0 / (Skew ** 2)
+        MINPossible = Loc - ((Alpha * Scale * Skew) / 2.0)
+
+        Zeros = (self.Data == 0).sum(axis = self.Axis, keepdims = True)
+        ProOfZero = Zeros / self.Data.shape[self.Axis]
+
+        Pearson3Pro = stats.pearson3.cdf(self.Data, Skew, Loc, Scale)
+
+        Pearson3Pro[(self.Data < 0.0005) & (ProOfZero > 0.0)] = 0.0
+        Pearson3Pro[(self.Data < 0.0005) & (ProOfZero <= 0.0)] = 0.0005
+
+        Pearson3Pro[(self.Data <= MINPossible) & (Skew >= 0)] = 0.0005
+        Pearson3Pro[(self.Data >= MINPossible) & (Skew < 0)] = 0.9995
+        
+        Pearson3Pro = ProOfZero + (1.0 - ProOfZero) * Pearson3Pro
+
+        return Pearson3Pro
 
 #################################### 累积概率计算
 def GammaCP(Data, Axis):
@@ -166,7 +233,7 @@ def Pearson3CP(Data, Axis):
     Data = PF.Data
     Axis = PF.Axis  
 
-    Loc, Scale, Skew = PF.LMoment2()
+    Scale, Skew, Loc = PF.LMoment2()
 
     Alpha = 4.0 / (Skew ** 2)
     MINPossible = Loc - ((Alpha * Scale * Skew) / 2.0)

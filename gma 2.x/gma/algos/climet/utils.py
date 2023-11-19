@@ -39,10 +39,11 @@ class DataPreparation:
         
         return np.pad(SlidingSums, PWidth, mode = "constant", constant_values = np.nan)
     
-class ParameterFitting(DataPreparation):
+class ParameterFitting:
     
     def __init__(self, Data, Axis = None):
-        DataPreparation.__init__(self, Data, Axis)
+        
+        self.Data, self.Axis = UAxisInit(Data, Axis)
         
     def _PWD(self):
         '''概率加权距'''
@@ -50,7 +51,7 @@ class ParameterFitting(DataPreparation):
         AxisLens = np.isfinite(PWD).sum(axis = self.Axis)
         N = np.max(AxisLens)
         
-        PWD = PWD[:N]
+        # PWD = PWD[:N]
         i = np.linspace(1, N, N) 
         Ndim = self.Data.ndim
         
@@ -136,8 +137,8 @@ class ParameterFitting(DataPreparation):
         Scale[L] = Beta * AlphaRoot
         Skew[L] = 2.0 / AlphaRoot
         Skew[LM2[2] < 0] = -Skew[LM2[2] < 0]
-        
-        return Loc, Scale, Skew
+
+        return Scale, Skew, Loc
 
 def IsLeap(Year):
     """判断是否为如年！"""
