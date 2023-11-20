@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from .iplib import psutil, types
+from .iplib import psutil, types, dt
 
 ########### 其他
 def GetAvailableFreeMemory(Size = None, Percentage = 0.9):
@@ -39,3 +39,12 @@ def _InitCONSClass(pycls):
     '''自动初始化常数类'''
 
     return pycls()
+
+def Timer(func):
+    def wrapper(*args, **kwargs):
+        StartTime = dt.datetime.now()
+        Result = func(*args, **kwargs)
+        EndTime = dt.datetime.now()
+        print(EndTime - StartTime)
+        return Result
+    return wrapper

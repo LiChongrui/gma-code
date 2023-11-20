@@ -2,7 +2,8 @@
 
 from ..algos.climet import clindex as _CI
 
-def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic'):
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic',
+         FitMethod = 'LMoment', Calibration = None):
     '''
     Calculate the Standardized Precipitation Evapotranspiration Index. 
     
@@ -29,13 +30,29 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
         Distribution type to be used for the internal fitting/transform computation. 
         Supported distributions include: 
  
-            'Gamma'(Maximum Likelihood Estimation), 
+            'Gamma', 'LogLogistic', 'Pearson3'.
             
-            'LogLogistic'(L-Moment Estimation(PWD)),
+    FitMethod = str. Default 'LMoment'.
+        Fitting methods for distribution parameters. 
+        Supported method include: 
+ 
+            'MLE': Maximum Likelihood Estimation, 
             
-            'Pearson3'(L-Moment Estimation).
+            'LMoment': L-Moment Estimation(PWD),
+            
+            'LMoment2': L-Moment Estimation.
+
+    Calibration = list, slice or None. Default None.
+        Fit the calibration interval of distribution parameter data, Based on the Periodicity.
+        Default(None) using all data. For example: 
+            
+            Select the data from 1-5 Periodicity to fit parameters: 
+                
+                Calibration = [0, 5]
+            
+            Then apply the parameter fitting results to all data.
     
-    *Note: Scale, Periodicity are based on calculated axis!
+    *Note: Scale, Periodicity, Calibration are based on calculated axis!
 
     Returns
     ----------
@@ -49,9 +66,10 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
     
     '''
     
-    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity, Distribution)
+    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity, Distribution, FitMethod, Calibration)
     
-def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma',
+        FitMethod = 'MLE', Calibration = None):
     '''
     Calculate the Standardized Precipitation Index.
     
@@ -72,16 +90,32 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
         Periodicity of data. For example: the monthly scale can have a period of 12.
         
     Distribution = str. Default 'Gamma'.
-        Distribution type to be used for the internal fitting/transform computation.
+        Distribution type to be used for the internal fitting/transform computation. 
         Supported distributions include: 
  
-            'Gamma'(Maximum Likelihood Estimation), 
+            'Gamma', 'LogLogistic', 'Pearson3'.
             
-            'LogLogistic'(L-Moment Estimation(PWD)),
+    FitMethod = str. Default 'MLE'.
+        Fitting methods for distribution parameters. 
+        Supported method include: 
+ 
+            'MLE': Maximum Likelihood Estimation, 
             
-            'Pearson3'(L-Moment Estimation).
+            'LMoment': L-Moment Estimation(PWD),
+            
+            'LMoment2': L-Moment Estimation.
+
+    Calibration = list, slice or None. Default None.
+        Fit the calibration interval of distribution parameter data, Based on the Periodicity.
+        Default(None) using all data. For example: 
+            
+            Select the data from 1-5 Periodicity to fit parameters: 
+                
+                Calibration = [0, 5]
+            
+            Then apply the parameter fitting results to all data.
     
-    *Note: Scale, Periodicity are based on calculated axis!
+    *Note: Scale, Periodicity, Calibration are based on calculated axis!
 
     Returns
     ----------
@@ -94,7 +128,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma'):
     
     '''
 
-    return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution)
+    return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution, FitMethod, Calibration)
 
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
