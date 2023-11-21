@@ -107,7 +107,20 @@ class Layer:
         #     gdal.Unlink(self._GDALDataSet.GetDescription())
         # except:
         #     pass
-
+    
+    def Copy(self):
+        '''
+        Copy Layer self.
+        
+        Returns
+        ----------
+        Type: Layer.         
+        
+        '''   
+        OGRLayer = self._GDALDataSet.GetLayer(0)
+        
+        return Layer(OGRLayer)
+        
     def Preview(self, **kwargs):
         '''
         Preview Layer in WGS84.
@@ -1087,6 +1100,100 @@ class Layer:
         GDALResult = self._DecFeatureCollection(GDALDataSet, self.GeomType)
         
         return Layer(GDALResult) 
+    
+    def XYTableToPoint(self, XField, YField):
+        '''
+        Creates a point Layer based on X-, Y-coordinates from a table.
+        
+        Parameters
+        ----------
+        XField: str.
+            The field in the input table that contains the x-coordinates (or longitude).
+  
+        YField: str.
+            The field in the input table that contains the y-coordinates (or latitude).
+            
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        if XField in self._FieldNames and YField in self._FieldNames:
+            pass
+        else:
+            raise ValueError(f'Please select X, Y feild from {self._FieldNames}.')        
+        
+        SQLStatement = f'''
+                            SELECT 
+                                ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom, *
+                            FROM 
+                                {self.Name}
+                        '''
+
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
+        return Layer(GDALResult) 
+
+    def MergeTable(self, RLayer, LeftOn = None, RightOn = None):
+        '''
+        Creates a point Layer based on X-, Y-coordinates from a table.
+        
+        Parameters
+        ----------
+        RLayer: Layer.
+            Another GMA Layer!
+            
+        **Optional
+        ----------           
+        LeftOn = str, list or None. Default None.
+            Feild names to join on in the left Layer. Can also be a list of the 
+            length of the left Layer. Default(None) using all feilds.
+            
+        RightOn = str, list or None. Default None.
+            Feild names to join on in the right Layer. Can also be a list of the 
+            length of the right Layer. Default(None) using all feilds.
+            
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        if isinstance(RLayer, Layer) is False:
+            raise ValueError(f'Right Layer {RLayer} is not a gma Layer!')
+            
+        LeftTable = self.AttributeTable
+        RightTable = RLayer.AttributeTable
+        
+        if LeftOn is None:
+            LeftOn = LeftTable.columns
+        if isinstance(LeftOn, (list, tuple)) is False:
+            LeftOn = [LeftOn]
+            
+        if RightOn is None:
+            RightOn = RightTable.columns
+        if isinstance(RightOn, (list, tuple)) is False:
+            RightOn = [RightOn]       
+            
+        try:
+            MergeTable = pd.merge(LeftTable, RightTable, 
+                                  left_on = LeftOn, right_on = RightOn, 
+                                  suffixes = ('', '_R'),
+                                  how = 'left')
+            
+            NeedUpdateNames = [n for n in MergeTable.columns if n not in LeftTable.columns]
+            
+            MergeTable = MergeTable[NeedUpdateNames]
+            
+        except Exception as E:
+            raise eval(f'{type(E).__name__}("""{E.args[0]}""")') from None
+    
+        GMALayer = self.Copy()
+        
+        GMALayer[:, MergeTable.columns] = MergeTable.values
+        
+        return GMALayer
 
     def VoronojDiagram(self, ExtraFrameSize = 5):
         '''

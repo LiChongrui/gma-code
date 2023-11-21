@@ -45,6 +45,20 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma',
 
     return SPIResult
 
+#################################### SPI
+def RMI(PRE, PET, Axis = None, Scale = 1):   
+    '''计算 RMI'''
+    
+    PRE, PET = ToNumArraysWithSameShape(PRE, PET)
+    
+    if Scale != 1:
+        PRE = DataPreparation(PRE, Axis).SumScale(Scale)
+        PET = DataPreparation(PET, Axis).SumScale(Scale)
+    
+    MIResult = (PRE - PET) / PET
+
+    return MIResult
+
 
 class Indices(DataPreparation):
     

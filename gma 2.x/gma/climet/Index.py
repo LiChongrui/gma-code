@@ -160,3 +160,31 @@ def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
 
     return _CI.PAP(PRE, Axis, Scale, Periodicity)
 
+def RMI(PRE, PET, Axis = None, Scale = 1):
+    '''
+    Calculate Relative Moisture Index.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+        
+    PET: array. 
+        Potential evapotranspiration (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+
+    Returns
+    ----------
+    Type: array.
+    
+    '''
+
+    return _CI.RMI(PRE, PET, Axis, Scale)
+
