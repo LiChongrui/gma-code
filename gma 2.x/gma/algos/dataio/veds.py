@@ -588,20 +588,21 @@ class Layer:
         
         if ModifySelf == True:
             OutPath = self._GDALDataSet.GetDescription()
-            accessMode = 'update'
+            kwargs['accessMode'] = 'update'
         else:
             OutPath = self._MEMTempPath
-            accessMode = None
-
-        if self.Projection == '':
-            Proj = None
-        else:
-            Proj = self.Projection
+            kwargs['accessMode'] = None
             
+        if 'srcSRS' not in kwargs:
+            if self.Projection == '':
+                kwargs['srcSRS'] = None
+            else:
+                kwargs['srcSRS'] = self.Projection
+            
+        if 'dstSRS' not in kwargs:
+            kwargs['dstSRS'] = kwargs['srcSRS']
+        
         Options = gdal.VectorTranslateOptions(format = 'GPKG',
-                                              accessMode = accessMode,
-                                              srcSRS = Proj, 
-                                              dstSRS = Proj, 
                                               skipFailures = True,
                                               SQLDialect = "SQLITE",
                                               SQLStatement = SQLStatement,
@@ -1101,7 +1102,7 @@ class Layer:
         
         return Layer(GDALResult) 
     
-    def XYTableToPoint(self, XField, YField):
+    def XYTableToPoint(self, XField, YField, Proj = None):
         '''
         Creates a point Layer based on X-, Y-coordinates from a table.
         
@@ -1112,6 +1113,12 @@ class Layer:
   
         YField: str.
             The field in the input table that contains the y-coordinates (or latitude).
+            
+        **Optional
+        ----------
+        Proj = str, int, class or None. Default None.
+            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters. Default(None) using Layer Projection.
             
         Returns
         ----------
@@ -1130,14 +1137,19 @@ class Layer:
                             FROM 
                                 {self.Name}
                         '''
+                        
+        if Proj is None:
+            Proj = None if self.Projection == '' else self.Projection
+        else:
+            Proj = SpatialReference(Proj).Export()    
 
-        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement, srcSRS = Proj)
         
         return Layer(GDALResult) 
 
     def MergeTable(self, RLayer, LeftOn = None, RightOn = None):
         '''
-        Creates a point Layer based on X-, Y-coordinates from a table.
+        Merge the attribute table of RLayer into the first Layer.
         
         Parameters
         ----------
