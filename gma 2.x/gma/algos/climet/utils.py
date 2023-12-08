@@ -48,17 +48,17 @@ class ParameterFitting:
     def _PWD(self):
         '''概率加权距'''
         PWD = np.sort(self.Data, axis = self.Axis)
-        AxisLens = np.isfinite(PWD).sum(axis = self.Axis)
-        N = np.max(AxisLens)
         
-        # PWD = PWD[:N]
-        i = np.linspace(1, N, N) 
-        Ndim = self.Data.ndim
+        N = np.isfinite(PWD).sum(axis = self.Axis)
+        
+        i = np.ones(PWD.shape)
+        i = np.cumsum(i, axis = self.Axis)
+        i[~np.isfinite(PWD)] = np.nan
         
         def _LD(p): 
             LD = (1 - (i - 0.35) / N) ** p
-            LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)
-            return np.nanmean(LDNew * PWD, axis = self.Axis, dtype = self.Data.dtype, keepdims = True)
+            # LDNew = np.expand_dims(LD, list(np.arange(1, Ndim, dtype = int))).swapaxes(0, self.Axis)
+            return np.nanmean(LD * PWD, axis = self.Axis, dtype = self.Data.dtype, keepdims = True)
         
         return [_LD(p) for p in range(3)]
         

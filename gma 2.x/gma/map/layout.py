@@ -1004,12 +1004,12 @@ class MapFrame(Utils):
             raise TypeError('Please enter the gma feature.')
 
         FType = GMAFeature.GeomType.lower() 
-  
+
         # 裁剪
         GMAFeature = GMAFeature.Intersection(self.WorldFeature)
         if GMAFeature is None:
             return
-        
+
         # 重投影
         GMAFeature = GMAFeature.Reproject(self.ProjWKT)
 

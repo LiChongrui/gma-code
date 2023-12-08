@@ -2,7 +2,7 @@
 
 from ..algos.dataio.open import OpenRaster, OpenVector
 from .utils import fmg, plt
-from ..algos.core.iplib import np, os
+from ..algos.core.iplib import np, os, cached_property
 
 class WorldLayer:
     '''Open the world Layer provided by gma.'''
@@ -11,31 +11,31 @@ class WorldLayer:
         MapDir = os.path.dirname(os.path.abspath(__file__))
         self._Path = f'{MapDir}/data/vector/'
         
-    @property
+    @cached_property
     def Country(self):
         '''Get gma default world country Layer.'''
         self._WorldPath = self._Path + 'GMA_World_Country_50m.shp'
         return self._OpenLayer()
 
-    @property
+    @cached_property
     def Land(self):
         '''Get gma default world land Layer.'''
         self._WorldPath = self._Path + 'GMA_World_Land_50m.shp'
         return self._OpenLayer()
     
-    @property
+    @cached_property
     def Ocean(self):
         '''Get gma default world ocean Layer.'''
         self._WorldPath = self._Path + 'GMA_World_Ocean_50m.shp'
         return self._OpenLayer()    
 
-    @property
+    @cached_property
     def River(self):
         '''Get gma default world river Layer.'''
         self._WorldPath = self._Path + 'GMA_World_River_50m.shp'
         return self._OpenLayer() 
     
-    @property
+    @cached_property
     def Lake(self):
         '''Get gma default world lake Layer.'''
         self._WorldPath = self._Path + 'GMA_World_Lake_50m.shp'
@@ -52,13 +52,13 @@ class WorldDataSet:
         MapDir = os.path.dirname(os.path.abspath(__file__))
         self._Path = f'{MapDir}/data/raster/'    
     
-    @property
+    @cached_property
     def DEM(self):
         '''Get gma default world DEM DataSet.'''
         self._WorldPath = self._Path + 'GMA_World_DEM_GEBCO.jp2'
         return self._OpenDataSet() 
     
-    @property
+    @cached_property
     def NaturalEarth(self):
         '''Get gma default world n atural earth (Cross-blended Hypsometric Tints) DataSet.'''
         self._WorldPath = self._Path + 'GMA_World_NaturalEarth.webp'

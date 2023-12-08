@@ -166,7 +166,7 @@ def ReadVector(InFile, LayerID = 0, Encoding = None, **kwargs):
 
 def ReadRaster(InFile, DataSetID = 0, **kwargs):
     '''
-    Read a raster data file as DataSet
+    Read a raster data file as DataSet.
     
     Parameters
     ----------
@@ -184,7 +184,7 @@ def ReadRaster(InFile, DataSetID = 0, **kwargs):
         
     Returns
     ----------
-    Type: Layer.
+    Type: DataSet.
     
     '''
 

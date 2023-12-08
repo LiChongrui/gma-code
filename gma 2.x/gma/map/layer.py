@@ -189,6 +189,10 @@ class PlotLayer(PlotLUtils):
         
         Connector = str. Default ''.
             If 'FieldName' configures more than one field, the fields are connected with this symbol.
+            
+        Position = str. Default 'Gravity'.
+            Label position. Defaults at the center of gravity of the geometry. Currently supports 
+            'Gravity', 'Geometric'.
 
         Select = list or int. Default 0.
             If there are multiple geometries in an feature. Then label in these geometry.(Sorted by
