@@ -86,7 +86,7 @@ class Layer:
             GDALDataSet = GDALDataSetOrOGRLayer
             Driver = GDALDataSet.GetDriver().ShortName.upper()
             FilePath = GDALDataSet.GetDescription().lower()
-                
+            
             if FilePath.startswith('/vsimem/') and Driver == 'GPKG':
                 pass
             else:
@@ -123,7 +123,7 @@ class Layer:
         
     def Preview(self, **kwargs):
         '''
-        Preview Layer in WGS84.
+        Preview Layer.
         
         **Optional
         ----------    
@@ -138,7 +138,7 @@ class Layer:
         
         from ...map import plot
 
-        MapF = plot.MapFrame()
+        MapF = plot.MapFrame(BaseMapProj = self.Projection)
 
         PL = MapF.AddLayer(self, **kwargs)
         

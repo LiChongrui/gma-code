@@ -486,7 +486,7 @@ class DataSet:
     
     def Preview(self, **kwargs):
         '''
-        Preview DataSet in WGS84.
+        Preview DataSet.
         
         **Optional
         ----------    
@@ -501,7 +501,7 @@ class DataSet:
         
         from ...map import plot
 
-        MapF = plot.MapFrame()
+        MapF = plot.MapFrame(BaseMapProj = self.Projection)
 
         PD = MapF.AddDataSetDiscrete(self, **kwargs)
         

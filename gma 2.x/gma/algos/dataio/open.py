@@ -149,13 +149,20 @@ def ReadVector(InFile, LayerID = 0, Encoding = None, **kwargs):
 
     try:
         ## 将数据读取到虚拟文件系统  
-        LName = GDALResult.GetLayer(LayerID).GetName()
-        GDALResult = gdal.VectorTranslate(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
-                                          GDALResult, format = 'GPKG', layers = [LName])    
+        # LName = GDALResult.GetLayer(LayerID).GetName()
+        # GDALResult = gdal.VectorTranslate(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
+        #                                   GDALResult, format = 'GPKG', layers = [LName])    
         
-        GMALayer = Layer(GDALResult)
+        # GMALayer = Layer(GDALResult)
+        
+        OGRLayer = GDALResult.GetLayer(LayerID)
+        Driver = gdal.GetDriverByName('GPKG')
+        GDALDataSet = Driver.Create(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 0, 0, 0, 0)
+        GDALDataSet.CopyLayer(OGRLayer, OGRLayer.GetName())     
+        GMALayer = Layer(GDALDataSet)
+        
     except:
-        raise RuntimeError(f'Cannot get a Layer with ID {LayerID}.') from None 
+        raise RuntimeError(f'Cannot get a Layer with ID {LayerID}.') # from None 
     
     if Encoding is not None:
         ## 重新解码属性表
