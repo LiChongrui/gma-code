@@ -214,7 +214,8 @@ class Probabilities:
         if len(Pars) == 3:
             Alpha, Beta, Gamma1 = Pars
         else:
-            Alpha, Beta, Gamma1 = *Pars, 0
+            Alpha, Beta = Pars
+            Gamma1 = 0
 
         LogLogisticPro = 1 / (1 + (Alpha / (self.Data - Gamma1)) ** Beta)
         # Probabilities = stats.fisk.cdf(PF.Data, Beta, loc = Gamma1, scale = Alpha)
@@ -229,7 +230,8 @@ class Probabilities:
         if len(Pars) == 3:
             Scale, Skew, Loc = Pars
         else:
-            Scale, Skew, Loc = *Pars, 0
+            Scale, Skew, Loc = Pars
+            Loc = 0
 
         Alpha = 4.0 / (Skew ** 2)
         MINPossible = Loc - ((Alpha * Scale * Skew) / 2.0)
