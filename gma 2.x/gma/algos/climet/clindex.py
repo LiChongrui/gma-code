@@ -132,12 +132,12 @@ class Indices(DataPreparation):
         
         # 1. 计算累积概率
         Prob = Probabilities(ReData, 0, FitMethod = FitMethod, Calibration = Calibration)
-            
+
         ProResult = getattr(Prob, Distribution)()
         
         if self.Periodicity == 1:
             ProResult = np.expand_dims(ProResult, 1)
-            
+
         # 2.生成结果
         OutInScale = stats.norm.ppf(ProResult)
 
@@ -172,11 +172,18 @@ class Probabilities:
         self.FitMethod = FitMethod
   
     def _FitPars(self, MakePositive = True):
-        '''gamma 分布累积概率'''
-
+        '''拟合参数'''
         if MakePositive == True:
-            MinD = np.nanmin(self.Data)
-            if MinD < 0:
+            MinD = np.nanmin(self.Data, axis = self.Axis, keepdims = True)
+            
+            MDV = MinD.min()
+            if MDV < 0:
+                if MDV < -10000:
+                    self.Data[self.Data < -10000] = -10000
+                    MinD[MinD < -10000] = -10000
+                
+                MinD[MinD > 0] = 0   
+                   
                 self.Data = self.Data + np.abs(MinD) * 2
                 
         FitData = self.Data[self.Slice]
