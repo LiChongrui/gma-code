@@ -142,7 +142,7 @@ def R2(Measure, Simulation, Axis = 0):
 
     return Result
 
-def MaxAE(Measure, Simulation, Axis):
+def MaxAE(Measure, Simulation, Axis = 0):
     '''
     Maximum absolute error.
     
