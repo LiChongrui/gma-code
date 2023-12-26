@@ -148,19 +148,22 @@ def CreateOGRGeometry(GeomStr, Proj = 'WGS84'):
 
 def CreateOGRGeomFromPoints(Points, GeomType = None, Proj = 'WGS84'):
     '''创建 ogr 几何体'''
-    if isinstance(Points, np.ndarray):
-        Points = np.array(Points).tolist()
+    
+    from ..core.arrpro import ToNumericArray
+    # if isinstance(Points, np.ndarray):
+    Points = ToNumericArray(Points).tolist()
         
     if GeomType is None:
         GeomType = 'MultiPolygon'
     else:
         GeomType = dtype.GMAToOGRDT(GeomType)
-    
+
     Spat = SpatialReference(Proj)
     Proj = Spat.Export()
     
     JSONP = {"type":GeomType, "coordinates": Points}
-    JSONP['crs'] = {'type':'name', "properties":{ "name": Proj} }   
+    JSONP['crs'] = {'type':'name', "properties":{ "name": Proj} }
+
     GEOM = ogr.CreateGeometryFromJson(str(JSONP))
 
     def CGEOM(Points):

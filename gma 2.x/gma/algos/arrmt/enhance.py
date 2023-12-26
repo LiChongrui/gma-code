@@ -27,12 +27,12 @@ class Stretch:
         if MaxLabel is None:
             self.MaxLabel = np.nanmax(self.Data)
         else:
-            self.MaxLabel = ValueType(MaxLabel, 'preal') 
+            self.MaxLabel = ValueType(MaxLabel, 'real') 
             
         if MinLabel is None:
             self.MinLabel = np.nanmin(self.Data.min())
         else:
-            self.MinLabel = ValueType(MinLabel, 'preal') 
+            self.MinLabel = ValueType(MinLabel, 'real') 
 
     def _Linear(self, MinV, MaxV):
         '''线性拉伸'''

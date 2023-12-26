@@ -2,7 +2,7 @@
 """
 系统交互操作。
 """
-from ..core.iplib import os, tqdm, ThreadPoolExecutor, partial
+from ..core.iplib import os, tqdm, ThreadPoolExecutor, partial, Iterable
 
 def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''【多线程】。创建多个线程，实现同一函数多个参数的同步执行。'''
@@ -19,8 +19,8 @@ def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True
         else:
             DEF = partial(Function)
 
-    if isinstance(MTParameters, list) is False:
-        raise TypeError('The set of parameters must be a list! Set type: %s' % type(MTParameters))
+    if isinstance(MTParameters, Iterable) is False:
+        raise TypeError('The set of parameters must be Iterable! Set type: %s' % type(MTParameters))
 
     # 初始化线程数
     if THNumber == 'ALL_CPUS':
