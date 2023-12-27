@@ -172,13 +172,11 @@ class DEMProcessing(RasterPro):
 
         return DataSet(GDALResult)
         
-
-        
-    def TRI(self,ComputeEdges = True, Band = 1):
+    def TRI(self, ComputeEdges = True, Band = 1):
         '''
         地形耐用度指数。从任何支持的 DEM 栅格文件计算地形耐用度指数！  
         '''
-        self._DetermineDEMPAR(DataSet, ComputeEdges = ComputeEdges, Band = Band)
+        self._DetermineDEMPAR(ComputeEdges = ComputeEdges, Band = Band)
 
         Options = gdal.DEMProcessingOptions(format = self.Format,
                                             computeEdges = self.ComputeEdges,

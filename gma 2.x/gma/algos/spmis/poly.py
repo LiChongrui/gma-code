@@ -9,10 +9,9 @@ from .static import Letters
 from ..core.arrpro import ToNumericArray
 from ..core.check import ValueType
 
-
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
-    Points = INITPoint(Points)
+    Points = INITPoint(Points).tolist()
     MeanX, MeanY = np.mean(Points, axis = 0)
     def Condition(x):
         return np.rad2deg(np.arctan2(x[0] - MeanX, x[1] - MeanY))

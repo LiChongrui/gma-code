@@ -83,10 +83,11 @@ class ExtToRaster(RasterPro):
     '''提取分析（到栅格）'''
     def __init__(self, Input, Output, Format):
         
-        super().__init__(self, [Input], Output, Format)
+        super().__init__([Input], Output, Format)
         
         self.GDALDataSet = self.DataSetsInfo.loc[0, 'GDALDataset']
         self.DataSet = self.DataSetsInfo.loc[0, 'Dataset'] 
+        self.NoData = self.DataSet.NoData
         
     def _RemapRange(self, Remap, NoData, Method):
         '''生成分段函数'''
