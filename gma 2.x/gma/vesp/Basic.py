@@ -140,5 +140,5 @@ def Check(InFile):
 
     '''
 
-    _bas.SingleSelfPro(InFile).Check()
+    return _bas.SingleSelfPro(InFile).Check()
 

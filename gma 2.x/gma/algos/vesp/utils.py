@@ -30,12 +30,14 @@ def ReadVectorInfo(Input):
 
     GMADataSource = OpenNORVector(Input)
     
-    VInfo = pd.DataFrame()
-    VInfo.loc[0, 'DataSource'] = GMADataSource
-    VInfo.loc[0, 'GDALDataSet'] = GMADataSource._ToGDALDataSet()
+    VInfo = pd.DataFrame(columns = ['Layer']).astype('object')
     
     GMALayer = GMADataSource.GetLayer(0)
+
     VInfo.loc[0, 'Layer'] = GMALayer
+    
+    VInfo.loc[0, 'DataSource'] = GMADataSource
+    VInfo.loc[0, 'GDALDataSet'] = GMADataSource._ToGDALDataSet()
     VInfo.loc[0, 'Projection'] = GMALayer.Projection
 
     return VInfo

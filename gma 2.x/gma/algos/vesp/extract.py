@@ -41,7 +41,7 @@ class ExtToVector(VectorPro):
             GMAFeature = self.GMALayer.GetFeature(i)
             Fields = GMAFeature.Fields
             if FieldName is not None:
-                AddName = str('').join([Fields[s] for s in FieldName])
+                AddName = str(Connector).join([str(Fields[s]) for s in FieldName])
             else:
                 AddName = i
 

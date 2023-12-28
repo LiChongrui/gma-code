@@ -76,25 +76,26 @@ class SingleInPro(VectorPro):
     def Simplify(self, Tolerance = 0):
         '''简化几何'''
         Tolerance = check.ValueType(Tolerance, 'ureal')
-        Drive = ogr.GetDriverByName(self.Format)
+        # Drive = gdal.GetDriverByName(self.Format)
         
-        OGRDataSource = self.InVectorInfo.loc[0, 'DataSource']._ToOGRDataSource()
+        GDALDataSet = self.InVectorInfo.loc[0, 'GDALDataSet']
         
-        DS = Drive.CopyDataSource(OGRDataSource, self.Output)     
+        DS = gdal.VectorTranslate(self.Output, GDALDataSet, format = self.Format)
+        
+        # DS = Drive.CopyDataSource(OGRDataSource, self.Output)     
         
         SLayer = DS.GetLayer(0)
         
-        for F in range(SLayer.GetFeatureCount(), -1, -1):
-            
-            FT = SLayer.GetFeature(F)
+        for FT in SLayer:
+
             if FT is None:
                 continue
             NN = FT.GetGeometryRef()
             # 删除空面
             if NN is None:
+                F = NN.GetFID()
                 SLayer.DeleteFeature(F)  
                 continue
-             
             NNValid = NN.Simplify(Tolerance)
             
             FT.SetGeometry(NNValid)
