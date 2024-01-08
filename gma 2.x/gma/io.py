@@ -102,7 +102,8 @@ def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     '''
-    Read pandas DataFrame as gma Layer.
+    Read pandas DataFrame as gma Layer. Where the WKT (geometry string in WKT format)
+    column will be parsed as geometry.
     
     Parameters
     ----------

@@ -156,6 +156,10 @@ def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     ----------
     Type: array.(%)
     
+    References
+    ----------
+    https://image.data.cma.cn/staticDry/article/20170927151824947.pdf
+    
     '''
 
     return _CI.PAP(PRE, Axis, Scale, Periodicity)
@@ -183,6 +187,10 @@ def RMI(PRE, PET, Axis = None, Scale = 1):
     Returns
     ----------
     Type: array.
+    
+    References
+    ----------
+    https://image.data.cma.cn/staticDry/article/20170927151824947.pdf
     
     '''
 
