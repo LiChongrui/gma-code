@@ -7,14 +7,14 @@ from ..dataio.rads import DataSet
 from ..core.check import ValueType, IterOBJ
 from ..core import dtype
 
-from .utils import RasterPro, RasterUpPro, OpenNORRaster, CallBack, CallBackData
+from .utils import RasterPro, RasterUpPro, OpenNORRaster
 
 from . import tools
 
 class MultiInPro(RasterPro):
     '''多文件输入 => 单文件输出'''
     
-    def __init__(self, Inputs, Output, Format):
+    def __init__(self, Inputs, Output, Format, **kwargs):
 
         super().__init__(Inputs, Output, Format)
         self.GDALDataSet = list(self.DataSetsInfo['GDALDataset'])
@@ -28,8 +28,7 @@ class MultiInPro(RasterPro):
 
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = CallBack, 
-                                        callback_data = CallBackData)
+                                        **self._kwargs)
         
         GDALResult = gdal.Translate(self.Output, VRTXML, options = Options)
         GDALResult.FlushCache()
@@ -57,8 +56,7 @@ class MultiInPro(RasterPro):
                                    creationOptions = self.RCOptions,
                                    warpOptions = WO,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = CallBack, 
-                                   callback_data = CallBackData)
+                                   **self._kwargs)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
@@ -84,7 +82,7 @@ class MultiInPro(RasterPro):
                 raise RuntimeError('The cut line file does not contain coordinate system!')
                 
         ResampleMethod = tools.GetResampleCode(ResampleMethod)
-        Resolution = None if Resolution is None else ValueType(Resolution, 'preal')
+        ResolutionX, ResolutionY = self._GetRSH(Resolution)
         OutProjection = self.DataSetsInfo.loc[0, 'Projection'] if OutProjection is None else OutProjection
 
         OutSpatRef = SpatialReference(OutProjection)
@@ -99,13 +97,12 @@ class MultiInPro(RasterPro):
                                    srcNodata = InNoData,
                                    dstNodata = OutNoData,
                                    dstSRS = OutProj,
-                                   xRes = Resolution,
-                                   yRes = Resolution,
+                                   xRes = ResolutionX,
+                                   yRes = ResolutionY,
                                    resampleAlg = ResampleMethod,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = CallBack, 
-                                   callback_data = CallBackData)
+                                   **self._kwargs)
     
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
@@ -161,8 +158,7 @@ class SingleInPro(RasterPro):
                                    cutlineLayer = LayerName,
                                    cropToCutline = True,
                                    cutlineWhere = FID,
-                                   callback = CallBack, 
-                                   callback_data = CallBackData)
+                                   **self._kwargs)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
@@ -178,36 +174,33 @@ class SingleInPro(RasterPro):
 
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = CallBack, 
-                                        callback_data = CallBackData)
+                                        **self._kwargs)
 
         GDALResult = gdal.Translate(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
         
         return DataSet(GDALResult)
-        
-
+    
     def Resample(self, Resolution, Method = 'Nearest', InNoData = None, OutNoData = None):
         '''
         【重采样】。更改栅格数据的空间分辨率。
         '''
-        Resolution = ValueType(Resolution, 'preal')
-        
+
+        ResolutionX, ResolutionY = self._GetRSH(Resolution)
         MethodCode = tools.GetResampleCode(Method)
 
         InNoData = None if InNoData is None else ValueType(InNoData, 'real')
         OutNoData = None if OutNoData is None else ValueType(OutNoData, 'real')
         
         VRTXML = gdal.BuildVRT("", self.GDALDataSet, 
-                               xRes = Resolution, yRes = Resolution, 
+                               xRes = ResolutionX, yRes = ResolutionY, 
                                srcNodata = InNoData,
                                VRTNodata = OutNoData,
                                resampleAlg = MethodCode)
 
         GDALResult = gdal.GetDriverByName(self.Format).CreateCopy(self.Output, VRTXML, False,
                                                                   self.RCOptions,
-                                                                  callback = CallBack, 
-                                                                  callback_data = CallBackData)
+                                                                  **self._kwargs)
         GDALResult.FlushCache()
         
         return DataSet(GDALResult)
@@ -235,8 +228,7 @@ class SingleInPro(RasterPro):
                                    transformerOptions = TFO,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = CallBack, 
-                                   callback_data = CallBackData)
+                                   **self._kwargs)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
@@ -258,7 +250,9 @@ class SingleInPro(RasterPro):
             DEM = ValueType(DEM, 'real')
             TFO = ['RPC_HEIGHT=%s' % DEM]
         
-        Info = str(self.GDALDataSet.Info).lower()
+        DataSet = self.DataSetsInfo.loc[0, 'Dataset']
+        Info = str(DataSet.Info).lower()
+        
         if 'rpc ' in Info or "'rpc'" in Info:
             pass
         else:
@@ -271,8 +265,7 @@ class SingleInPro(RasterPro):
                                    resampleAlg = ResampleMethod,
                                    creationOptions = self.RCOptions,
                                    warpMemoryLimit = self.MemoryLimit,
-                                   callback = CallBack, 
-                                   callback_data = CallBackData)
+                                   **self._kwargs)
 
         GDALResult = gdal.Warp(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
@@ -289,8 +282,7 @@ class SingleInPro(RasterPro):
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
                                         outputType = GDALCode,
-                                        callback = CallBack, 
-                                        callback_data = CallBackData)
+                                        **self._kwargs)
 
         GDALResult = gdal.Translate(self.Output, self.GDALDataSet, options = Options)
         GDALResult.FlushCache()
@@ -341,8 +333,7 @@ class SingleSelfPro(RasterUpPro):
     
             self.GDALDataSet.BuildOverviews(resampling = ResampleM,
                                             overviewlist = OverviewList,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)
+                                            **self._kwargs)
     
     def AddColorTable(self, TemplateFile = None, ColorTable = None):
         '''
@@ -355,7 +346,7 @@ class SingleSelfPro(RasterUpPro):
     
         # 读取模板数据的色彩映射表
         if TemplateFile is not None:
-            TemplateDataSet = OpenNORRaster(TemplateFile).GetGDALDataset()
+            TemplateDataSet = OpenNORRaster(TemplateFile)._ToGDALDataset()
             CTable = TemplateDataSet.GetRasterBand(1).GetColorTable()
         else:
             CTable = Band.GetColorTable()

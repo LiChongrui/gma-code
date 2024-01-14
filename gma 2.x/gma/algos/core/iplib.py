@@ -35,3 +35,5 @@ import types
 
 from functools import cached_property, lru_cache
 
+GDALkwargs = dict(callback = gdal.TermProgress_nocb, callback_data = None)
+

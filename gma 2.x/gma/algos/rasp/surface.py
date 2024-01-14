@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
 
-
 from ..core.iplib import gdal
 from ..dataio.rads import DataSet
-from .utils import RasterPro, CallBack, CallBackData
-
+from .utils import RasterPro
 
 class DEMProcessing(RasterPro):
     
@@ -31,11 +29,20 @@ class DEMProcessing(RasterPro):
             raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
         
         ## 计算公式
-        if 'ZevenbergenThorne' in kwargs:
-            if kwargs['ZevenbergenThorne'] != True:
-                self.ALG = False
+        if 'Algos' in kwargs:
+            Algos = ['Horn', 'ZevenbergenThorne' ]
+            if kwargs['Algos'] in Algos:
+                self.ALG = kwargs['Algos']
             else:
-                self.ALG = True
+                raise ValueError(f"Accepted algorithm: {Algos}! Set value: {kwargs['Algos']}!")   
+                
+        ## 计算公式
+        if 'AlgosTRI' in kwargs:
+            Algos = ['Wilson' , 'Riley']
+            if kwargs['ZevenbergenThorne'] in Algos:
+                self.ALG = kwargs['AlgosTRI']
+            else:
+                raise ValueError(f"Accepted algorithm: {Algos}! Set value: {kwargs['AlgosTRI']}!")   
                 
         ## 垂直单位与水平单位的比值 
         if 'Scale' in kwargs:
@@ -56,8 +63,7 @@ class DEMProcessing(RasterPro):
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             band = Band,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)   
+                                            **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "Roughness", options = Options) 
         GDALResult.FlushCache()
@@ -65,13 +71,13 @@ class DEMProcessing(RasterPro):
         return DataSet(GDALResult)
     
     def HillShade(self, ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0,
-                  Azimuth = 315.0, Altitude = 45.0, Combined = False, ZevenbergenThorne = False):
+                  Azimuth = 315.0, Altitude = 45.0, Combined = False, Algos = 'Horn'):
         '''
         山体阴影。从任何支持的 DEM 栅格文件计算山体阴影！
         '''
         
         self._DetermineDEMPAR(ComputeEdges = ComputeEdges, Band = Band,
-                              ZevenbergenThorne = ZevenbergenThorne, Scale = Scale)
+                              Algos = 'Horn', Scale = Scale)
 
         try:
             if ZFactor < 0:
@@ -104,8 +110,7 @@ class DEMProcessing(RasterPro):
                                             combined = Combined,
                                             alg = self.ALG,
                                             band = Band,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)   
+                                            **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "hillshade", options = Options)
         GDALResult.FlushCache()
@@ -114,13 +119,13 @@ class DEMProcessing(RasterPro):
  
 
     def Slope(self, ComputeEdges = True, Band = 1, Scale = 1.0, 
-              UseDegree = True, ZevenbergenThorne = False):
+              UseDegree = True, Algos = 'Horn'):
         '''
         坡度。从任何支持的 DEM 栅格文件计算坡度！ 
         '''
         
         self._DetermineDEMPAR(ComputeEdges = ComputeEdges, Band = Band,
-                              ZevenbergenThorne = ZevenbergenThorne, Scale = Scale)
+                              Algos = 'Horn', Scale = Scale)
 
         if UseDegree == True:
             slopeFormat = "degree" 
@@ -134,29 +139,29 @@ class DEMProcessing(RasterPro):
                                             slopeFormat = slopeFormat,
                                             alg = self.ALG,
                                             band = Band,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)   
+                                            **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "slope", options = Options)
         GDALResult.FlushCache()
 
         return DataSet(GDALResult)
         
-    def Aspect(self, ComputeEdges = True, Band = 1, ZevenbergenThorne = False,
+    def Aspect(self, ComputeEdges = True, Band = 1, Algos = 'Horn',
                Trigonometric = False, ZeroForFlat = False):
         '''
         坡向。从任何支持的 DEM 栅格文件计算坡向！
         '''
     
         self._DetermineDEMPAR(ComputeEdges = ComputeEdges, Band = Band,
-                              ZevenbergenThorne = ZevenbergenThorne)       
+                              Algos = 'Horn')       
 
         if Trigonometric != True:
             Trigonometric = False
 
         if ZeroForFlat != True:
             ZeroForFlat = False
-
+        
+        print(self.ALG)
         Options = gdal.DEMProcessingOptions(format = self.Format,
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
@@ -164,8 +169,7 @@ class DEMProcessing(RasterPro):
                                             band = Band,
                                             zeroForFlat = ZeroForFlat,
                                             trigonometric = Trigonometric,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)   
+                                            **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "aspect", options = Options)
         GDALResult.FlushCache()
@@ -182,8 +186,7 @@ class DEMProcessing(RasterPro):
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             band = Band,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)   
+                                            **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)   
         GDALResult.FlushCache()
@@ -201,8 +204,7 @@ class DEMProcessing(RasterPro):
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             band = Band,
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)   
+                                            **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)
         GDALResult.FlushCache()

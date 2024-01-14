@@ -1,15 +1,11 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, pd
+from ..core.iplib import pd
 from ..format.driver import VEFORProcessing, RAFORProcessing
 from ..dataio.open import OpenRaster 
 from ..dataio.rads import DataSet, MultiDataSets
-from ..core.check import ParentPath, IterOBJ
+from ..core.check import ParentPath, IterOBJ, ValueType
 from ..core import utils
-
-# 回调数据和回调函数
-CallBack = gdal.TermProgress_nocb
-CallBackData = None
 
 def OpenNORRaster(Input, Mode = 0):
     '''打开普通栅格！'''
@@ -75,6 +71,7 @@ class RasterUpPro(RAFORProcessing):
         self.DataType = DataSet.DataType
         self.Input = Input
 
+
     def _CheckColorTable(self):
         
         SUPCTDataType = self.FormatPro.ColorTableDataTypes
@@ -82,8 +79,7 @@ class RasterUpPro(RAFORProcessing):
         if SUPCTDataType == []:
             raise TypeError(f"Input {self.Format} file does not support color tables!")
         elif self.DataType not in SUPCTDataType:
-            raise TypeError(f'''Input {self.Format} file supports color table for 
-                            {SUPCTDataType} type only. Input data type: {self.DataType}!''')
+            raise TypeError(f'''Input {self.Format} file supports color table for {SUPCTDataType} type only. Input data type: {self.DataType}!''')
         
 class RasterPro(RAFORProcessing):
     '''普通栅格数据处理'''
@@ -136,7 +132,24 @@ class RasterPro(RAFORProcessing):
         FormatDT = self.FormatInfo.loc[0, 'Creation Data Types'].split()
         if set(FormatDT) & set(InDataSetsDT) == set():
             raise TypeError(f'Format "{self.Format}" does not support {InDataSetsDT}. Supported {FormatDT}!')
-            
+
+    def _GetRSH(self, Resolution):
+        
+        if isinstance(Resolution, (float, int)):
+            ResolutionX = ValueType(Resolution, 'preal')
+            ResolutionY = ResolutionX
+        else:
+            if Resolution == False:
+                ValueType(Resolution, 'preal')  
+            Resolution = list(Resolution)
+            Resolution = [ValueType(R, 'preal') for R in Resolution]
+            if len(Resolution) == 1:
+                ResolutionX = ResolutionY = Resolution[0]
+            else:
+                ResolutionX, ResolutionY = Resolution[:2]  
+        
+        return ResolutionX, ResolutionY
+
 class MultiRAPro(RasterPro):
     '''多维数据集提取！''' 
     def __init__(self, Input, Output, Format):

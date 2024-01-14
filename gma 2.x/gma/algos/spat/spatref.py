@@ -26,6 +26,11 @@ class SpatialReference:
         else:
             self._Spat = osr.SpatialReference()
             
+            try:
+                Proj = int(Proj)
+            except:
+                pass
+            
             # EPSG\EPSGA
             if isinstance(Proj, int):
                 Info = self._Spat.ImportFromEPSG(Proj)

@@ -3,7 +3,7 @@
 from ..core.iplib import gdal
 from ..spat.spatref import SpatialReference
 from ..core.check import IterOBJ, DirPath
-from .utils import MultiRAPro, CallBack, CallBackData
+from .utils import MultiRAPro
 
 class ExtractionPro(MultiRAPro):
     
@@ -47,8 +47,7 @@ class ExtractionPro(MultiRAPro):
                                                 creationOptions = self.RCOptions,
                                                 bandList = b,
                                                 outputSRS = Projection,
-                                                callback = CallBack, 
-                                                callback_data = CallBackData)
+                                                **self._kwargs)
     
                 gdal.Translate(OutFile, GDALDataSet, options = Options)   
                 

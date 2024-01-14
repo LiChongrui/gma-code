@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import (ogr, osr, gdal, pd, np, io,
-                          cached_property, lru_cache)
+                          cached_property, lru_cache, GDALkwargs)
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import VEFORProcessing
@@ -107,6 +107,9 @@ class Layer:
         #     gdal.Unlink(self._GDALDataSet.GetDescription())
         # except:
         #     pass
+    
+        self._kwargs = GDALkwargs
+
     
     def Copy(self):
         '''
@@ -601,12 +604,13 @@ class Layer:
             
         if 'dstSRS' not in kwargs:
             kwargs['dstSRS'] = kwargs['srcSRS']
-        
+            
         Options = gdal.VectorTranslateOptions(format = 'GPKG',
                                               skipFailures = True,
                                               SQLDialect = "SQLITE",
                                               SQLStatement = SQLStatement,
                                               layerName = self.Name,
+                                              **self._kwargs,
                                               **kwargs
                                               )
         
@@ -1337,7 +1341,7 @@ class Layer:
         Tolerance = check.ValueType(Tolerance, 'ureal')
         
         MDSQL = f'ST_DelaunayTriangulation(ST_Collect(geom), {Tolerance})'
-        SQLStatement = f'SELECT {MDSQL} AS geom FROM "{self.Name}"'    
+        SQLStatement = f'SELECT {MDSQL} AS geom FROM "{self.Name}"' 
  
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         GDALResult = self._DecFeatureCollection(GDALResult)
@@ -1595,7 +1599,8 @@ class Layer:
 
         Options = gdal.VectorTranslateOptions(format = VePro.Format,
                                               skipFailures = True,
-                                              layerCreationOptions = VePro.VLCOptions)
+                                              layerCreationOptions = VePro.VLCOptions,
+                                              **self._kwargs)
 
         gdal.VectorTranslate(Output, GDALDataSet, options = Options)
 
@@ -1931,7 +1936,7 @@ class Feature:
                     ValidGeom = self._OGRGeometryRef.MakeValid()
                     if isinstance(ValidGeom, ogr.Geometry):
                         self._OGRGeometryRef = ValidGeom
-            # else:  
+            # else:
             #     raise RuntimeError('There are no geometric points!')  
             
     def ToLayer(self, Name = 'GMALayer'):

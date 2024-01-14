@@ -252,7 +252,7 @@ def Mosaic(InFiles, OutFile, InNoData = None, OutNoData = None, OutFormat = 'GTi
     '''
     return _bas.MultiInPro(InFiles, OutFile, OutFormat).Mosaic(InNoData, OutNoData)
 
-def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 'GTiff'):
+def OrthophotoCorrection(InFile, OutFile, DEM = None, ReMethod = 'Nearest', OutFormat = 'GTiff'):
     '''
     Orthorectify the image based on rational polynomial coefficients (RPC).
 
@@ -273,7 +273,7 @@ def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 
         The name of the fixed height or DEM file used for RPC calculations. Default is
         not set (None).
 
-    Resample = int or str. Default 'Nearest Neighbour'.
+    ReMethod = str. Default 'Nearest'.
         Resampling method. For other resampling methods, see Basic.Resample.
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
@@ -285,9 +285,9 @@ def OrthophotoCorrection(InFile, OutFile, DEM = None, Resample = 0, OutFormat = 
 
     '''
     
-    return _bas.SingleInPro(InFile, OutFile, OutFormat).OrthophotoCorrection(DEM, Resample)
+    return _bas.SingleInPro(InFile, OutFile, OutFormat).OrthophotoCorrection(DEM, ReMethod)
 
-def Resample(InFile, OutFile, Resolution, Method = 'Nearest', 
+def Resample(InFile, OutFile, Resolution, ReMethod = 'Nearest', 
              InNoData = None, OutNoData = None, OutFormat = 'GTiff'):
     '''
     Change the spatial resolution of the raster.
@@ -305,7 +305,7 @@ def Resample(InFile, OutFile, Resolution, Method = 'Nearest',
 
     **Optional
     ----------
-    Method = str. Default 'Nearest'.
+    ReMethod = str. Default 'Nearest'.
         Resampling method. Supported resampling methods include: 
             
         'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
@@ -327,7 +327,7 @@ def Resample(InFile, OutFile, Resolution, Method = 'Nearest',
     '''
     
     return _bas.SingleInPro(InFile, OutFile, OutFormat).Resample(Resolution,
-                                                                 Method,
+                                                                 ReMethod,
                                                                  InNoData, 
                                                                  OutNoData)
 

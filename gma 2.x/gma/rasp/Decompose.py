@@ -60,7 +60,7 @@ def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
 
     **Optional
     ----------
-    Band = int. Default None.
+    Bands = int. Default None.
         Number of the element calculation band. Start with 1. Export all by default (None).
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.

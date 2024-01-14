@@ -38,9 +38,12 @@ def Pansharpen(InPanchromatic, InMultispectral, OutFile, ResampleMethod = None, 
         ***The weight value ('Weights') for each band is the same, determined by the 
         number of Bands, which is 1 / len(Bands).
     
-    THNumber = int or 'ALL_CPUS'. Default None. 
+    NumThreads = int or 'ALL_CPUS'. Default None. 
         The number of threads that converge on the computer's CPU. Multithreading is 
         not used by default (None).
+        
+    BitDepth = int. Default None.
+        The amount of information used to represent each pixel or sample.
 
     InNoData = float. Default None.
         Invalid value for panchromatic and multispectral imagery (invalid value should be

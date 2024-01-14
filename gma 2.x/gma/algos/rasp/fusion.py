@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal, ET
-from .utils import RasterPro, CallBack, CallBackData
+from .utils import RasterPro
 from ..dataio.rads import DataSet
 from . import tools
 
@@ -103,8 +103,7 @@ class FusionPro(RasterPro):
      
         Options = gdal.TranslateOptions(format = self.Format,
                                         creationOptions = self.RCOptions,
-                                        callback = CallBack, 
-                                        callback_data = CallBackData)
+                                        **self._kwargs)
 
         GDALResult = gdal.Translate(self.Output, VRTXml, options = Options)
         GDALResult.FlushCache()

@@ -10,7 +10,7 @@ from ..dataio.save import SaveArrayAsRaster
 # from ..dataio.rads import DataSet
 from ..dataio.veds import Layer
 
-from .utils import RaToVePro, RasterPro, CallBack, CallBackData
+from .utils import RaToVePro, RasterPro
 
 class ExtToVector(RaToVePro):
     '''提取分析（到矢量）'''
@@ -49,8 +49,7 @@ class ExtToVector(RaToVePro):
 
         gdal.ContourGenerate(self.TranBand, Interval, Base, [], 1, self.NoData, 
                              oLayer, 0, 1,
-                             callback = CallBack, 
-                             callback_data = CallBackData) 
+                             **self._kwargs) 
         oDS.SyncToDisk()
         
         return Layer(oLayer)
@@ -72,8 +71,7 @@ class ExtToVector(RaToVePro):
 
         gdal.FPolygonize(self.TranBand, MaskBand, oLayer, 0, 
                          options = self.VLCOptions,
-                         callback = CallBack, 
-                         callback_data = CallBackData)
+                         **self._kwargs)
         
         oDS.SyncToDisk()     
         

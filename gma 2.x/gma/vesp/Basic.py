@@ -54,7 +54,7 @@ def ToOtherFormat(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     
     _bas.SingleInPro(InFile, OutFile, OutFormat).ToOtherFormat()
     
-def ChangeGeometryType(InFile, OutFile, GType = 'MultiPolygon', OutFormat = 'ESRI Shapefile'):
+def ChangeGeometryType(InFile, OutFile, GeomType = 'MultiPolygon', OutFormat = 'ESRI Shapefile'):
     '''
     Change the geometric type of the input vector.
 
@@ -68,7 +68,7 @@ def ChangeGeometryType(InFile, OutFile, GType = 'MultiPolygon', OutFormat = 'ESR
 
     **Optional
     ----------
-    GType = str. Default 'MultiPolygon'.
+    GeomType = str. Default 'MultiPolygon'.
         Output geometry type. Supported geometry type include:
 
             'Point', 'MultiPoint', 'Line', 'MultiLine', 'Polygon', 'MultiPolygon'.
@@ -78,7 +78,7 @@ def ChangeGeometryType(InFile, OutFile, GType = 'MultiPolygon', OutFormat = 'ESR
 
     '''    
     
-    _bas.SingleInPro(InFile, OutFile, OutFormat).ChangeGeometryType(GType)
+    _bas.SingleInPro(InFile, OutFile, OutFormat).ChangeGeometryType(GeomType)
 
 def FixGeometry(InFile, OutFile, OutFormat = 'ESRI Shapefile'):
     '''

@@ -2,7 +2,7 @@
 
 from ..algos.rasp import kernel as _knl
 
-def Aggregate(InFile, OutFile, KernelSize = 3, Method = 'Max', OutFormat = 'GTiff'):
+def Aggregate(InFile, OutFile, KernelSize = 3, KernelMethod = 'Max', OutFormat = 'GTiff'):
     '''
     Aggregate raster.
 
@@ -19,7 +19,7 @@ def Aggregate(InFile, OutFile, KernelSize = 3, Method = 'Max', OutFormat = 'GTif
     KernelSize = int. Default 3. 
         Zoom factor. The output array is scaled by a factor of KernelSize.
     
-    Method = str. Default 'Max'. 
+    KernelMethod = str. Default 'Max'. 
         Aggregation method. Indicate how the value of each output cell is determined. 
         The default value is the maximum value (Max). Supported methods include:
     
@@ -33,10 +33,10 @@ def Aggregate(InFile, OutFile, KernelSize = 3, Method = 'Max', OutFormat = 'GTif
     Type: DataSet.
     
     '''
-    return _knl.IMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, Method)
+    return _knl.IMCalculation(InFile, OutFile, OutFormat).Aggregate(KernelSize, KernelMethod)
 
 
-def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat = 'GTiff'):
+def GeneralFilter(InFile, OutFile, KernelSize = 3, KernelMethod = 'Median', OutFormat = 'GTiff'):
     '''
     Apply a general filter to a raster.
 
@@ -53,7 +53,7 @@ def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat 
     KernelSize = int. Default 3. 
         Filter kernel size.
            
-    Method = str. Default 'Median'. 
+    KernelMethod = str. Default 'Median'. 
         Indicate how the value of each output cell is determined. Supported methods include:
     
         'Mean', 'Max', 'Min', 'Sum', 'Median'.
@@ -66,7 +66,7 @@ def GeneralFilter(InFile, OutFile, KernelSize = 3, Method = 'Median', OutFormat 
     Type: DataSet.
     
     '''
-    return _knl.IMCalculation(InFile, OutFile, OutFormat).GeneralFilter(KernelSize, Method)    
+    return _knl.IMCalculation(InFile, OutFile, OutFormat).GeneralFilter(KernelSize, KernelMethod)    
     
 def GaussFilter(InFile, OutFile, KernelSize = 3, OutFormat = 'GTiff'):
     '''

@@ -2,7 +2,7 @@
 
 from ..algos.rasp import extract as _ex
 
-def Isopleth(InFile, OutFile, Band = 1, Interval = 50.0, Base = 0.0, OutFormat = 'ESRI Shapefile'):
+def Isopleth(InFile, OutVector, Band = 1, Interval = 50.0, Base = 0.0, OutFormat = 'ESRI Shapefile'):
     '''
     Generate a smooth curve formed by connecting points with equal quantity index values.
 
@@ -11,7 +11,7 @@ def Isopleth(InFile, OutFile, Band = 1, Interval = 50.0, Base = 0.0, OutFormat =
     InFile: str.
         The input raster file path.
 
-    OutFile: str.
+    OutVector: str.
         The output vector file path.
 
     **Optional
@@ -34,9 +34,9 @@ def Isopleth(InFile, OutFile, Band = 1, Interval = 50.0, Base = 0.0, OutFormat =
 
     '''
 
-    return _ex.ExtToVector(InFile, OutFile, OutFormat, Band).Isopleth(Interval, Base) 
+    return _ex.ExtToVector(InFile, OutVector, OutFormat, Band).Isopleth(Interval, Base) 
 
-def Reclassify(InFile, OutFile, Remap, Method = 'Range', OutFormat = 'GTiff'):
+def Reclassify(InFile, OutFile, Remap, ReClaMethod = 'Range', OutFormat = 'GTiff'):
     '''
     Reclassifies (or changes) the values in a raster.
 
@@ -56,7 +56,7 @@ def Reclassify(InFile, OutFile, Remap, Method = 'Range', OutFormat = 'GTiff'):
         
     **Optional
     ----------
-    Method = str. Default 'Range'.
+    ReClaMethod = str. Default 'Range'.
         Specifies how to reclassify the values of the input raster. May be: 'Range' or 'Unique'.
         
         'Range': The data in the range will be mapped.
@@ -68,13 +68,13 @@ def Reclassify(InFile, OutFile, Remap, Method = 'Range', OutFormat = 'GTiff'):
                      [2000, 2],
                      [3000, 3]]
             
-            1. Method = 'Range'.
+            1. ReClaMethod = 'Range'.
                 Data <= 1000: --> 1
                 1000 < Data <= 1000: --> 2
                 2000 < Data <= 3000: --> 3
                 Data > 3000: --> NoData
             
-            2. Method = 'Unique'.
+            2. ReClaMethod = 'Unique'.
                 Data == 1000: --> 1
                 Data == 2000: --> 2   
                 Data == 3000: --> 3 
@@ -89,7 +89,7 @@ def Reclassify(InFile, OutFile, Remap, Method = 'Range', OutFormat = 'GTiff'):
 
     '''
 
-    return _ex.ExtToRaster(InFile, OutFile, OutFormat).Reclassify(Remap, Method)
+    return _ex.ExtToRaster(InFile, OutFile, OutFormat).Reclassify(Remap, ReClaMethod)
 
 def ToVector(InFile, OutVector, FieldName = 'Value', Band = 1, 
              GeomType = 'Polygon', OutFormat = 'ESRI Shapefile'):

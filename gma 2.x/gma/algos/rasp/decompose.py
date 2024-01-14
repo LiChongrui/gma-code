@@ -2,7 +2,7 @@
 
 from ..core.iplib import gdal
 from ..core.check import ValueType, IterOBJ, DirPath
-from .utils import RasterPro, CallBack, CallBackData
+from .utils import RasterPro
 
 class MultiOPro(RasterPro):
     '''单文件输入 => 多文件输出'''
@@ -39,8 +39,7 @@ class MultiOPro(RasterPro):
             Options = gdal.TranslateOptions(format = self.Format,
                                             creationOptions = self.RCOptions,
                                             bandList = [b],
-                                            callback = CallBack, 
-                                            callback_data = CallBackData)
+                                            **self._kwargs)
             
             gdal.Translate(OutFile, self.GDALDataSet, options = Options)
 

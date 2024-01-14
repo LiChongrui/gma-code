@@ -36,7 +36,7 @@ def Roughness(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff
 
     
 def HillShade(InFile, OutFile, ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0, Azimuth = 315.0, 
-              Altitude = 45.0, Combined = False, ZevenbergenThorne = False, OutFormat = 'GTiff'):
+              Altitude = 45.0, Combined = False, Algos = 'Horn', OutFormat = 'GTiff'):
     '''
     Calculate hillshade from any supported DEM raster file!
 
@@ -74,10 +74,8 @@ def HillShade(InFile, OutFile, ComputeEdges = True, Band = 1, ZFactor = 1.0, Sca
         Whether to compute blended shadows. Setting values that are not True 
         are treated as False.
     
-    ZevenbergenThorne = bool. Default False.
-        Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
-        is calculated using the 'Horn' method. Setting values that are not True 
-        are treated as False.
+    Algos = str. Default 'Horn'.
+        Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.
@@ -95,11 +93,11 @@ def HillShade(InFile, OutFile, ComputeEdges = True, Band = 1, ZFactor = 1.0, Sca
                                                             Azimuth, 
                                                             Altitude, 
                                                             Combined,
-                                                            ZevenbergenThorne)
+                                                            Algos)
 
     
 def Slope(InFile, OutFile, ComputeEdges = True, Band = 1, Scale = 1.0, 
-          UseDegree = True, ZevenbergenThorne = False, OutFormat = 'GTiff'):
+          UseDegree = True, Algos = 'Horn', OutFormat = 'GTiff'):
     '''
     Calculate slope from any supported DEM raster file!
 
@@ -128,10 +126,8 @@ def Slope(InFile, OutFile, ComputeEdges = True, Band = 1, Scale = 1.0,
         Whether to use degrees (°) for slope. If false (False), the slope is expressed
         as a percentage (%).
     
-    ZevenbergenThorne = bool. Default False.
-        Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
-        is calculated using the 'Horn' method. Setting values that are not True 
-        are treated as False.
+    Algos = str. Default 'Horn'.
+        Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
         
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.
@@ -146,9 +142,9 @@ def Slope(InFile, OutFile, ComputeEdges = True, Band = 1, Scale = 1.0,
                                                         Band, 
                                                         Scale,
                                                         UseDegree, 
-                                                        ZevenbergenThorne)        
+                                                        Algos)        
 
-def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, ZevenbergenThorne = False, 
+def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, Algos = 'Horn', 
            Trigonometric = False, ZeroForFlat = False, OutFormat = 'GTiff'):
     '''
     Calculate aspect from any supported DEM raster file!
@@ -170,10 +166,8 @@ def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, ZevenbergenThorne = F
     Band = int. Default 1.
         Number of the element calculation band. Start with 1.
     
-    ZevenbergenThorne = bool. Default False.
-        Whether to use the 'ZevenbergenThorne' method instead. The default (False) 
-        is calculated using the 'Horn' method. Setting values that are not True 
-        are treated as False.
+    Algos = str. Default 'Horn'.
+        Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
     
     Trigonometric = bool. Default False.
         Whether to use (triangular) angles instead of azimuths. Setting values that 
@@ -200,7 +194,7 @@ def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, ZevenbergenThorne = F
     
     return _sf.DEMProcessing(InFile, OutFile, OutFormat).Aspect(ComputeEdges,
                                                          Band, 
-                                                         ZevenbergenThorne,
+                                                         Algos,
                                                          Trigonometric, 
                                                          ZeroForFlat)
 
