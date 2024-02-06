@@ -224,7 +224,7 @@ def iGetLineStyle(i, LineStyle):
     return GetLineStyle(LS)
 
 #### 获取第 i 组参数 ######################
-def iGetPolygonPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+def iGetPolygonPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, **kwargs):
     '''获取第 i 个多边形参数'''
     FC = iGetColor(i, FaceColor)
     EC = iGetColor(i, EdgeColor)
@@ -234,7 +234,7 @@ def iGetPolygonPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineSty
         
     return GetPolygonPROP(FC, EC, H, LS, LW)
 
-def iGetLinePROP(i, LineColor = None, LineStyle = None, LineWidth = None):
+def iGetLinePROP(i, LineColor = None, LineStyle = None, LineWidth = None, **kwargs):
     '''获取第 i 个线参数'''
     LC = iGetColor(i, LineColor)
     LS = iGetLineStyle(i, LineStyle)            
@@ -242,7 +242,7 @@ def iGetLinePROP(i, LineColor = None, LineStyle = None, LineWidth = None):
  
     return GetLinePROP(LC, LS, LW)
 
-def iGetPointPROP(i, Color = None, Size = None, Marker = None):
+def iGetPointPROP(i, Color = None, Size = None, Marker = None, **kwargs):
     '''获取第 i 个点参数'''
   
     C = GetColor(iGetColor(i, Color))
@@ -253,7 +253,7 @@ def iGetPointPROP(i, Color = None, Size = None, Marker = None):
 
     return C, S, M
 
-def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}):
+def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}, **kwargs):
     '''获取第 i 个字体参数'''
     if isinstance(FontPROP, dict) is False:
         FontPROP = iGetElement(i, FontPROP)
@@ -263,7 +263,7 @@ def iGetFontPROP(i, Font = None, FontSize = None, FontPROP = {}):
     return  iFPT
 
 #### 获取参数 #################
-def GetFontPROP(Font = None, FontSize = None, FontPROP = {}):
+def GetFontPROP(Font = None, FontSize = None, FontPROP = {}, **kwargs):
     '''获取字体参数'''
     if isinstance(FontPROP, fmg.FontProperties):
         return FontPROP
@@ -279,7 +279,7 @@ def GetFontPROP(Font = None, FontSize = None, FontPROP = {}):
         FPT = fmg.FontProperties()
     return FPT  
 
-def GetPolygonPROP(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None):
+def GetPolygonPROP(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, **kwargs):
     '''多边形参数'''
     FaceColor = GetColor(FaceColor)
     EdgeColor = GetColor(EdgeColor)
@@ -289,7 +289,7 @@ def GetPolygonPROP(FaceColor = None, EdgeColor = None, Hatch = None, LineStyle =
 
     return FaceColor, EdgeColor, Hatch, LineStyle, LineWidth
 
-def GetLinePROP(LineColor = None, LineStyle = None, LineWidth = None):
+def GetLinePROP(LineColor = None, LineStyle = None, LineWidth = None, **kwargs):
     '''线参数'''
     LineColor = GetColor(LineColor)
     LineStyle = GetLineStyle(LineStyle)        
@@ -297,7 +297,7 @@ def GetLinePROP(LineColor = None, LineStyle = None, LineWidth = None):
 
     return LineColor, LineStyle, LineWidth
 
-def GetPointPROP(PointColor = None, PointSize = None, PointMarker = None):
+def GetPointPROP(PointColor = None, PointSize = None, PointMarker = None, **kwargs):
     '''点参数'''
     PointColor = GetColor(PointColor)
     PointSize = GetPointSize(PointSize)        
@@ -347,7 +347,7 @@ def GetLegendProperties(LabelFont = None, LabelFontSize = None, LabelFontPROP = 
 
 ########################### 其他
 
-def CreateArtists(Colors, Type = 'Polygon'):
+def CreateArtists(Colors, Type = 'Polygon', **kwargs):
     '''生成空 Artists, 以供绘制图例'''
     if isinstance(Colors, str):
         Colors = [Colors]

@@ -39,60 +39,6 @@ def CreateFieldDefn(FieldsDefn = {}):
   
     return OGRFieldsDefn
 
-# def CreateOGRFeature(Points, Type = 'Polygon', Projection = 'WGS84', FieldsDefn = {}):
-#     '''创建 OGR Feature!'''
-#     if isinstance(Points, np.ndarray):
-#         Points = np.array(Points).tolist()
-
-#     OGRFieldsDefn = CreateFieldDefn(FieldsDefn)
-    
-#     FeatureDefn = ogr.FeatureDefn()
-#     for OGRFD in OGRFieldsDefn:
-#         FeatureDefn.AddFieldDefn(OGRFD)
-    
-    
-#     TypeCode = dtype.GMAToOGRCode(Type)
-#     Type = dtype.GMAToOGRDT(Type)
-    
-#     FeatureDefn.SetGeomType(TypeCode)
-
-#     FT = ogr.Feature(FeatureDefn)
-    
-#     Spat = SpatialReference(Projection)
-#     Proj = Spat.Export()
-    
-#     JSONP = {"type":Type, "coordinates": Points}
-#     JSONP['crs'] = {'type':'name', "properties":{ "name": Proj} }   
-#     GEOM = ogr.CreateGeometryFromJson(str(JSONP))
-
-#     def CGEOM(Points):
-
-#         for i in range(3):
-#             Points = [Points]
-#             JSONP["coordinates"] = Points
-#             GEOM = ogr.CreateGeometryFromJson(str(JSONP))
-            
-#             if GEOM is None:
-#                 continue
-#             elif GEOM.IsEmpty() is False:
-#                 break
-
-#         if GEOM is None:
-#             raise RuntimeError('Unable to create input points as Feature!')    
-#         elif GEOM.IsEmpty():   
-#             raise RuntimeError('Unable to create input points as Feature!')  
-
-#         return GEOM
-    
-#     if GEOM is None:
-#         GEOM = CGEOM(Points)
-#     elif GEOM.IsEmpty():
-#         GEOM = CGEOM(Points)
-
-#     FT.SetGeometry(GEOM)   
-    
-#     return FT
-
 def GMAFeatureToOGR(GMAFeature):
     '''GMAFeature 转到 ogr Feature!'''
     FieldsInfo = GMAFeature.FieldsInfo
@@ -142,7 +88,7 @@ def CreateOGRGeometry(GeomStr, Proj = 'WGS84'):
             pass
 
     if OGRGeom is None:  
-        raise RuntimeError('Unable to create input as OGR Feature!')  
+        raise RuntimeError('Unable to create input as Feature!')  
         
     return OGRGeom
 

@@ -18,15 +18,12 @@ class PlotLUtils:
             raise TypeError('Please enter a gma layer.')
    
         self.GeomType = self.GMALayer.GeomType
+        
+        # 绘图坐标系
+        self.BaseMapProj = SpatRef(BaseMapProj)
             
         self.Axes = INITAxes(Axes, **kwargs)
         
-        # 绘图坐标系
-        if isinstance(BaseMapProj, SpatRef):
-            self.BaseMapProj = BaseMapProj
-        else: 
-            self.BaseMapProj = SpatRef(BaseMapProj)
-
         # 生成世界边界
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature
@@ -34,11 +31,9 @@ class PlotLUtils:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
             
         # 生成绘图 Layer    
-        
         self._GenPlotLayer(AutoSimplify) 
 
         self.DrawFeatureCount = self.GMALayer.FeatureCount
-        # self.DrawFeatureInfo = list(self.GMALayer)
 
         self.Texts = []
         self.Labels = [''] * self.DrawFeatureCount
@@ -49,30 +44,45 @@ class PlotLUtils:
 
     def _GenPlotLayer(self, AutoSimplify):
         '''生成绘图图层'''
-        
+
         ## 0.裁切面
-        ClipLayer = self.WorldFeature.ToLayer().Reproject(self.GMALayer.Projection)
+        ClipLayer = self.WorldFeature.ToLayer().Reproject(self.BaseMapProj)
 
         ## 1.简化
         if AutoSimplify != False:
             B0 = self.GMALayer.Boundary
-            B1 = ClipLayer.Boundary
-            TO = min([abs(B0[2] - B0[0]), abs(B0[3] - B0[1]), 
-                      abs(B1[2] - B1[0]), abs(B1[3] - B1[1])]
-                     ) / 2500
-            self.GMALayer = self.GMALayer.Simplify(TO)
-
-        ## 2. 裁剪(裁剪更慢，所以放后面)
-        self.GMALayer = self.GMALayer.Clip(ClipLayer)
-        
-        if self.GMALayer.FeatureCount == 0:
-            return
+            B1 = self.BaseMapProj.AeraOfUse
             
-        ## 3.重投影
+            FM = len(self.GMALayer) * 4
+            if FM < 2500:
+                FM = 2500
+            elif FM >= 20000:
+                FM = 20000
+
+            TO = min([B0[2] - B0[0], B0[3] - B0[1], 
+                      B1[2] - B1[0], B1[3] - B1[1], 
+                      ]
+                     ) / FM
+
+            # self.GMALayer = self.GMALayer.Simplify(TO)
+            SQLExpr = f'''
+                        SELECT 
+                             CASE 
+                                WHEN ST_NPoints(geom) > 20 THEN ST_Simplify(geom, {TO})
+                                ELSE geom
+                             END AS geom, *     
+                        FROM "{self.GMALayer.Name}" 
+                        '''
+            self.GMALayer = self.GMALayer.SQLQuery(SQLExpr)
+            
+        ## 2.重投影
         self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-        
+
+        ## 3. 裁剪(裁剪更慢，所以放后面)
+        self.GMALayer = self.GMALayer.Clip(ClipLayer)
+
         ## 4.清理 NULL 要素
-        self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL AND NOT ST_IsEmpty(geom)')
+        # self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL')
 
     def _GetLabelFromField(self, FieldName, Connector = ''):
         '''从字段中获取标注'''
@@ -124,7 +134,6 @@ class PlotLayer(PlotLUtils):
 
         super().__init__(GMALayer, Axes, BaseMapProj, ExtentFeature, AutoSimplify, **kwargs)
         
-        
     def Plot(self, FaceColor = '#BED2FF', Hatch = None, LineColor = '#B2B2B2',
              LineStyle = None, LineWidth = 0.5,  PointColor = '#BED2FF', 
              PointSize = 0.5, PointMarker = None, Labels = None,
@@ -138,17 +147,19 @@ class PlotLayer(PlotLUtils):
             try:
                 LType = FT.GeomType.lower()
             except:
-                continue
- 
+                continue                
+                
             if 'polygon' in LType:
-
+    
                 FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, LineColor, Hatch, LineStyle, LineWidth)
-
+    
                 PlotF = PlotFPolygon(FT, self.Axes)
-                ART = PlotF.Plot(FaceColor = FC, LineColor = EC, Hatch = H, LineStyle = LS, 
-                                 LineWidth = LW, Zorder = Zorder) 
+                ART = PlotF.Plot(FaceColor = FC, LineColor = EC, 
+                                            Hatch = H, LineStyle = LS, 
+                                            LineWidth = LW)
+                
                 self.POptions.append([FC, EC, H, LS, LW])    
-
+    
             elif 'line' in LType:
                 FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, LineColor, Hatch, LineStyle, LineWidth)
                 
@@ -162,11 +173,13 @@ class PlotLayer(PlotLUtils):
     
                 ART = PlotF.Plot(Color = C, Size = S, Marker = M, Zorder = Zorder)
                 
-                self.POptions.append([C, S, M])    
+                self.POptions.append([C, S, M]) 
                 
             self.Artist.append(ART)
             self.PlotF.append(PlotF)
             
+            self.Axes.add_collection(ART)
+        
         SetExtent(self.Axes)  
         
         return self.Artist

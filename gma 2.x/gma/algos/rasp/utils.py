@@ -2,8 +2,7 @@
 
 from ..core.iplib import pd
 from ..format.driver import VEFORProcessing, RAFORProcessing
-from ..dataio.open import OpenRaster 
-from ..dataio.rads import DataSet, MultiDataSets
+from ..dataio.open import Open
 from ..core.check import ParentPath, IterOBJ, ValueType
 from ..core import utils
 
@@ -12,33 +11,23 @@ def OpenNORRaster(Input, Mode = 0):
     
     ErrorInfo = 'Input has multiple datasets! Please extract as single dataset file first!'
     
-    if isinstance(Input, DataSet):
-        return Input
-    elif isinstance(Input, MultiDataSets):
-        raise TypeError(ErrorInfo)
+    DB = Open(Input, Mode)
     
-    RADataSet = OpenRaster(Input, Mode)
-    
-    if isinstance(RADataSet, MultiDataSets):
+    if DB.DataSetCount != 1:
         raise TypeError(ErrorInfo)
     else:
-        return RADataSet
+        return DB.GetDataSet(0)
     
 def OpenMultiRaster(Input):
     '''打开多维栅格！'''
     ErrorInfo = 'The input file is not multi-dimensional!'
     
-    if isinstance(Input, MultiDataSets):
-        return Input
-    elif isinstance(Input, DataSet):
-        raise TypeError(ErrorInfo)
-        
-    MultiDataSet = OpenRaster(Input)
+    DB = Open(Input)
     
-    if isinstance(MultiDataSet, MultiDataSets):
-        return MultiDataSet   
+    if DB.LayerCount != 1:
+        raise TypeError(ErrorInfo) 
     else:
-        raise TypeError(ErrorInfo)
+        return DB.GetLayer(0)  
     
     
 def ReadRasterInfo(Input):

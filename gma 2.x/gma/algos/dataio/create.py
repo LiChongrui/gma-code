@@ -8,8 +8,27 @@ from ..format.summary import VectorSummary
 from ..core.check import ParentPath
 
 from . import utils
+
 from .save import SaveArray
 from .veds import Layer, Feature
+
+def CreateGeoDataBase(DBPath, Format = 'GPKG'):
+    '''创建数据库'''
+    VFT = VectorSummary()
+    DBFormat = VFT.MultiLayersFormats & VFT.CreatableFormats
+    
+    if Format in DBFormat:
+        FT = VEFORProcessing(Format)
+    else:
+        raise TypeError(f'Unsupported GeoDataBase Format! Please select one from {list(DBFormat)}!')
+        
+    Driver = ogr.GetDriverByName(Format)
+
+    Driver.CreateDataSource(DBPath, options = FT.VLCOptions)
+    from .open import Open
+    
+    return Open(DBPath, 1)
+
 
 def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
     '''创建 gma Feature！'''
@@ -31,7 +50,6 @@ def CreateLayer(*Features, Name = 'GMALayer', Projection = 'WGS84', GeomType = '
                           GeomType = GeomType)
 
     return NewLayer
-
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     '''从 pandas DataFrame 创建 gma Layer！'''

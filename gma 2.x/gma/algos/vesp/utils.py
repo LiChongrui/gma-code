@@ -2,8 +2,7 @@
 
 from ..core.iplib import gdal, pd
 from ..format.driver import VEFORProcessing, RAFORProcessing
-from ..dataio.open import OpenVector 
-from ..dataio.veds import DataSource
+from ..dataio.open import Open
 from ..core.check import ParentPath, IterOBJ
 
 # 回调数据和回调函数
@@ -15,15 +14,12 @@ def OpenNORVector(Input, Mode = 0):
     
     ErrorInfo = 'Input has multiple layers! Please extract as single layer file first!'
     
-    if isinstance(Input, DataSource):
-        VEDataSource = Input
-    else:
-        VEDataSource = OpenVector(Input, Mode)
+    DB = Open(Input)
         
-    if VEDataSource.LayerCount > 1:
+    if DB.LayerCount > 1:
         raise TypeError(ErrorInfo)
     else:
-        return VEDataSource
+        return DB.GetLayer(0)
     
 def ReadVectorInfo(Input):
     '''打开矢量数据，并获取矢量参数'''

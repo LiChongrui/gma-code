@@ -175,10 +175,7 @@ class SpatialReference:
             West = AOU.west_lon_degree
             East = AOU.east_lon_degree
             South = AOU.south_lat_degree
-            North = AOU.north_lat_degree
-            # if West > East:
-            #     East = 180 + East - (-180)
-  
+            North = AOU.north_lat_degree  
         except:
             CLONG = self._GetCentralLongitude()
             West = CLONG - 180
@@ -198,15 +195,9 @@ class SpatialReference:
         East = TranLON(East, 180)
         South = TranLON(South, 180)
         North = TranLON(North, 180)
-        
-        # if East - West == 360:
-        #     East = East - 0.01
-        #     West = West + 0.01
-        # South = max([South, -89.99])
-        # North = min([North, 89.99])
 
         return [West, South, East, North]
-        
+    
     @property 
     def Type(self):        
         '''Space Reference Type'''
@@ -236,7 +227,7 @@ class SpatialReference:
         if self._Spat.IsProjected() == 0:
             CLONG = self.PRIMEM
         else:
-            CLONG = 112
+            CLONG = 0
             ProjParms = self.GetProjParms()
             CLONGNames = ['Longitude of natural origin',
                           'Longitude of projection centre',
@@ -246,32 +237,15 @@ class SpatialReference:
             for n in CLONGNames:
                 if n in ProjParms:
                     CLONG = ProjParms[n]['value']
-            
- 
+
         return CLONG     
 
-    def ShowInWorld(self):
-        '''Show the area of use on a world map.'''
-        from ...map import plot, inres
 
-        # XW = self.AeraOfUse[2] - self.AeraOfUse[0]
-        # YH = self.AeraOfUse[3] - self.AeraOfUse[1]
-
-        # Extent = [self.AeraOfUse[0] - XW * 0.2, self.AeraOfUse[1] - YH * 0.2,
-        #           self.AeraOfUse[2] + XW * 0.2, self.AeraOfUse[3] + YH * 0.2]
-
-        # MapF = plot.MapFrame(BaseMapProj = 4326, Extent = Extent)
-
-        MapF = plot.MapFrame(BaseMapProj = 4326)
-
-        MapL0 = MapF.AddLayer(inres.WorldLayer.Land, FaceColor = '#E6E6FA', EdgeColor = 'lightgray', LineWidth = 0.1)
-        # MapD0 = MapF.AddDataSetDiscrete(inres.WorldDataSet.NaturalEarth)
-
-        MapF0 = MapF.AddFeature(self.GetUseFeatureInWGS84(),
-                                FaceColor = [1, 0.84, 0, 0.4],
-                                EdgeColor = 'gray', LineWidth = 0.2)
-
-
-
+    def __eq__(self, OSpatRef):
+        '''
+        Test whether the two spatial references are the same. -> bool'''    
         
-
+        if self._Spat.IsSame(SpatialReference(OSpatRef)._Spat) == 1:
+            return True
+        else:
+            return False

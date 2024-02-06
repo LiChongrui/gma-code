@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..algos.dataio.open import OpenRaster, OpenVector
+from ..algos.dataio.open import ReadRaster, ReadVector
 from .utils import fmg, plt
 from ..algos.core.iplib import np, os, cached_property
 
@@ -42,8 +42,8 @@ class WorldLayer:
         return self._OpenLayer() 
         
     def _OpenLayer(self):
-        WorldDS = OpenVector(self._WorldPath)
-        return WorldDS.GetLayer(0)
+        WorldLayer = ReadVector(self._WorldPath)
+        return WorldLayer
     
 class WorldDataSet:
     '''Open the world DataSet provided by gma.'''
@@ -66,7 +66,7 @@ class WorldDataSet:
     
         
     def _OpenDataSet(self):
-        WorldDS = OpenRaster(self._WorldPath) 
+        WorldDS = ReadRaster(self._WorldPath) 
         return WorldDS
     
 

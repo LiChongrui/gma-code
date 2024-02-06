@@ -21,7 +21,23 @@ def GetPOSFUN(Position = 'Gravity'):
 def SetExtent(Axes, Extext = None):
     '''设置视图范围'''
     Axes.autoscale()
-
+    
+    
+def GenPathPatch(ELECollection):
+    '''生成 matplotlib PathPatch '''
+    
+    Verts = np.concatenate(ELECollection)
+    
+    PsLen = np.array([len(Ps) for Ps in ELECollection])
+    GeomPLen = np.cumsum(PsLen)
+    ALLCodes = np.full(len(Verts), 2)
+    ALLCodes[GeomPLen - 1] = 79
+    ALLCodes[GeomPLen - PsLen] = 1
+    
+    Path = ptc.Path(Verts, ALLCodes)
+    PathPatch = ptc.PathPatch(Path)
+    
+    return PathPatch
 
 class PlotFUtils:
     '''通用要素绘制'''
@@ -36,17 +52,7 @@ class PlotFUtils:
 
         self.Axes = INITAxes(Axes, **kwargs)
         
-        self.ELECollection = []
-
-        for ELE in self.PlotFeature._ELEGeometry():
-            T = np.array(ELE)
-            if T.ndim != 2:
-                continue
-            
-            T = T[:, :2]
-
-            if T.shape[-1] == 2:
-                self.ELECollection.append(T)
+        self.ELECollection = self.PlotFeature._ELEGeometry
 
         self.Artist = []
         self.Labels = []
@@ -122,51 +128,37 @@ class PlotFPolygon(PlotFUtils):
         
         super().__init__(GMAFeature, Axes, **kwargs)
         
+    
+    def GenPathPatch(self):
+        '''生成 PathPatch'''
+        PathPatch = GenPathPatch(self.ELECollection)
+        
+        return PathPatch
+
     def Plot(self, FaceColor = None, LineColor = None, Hatch = None, LineStyle = None, LineWidth = None, 
              Label = None, FieldName = None, Connector = '', Zorder = None, **kwargs):
         '''绘图'''
         Zorder = GetZorder(Zorder)
         PolygonPROP = GetPolygonPROP(FaceColor, LineColor, Hatch, LineStyle, LineWidth)
-
-        try: # 不保证完全正确，因此这里做一个尝试
-            Codes = []
-            for Points in self.ELECollection:
-                Code = np.full(len(Points), 2)
-                Code[0] = 1
-                Code[-1] = 79
-                Codes.append(Code)
-            
-            ALLCodes = np.concatenate(Codes)
-            Verts =  np.concatenate(self.ELECollection)
-            
-            Path = ptc.Path(Verts, ALLCodes)
-            Collection = ptc.PathPatch(Path,
-                                       facecolor =  PolygonPROP[0],
-                                       edgecolor = PolygonPROP[1],
-                                       hatch = PolygonPROP[2],
-                                       linestyle = PolygonPROP[3],
-                                       linewidth = PolygonPROP[4],
-                                       zorder = Zorder)
-            
-            self.Axes.add_patch(Collection)
-            
-        except:
-            Collection = clt.PolyCollection(self.ELECollection, 
-                                            facecolor = PolygonPROP[0],
-                                            edgecolor = PolygonPROP[1],
-                                            hatch = PolygonPROP[2],
-                                            linestyle = PolygonPROP[3],
-                                            linewidth = PolygonPROP[4],
-                                            zorder = Zorder)  
-
-            self.Axes.add_collection(Collection)
+    
+        PathPatch = self.GenPathPatch()
+        
+        self.Collection = clt.PatchCollection([PathPatch],
+                                         facecolor =  PolygonPROP[0],
+                                         edgecolor = PolygonPROP[1],
+                                         hatch = PolygonPROP[2],
+                                         linestyle = PolygonPROP[3],
+                                         linewidth = PolygonPROP[4],
+                                         zorder = Zorder)
         
         # 更新标注和绘图集
         self.Labels = self._GetLabel(Label, FieldName, Connector)
-        self.Artist = [Collection]
+        self.Artist = [self.Collection]
         self.POptions = [list(PolygonPROP)]
+ 
+        self.Axes.add_collection(self.Collection)
         
-        return Collection
+        return self.Collection
 
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity', 
                  Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None,
@@ -206,29 +198,28 @@ class PlotFLine(PlotFUtils):
         
         super().__init__(GMAFeature, Axes,  **kwargs)
         
-
     def Plot(self, LineColor = None, LineStyle = None, LineWidth = None,
-             Label = None, FieldName = None, Connector = '', Zorder = None, **kwargs):
-        '''绘制线'''
+                      Label = None, FieldName = None, Connector = '', Zorder = None, **kwargs):
+        
         Zorder = GetZorder(Zorder)
         
         LineColor, LineStyle, LineWidth = GetLinePROP(LineColor, LineStyle, LineWidth)
 
-        Collection = clt.LineCollection(self.ELECollection, 
+        self.Collection = clt.LineCollection(self.ELECollection, 
                                         edgecolor = LineColor,
                                         linestyle = LineStyle,
                                         linewidth = LineWidth,
-                                        zorder = Zorder)  
-        
-        self.Axes.add_collection(Collection)
+                                        zorder = Zorder)          
         
         # 更新标注和绘图集
         self.Labels = self._GetLabel(Label, FieldName, Connector)
-        self.Artist = [Collection]
+        self.Artist = [self.Collection]
         self.POptions = [[LineColor, LineStyle, LineWidth]]
         
-        return Collection
-    
+        self.Axes.add_collection(self.Collection)
+        
+        return self.Collection
+
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Geometric', 
                  Select = 0, Color = 'black', Font = None,  FontSize = 9, FontPROP = {}, Zorder = None, 
                  **kwargs):   

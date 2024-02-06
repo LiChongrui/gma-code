@@ -2,7 +2,7 @@
 
 from ..core.iplib import gdal, os, np
 from ..spat.spatref import SpatialReference
-from ..dataio.open import OpenVector
+from ..dataio.open import Open
 from ..dataio.rads import DataSet
 from ..core.check import ValueType, IterOBJ
 from ..core import dtype
@@ -76,8 +76,8 @@ class MultiInPro(RasterPro):
             raise RuntimeError('All input rasters must contain the same number of bands!')
     
         if CutLineFile is not None: 
-            DataSource = OpenVector(CutLineFile)
-            Layer = DataSource.GetLayer(0)
+            DB = Open(CutLineFile)
+            Layer = DB.GetLayer(0)
             if Layer.Projection == '':
                 raise RuntimeError('The cut line file does not contain coordinate system!')
                 
@@ -121,11 +121,11 @@ class SingleInPro(RasterPro):
         '''
         按矢量裁剪栅格。
         '''
-        DataSource = OpenVector(CutLineFile)
+        DB = Open(CutLineFile)
         
         # 图层检查
         LayerID = ValueType(LayerID, 'uint')
-        Layer = DataSource.GetLayer(LayerID)
+        Layer = DB.GetLayer(LayerID)
         if Layer.Projection == '':
             raise RuntimeError('The cut line file does not contain coordinate system!')
         
@@ -147,7 +147,7 @@ class SingleInPro(RasterPro):
         OutNoData = None if OutNoData is None else ValueType(OutNoData, 'real')
         
         # 图层配置
-        LayerName = DataSource.LayerNames[LayerID]
+        LayerName = DB.LayerNames[LayerID]
         
         Options = gdal.WarpOptions(format = self.Format,
                                    cutlineDSName = CutLineFile,

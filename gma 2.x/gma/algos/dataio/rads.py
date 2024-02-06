@@ -5,43 +5,6 @@ from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import RAFORProcessing
 
-class MultiDataSets:
-    '''Multi dimensional raster data sets.'''
-    def __init__(self, RasterTran):
-        if isinstance(RasterTran, gdal.Dataset):
-            self._RasterTran = RasterTran
-            self._MDInfo = self._RasterTran.GetSubDatasets()
-            if self._MDInfo == []:
-                raise RuntimeError(f'{RasterTran} is not multidimensional!')
-        else:
-            raise RuntimeError(f'Does not support {RasterTran} to multidimensional data set!')
-            
-    @cached_property        
-    def MDInfo(self):
-        '''Multidimensional data set information.--> list'''
-        return self._MDInfo
-    
-    def GetDataSet(self, DSID = 0):
-        '''Get a dataset from a multidimensional dataset.!
-        
-        **Optional
-        ----------
-        DSID = int. Default 0.
-            The ID of the sub dataset to get.
-            
-        Returns
-        ----------
-        Type: DataSet.
-        
-        '''
-        
-        try:
-            DSet = gdal.Open(self._MDInfo[DSID][0])
-        except:
-            raise RuntimeError(f'Cannot get a dataset with ID {DSID} from a multidimensional dataset.') from None    
-        
-        return DataSet(DSet)
-    
 class DataSet:
     '''Raster data set.'''
     def __init__(self, RasterTran):
@@ -102,6 +65,11 @@ class DataSet:
     def Rows(self):
         '''Raster rows (Y).--> int'''
         return self._RasterTran.RasterYSize
+    
+    @property
+    def SpatRef(self):
+        '''Spatial Reference. -> SpatialReference'''
+        return SpatialReference(self.Projection)
 
     @cached_property
     def Columns(self):
@@ -265,7 +233,7 @@ class DataSet:
         Spat = GDALDataSet.GetSpatialRef()
     
         oDS = ogr.GetDriverByName('Memory').CreateDataSource("")
-        oLayer = oDS.CreateLayer("", srs = Spat, geom_type = GeomType)
+        oLayer = oDS.CreateLayer(f"{self.Name}_{TranBand}", srs = Spat, geom_type = GeomType)
     
         oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
         oLayer.CreateField(oFieldID)

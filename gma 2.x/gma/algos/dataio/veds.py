@@ -5,72 +5,7 @@ from ..core.iplib import (ogr, osr, gdal, pd, np, io,
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import VEFORProcessing
-
-class DataSource:
-    '''Multi dimensional vectior layers.'''
-    def __init__(self, VectorTran):
-        
-        if isinstance(VectorTran, gdal.Dataset):
-            self._VectorTran = VectorTran
-        else:
-            raise RuntimeError(f'Does not support {VectorTran} to DataSource!')
-        
-    @property
-    def Metadata(self):
-        '''Vector metadata.'''
-        return self._VectorTran.GetMetadata_Dict()
-            
-    @property
-    def Driver(self):
-        '''Vector format.'''
-        return self._VectorTran.GetDriver().ShortName
     
-    @property
-    def LayerCount(self):
-        '''The number of layer.'''
-        return self._VectorTran.GetLayerCount()
-    
-    @property
-    def LayerNames(self):
-        '''Names of each layer.''' 
-        LayerCount = self._VectorTran.GetLayerCount()
-        LayersName = [self._VectorTran.GetLayer(i).GetName() for i in range(LayerCount)]
-        return LayersName
-    
-    def GetLayer(self, ID = 0):
-        '''
-        Get a layer.
-
-        **Optional
-        ----------
-        ID = int. Default 0.
-            Layer ID. Default first layer.
-            
-        Returns
-        ----------
-        Type: Layer.  
-
-        '''
-        try:
-            LY = self._VectorTran.GetLayer(ID)
-        except:
-            raise RuntimeError(f'Unable to read {ID} layer!') from None
-        
-        if LY is None:
-            raise RuntimeError(f'Unable to read {ID} layer! Layer is empty!')
-            
-        GMALayer = Layer(LY) 
-        
-        return GMALayer
-    
-    # def _ToOGRDataSource(self):
-    #     '''To ogr.DataSource.'''
-    #     return self._VectorTran
-    
-    def _ToGDALDataSet(self):
-        '''To gdal.DataSource.'''
-        return self._VectorTran # gdal.OpenEx(self._VectorTran.GetDescription())
-        
 class Layer:
     
     def __init__(self, GDALDataSetOrOGRLayer):
@@ -153,14 +88,15 @@ class Layer:
         
         OGRLayer = self._GDALDataSet.GetLayer(0)    
         
-        LayerInfo = pd.DataFrame()
+        LayerInfo = pd.DataFrame(columns = ['Value'], dtype = 'object')
         LayerInfo.columns.name = 'Item'
         
+        LayerInfo.at['Metadata', 'Value'] = ''
         try:
-            Metadata = [OGRLayer.GetMetadata_Dict()] 
+            Metadata = OGRLayer.GetMetadata_Dict()
         except:
-            Metadata = [{}] 
-        LayerInfo.loc['Metadata', 'Value'] = Metadata
+            Metadata = {}
+        LayerInfo.at['Metadata', 'Value'] = Metadata
         
         try:
             GeomType = dtype.OGRToGMADT(OGRLayer.GetGeomType())
@@ -361,7 +297,7 @@ class Layer:
     def __len__(self):
         '''Len of Layer. -> int'''
         return self.FeatureCount
-
+    
     def __reduce__(self):
         '''For Spyder. -> tuple'''
         class GMAAttributeTable(pd.DataFrame):
@@ -567,7 +503,7 @@ class Layer:
     
     def SQLQuery(self, SQLExpr):
         '''
-        Query the data of a Layer with a SQL expression.
+        Query the data with a SpatiaLite SQL expression.
 
         Parameters
         ---------- 
@@ -647,9 +583,10 @@ class Layer:
         ----------
         Length = bool. Default True.
             Whether to calculate the length of a line or the perimeter of a polygon.
+            Unit: m.
             
         Area = bool. Default True.
-            Whether to calculate the area of the polygon.
+            Whether to calculate the area of the polygon. Unit: m2.
             
         Circularity = bool. Default False.  
             Whether to computes the Circularity Index from the given Geometry.
@@ -672,53 +609,41 @@ class Layer:
         '''
         
         Select = '''ST_GeometryType(geom) AS GeomType,'''
-        Columns = ['GeomType']
-        
+
         if Length is True:
             Select += '''CASE 
                             WHEN ST_GeometryType(geom) LIKE "%POLYGON%" THEN ST_Perimeter(geom)
                             ELSE ST_Length(geom)
                           END AS Length,'''            
-            # Select += '''GeodesicLength(geom) AS Length,'''               
-            Columns.append('Length')
-            
+
         if Area is True:
             Select += '''ST_Area(geom) AS Area,'''  
-            Columns.append('Area')
-            
+  
         if Circularity is True:
             Select += '''Circularity(geom) AS Circularity,'''  
-            Columns.append('Circularity')
-            
+
         if NumPoints is True:
             Select += '''ST_NPoints(geom) AS NumPoints,'''    
-            Columns.append('NumPoints')
-        
+
         if NumGeometries is True:
             Select += '''ST_NumGeometries(geom) AS NumGeometries,''' 
-            Columns.append('NumGeometries')
-            
+
         if Centroid is True:
             Select += '''ST_X(ST_Centroid(geom)) AS CentroidX,
                          ST_Y(ST_Centroid(geom)) AS CentroidY,''' 
-            Columns += ['CentroidX', 'CentroidY']
-            
+
         if GeomCenter is True:
             Select += '''ST_X(ST_PointOnSurface(geom)) AS GeomCenterX,
                          ST_Y(ST_PointOnSurface(geom)) AS GeomCenterY,''' 
-            
-            Columns += ['GeomCenterX', 'GeomCenterY']
+
                          
-        SQLStatement = f'''SELECT {Select[:-1]} FROM "{self.Name}"'''    
+        SQLStatement = f'''SELECT *,{Select[:-1]} FROM "{self.Name}"'''    
 
         try:
             GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
-            GeometryAttribute = Layer(GDALResult).AttributeTable
+            return Layer(GDALResult)
         except:
-            GeometryAttribute = pd.DataFrame(index = range(self.FeatureCount),
-                                             columns = Columns)
-
-        return GeometryAttribute     
+            return self
 
     @lru_cache
     def GeomSelfTest(self):
@@ -744,13 +669,14 @@ class Layer:
                                "{self.Name}"'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
+        
         GeomTestRe = Layer(GDALResult).AttributeTable
         GeomTestRe.replace([-1, 0, 1], [False, False, True], inplace = True)
         
         return GeomTestRe                     
 
     @lru_cache
-    def ToDataFrame(self, AttributeTable = True, GeometryAttribute = False, WKTGeometry = True): 
+    def ToDataFrame(self, AttributeTable = True, WKTGeometry = False): 
         '''
         Read vector information into a DataFrame.
 
@@ -758,9 +684,6 @@ class Layer:
         ----------
         AttributeTable = bool. Default True.
             Whether to export the attribute table!
-            
-        GeometryAttribute = bool. Default False.
-            Whether to export geometric attributes!
             
         WKTGeometry = bool. Default True.
             Whether to export the geometry in WKT format!
@@ -774,9 +697,6 @@ class Layer:
         RAList = [pd.DataFrame()]
         if AttributeTable == True:
             RAList.append(self.AttributeTable)
-   
-        if GeometryAttribute == True:
-            RAList.append(self.CalculateGeometry())
             
         if WKTGeometry == True:
             RAList.append(self.GetWKTGeometry())
@@ -1731,6 +1651,11 @@ class Layer:
         
         return DataSet(GDALDataSet)
     
+    @property
+    def SpatRef(self):
+        '''Spatial Reference. -> SpatialReference'''
+        return SpatialReference(self.Projection)
+    
     def Reproject(self, NewProj = 'WGS84'):
         '''
         Reproject to another coordinate system.
@@ -1746,11 +1671,15 @@ class Layer:
         Type: Layer.
         
         '''
-        OutProj = SpatialReference(NewProj).Export()    
+        NewSpat = SpatialReference(NewProj)
+        
+        if NewSpat == self.SpatRef:
+            return self.Copy()
+
         Options = gdal.VectorTranslateOptions(format = 'GPKG',
                                               skipFailures = True,
                                               makeValid = True, 
-                                              dstSRS = OutProj)
+                                              dstSRS = NewSpat.Export())
 
         GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, options = Options)
         
@@ -1882,7 +1811,7 @@ class Layer:
         else:
             MDSQL = 'ST_Simplify'
          
-        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom,{self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
+        SQLStatement = f'SELECT {MDSQL}(geom, {Tolerance}) AS geom, {self._FieldsSQL} FROM "{self.Name}" WHERE geom IS NOT NULL'        
         
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         
@@ -1930,14 +1859,14 @@ class Feature:
             
             if self._OGRGeometryRef is not None:
                 if self._OGRGeometryRef.IsValid() is False: 
-        
                     if 'polygon' in self.GeomType.lower():
                         self._OGRGeometryRef.CloseRings()
                     ValidGeom = self._OGRGeometryRef.MakeValid()
                     if isinstance(ValidGeom, ogr.Geometry):
                         self._OGRGeometryRef = ValidGeom
-            # else:
-            #     raise RuntimeError('There are no geometric points!')  
+            else:
+                self._OGRGeometryRef = ogr.Geometry(ogr.wkbPoint)
+                # self._OGRFeature.SetGeometry(self._OGRGeometryRef)
             
     def ToLayer(self, Name = 'GMALayer'):
         '''
@@ -2028,26 +1957,21 @@ class Feature:
         '''Geometry type name. -> str'''    
         return dtype.OGRToGMADT(self._OGRGeometryRef.GetGeometryName())
     
-    @property
+    @cached_property
     def GeomPoints(self):
         '''Geometric points. -> list'''
         
-        GeomJson = self._OGRGeometryRef.ExportToJson()
-        if GeomJson is None:
-            return []
-   
-        GeomDict = eval(GeomJson)
-
-        if 'Collection' in GeomDict['type']:
-            TPD = GeomDict['geometries']
-            Points = []
-            for D in TPD:
-                Points.append(D['coordinates'])
-        else:
-            Points = GeomDict['coordinates']
-                
-        return Points
+        def Get(Geom):
+            NumGeom = Geom.GetGeometryCount()
+            if NumGeom >= 1:
+                Points = [Get(gm) for gm in Geom]
+            else:
+                Points = Geom.GetPoints(2)
+            return Points
+        
+        return Get(self._OGRGeometryRef)
     
+    @cached_property
     def _ELEGeometry(self):
         '''Unpacking geometry points. Styles are as follows:
             [[[X1, Y1],
@@ -2058,34 +1982,27 @@ class Feature:
               ...]
              ...]
         '''
-        GeomsP = self.GeomPoints
-
-        if GeomsP in [[], [[]]]:
-            return [[[]]]
-        elif isinstance(GeomsP[0], list) is False:
-            return [[GeomsP]]
-        elif isinstance(GeomsP[0][0], list) is False:
-            return [GeomsP]
- 
-        while isinstance(GeomsP[0], list):
-            if isinstance(GeomsP[0][0], list):
-                if isinstance(GeomsP[0][0][0], list) is False:
-                    break
-            try:
-                GeomsP = sum(GeomsP, [])
-            except:
-                GeomsP = [GP for GP in GeomsP if isinstance(GP, list)]
-                
+        GeomsP = []
+        def Get(Geom):
+            NumGeom = Geom.GetGeometryCount()
+            if NumGeom >= 1:
+                for gm in Geom:
+                    Get(gm)
+            else:
+                Points = Geom.GetPoints(2)
+                GeomsP.append(Points)
+        Get(self._OGRGeometryRef)    
+        
         return GeomsP
     
     @cached_property
     def Points2D(self):
         '''2-dimensional folding point. -> list'''
-        GeomsP = self._ELEGeometry()
+        GeomsP = self._ELEGeometry
         P2D = sum(GeomsP, [])
         return P2D
     
-    @property
+    @cached_property
     def Boundary(self):
         '''The left, bottom, right, and top borders of the Feature. -> tuple'''
         Points2D = self.Points2D
@@ -2093,7 +2010,7 @@ class Feature:
         Right, Top = np.max(Points2D, axis = 0)[:2]
         return Left, Bottom, Right, Top
         
-    @property
+    @cached_property
     def GeometricCenter(self):
         '''Geometric center of the Feature. -> list'''
         GC = list(np.mean(self.Points2D, axis = 0))
@@ -2156,7 +2073,7 @@ class Feature:
         
         if Info != 0: 
             PointNew = []
-            for ELE in self._ELEGeometry():
+            for ELE in self._ELEGeometry:
                 Ps = np.array(Tran.TransformPoints(ELE))
                 LOC = np.isfinite(Ps).any(axis = 1)
                 Ps = Ps[LOC].tolist()
@@ -2358,7 +2275,7 @@ class Feature:
     @property
     def Length(self):
         '''The length of the feature (current coordinate system unit). -> float'''
-        GeometryCount =  self._OGRGeometryRef.GetGeometryCount()
+        GeometryCount = self._OGRGeometryRef.GetGeometryCount()
         if GeometryCount == 0:
             L = self._OGRGeometryRef.Length()
         elif GeometryCount == 1:

@@ -11,13 +11,10 @@ class Utils:
         '''初始化子图'''
 
         # 绘图坐标系
-        if isinstance(BaseMapProj, SpatRef):
-            self.BaseMapProj = BaseMapProj
-        else: 
-            self.BaseMapProj = SpatRef(BaseMapProj)
-            
+        self.BaseMapProj = SpatRef(BaseMapProj)
         self.ProjWKT = self.BaseMapProj.Proj
         
+        # 初始化子图
         self.Axes = INITAxes(Axes, **kwargs)
         
         # 为边界参数指定的坐标系
@@ -239,17 +236,12 @@ class MapFrame(Utils):
 
 
         '''
-        if isinstance(GMALayer, Layer):
-            pass
-        else:
-            raise TypeError('Please enter the gma layer.') 
  
         PlotL = PlotLayer(GMALayer, self.Axes, self.BaseMapProj, self.WorldFeature, AutoSimplify)
         
         PlotL.Plot(FaceColor, Hatch, LineColor, LineStyle, LineWidth, PointColor, 
                    PointSize, PointMarker, Labels, FieldName, Connector, Zorder)
-
-            
+ 
         self.PlotX.append(PlotL)
         
         SetExtent(self.Axes)  

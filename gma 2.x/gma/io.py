@@ -57,7 +57,7 @@ def CreateFeatureFromPoints(Points, GeomType = 'Polygon', Projection = 'WGS84', 
     Type: Feature.
     '''
     
-    print("This function is deprecated, use CreateFeature instead.")
+    print("This function is deprecated, please use CreateFeature instead.")
 
     return _GCT.CreateFeature(Points, GeomType, Projection)
 
@@ -126,7 +126,32 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     '''
     
     return _GCT.ReadDataFrameAsLayer(DataFrame, Projection, KeepWKT)
+
+def CreateGeoDataBase(DBPath, Format = 'GPKG'):
+    '''
+    Create a layer from Features.
+
+    Parameters
+    ----------
+    DBPath: str.
+        The GeoDataBase path.
+        
+    **Optional
+    ----------
+    Format = str or a class of gma VectorFormat. Default 'GPKG'.
+        Output file format. Supported formats include:
+        
+        'NGW', 'S57', 'GPKG', 'KML', 'GML', 'DGN', 'ODS', 'Memory', 'LIBKML',
+        'PostgreSQL', 'PDF', 'SQLite', 'DXF', 'GPX', 'MSSQLSpatial', 'XLSX'
+ 
+    Returns
+    ----------
+    Type: GeoDataBase.        
+    '''
+
+    Layer = _GCT.CreateGeoDataBase(DBPath, Format = Format)
     
+    return Layer    
 
 def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = None, NoData = None):
     '''
