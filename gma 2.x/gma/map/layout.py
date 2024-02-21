@@ -29,41 +29,21 @@ class Utils:
         self.LATLines = None
 
         self.PlotX = []
-        self.PLengendID = []
-
-    def _GetNonDuplicateAL(self):
-        '''获取非重复图例项'''
-        if self.PLengendID == []:
-            return [[[], [], []]] * 3
-        
-        Items = pd.DataFrame(columns = ['GType', 'Artist', 'Labels', 'POptions'])
-        for ID in self.PLengendID:
-            PlotL = self.PlotX[ID]
-
-            TempD = pd.DataFrame()
-            
-            TempD['Artist'] = PlotL.Artist
-            TempD['Labels'] = PlotL.Labels
-            TempD['POptions'] = [str(P) for P in PlotL.POptions]
-            TempD['GType'] = PlotL.GeomType
-
-            Items = pd.concat([Items, TempD])
-        
-        NonDupItems = Items.drop_duplicates(['GType', 'POptions'])
-
-        Artists = NonDupItems['Artist'].to_list()
-        Labels = NonDupItems['Labels'].to_list()
-                
-        return Artists, Labels
     
-    def _GetLegendAL(self, ALabels):
+    def _GetLegendAL(self, PlotLG, ALabels):
         '''获取图例项，并用 ALabels 更新原有的 Labels !'''
-        Artists, Labels = self._GetNonDuplicateAL()
+        # 合并所有所需 PlotX
+        LengendDF = pd.concat([LG.OptInfo for LG in PlotLG], ignore_index = True)
+        LengendDF.drop_duplicates(LengendDF.columns[-9:], inplace = True)
         
-        if Artists == [] or ALabels is None:
+        Artists = LengendDF['Artists'].to_list()
+        Labels = LengendDF['Labels'].to_list()
+
+        # 更新 Labels
+        if ALabels is None:
             pass
         else:
-            NUM = len(Artists)
+            NUM = len(LengendDF)
             if isinstance(ALabels, str):
                 Labels = [ALabels] * NUM
             elif isinstance(ALabels, Iterable):
@@ -73,10 +53,9 @@ class Utils:
                 else:
                     Labels = ALabels[:NUM]  
             else:
-                Labels = [str(ALabels)] * NUM
- 
-        return Artists, Labels
-    
+                Labels = [str(ALabels)] * NUM  
+                
+        return Artists, Labels    
     
     def _CreateGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
         '''生成经纬网网格。'''
@@ -88,11 +67,10 @@ class Utils:
             self.LONLines = LONLines.Intersection(self.FrameFeature)
             self.LATLines = LATLines.Intersection(self.FrameFeature)
         except:
-            self.LONLines = LONLines # LONLines.Intersection(self.FrameFeature)
-            self.LATLines = LATLines # LATLines.Intersection(self.FrameFeature)            
+            self.LONLines = LONLines
+            self.LATLines = LATLines   
 
         return self.LONLines, self.LATLines
-    
     
     def _GetTickLOCP(self, TickLength, LabelTickPad):
         '''获取刻度位置点'''
@@ -241,7 +219,8 @@ class MapFrame(Utils):
         
         PlotL.Plot(FaceColor, Hatch, LineColor, LineStyle, LineWidth, PointColor, 
                    PointSize, PointMarker, Labels, FieldName, Connector, Zorder)
- 
+        
+  
         self.PlotX.append(PlotL)
         
         SetExtent(self.Axes)  
@@ -341,12 +320,22 @@ class MapFrame(Utils):
 
 
         '''
+        #### 确定需要绘制的 Plot
         if PlotID is None:
-            self.PLengendID = list(range(len(self.PlotX)))
+            PlotLG = self.PlotX
         elif isinstance(PlotID, Iterable):
-            self.PLengendID = list(set(range(len(self.PlotX))) & set(PlotID))
-        if self.PLengendID == []:
+            PlotLG = []
+            for ID in sorted(set(PlotID), key = PlotID.index):
+                if isinstance(ID, int):
+                    if ID < len(self.PlotX):
+                        PlotLG.append(self.PlotX[ID])
+                else:
+                    if ID in self.PlotX:
+                        PlotLG.append(ID)
+                        
+        if PlotLG == []:
             return None
+        
         LGP, TGP = GetLegendProperties(LabelFont, LabelFontSize, LabelFontPROP,
                                        LabelColor, TitleFont, TitleFontSize, 
                                        TitleFontPROP, TitleColor, TitleAlignment, TitleSEQ,
@@ -356,7 +345,7 @@ class MapFrame(Utils):
         
         TFP, TitleColor, TitleLignment, TitleSEQ = TGP
         
-        Artist, Labels = self._GetLegendAL(Labels)
+        Artist, Labels = self._GetLegendAL(PlotLG, Labels)
 
         Legend = self.Axes.legend(Artist, Labels,
                             loc = GetLOC(LOC),
@@ -364,16 +353,15 @@ class MapFrame(Utils):
                             frameon = False,
                             **LGP)
         
-
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
         
-        # self.Axes.add_artist(Legend)
-        # self.Axes.set_in_layout(Legend)
-        # SetExtent(self.Axes)
+        # if self.Axes.legend_ is not None:
+        #     self.Axes.add_artist(Legend)
+        #     self.Axes.set_in_layout(Legend)
+        #     SetExtent(self.Axes)
 
-        
         return Legend
     
     def AddGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), ShowLON = True,
@@ -409,10 +397,10 @@ class MapFrame(Utils):
         ----------
         A list of longitude and latitude grids.
         
-
         ''' 
 
         LONLines, LATLines = self._CreateGridLines(LONRange, LATRange)
+        XGrid = YGrid = None
         
         if ShowLON is True and LONLines is not None:
             XGrid = PlotFLine(self.LONLines, self.Axes)
@@ -424,7 +412,7 @@ class MapFrame(Utils):
             
         SetExtent(self.Axes) 
         
-        return [LONLines, LATLines]
+        return [XGrid, YGrid]
     
     def SetBackground(self, Color = '#BEE8FF'):
         '''
@@ -996,30 +984,32 @@ class MapFrame(Utils):
             raise TypeError('Please enter the gma feature.')
 
         FType = GMAFeature.GeomType.lower() 
+        
+        # 重投影
+        GMAFeature = GMAFeature.Reproject(self.ProjWKT)
 
         # 裁剪
         GMAFeature = GMAFeature.Intersection(self.WorldFeature)
         if GMAFeature is None:
             return
-
-        # 重投影
-        GMAFeature = GMAFeature.Reproject(self.ProjWKT)
-
+        
         if 'polygon' in FType:
 
             PlotF = PlotFPolygon(GMAFeature, self.Axes)
-            PlotF.Plot(FaceColor, LineColor, Hatch, LineStyle, LineWidth, 
+            Collection = PlotF.Plot(FaceColor, LineColor, Hatch, LineStyle, LineWidth, 
                       Label, FieldName, Connector, Zorder)
             
         elif 'line' in FType:
             
             PlotF = PlotFLine(GMAFeature, self.Axes)
-            PlotF.Plot(LineColor, LineStyle, LineWidth,
+            Collection = PlotF.Plot(LineColor, LineStyle, LineWidth,
                        Label, FieldName, Connector, Zorder)
         else:
             PlotF = PlotFPoint(GMAFeature, self.Axes)
-            PlotF.Plot(PointColor, PointSize, PointMarker, Label, 
+            Collection = PlotF.Plot(PointColor, PointSize, PointMarker, Label, 
                        FieldName, Connector, Zorder)
+            
+        # self.Axes.add_collection(Collection)
             
         self.PlotX.append(PlotF)
         

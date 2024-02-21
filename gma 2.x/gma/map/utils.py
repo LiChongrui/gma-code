@@ -7,9 +7,17 @@ import matplotlib.markers as mk
 import matplotlib.font_manager as fmg
 import matplotlib.collections as clt
 import matplotlib.lines as lines
+# import matplotlib.container as ctn
+import matplotlib.cbook as cbook
+import matplotlib.markers as mmarkers
+import matplotlib.transforms as mtransforms
 
 from ..algos.core.check import ValueType
 from ..algos.core.iplib import np, Iterable, pd, re
+
+OptInfoNames = ['Labels', 'Artists', 'PlotFs', 'MatTexts', 'GeomTypes', 'FaceColors',
+                'EdgeColors', 'Hatchs', 'LineStyles', 'LineWidths', 'PointColors',
+                'PointSizes', 'PointMarkers']
 
 def GetZorder(Zorder):
     '''获取图层序号'''
@@ -43,6 +51,9 @@ def GetHatch(Hatch):
     '''获取填充图案'''
     if Hatch is not None:
         Hatch = str(Hatch)
+    else:
+        Hatch = ''
+    
     return Hatch
 
 def GetLineStyle(LineStyle):

@@ -78,7 +78,6 @@ class SpatRef(SpatialReference):
 
 def CreateOriginalFeature(Left, Bottom, Right, Top):
     '''Create the world Feature in WGS84(Unlimited boundary).'''
-
     PNumber = 500        
     PLeft = np.linspace([Left, Top], [Left, Bottom], PNumber)
     PBottom = np.linspace([Left, Bottom], [Right, Bottom], PNumber)

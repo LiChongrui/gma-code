@@ -38,19 +38,14 @@ class PlotDSUtils:
             raise TypeError(f'Please make sure at least one band ID <= {DSBands}!')
             
         if isinstance(ExtentFeature, Feature):
-            FrameFeature = ExtentFeature
+            self.FrameFeature = ExtentFeature.Reproject(self.BaseMapProj.Proj)
         else:
-            FrameFeature = self.BaseMapProj.GetUseFeature()
+            self.FrameFeature = self.BaseMapProj.GetUseFeature()
 
-        self.FrameFeature = FrameFeature.Reproject(self.BaseMapProj.Proj)
-
-        # 记录
-        self.Artist = []
-        self.Labels = []
-        self.POptions = []
-        self.GeomType = 'ConRaster'
-
-
+        self.OptInfo = pd.DataFrame(columns = OptInfoNames,
+                                    dtype = 'object'
+                                    )
+        
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
         if isinstance(self.BaseMapProj, SpatRef):
@@ -85,7 +80,6 @@ class PlotDSUtils:
             P = []
             for i in range(CTable.GetCount()):
                 P.append(CTable.GetColorEntry(i))
-
             P = np.array(P) / 255
         
             Palette = cor.ListedColormap(P)
@@ -325,18 +319,16 @@ class PlotDataSet(PlotDSUtils):
         # 再次掩膜数组
         DrawData = np.ma.masked_values(DrawData, NoData)
         
-        IM = self.Axes.imshow(DrawData,
-                              cmap = Palette,
-                              extent = Extent,
-                              vmin = VMin,
-                              vmax = VMax, 
-                              zorder = Zorder,
-                              interpolation = 'none')
+        self.IM = self.Axes.imshow(DrawData,
+                                   cmap = Palette,
+                                   extent = Extent,
+                                   vmin = VMin,
+                                   vmax = VMax, 
+                                   zorder = Zorder,
+                                   interpolation = 'none')
         
         # self.Artist.append(Palette)
-        self.IM = IM
-        
-        return IM
+        return self.IM
 
     def Classify(self, CMap = None, ForcedZoom = True, Remap = None, Method = 'Range', Labels = None, Zorder = None):
         '''绘制重分类数据集！'''
@@ -359,9 +351,6 @@ class PlotDataSet(PlotDSUtils):
             Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
             VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
-        # GDALDataSet = self.GMADataSet._ToGDALDataset()
-        # CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
-        
         if CMap is None and Palette.name != 'viridis':
             # 检测到了色彩映射表色带
             DT = DrawData.dtype
@@ -378,13 +367,13 @@ class PlotDataSet(PlotDSUtils):
         DrawData = np.ma.masked_values(DrawData, NoData)
 
         # 4.绘图
-        IM = self.Axes.imshow(DrawData,
-                              cmap = Palette,
-                              extent = Extent,
-                              vmin = VMin,
-                              vmax = VMax, 
-                              zorder = Zorder,
-                              interpolation = 'none')
+        self.IM = self.Axes.imshow(DrawData,
+                                   cmap = Palette,
+                                   extent = Extent,
+                                   vmin = VMin,
+                                   vmax = VMax, 
+                                   zorder = Zorder,
+                                   interpolation = 'none')
             
         ### 生成图例参数以供绘制
         if Remap is None:
@@ -392,16 +381,24 @@ class PlotDataSet(PlotDSUtils):
         elif isinstance(Palette, cor.LinearSegmentedColormap):
             pass
         else:
-            # self.Artist = CreateArtists(Palette.colors)
-            self.Artist = CreateArtists(Palette(np.linspace(0, 1, VNew[~VNew.mask].size)))
+            Colors = Palette(np.linspace(0, 1, VNew[~VNew.mask].size))
+            Artists = CreateArtists(Colors)
+            FaceColors = [cor.to_hex(C, keep_alpha = True) for C in Colors]
+            
             if Labels is not None:
-                self.Labels = self._GetLabelList(Labels, len(VNew))
+                Labels = self._GetLabelList(Labels, len(VNew))
             else:
-                self.Labels = [''] * len(VNew)
-            self.Labels = [self.Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
-            self.POptions = [[A.get_facecolor()[0]] for A in self.Artist]
+                Labels = [''] * len(VNew)
+            Labels = [Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
 
-        return IM
+        self.OptInfo['FaceColors'] = FaceColors
+        self.OptInfo['Labels'] = Labels
+        self.OptInfo['Artists'] = Artists
+        self.OptInfo['GeomTypes'] = 'ConRaster'
+        
+        self.OptInfo.fillna('', inplace = True)
+
+        return self.IM
         
 
             

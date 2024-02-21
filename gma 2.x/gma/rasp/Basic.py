@@ -300,8 +300,8 @@ def Resample(InFile, OutFile, Resolution, ReMethod = 'Nearest',
     OutFile: str.
         The output raster file path.
 
-    Resolution: float.
-        Resampling resolution.
+    Resolution: float or list.
+        Resampling resolution(X, Y).
 
     **Optional
     ----------

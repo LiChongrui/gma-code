@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, os, ogr, cached_property, GDALkwargs
+from ..core.iplib import (gdal, os, ogr, cached_property, 
+                          GDALkwargs, Iterable)
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import RAFORProcessing
@@ -307,8 +308,8 @@ class DataSet:
 
         Parameters
         ----------
-        Resolution: float.
-            Resampling resolution.
+        Resolution: float or list.
+            Resampling resolution(X, Y).
     
         **Optional
         ----------
@@ -323,9 +324,19 @@ class DataSet:
         Type: Layer.        
 
         '''
-        
-        Resolution = check.ValueType(Resolution, 'preal')
-        
+        if isinstance(Resolution, (int, float)):
+            ResolutionX = ResolutionY = Resolution
+        elif isinstance(Resolution, Iterable):
+            Resolution = [check.ValueType(R, 'preal') for R in Resolution[:2]]
+            L = len(Resolution)
+
+            if L == 0:
+                return self
+            elif L == 1:
+                ResolutionX = ResolutionY = Resolution[0]
+            else:
+                ResolutionX, ResolutionY = Resolution
+  
         RMethods = {'Nearest': 0, 'Bilinear': 1, 'Cubic': 2, 'CubicSpline': 3, 
                     'Lanczos': 4, 'Average': 5, 'RMS': 6, 'Mode': 7}
         
@@ -335,7 +346,7 @@ class DataSet:
             raise ValueError(f'Resample method "{Method}" does not supported! Please select on from {list(RMethods)}!')
         
         Options = gdal.WarpOptions(format = 'MEM',
-                                   xRes = Resolution, yRes = Resolution, 
+                                   xRes = ResolutionX, yRes = ResolutionY, 
                                    resampleAlg = MethodCode,
                                    **self._kwargs)
 
