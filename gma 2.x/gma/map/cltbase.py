@@ -157,7 +157,7 @@ class FTOptInfo:
             
     def _GetLabel(self, Label, FieldName, Connector = ''):
         '''获取标注'''
-        
+        Label = iGetElement(self.FID, Label)
         if Label is None and FieldName is None:
             Label = ''
         elif Label is not None:

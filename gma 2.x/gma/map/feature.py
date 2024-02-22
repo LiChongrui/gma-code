@@ -51,7 +51,7 @@ class PlotFeature(PlotFUtils):
 
         return PlotOI
     
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Position = 'Gravity',                  
+    def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity',                  
                  Select = 0, Offset = (0, 10), FontColor = 'black', Font = None, FontSize = 9,
                  FontPROP = {}, Zorder = None, **kwargs):
         '''
@@ -115,7 +115,7 @@ class PlotFeature(PlotFUtils):
             self.FTOptInfos = [FTOptInfo(self.PlotFeature, 0)]
  
         TextOpt = [FTOptInfo.TextOpt(
-                      Label = Labels, FieldName = FieldName, Connector = Connector, 
+                      Label = Label, FieldName = FieldName, Connector = Connector, 
                       Position = Position, Select = Select, Offset = Offset, 
                       FontColor = FontColor, Font = Font, FontSize = FontSize,
                       FontPROP = FontPROP, **kwargs

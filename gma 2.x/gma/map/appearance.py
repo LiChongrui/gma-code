@@ -37,8 +37,8 @@ class CreateCompass:
         # 标记
         PText = [P1[0], P1[1] + Y * 0.1]
         
-        Text = plt.text(*PText, 'N', c = self.TextColor, 
-                        font = self.FontPROP, ha = 'center', va = 'bottom')
+        Text = text.Text(*PText, 'N', c = self.TextColor, 
+                         font = self.FontPROP, ha = 'center', va = 'bottom')
         
         return [North1, North2], [Text]
 
@@ -63,7 +63,7 @@ class CreateCompass:
         # 标记
         PText = [P1[0], P1[1] + Y * 0.1]
         
-        Text = plt.text(*PText, 'N', c = self.TextColor, 
+        Text = text.Text(*PText, 'N', c = self.TextColor, 
                         font = self.FontPROP, ha = 'center', va = 'bottom')
 
         return [North1, North2], [Text]
@@ -98,7 +98,7 @@ class CreateCompass:
         # 标记
         PText = [PB1[0], PB1[1] + Y * 0.05]
         
-        Text = plt.text(*PText, 'N', c = self.TextColor, 
+        Text = text.Text(*PText, 'N', c = self.TextColor, 
                         font = self.FontPROP, ha = 'center', va = 'bottom')
 
         return [North1, North2], [Text]
@@ -152,13 +152,13 @@ class CreateCompass:
         PText2 = [PB2[0] + X * 0.05, PB2[1]]
         PText3 = [PB3[0], PB3[1] - Y * 0.05]
         
-        Text1 = plt.text(*PText0, 'W', c = self.TextColor,
+        Text1 = text.Text(*PText0, 'W', c = self.TextColor,
                          font = self.FontPROP, ha = 'right', va = 'center')
-        Text2 = plt.text(*PText1, 'N', c = self.TextColor,
+        Text2 = text.Text(*PText1, 'N', c = self.TextColor,
                          font = self.FontPROP, ha = 'center', va = 'bottom')
-        Text3 = plt.text(*PText2, 'E', c = self.TextColor,
+        Text3 = text.Text(*PText2, 'E', c = self.TextColor,
                          font = self.FontPROP, ha = 'left', va = 'center')
-        Text4 = plt.text(*PText3, 'S', c = self.TextColor,
+        Text4 = text.Text(*PText3, 'S', c = self.TextColor,
                          font = self.FontPROP, ha = 'center', va = 'top')
 
         return [North1, North2], [Text1, Text2, Text3, Text4]
@@ -233,13 +233,13 @@ class CreateScaleBar:
         PText1 = [Scale[1][1][0], Scale[1][1][1] + Height * 0.01]
         PText2 = [Scale[2][1][0], Scale[2][1][1] + Height * 0.01]
 
-        Text0 = plt.text(*PText0, 0, c = self.TextColor,
+        Text0 = text.Text(*PText0, 0, c = self.TextColor,
                          font = self.FontPROP, ha = 'center', va = 'bottom')
         T1 = str(round(self.RealLength * 0.5, self.Precision)).rstrip("0").rstrip('.')
-        Text1 = plt.text(*PText1, T1,
+        Text1 = text.Text(*PText1, T1,
                          c = self.TextColor, font = self.FontPROP, ha = 'center', va = 'bottom')
         T2 = f'{" " * len(self.BarUnit)}{str(round(self.RealLength, self.Precision)).rstrip("0").rstrip(".")} {self.BarUnit}'
-        Text2 = plt.text(*PText2, T2,
+        Text2 = text.Text(*PText2, T2,
                          c = self.TextColor, font = self.FontPROP, ha = 'center', va = 'bottom')
 
         return [Major, Sub], [Text0, Text1, Text2]

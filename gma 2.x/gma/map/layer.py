@@ -102,7 +102,7 @@ class PlotLayer(PlotLUtils):
 
         return PlotOI
     
-    def AddLabel(self, Labels = None, FieldName = None, Connector = '', Position = 'Gravity',                  
+    def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity',                  
                  Select = 0, Offset = (0, 0), FontColor = 'black', Font = None, FontSize = 9,
                  FontPROP = {}, Zorder = None, **kwargs):
         '''
@@ -110,7 +110,7 @@ class PlotLayer(PlotLUtils):
 
         **Optional
         ----------
-        Labels = str or None. Default None.
+        Label = str or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
             Otherwise, the shortfall will be assigned as null. Default(None) no labels.
         
@@ -166,7 +166,7 @@ class PlotLayer(PlotLUtils):
             self.FTOptInfos = [FTOptInfo(FT, i) for i, FT in enumerate(self.GMALayer)]
  
         TextOpt = [FTOptInfo.TextOpt(
-                      Label = Labels, FieldName = FieldName, Connector = Connector, 
+                      Label = Label, FieldName = FieldName, Connector = Connector, 
                       Position = Position, Select = Select, Offset = Offset, 
                       FontColor = FontColor, Font = Font, FontSize = FontSize,
                       FontPROP = FontPROP, **kwargs
