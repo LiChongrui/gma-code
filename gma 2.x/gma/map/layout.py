@@ -33,8 +33,8 @@ class Utils:
     def _GetLegendAL(self, PlotLG, ALabels):
         '''获取图例项，并用 ALabels 更新原有的 Labels !'''
         # 合并所有所需 PlotX
-        LengendDF = pd.concat([LG.OptInfo for LG in PlotLG], ignore_index = True)
-        LengendDF.drop_duplicates(LengendDF.columns[-9:], inplace = True)
+        LengendDF = pd.concat([LG.GeomOptInfo for LG in PlotLG], ignore_index = True)
+        LengendDF.drop_duplicates(LengendDF.columns[-8:], inplace = True)
         
         Artists = LengendDF['Artists'].to_list()
         Labels = LengendDF['Labels'].to_list()
@@ -138,10 +138,10 @@ class MapFrame(Utils):
 
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
         
-    def AddLayer(self, GMALayer, FaceColor = '#BED2FF', Hatch = None, 
-                 LineColor = '#B2B2B2', LineStyle = None, LineWidth = 0.1, 
-                 PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Labels = None,
-                 FieldName = None, Connector = '', AutoSimplify = True, Zorder = None, **kwargs):
+    def AddLayer(self, GMALayer, FaceColor = '#BED2FF', Hatch = None, LineColor = '#B2B2B2',
+                 LineStyle = None, LineWidth = 0.1, PointSize = 0.5, PointMarker = None,
+                 Label = None, FieldName = None, Connector = '', AutoSimplify = True, 
+                 Zorder = None, **kwargs):
        
         '''
         Add a layer to the map frame.
@@ -154,7 +154,7 @@ class MapFrame(Utils):
         **Optional
         ----------
         FaceColor = str, tuplt, list or None. Default '#BED2FF'.
-            The polygon fill color. Only for 'Polygon' layers. If None, a random color will
+            The polygon fill color. For 'Polygon' or 'Point' layers. If None, a random color will
             be generated. If it is a list, assign a different color to each feature. For more,
             see matplotlib.
 
@@ -164,7 +164,7 @@ class MapFrame(Utils):
             If it is a list, assign a different hatch to each feature. For more, see matplotlib.
         
         LineColor = str, tuplt, list or None. Default '#B2B2B2'.
-            The polygon edge or line color. For 'Polygon' or 'Line' layers. If None, a random color will
+            The edge or line color. If None, a random color will
             be generated. If it is a list, assign a different color to each feature.
             For more, see matplotlib.
 
@@ -176,10 +176,6 @@ class MapFrame(Utils):
         LineWidth = float or list. Default 0.5.
             Line width. In font-size units. If it is a list, assign a different line width to each feature. 
         
-        PointColor = str, tuplt, list or None. Default '#BED2FF'.
-            The point color. Only for 'Point' layers. If None, a random color will be generated.
-            If it is a list, assign a different color to each feature. For more, see matplotlib.
-        
         PointSize = float or list. Default 0.5.
             The point size. Only for 'Point' layers. If it is a list, assign a different size to each feature.
             Default(None) depends on the matplotlib setting.
@@ -190,7 +186,7 @@ class MapFrame(Utils):
             5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
             setting.If it is a list, assign a different marker to each feature. For more, see matplotlib.
 
-        Labels = list or None. Default None.
+        Label = list or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
             Otherwise, the shortfall will be assigned as null. Default(None) no labels.
         
@@ -217,10 +213,11 @@ class MapFrame(Utils):
  
         PlotL = PlotLayer(GMALayer, self.Axes, self.BaseMapProj, self.WorldFeature, AutoSimplify)
         
-        PlotL.Plot(FaceColor, Hatch, LineColor, LineStyle, LineWidth, PointColor, 
-                   PointSize, PointMarker, Labels, FieldName, Connector, Zorder)
+        PlotL.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
+                   LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
+                   PointMarker = PointMarker, Label = Label, FieldName = FieldName, 
+                   Connector = Connector, Zorder = Zorder)
         
-  
         self.PlotX.append(PlotL)
         
         SetExtent(self.Axes)  
@@ -321,9 +318,7 @@ class MapFrame(Utils):
 
         '''
         #### 确定需要绘制的 Plot
-        if PlotID is None:
-            PlotLG = self.PlotX
-        elif isinstance(PlotID, Iterable):
+        def GetPlotLG(PlotID):
             PlotLG = []
             for ID in sorted(set(PlotID), key = PlotID.index):
                 if isinstance(ID, int):
@@ -332,7 +327,15 @@ class MapFrame(Utils):
                 else:
                     if ID in self.PlotX:
                         PlotLG.append(ID)
-                        
+            return PlotLG
+        
+        if PlotID is None:
+            PlotLG = self.PlotX
+        elif isinstance(PlotID, Iterable):
+            PlotLG = GetPlotLG(PlotID)
+        else:
+            PlotLG = GetPlotLG([PlotID])
+          
         if PlotLG == []:
             return None
         
@@ -346,22 +349,23 @@ class MapFrame(Utils):
         TFP, TitleColor, TitleLignment, TitleSEQ = TGP
         
         Artist, Labels = self._GetLegendAL(PlotLG, Labels)
-
-        Legend = self.Axes.legend(Artist, Labels,
-                            loc = GetLOC(LOC),
-                            title = LegendName,
-                            frameon = False,
-                            **LGP)
         
+        LegendAX = inset_axes(self.Axes, width = "100%", height = "100%", 
+                              bbox_to_anchor = (0, 0, 1, 1), 
+                              bbox_transform = self.Axes.transAxes)
+        
+        LegendAX.axis('off')
+
+        Legend = LegendAX.legend(Artist, Labels,
+                                 loc = GetLOC(LOC),
+                                 title = LegendName,
+                                 frameon = False,
+                                 **LGP)
+
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
         
-        # if self.Axes.legend_ is not None:
-        #     self.Axes.add_artist(Legend)
-        #     self.Axes.set_in_layout(Legend)
-        #     SetExtent(self.Axes)
-
         return Legend
     
     def AddGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), ShowLON = True,
@@ -403,12 +407,14 @@ class MapFrame(Utils):
         XGrid = YGrid = None
         
         if ShowLON is True and LONLines is not None:
-            XGrid = PlotFLine(self.LONLines, self.Axes)
-            XGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 50)  
+            XGrid = PlotFeature(self.LONLines, self.Axes)
+            XGrid.Plot(LineColor = LineColor, LineStyle = LineStyle, 
+                       LineWidth = LineWidth, Zorder = 50)  
             
         if ShowLAT is True and LATLines is not None:
-            YGrid = PlotFLine(self.LATLines, self.Axes)
-            YGrid.Plot(LineColor, LineStyle, LineWidth, Zorder = 50)
+            YGrid = PlotFeature(self.LATLines, self.Axes)
+            YGrid.Plot(LineColor = LineColor, LineStyle = LineStyle, 
+                       LineWidth = LineWidth, Zorder = 50)  
             
         SetExtent(self.Axes) 
         
@@ -429,8 +435,8 @@ class MapFrame(Utils):
         
         '''
         
-        PlotL = PlotFPolygon(self.FrameFeature, self.Axes)
-        PlotL.Plot(Color, None, None, None, 0, Zorder = -1)
+        PlotL = PlotFeature(self.FrameFeature, self.Axes)
+        PlotL.Plot(FaceColor = Color, LineWidth = 0, Zorder = -1)
         XMin, YMin, XMax, YMax = self.FrameFeature.Boundary
         self.Axes.set(xlim = (XMin, XMax), ylim = (YMin, YMax))
 
@@ -517,7 +523,7 @@ class MapFrame(Utils):
 
         
         # 步骤一：添加地图框
-        Frame = PlotFPolygon(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
+        Frame = PlotFeature(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
         Frame.Plot(FaceColor = 'none', LineColor = FrameColor, 
                    LineWidth = FrameWidth, Zorder = 100)
         
@@ -993,24 +999,14 @@ class MapFrame(Utils):
         if GMAFeature is None:
             return
         
-        if 'polygon' in FType:
-
-            PlotF = PlotFPolygon(GMAFeature, self.Axes)
-            Collection = PlotF.Plot(FaceColor, LineColor, Hatch, LineStyle, LineWidth, 
-                      Label, FieldName, Connector, Zorder)
-            
-        elif 'line' in FType:
-            
-            PlotF = PlotFLine(GMAFeature, self.Axes)
-            Collection = PlotF.Plot(LineColor, LineStyle, LineWidth,
-                       Label, FieldName, Connector, Zorder)
-        else:
-            PlotF = PlotFPoint(GMAFeature, self.Axes)
-            Collection = PlotF.Plot(PointColor, PointSize, PointMarker, Label, 
-                       FieldName, Connector, Zorder)
-            
-        # self.Axes.add_collection(Collection)
-            
+        PlotF = PlotFeature(GMAFeature, self.Axes)
+        
+        PlotF.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
+                   LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
+                   PointMarker = PointMarker, Label = Label, FieldName = FieldName, 
+                   Connector = Connector, Zorder = Zorder)
+        
+  
         self.PlotX.append(PlotF)
         
         SetExtent(self.Axes)  

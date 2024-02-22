@@ -7,17 +7,14 @@ import matplotlib.markers as mk
 import matplotlib.font_manager as fmg
 import matplotlib.collections as clt
 import matplotlib.lines as lines
-# import matplotlib.container as ctn
+import matplotlib.axes as axes
 import matplotlib.cbook as cbook
-import matplotlib.markers as mmarkers
+import matplotlib.text as text
 import matplotlib.transforms as mtransforms
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
 from ..algos.core.check import ValueType
 from ..algos.core.iplib import np, Iterable, pd, re
-
-OptInfoNames = ['Labels', 'Artists', 'PlotFs', 'MatTexts', 'GeomTypes', 'FaceColors',
-                'EdgeColors', 'Hatchs', 'LineStyles', 'LineWidths', 'PointColors',
-                'PointSizes', 'PointMarkers']
 
 def GetZorder(Zorder):
     '''获取图层序号'''
@@ -42,9 +39,10 @@ def GetMarker(Marker):
     '''获取标记'''
     if Marker in mk.MarkerStyle.markers:
         Marker = Marker
+    elif isinstance(Marker, mk.MarkerStyle):
+        Marker = Marker  
     else:
-        Marker = None    
-        
+        Marker = plt.rcParams['scatter.marker']
     return Marker
 
 def GetHatch(Hatch):
@@ -61,7 +59,7 @@ def GetLineStyle(LineStyle):
     
     if LineStyle is None:
         return '-'
-
+    
     LineStyle = str(LineStyle)
     if LineStyle in lines.lineStyles:
         LineStyle = LineStyle
@@ -79,7 +77,7 @@ def GetLineStyle(LineStyle):
 def GetLineWidth(LineWidth):
     '''获取线宽'''
     try:
-        LineWidth = ValueType(LineWidth, 'preal')
+        LineWidth = float(LineWidth)
     except:
         LineWidth = 0
     
@@ -88,7 +86,7 @@ def GetLineWidth(LineWidth):
 def GetPointSize(PointSize):
     '''获取点大小'''
     try:
-        PointSize = ValueType(PointSize, 'preal')
+        PointSize = float(PointSize)
     except:
         PointSize = 0
     
@@ -171,7 +169,6 @@ def iGetOffset(i, Offset):
     
     return OS
     
-    
 
 def iGetElement(i, Elements):
     '''获取i元素'''
@@ -235,6 +232,23 @@ def iGetLineStyle(i, LineStyle):
     return GetLineStyle(LS)
 
 #### 获取第 i 组参数 ######################
+def iGetGeomPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, 
+                    LineWidth = None, PointSize = None, PointMarker = None, **kwargs):
+
+    FC = iGetColor(i, FaceColor)
+    EC = iGetColor(i, EdgeColor)
+    H = iGetElement(i, Hatch)
+    LS = iGetLineStyle(i, LineStyle)            
+    LW = iGetElement(i, LineWidth)
+    
+    Poly = GetPolygonPROP(FC, EC, H, LS, LW)
+    
+    PS = GetPointSize(iGetElement(i, PointSize))
+    
+    MK = GetMarker(iGetElement(i, PointMarker))
+  
+    return *Poly, PS, MK
+
 def iGetPolygonPROP(i, FaceColor = None, EdgeColor = None, Hatch = None, LineStyle = None, LineWidth = None, **kwargs):
     '''获取第 i 个多边形参数'''
     FC = iGetColor(i, FaceColor)
@@ -379,22 +393,125 @@ def CreateArtists(Colors, Type = 'Polygon', **kwargs):
 
 def INITAxes(Axes = None, **kwargs):
     '''初始化绘图轴'''
-    PAR = {'font.sans-serif': 'Times New Roman',
-           'axes.unicode_minus': False,
-           }
-    plt.rcParams.update(PAR)
-    
+
     if Axes is None:
+        PAR = {'font.sans-serif': 'Times New Roman',
+               'axes.unicode_minus': False,
+               }
+        plt.rcParams.update(PAR)
         plt.figure(figsize = (6.4, 6.4), dpi = 300)
-        Axes = plt.subplot(**kwargs)  
+        Axes = plt.subplot(**kwargs)
+        
+        Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
+        Axes.set_aspect('equal')
+        Axes.ticklabel_format(style = 'plain')
+        Axes.set_axis_off()
 
     elif 'Axes' not in str(Axes) and isinstance(Axes, str) is False:
         raise TypeError('Please enter the matplotlib subplot.')
-          
-    Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
-    Axes.set_aspect('equal')
-    Axes.ticklabel_format(style = 'plain')
-    Axes.set_axis_off()   
-        
+ 
     return Axes
     
+def PointCollection(ELECollection, ax = None, s=None, c=None, marker=None, cmap=None, 
+                    norm=None, vmin=None, vmax=None, alpha=None, linewidths=None, *,
+                    edgecolors=None, plotnonfinite=False, **kwargs):
+    
+    '''生成点 Collection '''
+    Points = np.concatenate(ELECollection)
+    x, y = Points[:, 0], Points[:, 1]
+
+    if edgecolors is not None:
+        kwargs.update({'edgecolors': edgecolors})
+    if linewidths is not None:
+        kwargs.update({'linewidths': linewidths})
+
+    kwargs = cbook.normalize_kwargs(kwargs, clt.Collection)
+
+    linewidths = kwargs.pop('linewidth', None)
+    edgecolors = kwargs.pop('edgecolor', None)
+
+    x = np.ma.ravel(x)
+    y = np.ma.ravel(y)
+
+    if s is None:
+        s = (20 if plt.rcParams['_internal.classic_mode'] else
+             plt.rcParams['lines.markersize'] ** 2.0)
+    s = np.ma.ravel(s)
+
+    orig_edgecolor = edgecolors
+    if edgecolors is None:
+        orig_edgecolor = kwargs.get('edgecolor', None)
+    
+    if ax is not None:
+        PSCO = ax._parse_scatter_color_args
+        GNC = ax._get_patches_for_fill.get_next_color
+        offset_transform = kwargs.pop('transform', ax.transData)
+    else:
+        PSCO = axes.Axes._parse_scatter_color_args
+        GNC = axes._base._process_plot_var_args('fill').get_next_color
+        offset_transform = None
+        
+    c, colors, edgecolors = PSCO(c, edgecolors, kwargs, x.size,
+                                 get_next_color_func = GNC)        
+        
+    if plotnonfinite and colors is None:
+        c = np.ma.masked_invalid(c)
+        x, y, s, edgecolors, linewidths = \
+            cbook._combine_masks(x, y, s, edgecolors, linewidths)
+    else:
+        x, y, s, c, colors, edgecolors, linewidths = \
+            cbook._combine_masks(
+                x, y, s, c, colors, edgecolors, linewidths)
+
+    if (x.size in (3, 4)
+            and np.ma.is_masked(edgecolors)
+            and not np.ma.is_masked(orig_edgecolor)):
+        edgecolors = edgecolors.data
+
+    scales = s 
+
+    if marker is None:
+        marker = plt.rcParams['scatter.marker']
+
+    if isinstance(marker, mk.MarkerStyle):
+        marker_obj = marker
+    else:
+        marker_obj = mk.MarkerStyle(marker)
+
+    path = marker_obj.get_path().transformed(
+        marker_obj.get_transform())
+    
+    if not marker_obj.is_filled():
+
+        if marker_obj.get_fillstyle() == 'none':
+            edgecolors = colors
+            colors = 'none'
+        else:
+            edgecolors = 'face'
+
+        if linewidths is None:
+            linewidths = plt.rcParams['lines.linewidth']
+        elif np.iterable(linewidths):
+            linewidths = [
+                lw if lw is not None else plt.rcParams['lines.linewidth']
+                for lw in linewidths]
+            
+    offsets = np.ma.column_stack([x, y])
+    collection = clt.PathCollection(
+        (path,), scales,
+        facecolors=colors,
+        edgecolors=edgecolors,
+        linewidths=linewidths,
+        offsets=offsets,
+        offset_transform = offset_transform,
+        alpha=alpha,
+    )
+    collection.set_transform(mtransforms.IdentityTransform())
+    if colors is None:
+        collection.set_array(c)
+        collection.set_cmap(cmap)
+        collection.set_norm(norm)
+        collection._scale_norm(norm, vmin, vmax)
+    collection._internal_update(kwargs)
+
+    return collection

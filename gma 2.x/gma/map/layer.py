@@ -2,9 +2,7 @@
 
 from .feature import *
 from ..algos.dataio.veds import Layer
-from ..algos.core.check import ValueType
 from .exspat import SpatRef
-from ..algos.core.iplib import gdal
 
 class PlotLUtils:
     '''通用图层绘制'''
@@ -16,9 +14,7 @@ class PlotLUtils:
             self.GMALayer = GMALayer
         else:
             raise TypeError('Please enter a gma layer.')
-   
-        self.GeomType = self.GMALayer.GeomType
-        
+    
         # 绘图坐标系
         self.BaseMapProj = SpatRef(BaseMapProj)
             
@@ -32,16 +28,9 @@ class PlotLUtils:
             
         # 生成绘图 Layer    
         self._GenPlotLayer(AutoSimplify) 
-
-        self.DrawFeatureCount = self.GMALayer.FeatureCount
-        
-        self.OptInfo = pd.DataFrame('', index = range(self.DrawFeatureCount),
-                                    columns = OptInfoNames, dtype = 'object',
-                                    )
-
+ 
     def _GenPlotLayer(self, AutoSimplify):
         '''生成绘图图层'''
-
         ## 1.简化
         if AutoSimplify != False:
             B0 = self.GMALayer.Boundary
@@ -65,46 +54,15 @@ class PlotLUtils:
                         FROM "{self.GMALayer.Name}" 
                         '''
             self.GMALayer = self.GMALayer.SQLQuery(SQLExpr)
-            
+        
         ## 2.重投影
         self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-        
+
         ## 3.裁剪(裁剪更慢，所以放后面)
         self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
 
         ## 4.清理 NULL 要素
         # self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL')
-        
-    def _GetLables(self, Labels = None, FieldName = None, Connector = ''):
-        '''生成标注'''
-
-        if FieldName is not None:
-            if isinstance(FieldName, (tuple, list, set, pd.Index)):
-                FieldName = list(FieldName)
-            else:
-                FieldName = [str(FieldName)]
-            
-            FN = self.GMALayer.FieldsInfo['Field Name'].to_list()
-            if (set(FieldName) <= set(FN)) == False:
-                raise ValueError(f'Field "{list(set(FieldName)-set(FN))}" does not exist!')
-                
-            AT = self.GMALayer.AttributeTable[FieldName].astype(str)
-            
-            Labels = eval('+'.join([f'AT["{fn}"]' for fn in FieldName]).replace('+', 
-                                                                                '+"{str(Connector)}"+'))
-        elif Labels is None:
-            Labels = [''] * self.DrawFeatureCount 
-        else:
-            if isinstance(Labels, Iterable) and isinstance(Labels, str) == False:
-                Labels = list(Labels)
-                if len(Labels) < self.DrawFeatureCount:
-                    Labels = Labels + [''] * (self.DrawFeatureCount - len(Labels))
-                else:
-                    Labels = Labels[:self.DrawFeatureCount]                    
-            else:
-                Labels = [str(Labels)] * self.DrawFeatureCount
-        
-        return Labels
 
 class PlotLayer(PlotLUtils):
     
@@ -113,48 +71,40 @@ class PlotLayer(PlotLUtils):
 
         super().__init__(GMALayer, Axes, BaseMapProj, ExtentFeature, AutoSimplify, **kwargs)
         
+        self.GeomOptInfo = pd.DataFrame(columns = GeomOptInfoNames, dtype = 'object')
+        self.TextOptInfo = pd.DataFrame(columns = TextOptInfoNames, dtype = 'object')
+        self.FTOptInfos = []
+        
     def Plot(self, FaceColor = '#BED2FF', Hatch = None, LineColor = '#B2B2B2',
-             LineStyle = None, LineWidth = 0.5,  PointColor = '#BED2FF', 
-             PointSize = 0.5, PointMarker = None, Labels = None,
-             FieldName = None, Connector = '', Zorder = None, **kwargs):
-        '''绘制矢量图层'''
-        
-        Zorder = GetZorder(Zorder)
-        Labels = self._GetLables(Labels, FieldName, Connector) 
-        
-        PlotOpt = []
-        for i, FT in enumerate(self.GMALayer):
-            LType = FT.GeomType.lower()
-            ELECollection = FT._ELEGeometry
-            
-            FC, EC, H, LS, LW = iGetPolygonPROP(i, FaceColor, LineColor, Hatch, LineStyle, LineWidth)
-            
-            if 'polygon' in LType:
-                PlotF = PlotFPolygon(FT, self.Axes)
-                Collection = PlotF.Plot(FaceColor = FC, LineColor = EC, Hatch = H, LineStyle = LS, LineWidth = LW, 
-                                          Label = Labels[i], Zorder = Zorder, **kwargs)
-            elif 'line' in LType:
-                PlotF = PlotFLine(FT, self.Axes)
-                Collection = PlotF.Plot(LineColor = EC, LineStyle = LS, LineWidth = LW,
-                                        Label = Labels[i], Zorder = Zorder, **kwargs)                
-            else:
-                C, S, M = iGetPointPROP(i, PointColor, PointSize, PointMarker)
-                PlotF = PlotFPoint(FT, self.Axes)
-                Collection = PlotF.Plot(Color = C, Size = S, Marker = M, Label = Labels[i], 
-                                        LineColor = EC, LineStyle = LS, LineWidth = LW,
-                                        Zorder = Zorder, **kwargs)
-            PlotOpt.append(PlotF.OptInfo)
-            # self.Axes.add_collection(Collection)
-            
-        # 记录 Labels
-        self.OptInfo = pd.concat(PlotOpt, ignore_index = True)
-        self.OptInfo['Labels'] = Labels   
+             LineStyle = None, LineWidth = 0.5, PointSize = 0.5, PointMarker = None, 
+             Label = None, FieldName = None, Connector = '', Zorder = None, 
+             **kwargs):
 
-        return self.OptInfo
+        '''绘制矢量图层'''
+        Zorder = GetZorder(Zorder)
+        
+        self.FTOptInfos = [FTOptInfo(FT, i) for i, FT in enumerate(self.GMALayer)]
+        
+        PlotOpt = [FTOptInfo.GeomOpt(
+                      FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
+                      LineStyle = LineStyle, LineWidth = LineWidth,
+                      PointSize = PointSize, PointMarker = PointMarker, Label = Label,
+                      FieldName = FieldName, Connector = Connector, **kwargs
+                      ) for FTOptInfo in self.FTOptInfos]
+
+        self.GeomOptInfo = pd.DataFrame(PlotOpt, 
+                                        columns = GeomOptInfoNames,
+                                        dtype = 'object'
+                                        )
+        
+        PlotOI = PlotGeom(self.GeomOptInfo, self.Axes)
+        PlotOI._Plot(zorder = Zorder)
+
+        return PlotOI
     
     def AddLabel(self, Labels = None, FieldName = None, Connector = '', Position = 'Gravity',                  
-                 Select = 0, Offset = (0, 10), Color = 'black', Font = None, FontSize = 9,
-                 FontPROP = {}, Zorder = None):
+                 Select = 0, Offset = (0, 0), FontColor = 'black', Font = None, FontSize = 9,
+                 FontPROP = {}, Zorder = None, **kwargs):
         '''
         Label the polygon layer.
 
@@ -179,11 +129,11 @@ class PlotLayer(PlotLUtils):
             If there are multiple geometries in an feature. Then label in these geometry.(Sorted by
             area in descending order.)
 
-        Offset = float, tuple or list. Default (0, 10).
+        Offset = float, tuple or list. Default (0, 0).
             Pixel offset in (X, Y) from the center of the point. If a list of (X, Y) tuples is provided, 
             a different offset is applied for each point. If it is a single value, then X = Y.
 
-        Color = str, list, tuple or None. Default 'black'.
+        FontColor = str, list, tuple or None. Default 'black'.
             The label color. If it is a list, assign a different color to each label. If None,
             a random color will be generated. For more, see matplotlib.
 
@@ -209,22 +159,29 @@ class PlotLayer(PlotLUtils):
 
         '''
         
-        # 是否重新更新标注
-        if ((Labels is None) & (FieldName is None)) == False:
-            self.OptInfo['Labels'] = self._GetLables(Labels, FieldName, Connector)
-        
         Texts = []
+        Zorder = GetZorder(Zorder)
 
-        for i, (PlotF, Label) in self.OptInfo[['PlotFs', 'Labels']].iterrows():
-            iFontP = iGetFontPROP(i, Font, FontSize, FontPROP)
-            iOffset = iGetOffset(i, Offset)
-            T = PlotF.AddLabel(Label = Label, Connector = Connector, Color = iGetColor(i, Color),
-                               Position = Position, Select = Select, FontPROP = iFontP, 
-                               Zorder = Zorder, Offset = iOffset)
-            Texts.append(T)
-            
-        self.OptInfo['MatTexts'] = Texts
+        if self.FTOptInfos == []:
+            self.FTOptInfos = [FTOptInfo(FT, i) for i, FT in enumerate(self.GMALayer)]
+ 
+        TextOpt = [FTOptInfo.TextOpt(
+                      Label = Labels, FieldName = FieldName, Connector = Connector, 
+                      Position = Position, Select = Select, Offset = Offset, 
+                      FontColor = FontColor, Font = Font, FontSize = FontSize,
+                      FontPROP = FontPROP, **kwargs
+                      ) for FTOptInfo in self.FTOptInfos]
+        
+        self.TextOptInfo = pd.DataFrame(TextOpt, 
+                                        columns = TextOptInfoNames,
+                                        dtype = 'object'
+                                        )
+        
+        self.GeomOptInfo['Labels'] = self.TextOptInfo['Labels']
+        
+        # 添加标注
+        PlotOI = PlotText(self.TextOptInfo, self.Axes)
+        PlotOI._Label(zorder = Zorder)
+        
+        return PlotOI
 
-        SetExtent(self.Axes)  
-            
-        return Texts

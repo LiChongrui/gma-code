@@ -7,7 +7,7 @@ from ..algos.core.iplib import np, Iterable, gdal
 from ..algos.core.dtype import DefaultNDVLookup
 
 from . import adjust
-from .utils import *
+from .cltbase import *
 from .exspat import SpatRef
 
 class PlotDSUtils:
@@ -42,9 +42,7 @@ class PlotDSUtils:
         else:
             self.FrameFeature = self.BaseMapProj.GetUseFeature()
 
-        self.OptInfo = pd.DataFrame(columns = OptInfoNames,
-                                    dtype = 'object'
-                                    )
+        self.GeomOptInfo = pd.DataFrame(columns = GeomOptInfoNames, dtype = 'object')
         
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
@@ -391,12 +389,12 @@ class PlotDataSet(PlotDSUtils):
                 Labels = [''] * len(VNew)
             Labels = [Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
 
-        self.OptInfo['FaceColors'] = FaceColors
-        self.OptInfo['Labels'] = Labels
-        self.OptInfo['Artists'] = Artists
-        self.OptInfo['GeomTypes'] = 'ConRaster'
+        self.GeomOptInfo['FaceColors'] = FaceColors
+        self.GeomOptInfo['Labels'] = Labels
+        self.GeomOptInfo['Artists'] = Artists
+        self.GeomOptInfo['GeomTypes'] = 'ConRaster'
         
-        self.OptInfo.fillna('', inplace = True)
+        self.GeomOptInfo.fillna('', inplace = True)
 
         return self.IM
         
