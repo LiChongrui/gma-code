@@ -29,6 +29,11 @@ class Utils:
         self.LATLines = None
 
         self.PlotX = []
+        
+        ### 将子图范围与 FrameFeature 匹配
+        Bou = self.FrameFeature.Boundary
+        self.Axes.set_xlim(Bou[0], Bou[2])
+        self.Axes.set_ylim(Bou[1], Bou[3])
     
     def _GetLegendAL(self, PlotLG, ALabels):
         '''获取图例项，并用 ALabels 更新原有的 Labels !'''

@@ -22,22 +22,19 @@ class SpatialReference:
         elif isinstance(Proj, SpatialReference):
             self._Spat = Proj._Spat
         elif Proj == '':
-            self._Spat = osr.SpatialReference()           
+            self._Spat = osr.SpatialReference()
         else:
             self._Spat = osr.SpatialReference()
             
+            # EPSG\EPSGA
             try:
                 Proj = int(Proj)
-            except:
-                pass
-            
-            # EPSG\EPSGA
-            if isinstance(Proj, int):
                 Info = self._Spat.ImportFromEPSG(Proj)
                 if Info != 0:
-                    Info = self._Spat.ImportFromEPSGA(Proj)  
-            else:
+                    Info = self._Spat.ImportFromEPSGA(Proj)
+            except:
                 Info = 5
+                
             # 其他    
             if Info != 0:
                 Proj = str(Proj)
@@ -51,9 +48,10 @@ class SpatialReference:
                         except:
                             pass
                         if Info == 0:
-                            break  
+                            break
+                # 按投影参数初始化            
                 if Info != 0:
-                    raise ValueError(f'Unsupported coordinate system: {Proj}!') 
+                    raise ValueError(f'Unsupported coordinate system: {Proj}!')  from None
                        
     @property 
     def AxesCount(self):    
@@ -119,7 +117,9 @@ class SpatialReference:
     def PRIMEM(self):
         '''The difference between the zero meridian and the Greenwich meridian.'''     
         Value = self._Spat.GetAttrValue('PRIMEM', 1)
-        return float(Value)
+        Value = 0 if Value is None else float(Value)
+        
+        return Value 
     
     @property 
     def PRIMEMName(self):
@@ -240,12 +240,23 @@ class SpatialReference:
 
         return CLONG     
 
-
     def __eq__(self, OSpatRef):
         '''
-        Test whether the two spatial references are the same. -> bool'''    
+        Test whether the two spatial references are the same. -> bool
+        '''    
         
         if self._Spat.IsSame(SpatialReference(OSpatRef)._Spat) == 1:
             return True
         else:
             return False
+
+    def __str__(self):
+        '''WKT -> str'''    
+        return self._Spat.__str__()
+
+    def __repr__(self):
+        '''WKT -> str'''    
+        return self._Spat.__str__()    
+    
+    
+    

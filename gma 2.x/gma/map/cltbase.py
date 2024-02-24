@@ -32,17 +32,6 @@ def GetVertsAndCodes(ELECollection, GeomType = 'Polygon'):
 def SetExtent(Axes, **kwargs):
     '''设置视图范围'''
     Axes.autoscale(**kwargs)
-    
-def GetPOSFUN(Position = 'Gravity'):
-    '''标注位置的方法'''
-    if Position == 'Gravity':
-        FUN = meatran.CenterOfGravity
-    elif Position == 'Geometric':
-        FUN = partial(np.mean, axis = 0)
-    else:
-        raise ValueError(f'Unsupported method "{Position}"! Please choose from "Gravity", "Geometric"!')
-        
-    return FUN
 
 class FTOptInfo:
     '''要素参数'''
@@ -70,29 +59,40 @@ class FTOptInfo:
         
         # 2.确定偏移量
         Offset = iGetOffset(self.FID, Offset)
-        
-        # 3.几何中心计算方法
-        FUN = 'Centroid' if Position == 'Gravity' else 'PointOnSurface'
-        
-        # 4.生成标注
+
+        # 3.生成标注
         if (self.GeomOptInfo is not None) & (Label is None) & (FieldName is None):
             Label = self.GeomOptInfo['Label']
         else:
             Label = self._GetLabel(Label, FieldName, Connector)
         
-        # 5.标记几何体限制
+        # 4.标记几何体限制
+        Select = iGetElement(self.FID, Select)
         Select = Select if isinstance(Select, Iterable) else [Select]
         GeometryCount = self.PlotFeature.GeometryCount
-        Limit = set(Select) & set(range(GeometryCount))
+        GeometryCount = 1 if GeometryCount <= 1 else GeometryCount
+        Limit = list(set(Select) & set(range(GeometryCount)))
+        
+        # 5.几何中心计算方法
+        FUN = 'Centroid' if Position == 'Gravity' else 'PointOnSurface'
 
         # 6.生成 Path
-        OGRGeomRef = self.PlotFeature._OGRGeometryRef
-        if (GeometryCount <= 1):
-            LOCs = eval(f'OGRGeomRef.{FUN}().GetPoints(2)')
-        else:
-            LOCs = []
-            for i in Limit:
-                LOCs += eval(f'OGRGeomRef.GetGeometryRef({i}).{FUN}().GetPoints(2)')
+        LOCs = []
+        if Limit:
+            OGRGeomRef = self.PlotFeature._OGRGeometryRef
+            if (GeometryCount <= 1):
+                LOCs = eval(f'OGRGeomRef.{FUN}().GetPoints(2)')
+            else:
+                ## 统计所以几何体的面积（面）/长度（点、线）
+                if 'polygon' in self.LType:
+                    GeomAT = [OGRGeomRef.GetGeometryRef(i).Area() for i in range(GeometryCount)]
+                elif 'point' in self.LType:
+                    GeomAT = [0] * GeometryCount
+                else:
+                    GeomAT = [OGRGeomRef.GetGeometryRef(i).Length() for i in range(GeometryCount)]  
+                Limit = np.argsort(GeomAT)[::-1][Limit]
+                for i in Limit:
+                    LOCs += eval(f'OGRGeomRef.GetGeometryRef({i}).{FUN}().GetPoints(2)')
             
         self.TextOptInfo = dict(Label = Label, LOCs = LOCs, FontColor = FontColor, 
                                 Offset = Offset, FontPROP = FontPROP)

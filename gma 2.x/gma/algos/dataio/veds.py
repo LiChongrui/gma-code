@@ -2314,7 +2314,7 @@ class Feature:
         return Geom
 
 
-    def TestIntersection(self, MFeature):
+    def IsIntersection(self, MFeature):
         '''
         Test if the feature intersects with another feature.
 
@@ -2336,7 +2336,7 @@ class Feature:
     
         return FGeom.Intersect(MFGeom)
 
-    def TestContains(self, MFeature):
+    def IsContains(self, MFeature):
         '''
         Test if the feature contains the other geometry.
 
@@ -2358,7 +2358,7 @@ class Feature:
     
         return FGeom.Contains(MFGeom)
 
-    def TestTouches(self, MFeature):
+    def IsTouches(self, MFeature):
         '''
         Test if the feature and the other geometry are touching.
 
@@ -2380,7 +2380,7 @@ class Feature:
     
         return FGeom.Touches(MFGeom)
 
-    def TestValid(self):
+    def IsValid(self):
         '''
         Test if the feature is valid.
 
@@ -2391,7 +2391,7 @@ class Feature:
         '''
         return self._OGRGeometryRef.IsValid()
     
-    def TestRing(self):
+    def IsRing(self):
         '''
         Test if the feature is a ring.
 
@@ -2402,7 +2402,7 @@ class Feature:
         '''
         return self._OGRGeometryRef.IsRing()
 
-    def TestOverlaps(self, MFeature):
+    def IsOverlaps(self, MFeature):
         '''
         Test if the feature and the other feature overlap, that is their
         intersection has a non-zero area.
