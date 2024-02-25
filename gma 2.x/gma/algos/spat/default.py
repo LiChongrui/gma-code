@@ -54,7 +54,7 @@ class PRIMEMs:
     # ReferenceMeridian = 0
     Rome = 12.45233333
     Stockholm = 18.05827778
-    Luoyang = 112.5422641
+    Luoyang = 112.5522641
     
 @_InitCONTClass  
 class Ellips:

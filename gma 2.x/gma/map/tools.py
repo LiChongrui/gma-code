@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .exspat import *
+from .exspat import SpatRef, np, CreateFeature, _CreatExtextBOU
 from ..algos.spmis.meatran import Miscellaneous, INITPoint
     
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
@@ -69,79 +69,36 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     else:    
         YLineFeatrue = CreateFeature(YPoints, GeomType = 'MultiLine', Projection = TargetProj.Proj)
     
-    return XLineFeatrue, YLineFeatrue    
-          
-def _CreatExtextBOU(Left, Bottom, Right, Top):
-    '''生成边界范围坐标'''
-    PNumber = 500
-    # 将四个顶点转到目标坐标系
-    DUDIInTAG = [[Left, Top],
-                 [Left, Bottom], 
-                 [Right, Bottom],
-                 [Right, Top]]    
+    return XLineFeatrue, YLineFeatrue   
 
-    PLeft = np.linspace(DUDIInTAG[0], DUDIInTAG[1], PNumber)
-    PBottom = np.linspace(DUDIInTAG[1], DUDIInTAG[2], PNumber)
-    PRight = np.linspace(DUDIInTAG[2], DUDIInTAG[3], PNumber)          
-    PTop = np.linspace(DUDIInTAG[3], DUDIInTAG[0], PNumber) 
-
-    return PLeft, PBottom, PRight, PTop 
-
-def CreateFrameExtent(Extent = [-179.9999, -89.9999, 179.9999, 89.9999], TargetProj = 'WGS84'):
+def CreateFrameExtent(Extent = [-179.99, -89.98, 179.99, 89.98], TargetProj = None):
     '''获取地图框四边界线(优先方形)'''
 
-    UsedProj = SpatRef('WGS84')
-        
-    if isinstance(TargetProj, SpatRef):
-        pass
+    try:
+        Left, Right = np.sort(np.clip([Extent[0], Extent[2]], -179.99, 179.99))
+        Bottom, Top = np.sort(np.clip([Extent[1], Extent[3]], -89.98, 89.98))
+    except:
+        Left, Bottom, Right, Top = [-179.99, -89.98, 179.99, 89.98]
+           
+    UsedProj = SpatRef(4326)    
+    UsedProj.PlotAeraOfUse = Left, Bottom, Right, Top    
+
+    Frame = UsedProj.GetUseFeature()    
+    
+    if UsedProj is None:
+        World = UsedProj.GetUseFeatureInWGS84()    
     else:
         TargetProj = SpatRef(TargetProj)
-    try:
-        Extent = np.array(Extent, dtype = np.float32)
-        LR = ~np.isfinite(Extent)
-        if LR.any() or len(LR) != 4:
-            raise
-        Left, Bottom, Right, Top = Extent
-    except:
-        Left, Bottom, Right, Top = [-179.9999, -89.9999, 179.9999, 89.9999]
- 
-    ## 使用区域和目标区域
-    Target = TargetProj.GetUseFeatureInWGS84()
-    Used = UsedProj.GetUseFeatureInWGS84()
-    WorMAX = Target.Intersection(Used)
-    
-    # 1、生成一个原始的边框
-    if Left <= Right:
-        OInBOU = CreateOriginalFeature(Left, Bottom, Right, Top)
-    else:
-        OInBOU = CreateWGS84Feature(Left, Bottom, Right, Top)
-    
-    # 2、用目标坐标系在 WGS84 下的范围裁剪(保证不会超过边界)
-    OInBOU = OInBOU.Intersection(WorMAX)  
-    if OInBOU is None:
-        print('Out of range of coordinate system supported, modified to coordinate system range!')
-        OInBOU = WorMAX
-
-    ################## 正确
-    
-    # 3、确定新范围
-    PBOUPoints = np.array(OInBOU.Reproject(TargetProj.Proj).Points2D)
-
-    PLeft, PBottom, PRight, PTop = [PBOUPoints[:, 0].min(),
-                                    PBOUPoints[:, 1].min(),
-                                    PBOUPoints[:, 0].max(),
-                                    PBOUPoints[:, 1].max()]  
-
-    # 4.生成原生目标区域
-    PBOUPs = np.concatenate(_CreatExtextBOU(PLeft, PBottom, PRight, PTop)).tolist()  
-    TBOU = CreateFeature(PBOUPs, GeomType = 'Polygon', Projection = TargetProj.Proj)
-    
-    # 5.生成图框边界
-    Frame = TBOU.Intersection(TargetProj.GetUseFeature())    
-    
-    # 6.生成去除日期变更线的边界 / 用于裁剪图层
-    World = TBOU.Intersection(WorMAX)  
-    
+        TargetWorld = TargetProj.GetUseFeatureInWGS84()  
+        TargetFrame = TargetProj.GetUseFeature()
+        
+        FrameLY = Frame.ToLayer().Reproject(TargetProj).Envelope()
+        FrameBOU = np.concatenate(_CreatExtextBOU(*FrameLY.Boundary)).tolist()
+        Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Projection = TargetProj)   
+        
+        Frame = TargetFrame.Intersection(Frame)
+        World = TargetWorld.Intersection(Frame)
+        
     return Frame, World
 
 def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):

@@ -2218,7 +2218,7 @@ class Feature:
         NewGEOM = FGeom.SymDifference(MFGeom)
         
         FT = self._CreatFeature()
-        FT.SetGeometry(NewGEOM)    
+        FT.SetGeometry(NewGEOM)
         FT.GetGeometryRef().AssignSpatialReference(self._OSRSpatialReference)
         
         return Feature(FT)   

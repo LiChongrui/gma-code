@@ -23,8 +23,10 @@ class SpatRef(SpatialReference):
         super().__init__(Proj)
         self.Proj = self.Export()
         
+        self.PlotAeraOfUse = self._PlotAeraOfUse
+        
     @property     
-    def PlotAeraOfUse(self):
+    def _PlotAeraOfUse(self):
         West, South, East, North = self.AeraOfUse
           
         if South > North:
@@ -37,8 +39,8 @@ class SpatRef(SpatialReference):
         if West > East:
             East = 180 + East - (-180)    
             
-        South = max([South, -89.99])
-        North = min([North, 89.99])        
+        South = max([South, -89.98])
+        North = min([North, 89.98])        
         
         return West, South, East, North
         
@@ -52,16 +54,28 @@ class SpatRef(SpatialReference):
         
     def GetUseFeatureInWGS84(self):        
         '''Get the use boundary Feature in WGS84.'''
-
-        Left, Bottom, Right, Top = self.PlotAeraOfUse
         
-        if Left >= -180 and Right <= 180:
-            Left = max([Left, -180])
-            Right = min([Right, 180])
-            WorldFeature = CreateOriginalFeature(Left, Bottom, Right, Top)
-        else:
-            WorldFeature = CreateWGS84Feature(Left, Bottom, Right, Top)
- 
+        Left, Bottom, Right, Top = self.PlotAeraOfUse
+
+        ChangeLon = self.ChangeLon
+        if (ChangeLon > 179.99) or (ChangeLon < -179.99):
+            ChangeLon = round(ChangeLon) 
+        if (Right > 180) and (ChangeLon < 0):
+            ChangeLon = ChangeLon + 360
+
+        Lons = set([ChangeLon, 180])
+
+        WorldFeature = self.GetUseFeature()
+        for Lon in Lons:
+            
+            if (Left <= Lon <= Right):
+                NoUseFTPoints = np.concatenate(_CreatExtextBOU(Lon - 0.01, Bottom, 
+                                                               Lon + 0.01, Top)).tolist()
+                
+                NoUseFT = CreateFeature(NoUseFTPoints, GeomType = 'Polygon', Projection = 'WGS84')   
+    
+                WorldFeature = WorldFeature.Difference(NoUseFT)
+
         return WorldFeature  
     
     def ShowInWorld(self):
@@ -75,65 +89,36 @@ class SpatRef(SpatialReference):
         MapF0 = MapF.AddFeature(self.GetUseFeatureInWGS84(),
                                 FaceColor = [1, 0.84, 0, 0.4],
                                 EdgeColor = 'gray', LineWidth = 0.2)
+        
+        return MapF
+    
+    @property 
+    def ChangeLon(self):
+        '''Date Line -> float'''
+        EdgeLon = self._GetCentralLongitude() - 180
+        if EdgeLon <= -180:
+            EdgeLon += 360
+        elif EdgeLon > 180:
+            EdgeLon -= 360
+        
+        return EdgeLon
+    
+def _CreatExtextBOU(Left, Bottom, Right, Top, PNumber = 500):
+    '''生成边界范围坐标'''
+    # 将四个顶点转到目标坐标系
+    PLeft = np.linspace([Left, Top], [Left, Bottom], PNumber, endpoint = False)
+    PBottom = np.linspace([Left, Bottom], [Right, Bottom], PNumber, endpoint = False)
+    PRight = np.linspace([Right, Bottom], [Right, Top], PNumber, endpoint = False)          
+    PTop = np.linspace([Right, Top], [Left, Top], PNumber, endpoint = False) 
 
-def CreateOriginalFeature(Left, Bottom, Right, Top):
+    return [PLeft, PBottom, PRight, PTop] 
+
+def CreateOriginalFeature(Left, Bottom, Right, Top, PNumber = 500):
     '''Create the world Feature in WGS84(Unlimited boundary).'''
-    PNumber = 500        
-    PLeft = np.linspace([Left, Top], [Left, Bottom], PNumber)
-    PBottom = np.linspace([Left, Bottom], [Right, Bottom], PNumber)
-    PRight = np.linspace([Right, Bottom], [Right, Top], PNumber)          
-    PTop = np.linspace([Right, Top], [Left, Top], PNumber) 
-                
-    WorldBOU = np.concatenate([PLeft, PBottom, PRight, PTop]).tolist()
+
+    WorldBOU = np.concatenate(_CreatExtextBOU(Left, Bottom, Right, Top, PNumber)).tolist()
  
     WorldFeature = CreateFeature(WorldBOU, GeomType = 'Polygon', Projection = 'WGS84')        
-        
-    return WorldFeature
-
-def _ChangeLONTo180(Longitude):
-    '''-180 ~ 180.'''
-    if Longitude < -180: 
-        Longitude = (Longitude - 180) % (-360) + 180
-    elif Longitude > 180:
-        Longitude = (Longitude + 180) % 360 - 180
-        
-    return Longitude
-
-        
-def CreateWGS84Feature(Left, Bottom, Right, Top):
-    '''Create the world boundary(limited with WGS84 boundary).'''
-
-    LONMax = 180
-    LONMin = -180
-
-    # 先将左右边界都控制在 -180 ~ 180 之间
-        
-    Left = _ChangeLONTo180(Left)
-    Right = _ChangeLONTo180(Right)
-    
-
-    if Left < Right:
-        WorldFeature = CreateOriginalFeature(Left, Bottom, Right, Top)
-    else:
-
-        # 变更线左
-        PR = int((LONMax - Left) / 0.1)
-        PLeftR = np.linspace([Left, Top], [Left, Bottom], PR)
-        PBottomR = np.linspace([Left, Bottom],[LONMax, Bottom], PR)
-        PRight = np.linspace([LONMax, Bottom],[LONMax, Top], PR) 
-        PTopR = np.linspace([LONMax, Top],[Left, Top], PR)
-            
-        # 变更线右
-        PL = int((Right - LONMin) / 0.1)
-        PLeftL = np.linspace([LONMin, Top], [LONMin, Bottom], PL)
-        PBottomL = np.linspace([LONMin, Bottom],[Right, Bottom], PL)
-        PRightL = np.linspace([Right, Bottom],[Right, Top], PL)
-        PTopL = np.linspace([Right, Top], [LONMin, Top], PL) 
-    
-        WorldBOUL = np.concatenate([PLeftL, PBottomL, PRightL, PTopL]).tolist()
-        WorldBOUR = np.concatenate([PLeftR, PBottomR, PRight, PTopR]).tolist()   
-
-        WorldFeature = CreateFeature([[WorldBOUL], [WorldBOUR]], GeomType = 'MultiPolygon', Projection = 'WGS84')
         
     return WorldFeature
 

@@ -22,16 +22,18 @@ class PlotLUtils:
         
         # 生成世界边界
         if isinstance(ExtentFeature, Feature):
-            self.WorldFeature = ExtentFeature.Reproject(self.BaseMapProj)
+            self.WorldFeature = ExtentFeature
         else:
-            self.WorldFeature = self.BaseMapProj.GetUseFeature()
+            self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
+        
+        self.WorldFeature = self.WorldFeature.Reproject(self.BaseMapProj)
             
         # 生成绘图 Layer    
         self._GenPlotLayer(AutoSimplify) 
  
     def _GenPlotLayer(self, AutoSimplify):
         '''生成绘图图层'''
-        ## 1.简化
+        ## 0.简化
         if AutoSimplify != False:
             B0 = self.GMALayer.Boundary
             B1 = self.BaseMapProj.AeraOfUse
@@ -54,16 +56,14 @@ class PlotLUtils:
                         FROM "{self.GMALayer.Name}" 
                         '''
             self.GMALayer = self.GMALayer.SQLQuery(SQLExpr)
-        
+            
+        ## 1.裁剪（先重投影会有问题）
+        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
+ 
         ## 2.重投影
         self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-
-        ## 3.裁剪(裁剪更慢，所以放后面)
-        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
-
-        ## 4.清理 NULL 要素
-        # self.GMALayer = self.GMALayer.SelectWhere('geom IS NOT NULL')
-
+        
+            
 class PlotLayer(PlotLUtils):
     
     def __init__(self, GMALayer, Axes = None, BaseMapProj = 'WGS84', ExtentFeature = None, 
