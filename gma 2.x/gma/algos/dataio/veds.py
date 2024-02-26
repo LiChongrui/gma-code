@@ -2446,3 +2446,25 @@ class Feature:
     
         return FGeom.Distance(MFGeom)
 
+    def Preview(self, **kwargs):
+        '''
+        Preview Feature.
+        
+        **Optional
+        ----------    
+        **kwargs:
+            Optional parameter inherited from gma.map.plot.MapFrame.AddFeature.
+        
+        Returns
+        ----------
+        Type: <gma.map.layer.PlotFeature>.         
+        
+        '''
+        
+        from ...map import plot
+
+        MapF = plot.MapFrame(BaseMapProj = self.Projection)
+
+        PF = MapF.AddFeature(self, **kwargs)
+        
+        return PF

@@ -2,72 +2,60 @@
 
 from .exspat import SpatRef, np, CreateFeature, _CreatExtextBOU
 from ..algos.spmis.meatran import Miscellaneous, INITPoint
-    
+
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
     '''生成经纬网网格。'''
-    RUS = [3600, 1800]
+    RUS = [1800, 900]
     
-    if isinstance(TargetProj, SpatRef):
-        pass
-    else:
-        TargetProj = SpatRef(TargetProj)
+    TargetProj = SpatRef(TargetProj)
 
     ### 获取目标坐标系边界
-    Left, Bottom, Right, Top = TargetProj.PlotAeraOfUse
-
+    Left, Bottom, Right, Top = TargetProj.AeraOfUse
+    
+    # 保留 X 网格线
     try:
-        LONRange = np.array(LONRange)
-        LR = ~np.isfinite(LONRange)
-        if LR.any() or len(LR) != 3:
-            raise
+        XLOC = np.arange(LONRange[0], LONRange[1], LONRange[2])
     except:
-        LONRange = [-180, 180, 15]
-  
+        XLOC = np.arange(-180, 180, 15)
+    
+    if Right <= Left:
+        XLOC = XLOC[~((XLOC > Right)&(XLOC < Left))]
+    else:
+        XLOC = XLOC[(XLOC > Left)&(XLOC < Right)]
+
+    # 保留 Y 网格线
     try:
-        LATRange = np.array(LATRange)
-        BT = ~np.isfinite(LATRange)
-        if BT.any() or len(BT) != 3:
-            raise
+        YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
     except:
-        LATRange = [-90, 90, 15]
+        YLOC = np.arange(-90, 90, 15)  
 
-    # 滑动经度边界
-    if LONRange[1] == 180:
-        if Right > LONRange[1]:
-            LONRange[1] = Right
+    if Top <= Bottom:
+        YLOC = YLOC[~((YLOC > Top)&(YLOC < Bottom))]
+    else:
+        YLOC = YLOC[(YLOC > Bottom)&(YLOC < Top)]
 
-    XLine = np.linspace([Left, 0], [Right, 0], RUS[0])
-    YLine = np.linspace([0, Bottom], [0, Top], RUS[1])
-
-    # 生成 X 网格线
-    XLOC = np.arange(LONRange[0], LONRange[1], LONRange[2])
-    XLOC = XLOC[(XLOC >= Left)&(XLOC <= Right)]
-
+    ##################### 生成经纬网
+    PL, PB, PR, PT = TargetProj.PlotAeraOfUse # 使用绘图范围，以避免生成无效点
+    
     XPoints = []
     for x in XLOC:
-        YL = YLine.copy()
-        YL[:, 0] = x
+        YL = np.linspace([x, PB], [x, PT], RUS[1])
         YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         XPoints.append(YL.tolist()) 
     if XPoints == []:
         XLineFeatrue = None
     else:
-        XLineFeatrue = CreateFeature(XPoints, GeomType = 'MultiLine', Projection = TargetProj.Proj)
-        
-    # 生成 Y 网格线
-    YLOC = np.arange(LATRange[0], LATRange[1], LATRange[2])
-    YLOC = YLOC[(YLOC >= Bottom)&(YLOC <= Top)]               
+        XLineFeatrue = CreateFeature(XPoints, GeomType = 'MultiLine', Projection = TargetProj)
 
     YPoints = []
     for y in YLOC:
-        XL = XLine.copy()
-        XL[:, 1] = y
+        XL = np.linspace([PL, y], [PR, y], RUS[0])
         XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj.Proj)
         YPoints.append(XL.tolist())
     if YPoints == []:
         YLineFeatrue = None
     else:    
-        YLineFeatrue = CreateFeature(YPoints, GeomType = 'MultiLine', Projection = TargetProj.Proj)
+        YLineFeatrue = CreateFeature(YPoints, GeomType = 'MultiLine', Projection = TargetProj)
     
     return XLineFeatrue, YLineFeatrue   
 
@@ -92,12 +80,14 @@ def CreateFrameExtent(Extent = [-179.99, -89.98, 179.99, 89.98], TargetProj = No
         TargetWorld = TargetProj.GetUseFeatureInWGS84()  
         TargetFrame = TargetProj.GetUseFeature()
         
-        FrameLY = Frame.ToLayer().Reproject(TargetProj).Envelope()
-        FrameBOU = np.concatenate(_CreatExtextBOU(*FrameLY.Boundary)).tolist()
+        ####### 有点问题
+        FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
+        
+        FrameBOU = np.concatenate(_CreatExtextBOU(*FrameFT.Boundary))#.tolist()
         Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Projection = TargetProj)   
         
         Frame = TargetFrame.Intersection(Frame)
-        World = TargetWorld.Intersection(Frame)
+        World = Frame.Intersection(TargetWorld).Reproject('WGS84')
         
     return Frame, World
 
@@ -149,4 +139,3 @@ def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
     return PlotFeature 
         
 ##########################################################   
-

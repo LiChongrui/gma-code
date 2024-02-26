@@ -64,19 +64,18 @@ class SpatRef(SpatialReference):
             ChangeLon = ChangeLon + 360
 
         Lons = set([ChangeLon, 180])
-
-        WorldFeature = self.GetUseFeature()
+        
+        WorldFeature = CreateOriginalFeature(Left, Bottom, Right, Top)
         for Lon in Lons:
-            
             if (Left <= Lon <= Right):
                 NoUseFTPoints = np.concatenate(_CreatExtextBOU(Lon - 0.01, Bottom, 
-                                                               Lon + 0.01, Top)).tolist()
+                                                               Lon + 0.01, Top))#.tolist()
                 
                 NoUseFT = CreateFeature(NoUseFTPoints, GeomType = 'Polygon', Projection = 'WGS84')   
     
                 WorldFeature = WorldFeature.Difference(NoUseFT)
 
-        return WorldFeature  
+        return WorldFeature.Reproject(self.Proj).Reproject('WGS84')
     
     def ShowInWorld(self):
         '''Show the area of use on a world map.'''
@@ -116,9 +115,8 @@ def _CreatExtextBOU(Left, Bottom, Right, Top, PNumber = 500):
 def CreateOriginalFeature(Left, Bottom, Right, Top, PNumber = 500):
     '''Create the world Feature in WGS84(Unlimited boundary).'''
 
-    WorldBOU = np.concatenate(_CreatExtextBOU(Left, Bottom, Right, Top, PNumber)).tolist()
+    WorldBOU = np.concatenate(_CreatExtextBOU(Left, Bottom, Right, Top, PNumber))#.tolist()
  
     WorldFeature = CreateFeature(WorldBOU, GeomType = 'Polygon', Projection = 'WGS84')        
         
     return WorldFeature
-

@@ -60,15 +60,15 @@ class Utils:
     def _CreateGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
         '''生成经纬网网格。'''
         
-        LONLines, LATLines = CreateGridFLines(LONRange, LATRange, TargetProj = self.BaseMapProj)
+        LONLines, LATLines = CreateGridFLines(LONRange, LATRange, self.BaseMapProj)
 
         ## 调整网格范围
         try:
             self.LONLines = LONLines.Intersection(self.FrameFeature)
             self.LATLines = LATLines.Intersection(self.FrameFeature)
         except:
-            self.LONLines = LONLines
-            self.LATLines = LATLines   
+            self.LONLines = None
+            self.LATLines = None 
 
         return self.LONLines, self.LATLines
     
@@ -523,7 +523,7 @@ class MapFrame(Utils):
 
         
         # 步骤一：添加地图框
-        Frame = PlotFeature(self.FrameFeature.Reproject(self.ProjWKT), self.Axes)
+        Frame = PlotFeature(self.FrameFeature, self.Axes)
         Frame.Plot(FaceColor = 'none', LineColor = FrameColor, 
                    LineWidth = FrameWidth, Zorder = 100)
         
@@ -989,13 +989,12 @@ class MapFrame(Utils):
         else:
             raise TypeError('Please enter the gma feature.')
 
-        FType = GMAFeature.GeomType.lower() 
+        # 裁剪
+        GMAFeature = GMAFeature.Intersection(self.WorldFeature)        
         
         # 重投影
         GMAFeature = GMAFeature.Reproject(self.ProjWKT)
 
-        # 裁剪
-        GMAFeature = GMAFeature.Intersection(self.WorldFeature)
         if GMAFeature is None:
             return
         
