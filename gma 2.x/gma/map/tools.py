@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .exspat import SpatRef, np, CreateFeature, _CreatExtextBOU
+from .exspat import SpatRef, np, CreateFeature, CreatExtextBOU
 from ..algos.spmis.meatran import Miscellaneous, INITPoint
 
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
@@ -83,7 +83,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.98, 179.99, 89.98], TargetProj = No
         ####### 有点问题
         FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
         
-        FrameBOU = np.concatenate(_CreatExtextBOU(*FrameFT.Boundary))#.tolist()
+        FrameBOU = np.concatenate(CreatExtextBOU(*FrameFT.Boundary))#.tolist()
         Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Projection = TargetProj)   
         
         Frame = TargetFrame.Intersection(Frame)

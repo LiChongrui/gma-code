@@ -786,7 +786,7 @@ class Polyconic(ProjPARUtils):
     
     '''
     
-    def __init__(self, CentralMeridian = 0, OriginLatitude = 0, FalseEasting = 0,
+    def __init__(self, OriginLatitude = 0, CentralMeridian = 0, FalseEasting = 0,
                  FalseNorthing = 0):
         ''''''
         self.Name = 'Polyconic'

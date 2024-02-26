@@ -80,7 +80,7 @@ class Utils:
             LONPoints = self.LONLines.GeomPoints
             if self.LONLines.GeometryCount == 0:
                 LONPoints = [LONPoints]
-            
+        
         if self.LATLines is None:
             LATPoints = []
         else:
@@ -148,8 +148,8 @@ class MapFrame(Utils):
 
         Parameters
         ----------
-        GMALayer: gma.algorithm.core.dataio.Layer.
-            A vector layer opened by gma.Open(.GetLayer).
+        GMALayer: A gma Layer.
+            A vector layer opened by io.ReadVector.
 
         **Optional
         ----------
@@ -206,7 +206,7 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        gma.map.layer.PlotLPolygon/PlotLLine/PlotLPoint.
+        gma.map.layer.PlotLayer.
 
 
         '''
@@ -771,8 +771,8 @@ class MapFrame(Utils):
 
         Parameters
         ----------
-        GMADataSet: gma.algorithm.core.dataio.DataSet.
-            A raster DataSet opened by gma.Open.
+        GMADataSet: A gma DataSet.
+            A raster DataSet opened by io.ReadRaster.
 
         **Optional
         ----------
@@ -819,14 +819,17 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, ExtentFeature = self.FrameFeature)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.WorldFeature,
+                            ForcedZoom)
 
-        IM = PlotD.Discrete(CMap, ForcedZoom, Stretch, StretchPROP, Correction, CorrectionPROP,
+        IM = PlotD.Discrete(CMap, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder)
         
         # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
         # self.PlotX.append(PlotD)
+        
+        SetExtent(self.Axes) 
 
         return PlotD
     
@@ -838,8 +841,8 @@ class MapFrame(Utils):
 
         Parameters
         ----------
-        GMADataSet: gma.algorithm.core.dataio.DataSet.
-            A raster DataSet opened by gma.Open.
+        GMADataSet: A gma DataSet.
+            A raster DataSet opened by io.ReadRaster.
 
         **Optional
         ----------
@@ -904,16 +907,14 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, ExtentFeature = self.FrameFeature)
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.WorldFeature,
+                            ForcedZoom)
 
-        IM = PlotD.Classify(CMap, ForcedZoom, Remap, Method, Labels, Zorder)
-
-        ## 裁剪超出部分
-        # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
+        IM = PlotD.Classify(CMap, Remap, Method, Labels, Zorder)
         
         self.PlotX.append(PlotD)
 
-        # SetExtent(self.Axes) 
+        SetExtent(self.Axes) 
 
         return PlotD
     
@@ -980,7 +981,7 @@ class MapFrame(Utils):
 
         Returns
         ----------
-        gma.map.feature.PlotFPolygon/PlotFLine/PlotFPoint.
+        gma.map.feature.PlotFeature.
         
         '''
         

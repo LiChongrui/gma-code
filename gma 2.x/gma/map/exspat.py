@@ -68,7 +68,7 @@ class SpatRef(SpatialReference):
         WorldFeature = CreateOriginalFeature(Left, Bottom, Right, Top)
         for Lon in Lons:
             if (Left <= Lon <= Right):
-                NoUseFTPoints = np.concatenate(_CreatExtextBOU(Lon - 0.01, Bottom, 
+                NoUseFTPoints = np.concatenate(CreatExtextBOU(Lon - 0.01, Bottom, 
                                                                Lon + 0.01, Top))#.tolist()
                 
                 NoUseFT = CreateFeature(NoUseFTPoints, GeomType = 'Polygon', Projection = 'WGS84')   
@@ -102,7 +102,7 @@ class SpatRef(SpatialReference):
         
         return EdgeLon
     
-def _CreatExtextBOU(Left, Bottom, Right, Top, PNumber = 500):
+def CreatExtextBOU(Left, Bottom, Right, Top, PNumber = 500):
     '''生成边界范围坐标'''
     # 将四个顶点转到目标坐标系
     PLeft = np.linspace([Left, Top], [Left, Bottom], PNumber, endpoint = False)
@@ -115,7 +115,7 @@ def _CreatExtextBOU(Left, Bottom, Right, Top, PNumber = 500):
 def CreateOriginalFeature(Left, Bottom, Right, Top, PNumber = 500):
     '''Create the world Feature in WGS84(Unlimited boundary).'''
 
-    WorldBOU = np.concatenate(_CreatExtextBOU(Left, Bottom, Right, Top, PNumber))#.tolist()
+    WorldBOU = np.concatenate(CreatExtextBOU(Left, Bottom, Right, Top, PNumber))#.tolist()
  
     WorldFeature = CreateFeature(WorldBOU, GeomType = 'Polygon', Projection = 'WGS84')        
         

@@ -8,41 +8,68 @@ from ..algos.core.dtype import DefaultNDVLookup
 
 from . import adjust
 from .cltbase import *
-from .exspat import SpatRef
+from .exspat import *
 
 class PlotDSUtils:
     '''通用数据集绘制'''
     
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None, **kwargs):
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None, 
+                 ForcedZoom = True, **kwargs):
         
         if isinstance(GMADataSet, DataSet):
             self.GMADataSet = GMADataSet
         else:
             raise TypeError('Please enter a gma DataSet.')
             
-        self.Axes = INITAxes(Axes)
         self.BaseMapProj = BaseMapProj
-        
         self._INITProjInfo()
             
         # 记录需要波段, 超过4个波段则仅取前4个波段
-        DSBands = self.GMADataSet.Bands
-
+        DSBands = list(range(self.GMADataSet.Bands))
         if Bands is None:
-            Bands = list(range(1, DSBands + 1))[:4]
-        elif isinstance(Bands, Iterable) is False:
-            Bands = [Bands]            
-
-        self.BandsID = list(set(range(1, DSBands + 1)) & set(Bands))[:4]
+            self.BandsID = DSBands[:4]
+        else:
+            if isinstance(Bands, Iterable) is False:
+                Bands = [Bands]
+            self.BandsID = [B for B in Bands if B in DSBands][:4]
         if self.BandsID == []:
             raise TypeError(f'Please make sure at least one band ID <= {DSBands}!')
-            
+        elif len(self.BandsID) == 2:
+            self.BandsID.append(self.BandsID[-1])
+        
+        # 范围框（与矢量数据不同，这里不需要用变更线切）    
         if isinstance(ExtentFeature, Feature):
-            self.FrameFeature = ExtentFeature.Reproject(self.BaseMapProj.Proj)
+            self.WorldFeature = ExtentFeature.Reproject(self.BaseMapProj)
         else:
-            self.FrameFeature = self.BaseMapProj.GetUseFeature()
-
+            self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
+            
+        self.Axes = INITAxes(Axes)  
+        
+        self._AdjustDataSet(ForcedZoom)
+        
         self.GeomOptInfo = pd.DataFrame(columns = GeomOptInfoNames, dtype = 'object')
+        
+    def _AdjustDataSet(self, ForcedZoom = True):
+        '''调整栅格数据集'''
+        
+        # 1.缩放数据
+        if ForcedZoom:
+            self.GMADataSet = self._ForcedZoom()
+            
+        # 3.重投影并控制范围
+        self.GMADataSet = self.GMADataSet.Reproject(self.BaseMapProj)
+
+        # 2.裁剪栅格
+        DSBOUPoints = np.concatenate(CreatExtextBOU(*self.GMADataSet.Boundary))
+        DSBOUFT = CreateFeature(DSBOUPoints, GeomType = 'Polygon', Projection = self.GMADataSet.SpatRef)
+        
+        ClipFT = self.WorldFeature.Intersection(DSBOUFT)
+
+        self.GMADataSet = self.GMADataSet.Clip(ClipFT.ToLayer())  
+        
+        # 3.提取栅格
+        self.GMADataSet = self.GMADataSet[self.BandsID]
+        
         
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
@@ -71,15 +98,14 @@ class PlotDSUtils:
 
     def _GetPaletteFromColorTable(self):
         '''从色彩映射表生成调色板！'''
-        GDALDataSet = self.GMADataSet._ToGDALDataset()
-        CTable = GDALDataSet.GetRasterBand(1).GetColorTable()
+        if len(self.BandsID) == 1:
+            CTable = self.GMADataSet.GetColorTable(0)
+            self.CT = True
+        else:
+            CTable = {}
         
-        if CTable is not None: ## 将色彩色彩映射表转换为 matplolib 色带
-            P = []
-            for i in range(CTable.GetCount()):
-                P.append(CTable.GetColorEntry(i))
-            P = np.array(P) / 255
-        
+        if CTable: ## 将色彩色彩映射表转换为 matplolib 色带
+            P = np.array(list(CTable.values())) / 255
             Palette = cor.ListedColormap(P)
         else:
             Palette = None
@@ -122,6 +148,7 @@ class PlotDSUtils:
     def _CreatePalette(self, CMap):
         '''根据数据生成调色板！'''
         # 调色板优先级 CMap > ColorTable
+        self.CT = False
 
         ## 步骤1：先初始化色带
         if CMap is None:      
@@ -138,6 +165,7 @@ class PlotDSUtils:
         ## 步骤2：更新色带
         if len(self.BandsID) == 1 and Palette is None: # 波段只有一个且调色板未配置
             Palette = self._GetPaletteFromColorTable()
+            
         if isinstance(Palette, cor.Colormap) is False:
             Palette = plt.get_cmap(Palette)
 
@@ -159,136 +187,45 @@ class PlotDSUtils:
         Resolution = GEOT[1] * max([XZoom, YZoom, 1])
 
         ## 缩放数据
-        ZoomDataSet = gdal.Warp("", self.GMADataSet._ToGDALDataset(),
-                                format = 'MEM',
-                                xRes = Resolution,
-                                yRes = Resolution)
-
-        return DataSet(ZoomDataSet)
-
-    def _Reproject(self, DrawDS):
-        '''重投影'''
-
-        # 重投影数据
-        NoData = DrawDS.NoData
-        if NoData is None:
-            DT = DrawDS.DataType
-            NoData = DefaultNDVLookup[DT]
-
-        REDataSet = gdal.Warp("", DrawDS._ToGDALDataset(),
-                              format = 'MEM',
-                              dstNodata = NoData,
-                              dstSRS = self.BaseMapProj.Proj,
-                              )
+        ZoomDataSet = self.GMADataSet.Resample((Resolution, Resolution))
         
-        return DataSet(REDataSet)
+        return ZoomDataSet
 
-    def _Clip(self, DrawDS, Extent):
-        '''裁剪'''
+    def _GetPlotData(self):
+        '''获取绘图数据'''
+        
+        BOU = self.GMADataSet.Boundary
+        
+        DrawData = self.GMADataSet.ToArray()
+        
+        if self.GMADataSet.Bands > 1:
+            DrawData = np.transpose(DrawData, [1,2,0])
 
-        ClipDataSet = gdal.Warp("", DrawDS._ToGDALDataset(),
-                                format = 'MEM',
-                                outputBounds = Extent
-                                )
-        
-        return DataSet(ClipDataSet)  
-    
-    def _GetDrawData(self, DrawDS, DSFeature):
-        '''生成 掩膜数组！'''
-        
-        DrawData = DrawDS.ToArray(BandList = self.BandsID)
-        Resolution = DrawDS.GeoTransform[1]
+        NoData = self.GMADataSet.NoData
 
-        NoData = DrawDS.NoData
+        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
         
-        MaskDataSet = DSFeature.ToLayer().ToDataSet(Resolution)
-        MaskArray = MaskDataSet.ToArray().astype(np.bool8)
-        
-        if DrawData.ndim == 3:
-            MaskArray = np.expand_dims(MaskArray, 0)
-            
-        # 如果出现了 数据和掩膜 形状不一样的情况，则对 数据和掩膜 进行裁剪确保两者一致
-        SDD = list(DrawData.shape)
-        SMA = list(MaskArray.shape)
-
-        if SDD[-2:] != SMA[-2:]:
-            Rows = min([SDD[-2], SMA[-2]])
-            Columns = min([SDD[-1], SMA[-1]])
-            MaskArray = MaskArray[..., :Rows, :Columns]
-            DrawData = DrawData[..., :Rows, :Columns]
-            
-        if len(SDD) == 3 and SDD[0] != SMA[0]:
-            MaskArray = np.repeat(MaskArray, SDD[0], axis = 0)
-
-        ## 1.先掩膜边界外数组
-        DrawData = np.ma.masked_array(DrawData, ~MaskArray)
-        
-        ## 2.再掩膜无效值
-        if NoData is not None:
-            if np.isnan(NoData):
-                DrawData = np.ma.masked_invalid(DrawData, copy = False)
-            else:
-                DrawData = np.ma.masked_values(DrawData, NoData)
-        
-        return DrawData.data, DrawData.fill_value, [DrawData.min(), DrawData.max()]
-
-    def _AdjustDataSet(self, ForcedZoom = True):
-        '''调整栅格数据集'''
-        
-        # 1.缩放数据
-        if ForcedZoom:
-            DrawDS = self._ForcedZoom()          
-        else:
-            DrawDS = self.GMADataSet                
-
-        # 2.重投影并控制范围
-        DrawDS = self._Reproject(DrawDS)
-
-        # 3.裁剪栅格，并生成掩膜数组
-        ## 3.1 根据栅格数据集和底图范围，生成一个裁剪范围的四至边界
-        DataBOU = DrawDS.Boundary
-        FrameBOU = self.FrameFeature.Boundary
-        
-        Left = max((DataBOU[0], FrameBOU[0]))
-        Bottom = max((DataBOU[1], FrameBOU[1]))
-        Right = min((DataBOU[2], FrameBOU[2]))
-        Top = min((DataBOU[3], FrameBOU[3]))
-        
-        ## 3.2 裁剪数据集
-        DrawDS = self._Clip(DrawDS, [Left, Bottom, Right, Top])
-        
-        ## 3.3 创建掩膜要素
-        BOUPoints = [[Left, Top], [Left, Bottom],
-                     [Right, Bottom], [Right, Top]]
-
-        DSFeature = create.CreateFeature(BOUPoints, Projection = self.BaseMapProj.Proj)
-
-        DSFeature = DSFeature.Intersection(self.FrameFeature)
-        
-        ## 3.4 生成掩膜后的数据结果和数据范围
-        DrawData, NoData, DataRange = self._GetDrawData(DrawDS, DSFeature)
-        BOU = DrawDS.Boundary
-
-        return BOU, DrawData, NoData, DataRange
+        return Extent, DrawData, NoData
     
 class PlotDataSet(PlotDSUtils):
     
     '''绘制栅格数据集'''
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None):
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None,
+                 ForcedZoom = True, **kwargs):
 
-        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, ExtentFeature)
+        super().__init__(GMADataSet, Axes, Bands, BaseMapProj, ExtentFeature,
+                         ForcedZoom, **kwargs)
 
-    def Discrete(self, CMap = None, ForcedZoom = True, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
+    def Discrete(self, CMap = None, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
                  UseDataRange = True, Zorder = None):
+        
         '''绘制离散数据集！'''
         Palette = self._CreatePalette(CMap)
+        Zorder = GetZorder(Zorder)
 
         # 1.自动调整数据
-        try:
-            BOU, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
-        except:
-            return None
-        
+        Extent, DrawData, NoData = self._GetPlotData()
+
         # 2.数据拉伸
         if Stretch is not None:
             if 'IgnoreValue' not in StretchPROP:
@@ -302,20 +239,14 @@ class PlotDataSet(PlotDSUtils):
                 CorrectionPROP['IgnoreValue'] = NoData
             DrawData = adjust.CorrectionA(DrawData, Correction, CorrectionPROP)
         
-        if len(self.BandsID) > 1:
-            self.Palette = None
-            DrawData = np.transpose(DrawData, [1,2,0])
-
+        # 再次掩膜数组
+        DrawData = np.ma.masked_values(DrawData, NoData)
+        
         if UseDataRange is True:
-            VMin, VMax = DataRange
+            VMin, VMax = DrawData.min(), DrawData.max()
         else:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
-
-        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
-        
-        # 再次掩膜数组
-        DrawData = np.ma.masked_values(DrawData, NoData)
         
         self.IM = self.Axes.imshow(DrawData,
                                    cmap = Palette,
@@ -324,19 +255,17 @@ class PlotDataSet(PlotDSUtils):
                                    vmax = VMax, 
                                    zorder = Zorder,
                                    interpolation = 'none')
-        
-        # self.Artist.append(Palette)
+  
         return self.IM
 
-    def Classify(self, CMap = None, ForcedZoom = True, Remap = None, Method = 'Range', Labels = None, Zorder = None):
+    def Classify(self, CMap = None, Remap = None, Method = 'Range', Labels = None, Zorder = None):
         '''绘制重分类数据集！'''
+        
         Palette = self._CreatePalette(CMap)
+        Zorder = GetZorder(Zorder)
 
         # 1.自动调整数据
-        try:
-            BOU, DrawData, NoData, DataRange = self._AdjustDataSet(ForcedZoom)
-        except:
-            return None
+        Extent, DrawData, NoData = self._GetPlotData()
 
         # 2.重分类
         if Remap is None:
@@ -349,20 +278,17 @@ class PlotDataSet(PlotDSUtils):
             Palette = cor.ListedColormap(Palette(np.linspace(0, 1, len(Remap))))   
             VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
-        if CMap is None and Palette.name != 'viridis':
-            # 检测到了色彩映射表色带
+        # 再次掩膜数组
+        DrawData = np.ma.masked_values(DrawData, NoData)        
+
+        if self.CT:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)     
         elif Remap is None:
-            VMin, VMax = DataRange           
+            VMin, VMax = DrawData.min(),  DrawData.max()          
         else:
             VMin = VNew.min() # None # DrawData.min()
             VMax = VNew.max() # None # DrawData.max()
-
-        Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]
-
-        # 再次掩膜数组
-        DrawData = np.ma.masked_values(DrawData, NoData)
 
         # 4.绘图
         self.IM = self.Axes.imshow(DrawData,
@@ -388,13 +314,13 @@ class PlotDataSet(PlotDSUtils):
             else:
                 Labels = [''] * len(VNew)
             Labels = [Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
-
-        self.GeomOptInfo['FaceColors'] = FaceColors
-        self.GeomOptInfo['Labels'] = Labels
-        self.GeomOptInfo['Artists'] = Artists
-        self.GeomOptInfo['GeomTypes'] = 'ConRaster'
         
-        self.GeomOptInfo.fillna('', inplace = True)
+            self.GeomOptInfo['FaceColors'] = FaceColors
+            self.GeomOptInfo['Labels'] = Labels
+            self.GeomOptInfo['Artists'] = Artists
+            self.GeomOptInfo['GeomTypes'] = 'ConRaster'
+            
+            self.GeomOptInfo.fillna('', inplace = True)
 
         return self.IM
         
