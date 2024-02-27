@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .exspat import SpatRef, np, CreateFeature, CreatExtextBOU
+from .exspat import *
 from ..algos.spmis.meatran import Miscellaneous, INITPoint
 
 def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), TargetProj = 'WGS84'):
@@ -59,14 +59,14 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     
     return XLineFeatrue, YLineFeatrue   
 
-def CreateFrameExtent(Extent = [-179.99, -89.98, 179.99, 89.98], TargetProj = None):
+def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
     '''获取地图框四边界线(优先方形)'''
 
     try:
-        Left, Right = np.sort(np.clip([Extent[0], Extent[2]], -179.99, 179.99))
-        Bottom, Top = np.sort(np.clip([Extent[1], Extent[3]], -89.98, 89.98))
+        Left, Right = np.sort(np.clip([Extent[0], Extent[2]], DefaultMaxBOU[0], DefaultMaxBOU[2]))
+        Bottom, Top = np.sort(np.clip([Extent[1], Extent[3]], DefaultMaxBOU[1], DefaultMaxBOU[3]))
     except:
-        Left, Bottom, Right, Top = [-179.99, -89.98, 179.99, 89.98]
+        Left, Bottom, Right, Top = DefaultMaxBOU
            
     UsedProj = SpatRef(4326)    
     UsedProj.PlotAeraOfUse = Left, Bottom, Right, Top    
@@ -80,7 +80,7 @@ def CreateFrameExtent(Extent = [-179.99, -89.98, 179.99, 89.98], TargetProj = No
         TargetWorld = TargetProj.GetUseFeatureInWGS84()  
         TargetFrame = TargetProj.GetUseFeature()
         
-        ####### 有点问题
+        ####### 
         FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
         
         FrameBOU = np.concatenate(CreatExtextBOU(*FrameFT.Boundary))#.tolist()

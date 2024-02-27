@@ -25,9 +25,8 @@ class Utils:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
             self.FrameFeature = self.BaseMapProj.GetUseFeature()
             
-        self.LONLines = None
-        self.LATLines = None
-
+        self.GridLines = [None, None]
+        
         self.PlotX = []
         
     def _GetLegendAL(self, PlotLG, ALabels):
@@ -64,28 +63,33 @@ class Utils:
 
         ## 调整网格范围
         try:
-            self.LONLines = LONLines.Intersection(self.FrameFeature)
-            self.LATLines = LATLines.Intersection(self.FrameFeature)
+            LONLines = LONLines.Intersection(self.FrameFeature)
+            LATLines = LATLines.Intersection(self.FrameFeature)
         except:
-            self.LONLines = None
-            self.LATLines = None 
+            LONLines = None
+            LATLines = None 
 
-        return self.LONLines, self.LATLines
+        return LONLines, LATLines
     
     def _GetTickLOCP(self, TickLength, LabelTickPad):
         '''获取刻度位置点'''
-        if self.LONLines is None:
+        LONPFT = self.GridLines[0]
+        LATPFT = self.GridLines[1]
+ 
+        if LONPFT is None:
             LONPoints = []
         else:
-            LONPoints = self.LONLines.GeomPoints
-            if self.LONLines.GeometryCount == 0:
+            LONLines = LONPFT.PlotFeature
+            LONPoints = LONLines.GeomPoints
+            if LONLines.GeometryCount == 0:
                 LONPoints = [LONPoints]
-        
-        if self.LATLines is None:
+                
+        if LATPFT is None:
             LATPoints = []
         else:
-            LATPoints = self.LATLines.GeomPoints
-            if self.LATLines.GeometryCount == 0:
+            LATLines = self.GridLines[1].PlotFeature
+            LATPoints = LATLines.GeomPoints
+            if LATLines.GeometryCount == 0:
                 LATPoints = [LATPoints] 
     
         Bottom, Top = GetSTENPoints(LONPoints)
@@ -138,9 +142,9 @@ class MapFrame(Utils):
 
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
         
-    def AddLayer(self, GMALayer, FaceColor = '#BED2FF', Hatch = None, LineColor = '#B2B2B2',
+    def AddLayer(self, GMALayer, FaceColor = '#BED2FF', LineColor = '#B2B2B2', Hatch = None,
                  LineStyle = None, LineWidth = 0.1, PointSize = 0.5, PointMarker = None,
-                 Label = None, FieldName = None, Connector = '', AutoSimplify = True, 
+                 Labels = None, FieldName = None, Connector = '', AutoSimplify = True, 
                  Zorder = None, **kwargs):
        
         '''
@@ -186,7 +190,7 @@ class MapFrame(Utils):
             5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. Default(None) depends on the matplotlib
             setting.If it is a list, assign a different marker to each feature. For more, see matplotlib.
 
-        Label = list or None. Default None.
+        Labels = list or None. Default None.
             Manually set the feature labels. The number should be the same as the number of layer features.
             Otherwise, the shortfall will be assigned as null. Default(None) no labels.
         
@@ -215,7 +219,7 @@ class MapFrame(Utils):
         
         PlotL.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
                    LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
-                   PointMarker = PointMarker, Label = Label, FieldName = FieldName, 
+                   PointMarker = PointMarker, Label = Labels, FieldName = FieldName, 
                    Connector = Connector, Zorder = Zorder)
         
         self.PlotX.append(PlotL)
@@ -407,18 +411,20 @@ class MapFrame(Utils):
         XGrid = YGrid = None
         
         if ShowLON is True and LONLines is not None:
-            XGrid = PlotFeature(self.LONLines, self.Axes)
+            XGrid = PlotFeature(LONLines, self.Axes)
             XGrid.Plot(LineColor = LineColor, LineStyle = LineStyle, 
                        LineWidth = LineWidth, Zorder = 50)  
             
         if ShowLAT is True and LATLines is not None:
-            YGrid = PlotFeature(self.LATLines, self.Axes)
+            YGrid = PlotFeature(LATLines, self.Axes)
             YGrid.Plot(LineColor = LineColor, LineStyle = LineStyle, 
                        LineWidth = LineWidth, Zorder = 50)  
             
-        SetExtent(self.Axes) 
+        SetExtent(self.Axes)
         
-        return [XGrid, YGrid]
+        self.GridLines = [XGrid, YGrid]
+        
+        return self.GridLines
     
     def SetBackground(self, Color = '#BEE8FF'):
         '''
@@ -514,8 +520,8 @@ class MapFrame(Utils):
         FrameColor, _, FrameWidth = GetLinePROP(FrameColor, None, FrameWidth)
         TickColor, _, TickWidth = GetLinePROP(TickColor, None, TickWidth)
 
-        TickLength = ValueType(TickLength, 'preal')
-        LabelTickPad = ValueType(LabelTickPad, 'preal')
+        TickLength = ValueType(TickLength, 'ureal')
+        LabelTickPad = ValueType(LabelTickPad, 'ureal')
         Precision = ValueType(Precision, 'uint')
         
         FontPROP = GetFontPROP(LabelFont, LabelFontSize, LabelFontPROP)
@@ -833,8 +839,8 @@ class MapFrame(Utils):
 
         return PlotD
     
-    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Remap = None,
-                           Method = 'Range', Labels = None, Zorder = None):
+    def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True,
+                           Remap = None, Method = 'Range', Labels = None, Zorder = None):
 
         '''
         Add a classify dataset to the map frame.
@@ -846,7 +852,7 @@ class MapFrame(Utils):
 
         **Optional
         ----------
-        Bands = int, list or None. Default None.
+        Bands = int or None. Default None.
             The band ID to be plotted. For multi-band data, only 1 bands are supported for selection.
             Duplicate bands will only keep one. Default is the first one band.
 
@@ -864,7 +870,11 @@ class MapFrame(Utils):
         
         Remap: list.
             Remap object. Used to remap an input value or range definition to a new value. 
-            The format is [[mapping1, value1], [mapping2, value2],...].
+            The format is
+            
+                1.[[mapping1, value1], [mapping2, value2],...].
+                
+                2. [mapping1, mapping2, ...]
             
             Note: Items containing NAN will be rejected directly.
 
@@ -919,8 +929,8 @@ class MapFrame(Utils):
         return PlotD
     
     def AddFeature(self, GMAFeature, FaceColor = '#BED2FF', LineColor = '#B2B2B2',
-                   Hatch = None, LineStyle = None, LineWidth = 0.5, 
-                   PointColor = '#BED2FF', PointSize = 0.5, PointMarker = None, Label = None,
+                   Hatch = None, LineStyle = None, LineWidth = 0.5, PointSize = 0.5, 
+                   PointMarker = None, Label = None,
                    FieldName = None, Connector = '', Zorder = None, **kwargs):
         '''
         Add a feature to the map frame.
@@ -951,10 +961,6 @@ class MapFrame(Utils):
 
         LineWidth = float. Default 0.5.
             Line width. In font-size units.
-
-        PointColor = str, tuplt, list or None. Default '#BED2FF'.
-            The point color. Only for 'Point' features. If None, a random color will be generated.
-            For more, see matplotlib.
         
         PointSize = float or None. Default 0.5.
             The point size. Only for 'Point' features. 

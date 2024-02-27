@@ -33,21 +33,20 @@ class SpatRef(SpatialReference):
             South, North = North, South
         
         if (abs(East) + abs(West) == 360) or East == West:
-            East = East - 0.01
-            West = West + 0.01
+            East = East - UnitDEG
+            West = West + UnitDEG
             
         if West > East:
             East = 180 + East - (-180)    
             
-        South = max([South, -89.98])
-        North = min([North, 89.98])        
+        South = max([South, DefaultMaxBOU[1]])
+        North = min([North, DefaultMaxBOU[3]])
         
         return West, South, East, North
         
     def GetUseFeature(self):
         '''Get the use boundary Feature.'''
         Left, Bottom, Right, Top = self.PlotAeraOfUse
-
         WGSBD = CreateOriginalFeature(Left, Bottom, Right, Top)
  
         return WGSBD.Reproject(self.Proj)
@@ -58,7 +57,7 @@ class SpatRef(SpatialReference):
         Left, Bottom, Right, Top = self.PlotAeraOfUse
 
         ChangeLon = self.ChangeLon
-        if (ChangeLon > 179.99) or (ChangeLon < -179.99):
+        if (ChangeLon > DefaultMaxBOU[1]) or (ChangeLon < DefaultMaxBOU[0]):
             ChangeLon = round(ChangeLon) 
         if (Right > 180) and (ChangeLon < 0):
             ChangeLon = ChangeLon + 360
@@ -68,8 +67,8 @@ class SpatRef(SpatialReference):
         WorldFeature = CreateOriginalFeature(Left, Bottom, Right, Top)
         for Lon in Lons:
             if (Left <= Lon <= Right):
-                NoUseFTPoints = np.concatenate(CreatExtextBOU(Lon - 0.01, Bottom, 
-                                                               Lon + 0.01, Top))#.tolist()
+                NoUseFTPoints = np.concatenate(CreatExtextBOU(Lon - UnitDEG, Bottom,
+                                                              Lon + UnitDEG, Top))
                 
                 NoUseFT = CreateFeature(NoUseFTPoints, GeomType = 'Polygon', Projection = 'WGS84')   
     
@@ -120,3 +119,7 @@ def CreateOriginalFeature(Left, Bottom, Right, Top, PNumber = 500):
     WorldFeature = CreateFeature(WorldBOU, GeomType = 'Polygon', Projection = 'WGS84')        
         
     return WorldFeature
+
+DefaultMaxBOU = [-179.994, -89.980, 179.994, 89.980]
+UnitDEG = 0.006
+

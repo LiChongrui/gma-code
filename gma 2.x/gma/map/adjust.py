@@ -261,8 +261,14 @@ def CorrectionA(Data, Method = 'Gamma', CorrectionPROP = {}):
 def RemapRange(Remap, NoData, Method):
     '''生成分段函数'''
     Remap = ToNumericArray(Remap)
+
+    if Remap.ndim == 1:
+        PD = np.zeros((Remap.size, 2))
+        PD[:, 0] = Remap
+        PD[:, 1] = np.arange(Remap.size)
+        Remap = PD
     
-    if Remap.ndim != 2 or Remap.shape[1] != 2:
+    elif Remap.ndim != 2 or Remap.shape[1] != 2:
         raise ValueError('The remap object must be a 2-D array (n × 2).')
 
     Remap = Remap[~np.isnan(Remap[:, 0])]
