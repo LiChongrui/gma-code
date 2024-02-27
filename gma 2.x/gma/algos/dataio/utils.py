@@ -140,7 +140,7 @@ def CreateOGRGeomFromPoints(Points, GeomType = None, Proj = 'WGS84'):
 def CreateOGRFeature(GeomStrOrPoints, Proj = 'WGS84', GeomType = None, *args, **kwargs):
     '''创建 ogr Feature'''
     
-    if isinstance(GeomStrOrPoints, list) is False:
+    if isinstance(GeomStrOrPoints, (list, np.ndarray)) is False:
         Geom = CreateOGRGeometry(GeomStrOrPoints, Proj = Proj)
     
     else:

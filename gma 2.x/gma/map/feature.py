@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
 from ..algos.dataio.veds import Feature
-from ..algos.spmis import meatran
 from .cltbase import *
 
 class PlotFUtils:

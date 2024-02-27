@@ -20,6 +20,28 @@ class DataSet:
         '''To gdal.GDALDataset.'''
         return self._RasterTran
     
+    def __getitem__(self, Indices):
+        '''Sclice[Bands] DataSet. -> DataSet'''
+
+        BandsList = list(range(self.Bands))
+        if isinstance(Indices, slice):
+            Indices = BandsList[Indices]
+        elif isinstance(Indices, Iterable):
+            Indices = list(Indices)
+        else:
+            Indices = [Indices]
+            
+        Bands = [B + 1 for B in Indices if B in BandsList]
+        
+        if Bands:
+            Options = gdal.TranslateOptions(format = 'MEM',
+                                            bandList = Bands,
+                                            **self._kwargs)
+            
+            GDALDataSet = gdal.Translate("", self._ToGDALDataset(), options = Options)
+            
+            return DataSet(GDALDataSet)
+    
     @cached_property
     def Name(self):
         '''Raster Name.--> str'''
@@ -354,14 +376,14 @@ class DataSet:
         
         return DataSet(GDALResult)
 
-    def GetColorTable(self, Band = 1):
+    def GetColorTable(self, Band = 0):
         '''
         Get color table of the band.
     
         **Optional
         ----------
         Band = int. Default 1.
-            Number of the element calculation band. Start with 1.
+            Number of the element calculation band. Start with 0.
         
         Returns
         ----------
@@ -370,12 +392,12 @@ class DataSet:
         '''
 
         Band = check.ValueType(Band, 'int')
-
-        if Band < 1 or Band > self.Bands:
-            BandLimit = '～'.join(list(set(['1', str(self.Bands)])))
+        
+        if Band < 0 or Band >= self.Bands:
+            BandLimit = f'0 ~ {self.Bands - 1}'
             raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
 
-        CTable = self._RasterTran.GetRasterBand(Band).GetColorTable()
+        CTable = self._RasterTran.GetRasterBand(Band + 1).GetColorTable()
     
         if CTable is not None:
             ColorTable = {i:list(CTable.GetColorEntry(i)) for i in range(CTable.GetCount())}
@@ -410,7 +432,7 @@ class DataSet:
 
         return Stats      
         
-    def Clip(self, MLayer, FID = None):
+    def Clip(self, MLayer, FID = None, **kwargs):
         '''
         Clip off areas that are not covered by the method layer.
         
@@ -464,6 +486,7 @@ class DataSet:
                                    cropToCutline = True,
                                    cutlineWhere = SQLWhere,
                                    cutlineDSName = MLayer._GDALDataSet.GetDescription(),
+                                   **kwargs,
                                    **self._kwargs)
 
         GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)     

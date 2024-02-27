@@ -2044,62 +2044,42 @@ class Feature:
 
         NewSpat = SpatialReference(NewProj)
         
-        OutSpat = NewSpat._Spat
-        FEATSpat = self._OSRSpatialReference
-        
-        OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
-        FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+        try:
+            OutSpat = NewSpat._Spat
+            FEATSpat = self._OSRSpatialReference
+            
+            OutSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER) 
+            FEATSpat.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
 
-        Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
+            Tran = osr.CreateCoordinateTransformation(FEATSpat, OutSpat)
 
-        if OutSpat.IsSame(FEATSpat) == 1:
-            return self
-        
-        NewGeometry = self._OGRGeometryRef.Clone()     
-        
-        # 坐标转换
-        Info = NewGeometry.Transform(Tran)
-        
-        #############################################################
-        # 检查并修复异常结果
-        def TryCreateFeature(PointNew):
-            for i in range(3):
-                PointNew = [PointNew]
-                JSONP["coordinates"] = PointNew
-                NewGeometry= ogr.CreateGeometryFromJson(str(JSONP))
-                if NewGeometry.IsEmpty() is False:
-                    break
-            return NewGeometry  
-        
-        if Info != 0: 
-            PointNew = []
-            for ELE in self._ELEGeometry:
-                Ps = np.array(Tran.TransformPoints(ELE))
-                LOC = np.isfinite(Ps).any(axis = 1)
-                Ps = Ps[LOC].tolist()
-                if Ps in [[], [[]]]:
-                    continue                  
-                PointNew.append(Ps)
-            # 创建一个几何体
-            JSONP = {"type":self.GeomType, "coordinates": PointNew}
-            JSONP['crs']  = {'type':'name', "properties":{ "name": NewSpat.Export()} }  
-            NewGeometry = ogr.CreateGeometryFromJson(str(JSONP))
+            if OutSpat.IsSame(FEATSpat) == 1:
+                return self
+            
+            NewGeometry = self._OGRGeometryRef.Clone() 
+            
+            # 坐标转换
+            Info = NewGeometry.Transform(Tran)
+            
+            if Info != 0:
+                FTLayer = self.ToLayer()
+                FT = FTLayer.Reproject(NewSpat).GetFeature(0)
+            else:
+                OGRFT = self._CreatFeature()
+                OGRFT.SetGeometry(NewGeometry)
+                OGRFT.GetGeometryRef().AssignSpatialReference(OutSpat)
+                
+                FT = Feature(OGRFT)
+        except:
+            FTLayer = self.ToLayer()
+            FT = FTLayer.Reproject(NewSpat).GetFeature(0)            
+            
+        return FT
 
-            if NewGeometry is None:
-                NewGeometry = TryCreateFeature(PointNew)
-            elif NewGeometry.IsEmpty():
-                NewGeometry = TryCreateFeature(PointNew)
-            if NewGeometry is None:
-                raise RuntimeError('Unable to create input points as Feature!')   
-        
-        #############################################################
-
-        # 创建输出Feature
-        FT = self._CreatFeature()
-        FT.SetGeometry(NewGeometry)
-        FT.GetGeometryRef().AssignSpatialReference(OutSpat)
-        
-        return Feature(FT)
+    @property
+    def SpatRef(self):
+        '''Spatial Reference. -> SpatialReference'''
+        return SpatialReference(self.Projection)
     
     def _CheckGMAFeature(self, MFeature):
         
@@ -2446,3 +2426,25 @@ class Feature:
     
         return FGeom.Distance(MFGeom)
 
+    def Preview(self, **kwargs):
+        '''
+        Preview Feature.
+        
+        **Optional
+        ----------    
+        **kwargs:
+            Optional parameter inherited from gma.map.plot.MapFrame.AddFeature.
+        
+        Returns
+        ----------
+        Type: <gma.map.layer.PlotFeature>.         
+        
+        '''
+        
+        from ...map import plot
+
+        MapF = plot.MapFrame(BaseMapProj = self.Projection)
+
+        PF = MapF.AddFeature(self, **kwargs)
+        
+        return PF

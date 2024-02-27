@@ -18,16 +18,14 @@ class PlotLUtils:
         # 绘图坐标系
         self.BaseMapProj = SpatRef(BaseMapProj)
             
-        self.Axes = INITAxes(Axes, **kwargs)
-        
         # 生成世界边界
         if isinstance(ExtentFeature, Feature):
-            self.WorldFeature = ExtentFeature
+            self.WorldFeature = ExtentFeature.Reproject('WGS84')
         else:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
-        
-        self.WorldFeature = self.WorldFeature.Reproject(self.BaseMapProj)
             
+        self.Axes = INITAxes(Axes, **kwargs)
+   
         # 生成绘图 Layer    
         self._GenPlotLayer(AutoSimplify) 
  
@@ -49,21 +47,25 @@ class PlotLUtils:
                                      0).min() / FM
             SQLExpr = f'''
                         SELECT 
-                             CASE 
+                             CASE
                                 WHEN ST_NPoints(geom) > 20 THEN ST_Simplify(geom, {TO})
                                 ELSE geom
                              END AS geom, *     
                         FROM "{self.GMALayer.Name}" 
                         '''
             self.GMALayer = self.GMALayer.SQLQuery(SQLExpr)
+
+        ## 中央子午线相同         
+        if self.BaseMapProj._GetCentralLongitude() == self.GMALayer.SpatRef._GetCentralLongitude():
+            self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
+            self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
+        else:
+            GMALayerBOU = self.GMALayer.Extent()
+            DataBOULY = self.WorldFeature.ToLayer().Clip(GMALayerBOU)
             
-        ## 1.裁剪（先重投影会有问题）
-        self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
- 
-        ## 2.重投影
-        self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-        
-            
+            self.GMALayer = self.GMALayer.Clip(DataBOULY)
+            self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)         
+                   
 class PlotLayer(PlotLUtils):
     
     def __init__(self, GMALayer, Axes = None, BaseMapProj = 'WGS84', ExtentFeature = None, 
