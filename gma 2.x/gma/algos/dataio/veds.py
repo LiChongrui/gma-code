@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import (ogr, osr, gdal, pd, np, io,
+from ..core.iplib import (ogr, osr, gdal, pd, np, io, Iterable,
                           cached_property, lru_cache, GDALkwargs)
 from .tools import _MEMTempPath, CreateLayerMEMDS, GDALVectorTranslate
 
@@ -1609,7 +1609,19 @@ class Layer:
         '''
         from .rads import DataSet
 
-        Resolution = check.ValueType(Resolution, 'preal') 
+        if isinstance(Resolution, (int, float)):
+            ResolutionX = ResolutionY = Resolution
+        elif isinstance(Resolution, Iterable):
+            Resolution = [check.ValueType(R, 'preal') for R in Resolution[:2]]
+            L = len(Resolution)
+
+            if L == 0:
+                return self
+            elif L == 1:
+                ResolutionX = ResolutionY = Resolution[0]
+            else:
+                ResolutionX, ResolutionY = Resolution
+                
         Projection = self.Projection
   
         # 1. ogr.Layer
@@ -1624,10 +1636,10 @@ class Layer:
             # Transform = (XMin - SH, Resolution, 0, Ymax + SH, 0, -Resolution)
         else:
             XMin, YMin, XMax, Ymax = check.INITBoundary(Boundary)
-        Transform = (XMin, Resolution, 0, Ymax, 0, -Resolution)
+        Transform = (XMin, ResolutionX, 0, Ymax, 0, -ResolutionY)
 
-        XLON = int(np.ceil((XMax - XMin) / Resolution))
-        YLAT = int(np.ceil((Ymax - YMin) / Resolution))
+        XLON = int(np.ceil((XMax - XMin) / ResolutionX))
+        YLAT = int(np.ceil((Ymax - YMin) / ResolutionY))
         
         FieldsInfo = self.FieldsInfo
         # 2.2 构建转换参数

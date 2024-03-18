@@ -51,21 +51,22 @@ class PlotDSUtils:
         
     def _AdjustDataSet(self, ForcedZoom = True):
         '''调整栅格数据集'''
-        
+
         # 1.缩放数据
         if ForcedZoom:
             self.GMADataSet = self._ForcedZoom()
             
         # 2.提取栅格
         self.GMADataSet = self.GMADataSet[self.BandsID]
-            
+ 
         # 3.重投影并控制范围
         self.GMADataSet = self.GMADataSet.Reproject(self.BaseMapProj)
 
         # 4.裁剪栅格
         DSBOUPoints = np.concatenate(CreatExtextBOU(*self.GMADataSet.Boundary))
-        DSBOUFT = CreateFeature(DSBOUPoints, GeomType = 'Polygon', Projection = self.GMADataSet.SpatRef)
-        
+        DSBOUFT = CreateFeature(DSBOUPoints, GeomType = 'Polygon', 
+                                Projection = self.GMADataSet.SpatRef)
+ 
         ClipFT = self.WorldFeature.Intersection(DSBOUFT)
 
         self.GMADataSet = self.GMADataSet.Clip(ClipFT.ToLayer())  
@@ -189,8 +190,8 @@ class PlotDSUtils:
         Resolution = GEOT[1] * max([XZoom, YZoom, 1])
 
         ## 缩放数据
-        ZoomDataSet = self.GMADataSet.Resample((Resolution, Resolution))
-        
+        ZoomDataSet = self.GMADataSet.Resample(Resolution)
+      
         return ZoomDataSet
 
     def _GetPlotData(self):
@@ -253,7 +254,7 @@ class PlotDataSet(PlotDSUtils):
             VMin, VMax = self._GetShowRange(DT)
         else:
             VMin, VMax = DrawData.min(), DrawData.max()
-            
+        
         self.IM = self.Axes.imshow(DrawData,
                                    cmap = Palette,
                                    extent = Extent,
