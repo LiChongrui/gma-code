@@ -2,7 +2,7 @@
 
 from ..algos.rasp import extract as _ex
 
-def Isopleth(InFile, OutVector, Band = 1, Interval = 50.0, Base = 0.0, OutFormat = 'ESRI Shapefile'):
+def Isopleth(InFile, OutVector, Band = 0, Interval = 50.0, Base = 0.0, OutFormat = 'ESRI Shapefile'):
     '''
     Generate a smooth curve formed by connecting points with equal quantity index values.
 
@@ -16,8 +16,8 @@ def Isopleth(InFile, OutVector, Band = 1, Interval = 50.0, Base = 0.0, OutFormat
 
     **Optional
     ----------
-    Band = int. Default 1.
-        The number of the band to be calculated starts from 1.
+    Band = int. Default 0.
+        The number of the band to be calculated starts from 0.
 
     Interval = float. Default 50.0.
         Isopleth interval.
@@ -91,7 +91,7 @@ def Reclassify(InFile, OutFile, Remap, ReClaMethod = 'Range', OutFormat = 'GTiff
 
     return _ex.ExtToRaster(InFile, OutFile, OutFormat).Reclassify(Remap, ReClaMethod)
 
-def ToVector(InFile, OutVector, FieldName = 'Value', Band = 1, 
+def ToVector(InFile, OutVector, FieldName = 'Value', Band = 10, 
              GeomType = 'Polygon', OutFormat = 'ESRI Shapefile'):
     '''
     Convert a raster file to a vector file.
@@ -109,8 +109,8 @@ def ToVector(InFile, OutVector, FieldName = 'Value', Band = 1,
     FieldName = str. Default 'Value'.
         The name of the output vector field.
 
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
         
     GeomType = str. Default 'Polygon'.
         Vector geometry type. Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 'MultiPolygon' or 'Polygon'.

@@ -12,7 +12,7 @@ class ExtractionPro(MultiRAPro):
         Output = DirPath(Output)
         super().__init__(Input, Output, Format)
         
-        self.EXT = self._FormatSet.Extension
+        self.EXT = self.FormatPro.Extension
       
     def ToNORRaster(self, Variable = None, ExtAllBands = True, Projection = None):
     
@@ -21,26 +21,26 @@ class ExtractionPro(MultiRAPro):
             self.DataSetsInfo['Projection'] = Projection 
 
         def GetBase(D):
-            N = D['Name'].replace('.', ':').split(':')
+            N = D.Name.replace('.', ':').split(':')
             return f'{N[0]}_{N[-1]}' 
             
         if Variable is None:
-            ExtInfo = [(i, f"{self.Output}/{GetBase(D)}%s{self.EXT}" ) 
-                       for i, D in self.DataSetsInfo.iterrows()]    
+            ExtInfo = {i: f"{self.Output}/{GetBase(D)}%s{self.EXT}"
+                       for i, D in enumerate(self.DataSets)}
         else:
             Variable = IterOBJ(Variable)
-            ExtInfo = [(i, f"{self.Output}/{GetBase(D)}%s{self.EXT}" ) 
-                       for i, D in self.DataSetsInfo.iterrows() if D['VarName'] in Variable]
+            ExtInfo = {i:f"{self.Output}/{GetBase(D)}%s{self.EXT}"
+                       for i, D in enumerate(self.DataSets) if D.Name.split(':')[-1] in Variable}
 
-        for idx, OutFileBase in ExtInfo:
-            GDALDataSet = self.DataSetsInfo.loc[idx, 'GDALDataset']
+        for idx, OutFileBase in ExtInfo.items():
+            GDALDataSet = self.DataSets[idx]._ToGDALDataset()
             
             if ExtAllBands is False:
-                BandsInfo = [('', None)]    
+                BandsInfo = {'': None}
             else:
-                BandsInfo = [(f'_{i + 1}', [i + 1]) for i in range(self.DataSetsInfo.loc[idx, 'Bands'])]
+                BandsInfo = {i:[i+1] for i in range(self.DataSets[idx].Bands)}
 
-            for c, b in BandsInfo:
+            for c, b in BandsInfo.items():
                 OutFile = OutFileBase % c
 
                 Options = gdal.TranslateOptions(format = 'GTiff',

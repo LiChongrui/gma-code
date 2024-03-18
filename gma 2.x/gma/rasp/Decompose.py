@@ -61,7 +61,7 @@ def BandDecomposition(InFile, OutPath, Bands = None, OutFormat = 'GTiff'):
     **Optional
     ----------
     Bands = int. Default None.
-        Number of the element calculation band. Start with 1. Export all by default (None).
+        Number of the element calculation band. Start with 0. Export all by default (None).
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.

@@ -24,7 +24,8 @@ def GaussKernel(KernelSize = 3, KNDim = 2, Sigma = 1, NSRange = 3):
     
     # 生产高斯核坐标
     X = [np.linspace(-SSigma, SSigma, KernelSize)] * KNDim
-    Xs = np.meshgrid(*X, sparse = True)
+    Xs = np.meshgrid(*X)#, sparse = True)
+    
     S = (np.array(Xs) ** 2).sum(axis = 0)
     # 生产高斯核
     Gauss = 1 / (2 * np.pi * Sigma ** 2) * np.exp(-S / (2 * Sigma ** 2))

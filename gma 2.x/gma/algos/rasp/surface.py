@@ -9,11 +9,11 @@ class DEMProcessing(RasterPro):
     def __init__(self, Input, Output, Format):
         
         super().__init__([Input], Output, Format)
-        self.DataSet = self.DataSetsInfo.loc[0, 'Dataset']
+        self.DataSet = self.DataSets[0]
         
-        self.GDALDataSet = self.DataSetsInfo.loc[0, 'GDALDataset']
+        self.GDALDataSet = self.DataSet._ToGDALDataset()
  
-    def _DetermineDEMPAR(self, ComputeEdges = True, Band = 1, **kwargs):
+    def _DetermineDEMPAR(self, ComputeEdges = True, Band = 0, **kwargs):
         '''核对DEM创建参数'''
         Bands = self.DataSet.Bands
         ## 边缘值
@@ -24,8 +24,8 @@ class DEMProcessing(RasterPro):
         ## 波段
         if isinstance(Band, int) is False:
             raise ValueError('The input band number must be a positive integer no greater than the total number of bands!')
-        elif Band < 1 or Band > Bands:
-            BandLimit = '～'.join(list(set(['1', str(Bands)])))
+        elif Band < 0 or Band >= Bands:
+            BandLimit = '～'.join(list(set(['0', str(Bands - 1)])))
             raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
         
         ## 计算公式
@@ -53,7 +53,7 @@ class DEMProcessing(RasterPro):
             except:
                 raise ValueError(f'The ratio of vertical units to horizontal units (Scale) must be >= 0, set value: {Scale}!') from None          
         
-    def Roughness(self, ComputeEdges = True, Band = 1):
+    def Roughness(self, ComputeEdges = True, Band = 0):
         '''
         粗糙度。从任何支持的 DEM 栅格文件计算粗糙度！
         '''
@@ -62,7 +62,7 @@ class DEMProcessing(RasterPro):
         Options = gdal.DEMProcessingOptions(format = self.Format,
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
-                                            band = Band,
+                                            band = Band + 1,
                                             **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "Roughness", options = Options) 
@@ -70,7 +70,7 @@ class DEMProcessing(RasterPro):
         
         return DataSet(GDALResult)
     
-    def HillShade(self, ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0,
+    def HillShade(self, ComputeEdges = True, Band = 0, ZFactor = 1.0, Scale = 1.0,
                   Azimuth = 315.0, Altitude = 45.0, Combined = False, Algos = 'Horn'):
         '''
         山体阴影。从任何支持的 DEM 栅格文件计算山体阴影！
@@ -109,7 +109,7 @@ class DEMProcessing(RasterPro):
                                             altitude = Altitude,
                                             combined = Combined,
                                             alg = self.ALG,
-                                            band = Band,
+                                            band = Band + 1,
                                             **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "hillshade", options = Options)
@@ -118,7 +118,7 @@ class DEMProcessing(RasterPro):
         return DataSet(GDALResult)
  
 
-    def Slope(self, ComputeEdges = True, Band = 1, Scale = 1.0, 
+    def Slope(self, ComputeEdges = True, Band = 0, Scale = 1.0, 
               UseDegree = True, Algos = 'Horn'):
         '''
         坡度。从任何支持的 DEM 栅格文件计算坡度！ 
@@ -138,7 +138,7 @@ class DEMProcessing(RasterPro):
                                             scale = Scale,
                                             slopeFormat = slopeFormat,
                                             alg = self.ALG,
-                                            band = Band,
+                                            band = Band + 1,
                                             **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "slope", options = Options)
@@ -146,7 +146,7 @@ class DEMProcessing(RasterPro):
 
         return DataSet(GDALResult)
         
-    def Aspect(self, ComputeEdges = True, Band = 1, Algos = 'Horn',
+    def Aspect(self, ComputeEdges = True, Band = 0, Algos = 'Horn',
                Trigonometric = False, ZeroForFlat = False):
         '''
         坡向。从任何支持的 DEM 栅格文件计算坡向！
@@ -161,12 +161,11 @@ class DEMProcessing(RasterPro):
         if ZeroForFlat != True:
             ZeroForFlat = False
         
-        print(self.ALG)
         Options = gdal.DEMProcessingOptions(format = self.Format,
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
                                             alg = self.ALG,
-                                            band = Band,
+                                            band = Band + 1,
                                             zeroForFlat = ZeroForFlat,
                                             trigonometric = Trigonometric,
                                             **self._kwargs)   
@@ -176,7 +175,7 @@ class DEMProcessing(RasterPro):
 
         return DataSet(GDALResult)
         
-    def TRI(self, ComputeEdges = True, Band = 1):
+    def TRI(self, ComputeEdges = True, Band = 0):
         '''
         地形耐用度指数。从任何支持的 DEM 栅格文件计算地形耐用度指数！  
         '''
@@ -185,7 +184,7 @@ class DEMProcessing(RasterPro):
         Options = gdal.DEMProcessingOptions(format = self.Format,
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
-                                            band = Band,
+                                            band = Band + 1,
                                             **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TRI", options = Options)   
@@ -194,7 +193,7 @@ class DEMProcessing(RasterPro):
         return DataSet(GDALResult)
 
         
-    def TPI(self, OutFormat = 'GTiff', ComputeEdges = True, Band = 1):
+    def TPI(self, OutFormat = 'GTiff', ComputeEdges = True, Band = 0):
         '''
         地形位置指数。从任何支持的 DEM 栅格文件计算地形位置指数！
         '''
@@ -203,7 +202,7 @@ class DEMProcessing(RasterPro):
         Options = gdal.DEMProcessingOptions(format = self.Format,
                                             computeEdges = self.ComputeEdges,
                                             creationOptions = self.RCOptions,
-                                            band = Band,
+                                            band = Band + 1,
                                             **self._kwargs)   
 
         GDALResult = gdal.DEMProcessing(self.Output, self.GDALDataSet, "TPI", options = Options)

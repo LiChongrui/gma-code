@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 
-from .spatref import SpatialReference
+from ...map.exspat import SpatRef
 from . import datum
 from . import projection
 from ..core.check import ValueType, INITBoundary
-from .default import AngularUnits, PRIMEMs, LinearUnits
+from .default import AngularUnits, Primems, LinearUnits
 
-def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellipsoid = 'WGS84', Datum = None, AeraOfUse = None):
+def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', Primem = 'Greenwich', Ellipsoid = 'WGS84', Datum = None, AeraOfUse = None):
     '''
     Create a geographic coordinate system!
     
@@ -19,7 +19,7 @@ def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellip
         Angular unit value. See more default angular units: AngularUnits class!
         If you need to customize the angle unit, you can enter a real number.
 
-    PRIMEM = float or str. Default 'Greenwich'.
+    Primem = float or str. Default 'Greenwich'.
         Prime meridian. See more default prime meridians: PRIMEMs class! 
         If you need to customize the prime meridian, you can enter a real number.
 
@@ -54,15 +54,15 @@ def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellip
         AngularUnit = ValueType(AngularUnit, 'preal')
         
     ## 1. 子午线
-    if isinstance(PRIMEM, str):
+    if isinstance(Primem, str):
         try:
-            PRIMEMName = PRIMEM
-            PRIMEM = getattr(PRIMEMs, PRIMEM)
+            PRIMEMName = Primem
+            PRIMEM = getattr(Primems, Primem)
         except:
             raise ValueError(f'"{PRIMEM}" is not the default prime meridian.')  
     else:
         PRIMEMName = 'GMA PRIMEM'
-        PRIMEM = ValueType(PRIMEM, 'real') 
+        PRIMEM = ValueType(Primem, 'real') 
         
     ## 3. 椭球体&基准面/若配置了基准面则自动忽略椭球体参数
     if Datum is None:
@@ -92,7 +92,7 @@ def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', PRIMEM = 'Greenwich', Ellip
     WKT = WKT % (Name, DatumName, EllpsName, SemiMajor, InvFlattening, 
                  PRIMEMName, PRIMEM, AngularUnitName, AngularUnit, AeraOfUse)
 
-    return SpatialReference(WKT)
+    return SpatRef(WKT)
 
 def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqualArea', GCS = 'WGS84', AeraOfUse = None):
     '''
@@ -100,7 +100,7 @@ def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqua
     
     **Optional
     ----------
-    Name = str. Default 'GMA GCS'.
+    Name = str. Default 'GMA PCS'.
         Name of the new projected coordinate system.
         
     LinearUnit = float or str. Default 'Meter'.
@@ -154,10 +154,10 @@ def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqua
         LinearUnit = ValueType(LinearUnit, 'real') 
         
     ## 3. 地理坐标系    
-    if isinstance(GCS, SpatialReference):
+    if isinstance(GCS, SpatRef):
         Sapt = GCS
     else:
-        Sapt = SpatialReference(GCS)
+        Sapt = SpatRef(GCS)
         if Sapt.Type != 'Geographic':
             raise ValueError(f'"{GCS}" cannot be resolved to a geographic coordinate system.')  
 
@@ -174,5 +174,5 @@ def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqua
     
     WKT = WKT % (Name, GCSWKT, ProjPAR, LinearUnitName, LinearUnit, AeraOfUse)
 
-    return SpatialReference(WKT)
+    return SpatRef(WKT)
     

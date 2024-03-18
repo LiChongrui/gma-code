@@ -2,6 +2,8 @@
 
 from ..core.iplib import (ogr, osr, gdal, pd, np, io,
                           cached_property, lru_cache, GDALkwargs)
+from .tools import _MEMTempPath, CreateLayerMEMDS, GDALVectorTranslate
+
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import VEFORProcessing
@@ -12,9 +14,7 @@ class Layer:
             
         if isinstance(GDALDataSetOrOGRLayer, ogr.Layer):
             OGRLayer = GDALDataSetOrOGRLayer
-
-            Driver = gdal.GetDriverByName('GPKG')
-            GDALDataSet = Driver.Create(self._MEMTempPath, 0, 0, 0, 0)
+            GDALDataSet = CreateLayerMEMDS()
             GDALDataSet.CopyLayer(OGRLayer, OGRLayer.GetName())            
             
         elif isinstance(GDALDataSetOrOGRLayer, gdal.Dataset):
@@ -25,10 +25,10 @@ class Layer:
             if FilePath.startswith('/vsimem/') and Driver == 'GPKG':
                 pass
             else:
-                GDALDataSet = gdal.VectorTranslate(self._MEMTempPath, 
-                                                   GDALDataSet,
-                                                   accessMode = 'update',
-                                                   format = 'GPKG') 
+                GDALDataSet = GDALVectorTranslate(GDALDataSet,
+                                                  _MEMTempPath(),
+                                                  accessMode = 'update',
+                                                  format = 'GPKG') 
               
         else:
             raise RuntimeError(f'Does not support {GDALDataSetOrOGRLayer} to Layer!')   
@@ -102,13 +102,13 @@ class Layer:
             GeomType = dtype.OGRToGMADT(OGRLayer.GetGeomType())
         except:
             GeomType = 'Unknown'
-        LayerInfo.loc['GeomType', 'Value'] = GeomType
+        LayerInfo.loc['Geom Type', 'Value'] = GeomType
 
         try:
             FTCount = OGRLayer.GetFeatureCount()
         except:
             FTCount = 0
-        LayerInfo.loc['FeatureCount', 'Value'] = FTCount
+        LayerInfo.loc['Feature Count', 'Value'] = FTCount
             
         try:
             Name = OGRLayer.GetName()
@@ -128,7 +128,7 @@ class Layer:
             Projection = SpatRef.ExportToWkt() 
         except:
             Projection = ''
-        LayerInfo.loc['Projection', 'Value'] = Projection
+        LayerInfo.loc['Spatial Reference', 'Value'] = Projection
             
         return LayerInfo
 
@@ -355,11 +355,6 @@ class Layer:
         '''HTML style for Jupyter NoteBook.'''
         return self.AttributeTable._repr_html_()
     
-    @property
-    def _MEMTempPath(self):
-        '''OGR Features. -> list'''
-        return f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg'
-    
     @cached_property
     def _OGRFeatures(self):
         '''OGR Features. -> list'''
@@ -383,12 +378,15 @@ class Layer:
         '''Get layer attribute table. -> DataFrame'''
 
         # 写入属性表信息到内存（二进制）
-        VirtualCSVPath = f'/vsimem/{np.random.uniform(10000, 100000)}.csv'
+        VirtualCSVPath = _MEMTempPath('.csv')
         # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
 
         ## 将属性表写入虚拟文件
-        gdal.VectorTranslate(VirtualCSVPath, self._GDALDataSet, format = "CSV",
-                             skipFailures = True)
+        GDALVectorTranslate(self._GDALDataSet, VirtualCSVPath, 
+                            format = "CSV",
+                            skipFailures = True
+                            )
+
         # gdal.VSIFCloseL(VirtualCSVFile)
         # 关闭第一次转换内容
 
@@ -414,10 +412,6 @@ class Layer:
         gdal.Unlink(VirtualCSVPath)
 
         return AT
-        
-    # def ToDataSource(self):
-    #     '''To GMA DataSource. -> DataSource'''
-    #     return DataSource(self._ToOGRDataSource())
 
     @property
     def Name(self):
@@ -437,17 +431,17 @@ class Layer:
     @property
     def GeomType(self):
         '''Geometry type. -> str'''
-        return self.Info.loc['GeomType', 'Value']
+        return self.Info.loc['Geom Type', 'Value']
         
     @property
     def FeatureCount(self):
         '''The number of feature. -> int'''
-        return self.Info.loc['FeatureCount', 'Value']
+        return self.Info.loc['Feature Count', 'Value']
     
     @property
     def Projection(self):
         '''Layer coordinate system/projection. -> str'''
-        return self.Info.loc['Projection', 'Value']
+        return self.Info.loc['Spatial Reference', 'Value']
     
     @property
     def Boundary(self):
@@ -519,43 +513,22 @@ class Layer:
         return Layer(self._ExecuteSQLITE(SQLExpr))
         
 
-    def _ExecuteSQLITE(self, SQLStatement = None, GDALDataSet = None, ModifySelf = False, 
-                       **kwargs):
+    def _ExecuteSQLITE(self, SQLStatement = None, GDALDataSet = None, **kwargs):
         '''gdal.DataSet -> gdal.DataSet'''
         
         GDALDataSet = self._GDALDataSet if GDALDataSet is None else GDALDataSet
         
-        if ModifySelf == True:
-            OutPath = self._GDALDataSet.GetDescription()
-            kwargs['accessMode'] = 'update'
-        else:
-            OutPath = self._MEMTempPath
-            kwargs['accessMode'] = None
-            
-        if 'srcSRS' not in kwargs:
-            if self.Projection == '':
-                kwargs['srcSRS'] = None
-            else:
-                kwargs['srcSRS'] = self.Projection
-            
-        if 'dstSRS' not in kwargs:
-            kwargs['dstSRS'] = kwargs['srcSRS']
-            
-        Options = gdal.VectorTranslateOptions(format = 'GPKG',
-                                              skipFailures = True,
-                                              SQLDialect = "SQLITE",
-                                              SQLStatement = SQLStatement,
-                                              layerName = self.Name,
-                                              **self._kwargs,
-                                              **kwargs
-                                              )
-        
-        try:
-            GDALResult = gdal.VectorTranslate(OutPath, 
-                                              GDALDataSet, 
-                                              options = Options)
-        except Exception as E:
-            raise eval(f'{type(E).__name__}("""{E.args[0]}""")') from None
+        OutPath = _MEMTempPath()
+
+        GDALResult = GDALVectorTranslate(GDALDataSet, OutPath,      
+                                         format = 'GPKG',
+                                         skipFailures = True,
+                                         SQLDialect = "SQLITE",
+                                         SQLStatement = SQLStatement,
+                                         layerName = self.Name,
+                                         **self._kwargs,
+                                         **kwargs                                             
+                                         )
 
         return GDALResult
     
@@ -706,14 +679,14 @@ class Layer:
         return ResultDataFrame
         
     def _CreatLayer(self):
-        '''创建图层'''
+        '''创建空 Layer(DS)'''
         Proj = SpatialReference(self.Projection)._Spat
         OGTD = dtype.GMAToOGRCode(self.GeomType)
-        
-        Driver = gdal.GetDriverByName('GPKG')
-        self._oDS = Driver.Create(self._MEMTempPath, 0, 0, 0, 0)
-        self._oLayer = self._oDS.CreateLayer(self.Name, srs = Proj,
-                                             geom_type = OGTD)
+
+        GDALDataSet = CreateLayerMEMDS()
+        GDALDataSet.CreateLayer(self.Name, srs = Proj,
+                                geom_type = OGTD)
+        return GDALDataSet
 
     def _CheckGMALayer(self, MLayer):
         '''转到 GMA Layer'''
@@ -722,11 +695,9 @@ class Layer:
         else:
             if self.Projection == '' or MLayer.Projection == '':
                 return MLayer
-            else:
-                Proj1 = SpatialReference(self.Projection)._Spat
-                Proj2 = SpatialReference(MLayer.Projection)._Spat     
-                if Proj1.IsSame(Proj2) == 0:
-                    MLayer = MLayer.Reproject(self.Projection)
+            else: 
+                if self.SpatRef != MLayer.SpatRef:
+                    MLayer = MLayer.Reproject(self.SpatRef)
                 return MLayer
             
     def _MergeLayersToGDALDataSet(self, *MLayer):
@@ -736,8 +707,8 @@ class Layer:
             if isinstance(LY, Layer) is False:
                 raise RuntimeError(f'{LY} is not a GMA Layer!')
 
-        Driver = gdal.GetDriverByName('GPKG')
-        GDALDataSet = Driver.Create(self._MEMTempPath, 0, 0, 0, 0)
+        GDALDataSet = CreateLayerMEMDS()
+
         GDALDataSet.CopyLayer(self._GDALDataSet.GetLayer(0), 'L1')
         
         for i, LY in enumerate(MLayer):
@@ -855,14 +826,15 @@ class Layer:
         MLayer = OGRDS.GetLayer(0)
         
         L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
         
-        L0.Identity(MLayer, self._oLayer,
+        L0.Identity(MLayer, oLayer,
                     options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
                            f'METHOD_PREFIX={MPREFIX}']
                 )
         
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
     
     def Envelope(self, Union = False):
         '''
@@ -977,38 +949,72 @@ class Layer:
         
         return Layer(GDALResult)
     
-    def _DecFeatureCollection(self, GDALDataSet, GeomType = 'MultiPolygon'):
+    def _DecFeatureCollection(self, GDALDataSet = None, GeomType = 'MultiPolygon'):
         '''Decompose the FeatureCollection into Polygon!'''
-        
-        NLY = GDALDataSet.GetLayer(0)
+        if GDALDataSet is None:
+            NLY = self._GDALDataSet.GetLayer(0)
+        else:
+            NLY = GDALDataSet.GetLayer(0)
         Spat = NLY.GetSpatialRef()
         Schema = NLY.schema
-        NFTs = list(NLY)
+
+        # GDALDataSet.DeleteLayer(0)
         
-        GDALDataSet.DeleteLayer(0)
-        
+        GDALDataSet = CreateLayerMEMDS()
         GeomType = dtype.GMAToOGRCode(GeomType)
         NewLY = GDALDataSet.CreateLayer(self.Name, Spat, geom_type = GeomType)
+
         NewLY.CreateFields(Schema)
 
         FDefn = NewLY.GetLayerDefn()
         
-        for NFT in NFTs:
-
-            Geoms = list(NFT.GetGeometryRef())
-            if len(Geoms) == 1:
-                NewLY.CreateFeature(NFT)
-                continue
+        
+        def _InitPolygonGeom(Geom, GeomType):
             
+            GT = Geom.GetGeometryType()
+            
+            if GeomType in [3, 6]:
+                if GT in [3, 6]:
+                    NewGeom = Geom
+                elif GT in [2, 5]:
+                    NewGeom = ogr.Geometry(3)
+                    Geom.CloseRings()
+                    NewGeom.AddGeometry(Geom)
+                else:
+                    NewGeom = None
+            elif GeomType in [2, 5]:
+                if GT in [2, 5]:
+                    NewGeom = Geom
+                elif GT in [3, 6]:
+                    NewGeom = ogr.Geometry(2)
+                    NewGeom.AddGeometry(Geom)
+                else:
+                    NewGeom = None
+            
+            elif GeomType in [1, 4]:
+                if GT in [1, 4]:
+                    NewGeom = Geom
+                else:
+                    NewGeom = None
+            
+            return NewGeom
+
+        for NFT in NLY:
+
             Fields = NFT.items()
-            for i, Geom in enumerate(Geoms):
+            for Geom in NFT.GetGeometryRef():
+                
+                Geom = _InitPolygonGeom(Geom, GeomType)
+                if Geom is None:
+                    continue
+                
                 NewFT = ogr.Feature(FDefn)
                 NewFT.SetGeometry(Geom)
                 for n, v in Fields.items():
                     NewFT.SetField(n, v)
-        
-                NewLY.CreateFeature(NewFT)
                 
+                NewLY.CreateFeature(NewFT)
+   
         return GDALDataSet
     
     def Explode(self):
@@ -1020,9 +1026,8 @@ class Layer:
         Type: Layer.
 
         '''
-        GDALDataSet = Layer(self._GDALDataSet.GetLayer(0))._GDALDataSet
 
-        GDALResult = self._DecFeatureCollection(GDALDataSet, self.GeomType)
+        GDALResult = self._DecFeatureCollection(GeomType = self.GeomType)
         
         return Layer(GDALResult) 
     
@@ -1301,15 +1306,17 @@ class Layer:
 
         OGRDS = self._CheckGMALayer(MLayer)._GDALDataSet
         MLayer = OGRDS.GetLayer(0)
-
-        L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
         
-        L0.Clip(MLayer, self._oLayer,
+        L0 = self._GDALDataSet.GetLayer(0)
+        
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
+        
+        L0.Clip(MLayer, oLayer,
                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
                 )
         
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
     
     def Erase(self, MLayer):
         '''
@@ -1329,13 +1336,14 @@ class Layer:
         MLayer = OGRDS.GetLayer(0)
         
         L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
         
-        L0.Erase(MLayer, self._oLayer,
+        L0.Erase(MLayer, oLayer,
                 options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
                 )
 
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
 
     def Intersection(self, MLayer, MPREFIX = 'L1_'):
         '''
@@ -1361,14 +1369,15 @@ class Layer:
         MLayer = OGRDS.GetLayer(0)
         
         L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
         
-        L0.Intersection(MLayer, self._oLayer,
+        L0.Intersection(MLayer, oLayer,
                         options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES', 
                                    f'METHOD_PREFIX={MPREFIX}']
                         )
 
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
 
     def Union(self, MLayer, MPREFIX = 'L1_'):
         '''
@@ -1394,14 +1403,15 @@ class Layer:
         MLayer = OGRDS.GetLayer(0)
         
         L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
         
-        L0.Union(MLayer, self._oLayer,
+        L0.Union(MLayer, oLayer,
                  options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
                             f'METHOD_PREFIX={MPREFIX}']
                  )
 
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
 
     def Update(self, MLayer):
         '''
@@ -1421,13 +1431,14 @@ class Layer:
         MLayer = OGRDS.GetLayer(0)
         
         L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
         
-        L0.Update(MLayer, self._oLayer,
+        L0.Update(MLayer, oLayer,
                  options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES']
                  )
 
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
 
     def SymDifference(self, MLayer, MPREFIX = 'L1_'):
         '''
@@ -1453,14 +1464,16 @@ class Layer:
         MLayer = OGRDS.GetLayer(0)
         
         L0 = self._GDALDataSet.GetLayer(0)
-        self._CreatLayer()
         
-        L0.SymDifference(MLayer, self._oLayer,
+        GDALDataSet = self._CreatLayer()
+        oLayer = GDALDataSet.GetLayer(0)
+        
+        L0.SymDifference(MLayer, oLayer,
                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
                                     f'METHOD_PREFIX={MPREFIX}']
                          )
 
-        return Layer(self._oDS)
+        return Layer(GDALDataSet)
 
     def SelectIntersect(self, MLayer):
         '''
@@ -1515,15 +1528,12 @@ class Layer:
         VePro = VEFORProcessing(Format)
         Output = check.ParentPath(Output, VePro.Format)
         
-        GDALDataSet = self._GDALDataSet
-
-        Options = gdal.VectorTranslateOptions(format = VePro.Format,
-                                              skipFailures = True,
-                                              layerCreationOptions = VePro.VLCOptions,
-                                              **self._kwargs)
-
-        gdal.VectorTranslate(Output, GDALDataSet, options = Options)
-
+        GDALVectorTranslate(self._GDALDataSet, Output,
+                            format = VePro.Format,
+                            skipFailures = True,
+                            layerCreationOptions = VePro.VLCOptions,
+                            **self._kwargs
+                            )
 
     def Buffer(self, Distance = 10, LineSide = 'Both', Dissolve = False):
         '''
@@ -1675,14 +1685,15 @@ class Layer:
         
         if NewSpat == self.SpatRef:
             return self.Copy()
-
-        Options = gdal.VectorTranslateOptions(format = 'GPKG',
-                                              skipFailures = True,
-                                              makeValid = True, 
-                                              dstSRS = NewSpat.Export())
-
-        GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, options = Options)
         
+        GDALResult = GDALVectorTranslate(self._GDALDataSet, _MEMTempPath(),
+                                         format = 'GPKG',
+                                         skipFailures = True,
+                                         makeValid = True, 
+                                         dstSRS = NewSpat.Export(),
+                                         **self._kwargs
+                            )
+
         return Layer(GDALResult)
 
     def FixGeometry(self):
@@ -1693,17 +1704,14 @@ class Layer:
         ----------
         Type: Layer.
         
-        '''        
-
-        Options = gdal.VectorTranslateOptions(format = 'GPKG',
-                                              # accessMode = 'update',
-                                              skipFailures = True,
-                                              makeValid = True)
-
-        GDALResult = gdal.VectorTranslate(self._MEMTempPath,
-                                          # self._GDALDataSet.GetDescription(), 
-                                          self._GDALDataSet,
-                                          options = Options)
+        '''
+        
+        GDALResult = GDALVectorTranslate(self._GDALDataSet, _MEMTempPath(),
+                                         format = 'GPKG',
+                                         skipFailures = True,
+                                         makeValid = True, 
+                                         **self._kwargs
+                                         )
         
         return Layer(GDALResult)      
         
@@ -1776,14 +1784,14 @@ class Layer:
         '''                                             
         GType = dtype.GMAToOGRDT(NewGeomType)
         
-        Options = gdal.VectorTranslateOptions(format = 'GPKG',
-                                              skipFailures = True,
-                                              makeValid = True, 
-                                              geometryType = GType)
-    
-        GDALResult = gdal.VectorTranslate(self._MEMTempPath, self._GDALDataSet, 
-                                          options = Options)
-        
+        GDALResult = GDALVectorTranslate(self._GDALDataSet, _MEMTempPath(),
+                                         format = 'GPKG',
+                                         skipFailures = True,
+                                         makeValid = True, 
+                                         geometryType = GType,
+                                         **self._kwargs
+                                         )
+
         return Layer(GDALResult)    
     
     def Simplify(self, Tolerance = 0, PreserveTopology = False):
@@ -1883,9 +1891,7 @@ class Feature:
         
         '''
         
-        Driver = gdal.GetDriverByName('GPKG')
-        oDS = Driver.Create(f'/vsimem/{np.random.uniform(10000, 100000)}.gpkg', 
-                                  0, 0, 0, 0)
+        oDS = CreateLayerMEMDS()
         
         OGTD = dtype.GMAToOGRCode(self.GeomType)
         OGRLayer = oDS.CreateLayer(f'{Name}', srs = self._OSRSpatialReference,
@@ -1914,7 +1920,7 @@ class Feature:
             
             OGRLayer.CreateFeature(self._OGRFeature)
 
-        return Layer(OGRLayer)
+        return Layer(oDS)
 
     @property
     def Fields(self):

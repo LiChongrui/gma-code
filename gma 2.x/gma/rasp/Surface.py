@@ -2,7 +2,7 @@
 
 from ..algos.rasp import surface as _sf
 
-def Roughness(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff'):
+def Roughness(InFile, OutFile, ComputeEdges = True, Band = 0, OutFormat = 'GTiff'):
     '''
     Calculate roughness from any supported DEM raster file!
     
@@ -20,8 +20,8 @@ def Roughness(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff
         Whether to compute raster edge data and data near no data values. 
         Setting values that are not True are treated as False.
     
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.
@@ -35,7 +35,7 @@ def Roughness(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff
     return _sf.DEMProcessing(InFile, OutFile, OutFormat).Roughness(ComputeEdges, Band)
 
     
-def HillShade(InFile, OutFile, ComputeEdges = True, Band = 1, ZFactor = 1.0, Scale = 1.0, Azimuth = 315.0, 
+def HillShade(InFile, OutFile, ComputeEdges = True, Band = 0, ZFactor = 1.0, Scale = 1.0, Azimuth = 315.0, 
               Altitude = 45.0, Combined = False, Algos = 'Horn', OutFormat = 'GTiff'):
     '''
     Calculate hillshade from any supported DEM raster file!
@@ -54,8 +54,8 @@ def HillShade(InFile, OutFile, ComputeEdges = True, Band = 1, ZFactor = 1.0, Sca
         Whether to compute raster edge data and data near no data values. 
         Setting values that are not True are treated as False.
     
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
 
     ZFactor = float. Default 1.0.
         Vertical exaggeration.
@@ -96,7 +96,7 @@ def HillShade(InFile, OutFile, ComputeEdges = True, Band = 1, ZFactor = 1.0, Sca
                                                             Algos)
 
     
-def Slope(InFile, OutFile, ComputeEdges = True, Band = 1, Scale = 1.0, 
+def Slope(InFile, OutFile, ComputeEdges = True, Band = 0, Scale = 1.0, 
           UseDegree = True, Algos = 'Horn', OutFormat = 'GTiff'):
     '''
     Calculate slope from any supported DEM raster file!
@@ -115,8 +115,8 @@ def Slope(InFile, OutFile, ComputeEdges = True, Band = 1, Scale = 1.0,
         Whether to compute raster edge data and data near no data values. 
         Setting values that are not True are treated as False.
     
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
         
     Scale = float. Default 1.0.
         The ratio of vertical units to horizontal. If the vertical unit is m 
@@ -144,7 +144,7 @@ def Slope(InFile, OutFile, ComputeEdges = True, Band = 1, Scale = 1.0,
                                                         UseDegree, 
                                                         Algos)        
 
-def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, Algos = 'Horn', 
+def Aspect(InFile, OutFile, ComputeEdges = True, Band = 0, Algos = 'Horn', 
            Trigonometric = False, ZeroForFlat = False, OutFormat = 'GTiff'):
     '''
     Calculate aspect from any supported DEM raster file!
@@ -163,8 +163,8 @@ def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, Algos = 'Horn',
         Whether to compute raster edge data and data near no data values. 
         Setting values that are not True are treated as False.
     
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
     
     Algos = str. Default 'Horn'.
         Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
@@ -199,7 +199,7 @@ def Aspect(InFile, OutFile, ComputeEdges = True, Band = 1, Algos = 'Horn',
                                                          ZeroForFlat)
 
 
-def TRI(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff'):
+def TRI(InFile, OutFile, ComputeEdges = True, Band = 0, OutFormat = 'GTiff'):
     '''
     Calculate Terrain Ruggedness Index from any supported DEM raster file!
 
@@ -217,8 +217,8 @@ def TRI(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff'):
         Whether to compute raster edge data and data near no data values. 
         Setting values that are not True are treated as False.
     
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.
@@ -232,7 +232,7 @@ def TRI(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff'):
     return _sf.DEMProcessing(InFile, OutFile, OutFormat).TRI(ComputeEdges, Band)
 
 
-def TPI(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff'):
+def TPI(InFile, OutFile, ComputeEdges = True, Band = 0, OutFormat = 'GTiff'):
     '''
     Calculate Topographic Position Index from any supported DEM raster file!
 
@@ -250,8 +250,8 @@ def TPI(InFile, OutFile, ComputeEdges = True, Band = 1, OutFormat = 'GTiff'):
         Whether to compute raster edge data and data near no data values. 
         Setting values that are not True are treated as False.
     
-    Band = int. Default 1.
-        Number of the element calculation band. Start with 1.
+    Band = int. Default 0.
+        Number of the element calculation band. Start with 0.
 
     OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
         Output file format. For more, see rasp.Basic.ToOtherFormat.

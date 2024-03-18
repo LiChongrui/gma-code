@@ -14,9 +14,9 @@ class FusionPro(RasterPro):
         # 检查路径和格式
         super().__init__([InPanchromatic, InMultispectral], Output, OutFormat)
         
-        self.InPanchromatic = self.DataSetsInfo.loc[0, 'GDALDataset']
+        self.InPanchromatic = self.DataSets[0]._ToGDALDataset()
         
-        self.GDALMultiDs = self.DataSetsInfo.loc[1, 'GDALDataset']
+        self.GDALMultiDs = self.DataSets[1]._ToGDALDataset()
 
 
     def Pansharpen(self, ResampleMethod = None, SpatAdjust = None, Bands = None,

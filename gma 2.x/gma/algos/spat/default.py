@@ -37,7 +37,7 @@ class LinearUnits:
     BritishFoot = 0.304799472
 
 @_InitCONTClass
-class PRIMEMs:
+class Primems:
     '''The difference between the zero meridian and the Greenwich meridian.'''
     Athens = 23.7163375
     Bern = 7.439583333

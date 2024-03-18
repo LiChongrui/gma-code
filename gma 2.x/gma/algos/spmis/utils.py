@@ -25,7 +25,9 @@ def INITBoundary(Boundary):
 def INITInput(Points, Values):
     '''初始化坐标点和数据'''
     Points = INITPoint(Points)
-    Values = ToNumericArray(Values).flatten()
+    if isinstance(Points, np.ndarray) is False:
+        Values = ToNumericArray(Values)
+    Values = Values.flatten()
     if len(Points) != Values.size:
         raise ValueError(f'The number of coordinate points ({len(Points)}) is not the same as the number of values ({len(Values)})!')
     if len(Points) < 4:
@@ -35,39 +37,45 @@ def INITInput(Points, Values):
 
 def INITPoint(*Points):
     '''初始化坐标点'''
+    
     Ps = []
-    for Point in Points:
-        P = INITCoordinatePoint(Point)
-        if P.ndim != 2:
-            P = np.expand_dims(P, 0)      
+    for i, Point in enumerate(Points):
+        P = INITCoordinatePoint(Point)  
         Ps.append(P)
+    
     if len(Points) == 1:
         Ps = Ps[0]
-    
+
     return Ps
 
 def INITCoordinatePoint(Points):
     '''初始化坐标点数据。正确的坐标定义将返回数组'''
-    try:
-        Points = ToNumericArray(Points).squeeze().astype(float)
-    except:
-        raise ValueError("The format of the input point coordinates is wrong!") from None
+    if isinstance(Points, np.ndarray):
+        pass
+    else:
+        try:
+            Points = ToNumericArray(Points).squeeze().astype(float)
+        except:
+            raise ValueError("The format of the input point coordinates is wrong!") from None
 
     NDIM = Points.ndim
 
     # 维度检查
     if NDIM == 2:
         if Points.shape[1] > 3:
-            raise ValueError("Up to 3 coordinate parameters per point!")
+            Points = Points[:, :2]
         elif Points.shape[1] < 2:
             raise ValueError("At least 2 coordinate parameters per point!")
+
+    elif NDIM == 1 and Points.size == 2:
+        Points = np.expand_dims(Points, 0)   
             
-    elif NDIM > 2:
+    else:# NDIM > 2:
         raise ValueError("Coordinate nesting of more than 2 levels is not supported!")
 
-    else:
-        if Points.size not in [2, 3]:
-            raise ValueError("The coordinate of the input coordinate point is abnormal.")
+    # else:
+    #     if Points.size not in [2, 3]:
+    #         raise ValueError("The coordinate of the input coordinate point is abnormal.")
             
     return Points
     

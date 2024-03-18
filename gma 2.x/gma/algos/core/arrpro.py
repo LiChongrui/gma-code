@@ -50,7 +50,7 @@ def ToArrays(*args):
     NUMArray = len(args)
     args = list(args)
 
-    for i in range(NUMArray):
+    for i in np.arange(NUMArray):
 
         try:
             if isinstance(args[i], np.ndarray):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 
-from ..core.iplib import osr
+from ..core.iplib import osr, pd, cached_property
 
 class SpatialReference:
     '''
@@ -20,38 +20,53 @@ class SpatialReference:
         if isinstance(Proj, osr.SpatialReference):
             self._Spat = Proj
         elif isinstance(Proj, SpatialReference):
-            self._Spat = Proj._Spat
-        elif Proj == '':
-            self._Spat = osr.SpatialReference()
+            self._Spat = Proj._Spat       
+        elif Proj == '' or Proj is None:
+            self._Spat = osr.SpatialReference()  
         else:
             self._Spat = osr.SpatialReference()
             
-            # EPSG\EPSGA
-            try:
-                Proj = int(Proj)
+            ## 格式化参数
+            if isinstance(Proj, int):
+                pass
+            else:
+                try:
+                    Proj = int(Proj)
+                except:
+                    Proj = str(Proj)
+
+            ## 生成参数
+            if isinstance(Proj, str):
+                InWKT = osr.GetUserInputAsWKT(Proj)
+                if isinstance(InWKT, str):
+                    Info = self._Spat.ImportFromWkt(InWKT)
+                else:
+                    Info = 5
+                    
+                def _FromStr(Spat, Proj):
+                    ProjMethods = ['Wkt', 'Proj4', 'ESRI', 'MICoordSys', 
+                                   'Ozi', 'PCI', 'USGS', 'Url', 'XML']
+                    for M in ProjMethods:
+                        try:
+                            Info = eval(f'Spat.ImportFrom{M}(Proj)')
+                        except:
+                            Info = 5
+                            continue
+                        if Info == 0:
+                            return 0
+                    return 5
+
+                if Info != 0:
+                   Info = _FromStr(self._Spat, Proj)
+                   
+            else: # EPSG\EPSGA
                 Info = self._Spat.ImportFromEPSG(Proj)
                 if Info != 0:
                     Info = self._Spat.ImportFromEPSGA(Proj)
-            except:
-                Info = 5
-                
-            # 其他    
+
+            # 初始化异常   
             if Info != 0:
-                Proj = str(Proj)
-                InWKT = str(osr.GetUserInputAsWKT(Proj))
-                Info = self._Spat.ImportFromWkt(InWKT)            
-                if Info != 0:
-                    ProjMethods = ['Wkt', 'Proj4', 'ERM', 'ESRI', 'MICoordSys', 'Ozi', 'PCI', 'USGS', 'Url', 'XML']
-                    for M in ProjMethods:
-                        try:
-                            Info = eval(f'self._Spat.ImportFrom{M}(Proj)') 
-                        except:
-                            pass
-                        if Info == 0:
-                            break
-                # 按投影参数初始化            
-                if Info != 0:
-                    raise ValueError(f'Unsupported coordinate system: {Proj}!')  from None
+                raise ValueError(f'Unsupported coordinate system: {Proj}!')
                        
     @property 
     def AxesCount(self):    
@@ -72,6 +87,11 @@ class SpatialReference:
     def SpheroidName(self):    
         '''Spheroid name.--> str'''    
         return self._Spat.GetAttrValue("SPHEROID")
+    
+    @property
+    def DatumName(self):    
+        '''Datum name.--> str'''    
+        return self._Spat.GetAttrValue("DATUM")
 
     @property 
     def SemiMajor(self):    
@@ -85,47 +105,43 @@ class SpatialReference:
         
     @property
     def AngularUnits(self):    
-        '''Angular units.--> float'''    
-        return self._Spat.GetAngularUnits()
-
-    @property
-    def AngularUnitsName(self):    
-        '''Angular units name.--> str'''    
-        return self._Spat.GetAngularUnitsName()
+        '''Angular units.--> float'''   
+        
+        Value = self._Spat.GetAngularUnits()
+        Units = self._Spat.GetAngularUnitsName()
+        
+        return [Value, Units]
 
     @property 
     def LinearUnits(self):    
-        '''Linear units.--> float'''    
-        return self._Spat.GetLinearUnits()
-    
-    @property 
-    def LinearUnitsName(self):    
-        '''Linear units name.--> str'''    
-        return self._Spat.GetLinearUnitsName()
+        '''Linear units and name. -> list [Value, Name]'''  
+        
+        Value = self._Spat.GetLinearUnits()
+        Units = self._Spat.GetLinearUnitsName()
+        
+        return [Value, Units]
    
     @property 
-    def EPSG(self):    
-        '''EPSG Code.'''    
-        try:
-            EPSG = eval(self._Spat.ExportToPROJJSON())['id']['code']
-        except:
-            EPSG = 0   
-            
-        return EPSG
-            
+    def WKID(self):    
+        '''Well-known ID Code and name. -> list [Value, Name]'''  
+        if self._Spat.AutoIdentifyEPSG() == 0:
+            ID = int(self._Spat.GetAttrValue('AUTHORITY', 1))
+            IDName = self._Spat.GetAttrValue('AUTHORITY', 0)  
+        else:
+            ID = IDName = ''
+        
+        return [ID, IDName]
+
     @property 
-    def PRIMEM(self):
-        '''The difference between the zero meridian and the Greenwich meridian.'''     
+    def Primem(self):
+        '''The prime meridian and name. -> list [Value, Name]'''  
+        
         Value = self._Spat.GetAttrValue('PRIMEM', 1)
         Value = 0 if Value is None else float(Value)
         
-        return Value 
-    
-    @property 
-    def PRIMEMName(self):
-        '''The prime meridian name.'''     
         Name = self._Spat.GetAttrValue('PRIMEM', 0)
-        return Name   
+        
+        return [Value, Name] 
 
     def Export(self, Format = 'Wkt'):
         '''
@@ -144,27 +160,7 @@ class SpatialReference:
         except:
             raise ValueError(f'Please select the type from {", ".join(MM)}!') from None
         
-        return Geom     
-
-    def GetProjParms(self):
-        '''Get projection parameters.'''
-        Parms = {}
-        if self._Spat.IsProjected() == 1:
-            try:
-                ParmsList = eval(self._Spat.ExportToPROJJSON())['conversion']['parameters']
-            except:
-                try:
-                    ParmsList = eval(self._Spat.ExportToPROJJSON())['components'][0]['conversion']['parameters']
-                except:
-                    pass
-        else:
-            ParmsList = []
-            
-        for p in ParmsList:
-            if 'name' in p:
-                Name = p.pop('name')
-                Parms[Name] = p
-        return Parms
+        return Geom   
 
     @property 
     def AeraOfUse(self):
@@ -225,7 +221,7 @@ class SpatialReference:
         '''Get the longitude of the central meridian.'''
 
         if self._Spat.IsProjected() == 0:
-            CLONG = self.PRIMEM
+            CLONG = self.Primem[0]
         else:
             CLONG = 0
             ProjParms = self.GetProjParms()
@@ -258,5 +254,145 @@ class SpatialReference:
         '''WKT -> str'''    
         return self._Spat.__str__()    
     
+    @property
+    def ProjMethod(self):
+        '''The project method name. -> str'''  
+        return self._Spat.GetAttrValue('PROJECTION')
+
+    def GetProjParms(self):
+        '''Get projection parameters.'''
+        Parms = {}
+        if self._Spat.IsProjected() == 1:
+            try:
+                ParmsList = eval(self._Spat.ExportToPROJJSON())['conversion']['parameters']
+            except:
+                try:
+                    ParmsList = eval(self._Spat.ExportToPROJJSON())['components'][0]['conversion']['parameters']
+                except:
+                    pass
+        else:
+            ParmsList = []
+            
+        for p in ParmsList:
+            if 'name' in p:
+                Name = p.pop('name')
+                Parms[Name] = p
+        return Parms
     
+    @cached_property 
+    def _GeogCSInfo(self):
+        '''Geographic info. -> DataFrame'''
+
+        GeogCS = SpatialReference(self._Spat.CloneGeogCS())
+        
+        
+        Indexs0 = ['GeogCS'] * 8
+        Indexs1 = ['Name', 'Angular Unit', 'Primem', 'Datum', 'Spheriod', 'SemiMajor',
+                   'SemiMinor', 'InvFlattening']
+        Index = pd.MultiIndex.from_arrays([Indexs0, Indexs1])
+        
+        GeogCSInfo = pd.DataFrame('', index = Index,
+                                  columns = ['Value', 'Type'], 
+                                  dtype = 'object')
+        GeogCSInfo.columns.name = 'Item'    
+
+        GeogCSInfo.at[('GeogCS', 'Name'), 'Value'] = GeogCS.Name
+        
+        GeogCSInfo.loc[('GeogCS', 'Angular Unit'), :] = GeogCS.AngularUnits
+        
+        GeogCSInfo.loc[('GeogCS', 'Primem'), :] = GeogCS.Primem
+        
+        GeogCSInfo.at[('GeogCS', 'Datum'), 'Value'] = GeogCS.DatumName
+        
+        GeogCSInfo.at[('GeogCS', 'Spheriod'), 'Value'] = GeogCS.SpheroidName
+        GeogCSInfo.at[('GeogCS', 'SemiMajor'), 'Value'] = GeogCS.SemiMajor
+        GeogCSInfo.at[('GeogCS', 'SemiMinor'), 'Value'] = GeogCS.SemiMinor
+        
+        GeogCSInfo.at[('GeogCS', 'InvFlattening'), 'Value'] = GeogCS.InvFlattening
+
+        return GeogCSInfo        
+
+    @cached_property 
+    def _ProjCSInfo(self):
+        '''Projected info. -> DataFrame.'''
+        
+        if 'Projected' in self.Type:
+            
+            Indexs1 = ['Projection Method']
+            Values = [self.ProjMethod]
+            Units = ['']
+            
+            Indexs1.append('Linear Unit')
+            
+            LinearUnits = self.LinearUnits
+            Values.append(LinearUnits[0])
+            Units.append(LinearUnits[1])
+
+            ProjParms = self.GetProjParms()
+            
+            for k, v in ProjParms.items():
+                PN = k.replace('_', ' ').title()
+                Indexs1.append(PN)
+                Values.append(v.get('value', ''))
+
+                U = v.get('unit', '')
+                if isinstance(U, dict):
+                    Units.append(U.get('value', ''))
+                else:
+                    Units.append(U)
+
+            Indexs0 = ['ProjCS'] * len(Indexs1)
+            Index = pd.MultiIndex.from_arrays([Indexs0, Indexs1])
+            
+            ProjCSInfo = pd.DataFrame('', index = Index,
+                                      columns = ['Value', 'Type'], 
+                                      dtype = 'object')
+            ProjCSInfo.columns.name = 'Item'            
+
+            ProjCSInfo['Value'] = Values
+            ProjCSInfo['Type'] = Units
+            
+        else:
+            ProjCSInfo = pd.DataFrame()
+        
+        return ProjCSInfo  
+
+    @cached_property 
+    def _SpatRefInfo(self):
+        '''Spatial Reference info. -> DataFrame'''
+        
+        Indexs0 = ['Base'] * 3
+        Indexs1 = ['Spatial Reference Name', 'Aera Of Use', 'Well-known ID']
+        Index = pd.MultiIndex.from_arrays([Indexs0, Indexs1])
+        
+        SpatRefInfo = pd.DataFrame('', index = Index, 
+                                   columns = ['Value', 'Type'], dtype = 'object')
+        SpatRefInfo.columns.name = 'Item'
+        
+        SpatRefInfo.loc[Index[0], 'Value'] = self.Name
+        SpatRefInfo.loc[Index[1], 'Value'] = self.AeraOfUse
+        
+        SpatRefInfo.loc[Index[2], :] = self.WKID
+
+        
+        return SpatRefInfo         
     
+    @cached_property  
+    def Info(self):
+        '''Spatial Reference info. -> DataFrame'''
+        if self.__str__() == '':
+            return pd.DataFrame()
+
+        SpatRefInfo = self._SpatRefInfo
+
+        GeogCSInfo = self._GeogCSInfo
+        
+        ProjCSInfo = self._ProjCSInfo
+
+        ########################################################
+
+        return pd.concat([SpatRefInfo, ProjCSInfo, GeogCSInfo])
+    
+    def _repr_html_(self):
+        '''HTML style for Jupyter NoteBook.'''
+        return  self.Info._repr_html_()

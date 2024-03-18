@@ -86,11 +86,6 @@ class SPINT:
             
     def _GetRangeArray(self):
         '''生成目标经纬度数组及长宽！'''
-        
-        # LON = np.arange(self.Left, self.Right + self.HR, self.Resolution)
-        # LAT = np.arange(self.Top, self.Bottom - self.HR, -self.Resolution)
-
-        # self.XLON, self.YLAT = len(LON), len(LAT)
 
         self.XLON = int(np.ceil((self.Right - self.Left) / self.Resolution))
         self.YLAT = int(np.ceil((self.Top - self.Bottom) / self.Resolution))

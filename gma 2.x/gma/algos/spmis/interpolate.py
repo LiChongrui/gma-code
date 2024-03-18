@@ -2,9 +2,8 @@
 """
 空间插值！
 """
-from ..core.iplib import np, ogr, gdal, namedtuple
+from ..core.iplib import np, namedtuple
 from ..core.iplib import spatial, optimize, interpolate, linalg
-from ..core.arrpro import ToNumericArray
 from ..spat.spatref import SpatialReference
 from ..core.check import ValueType
 from ..dataio.create import CreateFeature
@@ -20,8 +19,8 @@ class IPolate(SPINT):
     '''空间插值'''
     def __init__(self, Points, Values, Boundary = None, Resolution = None, InProjection = 'WGS84'):
         
-        SPINT.__init__(self, Points, Values, Boundary, Resolution)
-        IPolate._INITData(self, InProjection)
+        super().__init__(Points, Values, Boundary, Resolution)
+        self._INITData(InProjection)
  
     def _INITData(self, InProjection):
         '''根据坐标系确定距离矫正方式'''
@@ -35,33 +34,52 @@ class IPolate(SPINT):
         elif CRSType == 'Projected': # 投影坐标系
             self.GType = 'PROJCS'
         else: # 其他坐标系
-            self.Points = Miscellaneous(self.Points, InProjection).TRANCoordinate('EPSG:4326')
-            self.XYs = Miscellaneous(self.XYs, InProjection).TRANCoordinate('EPSG:4326')
-                
-            self.GType = 'GEOGCS'            
-        # self.InSpat = SpatialReference(InProjection)._Spat
-        # self.InWKT = self.InExportToWkt()
-         
-  
+            self.Points = Miscellaneous(self.Points, self.InSpat).TRANCoordinate('EPSG:4326')
+            self.XYs = Miscellaneous(self.XYs, self.InSpat).TRANCoordinate('EPSG:4326')  
+            self.GType = 'GEOGCS'
+            
+    def _GetSearchID(self, DistanceMethod, Points = None):
+        '''搜索距离'''
+
+        if Points is None:
+            Points = self.Points
+        
+        MaxPT = 1e+7
+        Nums = int(MaxPT / len(Points)) + 1
+        
+        for s in np.arange(0, len(self.XYs), Nums):
+            
+            LDs = DistanceMethod(self.XYs[s:s + Nums], Points)
+            
+            ### 0 值计算负指数有问题，这里对 0 重新赋值
+            LDs[LDs == 0] = 1e-7
+
+            yield LDs
+
     def IDW(self, Power = 2, SearchRadius = 12):
         
-        P = ToNumericArray(Power)
+        P = ValueType(Power, 'real')
         SearchRadius = ValueType(SearchRadius, 'pint')
         
         DistanceMethod = Euclidean if self.GType == 'PROJCS' else Haversine 
-
-        LDs = DistanceMethod(self.XYs, self.Points)
         
-        Args = LDs.argsort(axis = 1)[:,:SearchRadius]
-        LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
-        Values = self.Values[Args.T].T
+        def _CALIDW(LDs):
 
-        # 开始插值
-        SumLD = LDs ** -P
-        SumVal = SumLD * Values
-        SumINF = SumLD.sum(axis = 1)
-        IDWResult = np.sum(SumLD * Values, axis = 1) / SumINF
-        
+            Args = LDs.argsort(axis = 1)[:,:SearchRadius]
+            LDs = LDs[np.ogrid[:len(LDs)], Args.T].T
+            Values = self.Values[Args.T].T
+            
+            # 开始插值
+            SumLD = LDs ** -P
+            # SumVal = SumLD * Values
+            SumINF = SumLD.sum(axis = 1)
+            IDWResult = np.sum(SumLD * Values, axis = 1) / SumINF  
+            
+            return IDWResult
+
+        IDWResult = np.concatenate([_CALIDW(SearthRES) for SearthRES 
+                                    in self._GetSearchID(DistanceMethod)])
+
         NT = namedtuple('IDW', ['Data', 'Transform'])
     
         return NT(IDWResult.reshape(self.YLAT, self.XLON), self.Transform)
@@ -102,10 +120,10 @@ class IPolate(SPINT):
         
         # 生成掩膜数组
         BPoints = self.Points[InfiniteRegion]
-        MaskArray = IPolate._CreatMaskArray(self, BPoints).flatten()
+        MaskArray = self._CreatMaskArray(BPoints).flatten()
         
         # 生成顶点多边形
-        NumLOC, VertexPolyMap = IPolate._VertexPolyMap(self) 
+        NumLOC, VertexPolyMap = self._VertexPolyMap() 
         
         # 生成插值数组
         NNResult = np.full(len(self.XYs), np.nan, dtype = np.float32)
@@ -202,7 +220,7 @@ class Kriging(IPolate):
             
         SearchRadius = ValueType(SearchRadius, 'pint')
         
-        IPolate.__init__(self, Points, Values, Boundary, Resolution, InProjection)
+        super().__init__(Points, Values, Boundary, Resolution, InProjection)
         
         self.SearchRadius = np.min([SearchRadius, len(self.Points)])
         
@@ -291,15 +309,16 @@ class Kriging(IPolate):
         """泛克里金求解"""
         Args = LDs.argsort(axis = 1)[:,:self.SearchRadius]
         Values = self.Values[Args.T].T
-        
-        # A 的逆矩阵
-        AInv = linalg.inv(A)
+
         B = -self.VariogramFUN(LDs, *self.VParametersList)
         B[np.abs(LDs) <= self.eps] = 0.0
         B = np.pad(B, ((0,0),(0,1)), constant_values = 1)
-
-        X = np.dot(B, AInv)
         
+        # A 的逆矩阵
+        AInv = linalg.inv(A)
+        
+        X = np.dot(B, AInv)
+
         B = B[np.ogrid[:len(B)], Args.T].T
         X = X[np.ogrid[:len(X)], Args.T].T
         X = X / X.sum(axis = 1, keepdims = True)
@@ -316,7 +335,7 @@ class Kriging(IPolate):
         B = -self.VariogramFUN(LDs, *self.VParametersList)
         B[np.abs(LDs) <= self.eps] = 0.0
         B = np.pad(B, ((0,0),(0,1)), constant_values = 1)
- 
+
         OKResults = np.zeros([2, len(LDs)])
 
         for i, b in enumerate(B):
@@ -330,20 +349,28 @@ class Kriging(IPolate):
 
         return OKResults
     
-
     def Execute(self):
-        '''克里金插值'''
-        
+        '''克里金插值''' 
+
         A = self._GetKrigingMatrix()
 
-        LDs = self.DistanceMethod(self.XYs, self.AdjustPoints)
-        
         if self.KMethod == 'Universal':
-            KResults = self._UKExec(A, LDs)
-        else:
-            KResults = self._OKExec(A, LDs)
+            # KResults = self._UKExec(A, LDs)
+            KResults0, KResults1 = [], []
+            for LDs in self._GetSearchID(self.DistanceMethod): 
+                K0, K1 = self._UKExec(A, LDs)
+                KResults0.append(K0)
+                KResults1.append(K1)
+  
+            KResults0 = np.concatenate(KResults0)
+            KResults1 = np.concatenate(KResults1)            
             
+        else:
+            LDs = self.DistanceMethod(self.XYs, self.AdjustPoints)
+            KResults0, KResults1 = self._OKExec(A, LDs)
+
+  
         NT = namedtuple('Kriging', ['Data', 'SigmaSQ', 'Transform'])
     
-        return NT(KResults[0].reshape(self.YLAT, self.XLON),
-                  KResults[1].reshape(self.YLAT, self.XLON), self.Transform)
+        return NT(KResults0.reshape(self.YLAT, self.XLON),
+                  KResults1.reshape(self.YLAT, self.XLON), self.Transform)

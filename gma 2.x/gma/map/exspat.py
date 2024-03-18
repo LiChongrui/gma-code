@@ -21,8 +21,7 @@ class SpatRef(SpatialReference):
         if isinstance(Proj, SpatialReference):
             Proj = Proj._Spat
         super().__init__(Proj)
-        self.Proj = self.Export()
-        
+
         self.PlotAeraOfUse = self._PlotAeraOfUse
         
     @property     
@@ -42,14 +41,14 @@ class SpatRef(SpatialReference):
         South = max([South, DefaultMaxBOU[1]])
         North = min([North, DefaultMaxBOU[3]])
         
-        return West, South, East, North
+        return [West, South, East, North]
         
     def GetUseFeature(self):
         '''Get the use boundary Feature.'''
         Left, Bottom, Right, Top = self.PlotAeraOfUse
         WGSBD = CreateOriginalFeature(Left, Bottom, Right, Top)
  
-        return WGSBD.Reproject(self.Proj)
+        return WGSBD.Reproject(self)
         
     def GetUseFeatureInWGS84(self):        
         '''Get the use boundary Feature in WGS84.'''
@@ -74,7 +73,7 @@ class SpatRef(SpatialReference):
     
                 WorldFeature = WorldFeature.Difference(NoUseFT)
 
-        return WorldFeature.Reproject(self.Proj).Reproject('WGS84')
+        return WorldFeature.Reproject(self).Reproject('WGS84')
     
     def ShowInWorld(self):
         '''Show the area of use on a world map.'''

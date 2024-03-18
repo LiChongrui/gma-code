@@ -1,65 +1,43 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import pd
 from ..format.driver import VEFORProcessing, RAFORProcessing
 from ..dataio.open import Open
+from ..dataio.rads import DataSet
 from ..core.check import ParentPath, IterOBJ, ValueType
 from ..core import utils
 
-def OpenNORRaster(Input, Mode = 0):
-    '''打开普通栅格！'''
+def OpenRasterAsMultiDS(Input, Nor = True, **kwargs):
+    '''读取输入栅格数据的所有数据集！ -> list'''
     
-    ErrorInfo = 'Input has multiple datasets! Please extract as single dataset file first!'
+    if isinstance(Input, DataSet):
+        return [Input]
+
+    GDB = Open(Input, **kwargs)
+    NumDS = GDB.DataSetCount
     
-    DB = Open(Input, Mode)
-    
-    if DB.DataSetCount != 1:
+    if NumDS == 0:
+        ErrorInfo = 'Input has no dataset! Please check the raster data!'
         raise TypeError(ErrorInfo)
-    else:
-        return DB.GetDataSet(0)
-    
-def OpenMultiRaster(Input):
-    '''打开多维栅格！'''
-    ErrorInfo = 'The input file is not multi-dimensional!'
-    
-    DB = Open(Input)
-    
-    if DB.LayerCount != 1:
-        raise TypeError(ErrorInfo) 
-    else:
-        return DB.GetLayer(0)  
-    
-    
-def ReadRasterInfo(Input):
-    '''打开栅格数据，并获取栅格参数'''
-    GMADataSet = OpenNORRaster(Input)
-    
-    RInfo = pd.DataFrame()
-    RInfo.loc[0, 'Dataset'] = GMADataSet
-    RInfo.loc[0, 'GDALDataset'] = GMADataSet._ToGDALDataset()
-    RInfo.loc[0, 'Name'] = GMADataSet.Name
-    RInfo.loc[0, 'Bands'] = GMADataSet.Bands
-    RInfo.loc[0, 'Projection'] = GMADataSet.Projection
-    RInfo.loc[0, 'DataType'] = GMADataSet.DataType
-    RInfo.loc[0, 'NoData'] = GMADataSet.NoData
-    RInfo.loc[0, 'Rows'] = GMADataSet.Rows
-    RInfo.loc[0, 'Columns'] = GMADataSet.Columns
+        
+    if Nor == True and NumDS != 1:
+        ErrorInfo = 'Input has multiple datasets! Please extract as single dataset file first!'
+        raise TypeError(ErrorInfo)
+    elif Nor != True and NumDS == 1:
+        ErrorInfo = 'The input file is not multi-dimensional!'
+        raise TypeError(ErrorInfo)
+        
+    MDS = [GDB.GetDataSet(i) for i in range(GDB.DataSetCount)]
 
-    return RInfo
-
+    return MDS
+    
 class RasterUpPro(RAFORProcessing):
     '''更新数据集，或创建外部数据！'''
     
-    def __init__(self, Input, Mode = 0):
+    def __init__(self, Input, **kwargs):
         
-        DataSet = OpenNORRaster(Input, Mode)
+        self.DataSet = OpenRasterAsMultiDS(Input, Nor = True, **kwargs)[0]
 
-        super().__init__(DataSet.Driver)
-
-        self.GDALDataSet = DataSet._ToGDALDataset()
-        self.DataType = DataSet.DataType
-        self.Input = Input
-
+        super().__init__(self.DataSet.Driver)
 
     def _CheckColorTable(self):
         
@@ -67,7 +45,7 @@ class RasterUpPro(RAFORProcessing):
         
         if SUPCTDataType == []:
             raise TypeError(f"Input {self.Format} file does not support color tables!")
-        elif self.DataType not in SUPCTDataType:
+        elif self.DataSet.DataType not in SUPCTDataType:
             raise TypeError(f'''Input {self.Format} file supports color table for {SUPCTDataType} type only. Input data type: {self.DataType}!''')
         
 class RasterPro(RAFORProcessing):
@@ -83,32 +61,20 @@ class RasterPro(RAFORProcessing):
             
         self.Inputs = IterOBJ(Inputs)
         
-        self.DataSetsInfo = self._GetDataSetsInfo()
-        
+        # 限制内存大小
         self.MemoryLimit = utils.GetAvailableFreeMemory()
+        
+        ## 读取所有数据集
+        self.DataSets = sum([OpenRasterAsMultiDS(f) for f in self.Inputs], [])
         
         # 所有输入栅格必须有或者没有坐标系
         self._CheckProj()
-        
-    def _GetDataSetsInfo(self):
-        '''获取每个 DataSet 信息！'''      
-        Infos = []
-        for Input in self.Inputs:
-            RInfo = ReadRasterInfo(Input)
-            Infos.append(RInfo)
-        
-        InDataSetsInfo = pd.concat(Infos, ignore_index = True)
-        
-        InCol = ['Bands', 'Rows', 'Columns']
-        
-        InDataSetsInfo[InCol] = InDataSetsInfo[InCol].astype(int)
 
-        return InDataSetsInfo
-    
     def _CheckProj(self):
         '''坐标系检查'''
         ## 1.1 是否全部具有坐标系或全部没有坐标系
-        InProj = self.DataSetsInfo['Projection'].drop_duplicates().values
+        InProj = set([DS.Projection for DS in self.DataSets])
+        
         if len(InProj) == 1:
             pass
         elif '' in InProj:
@@ -117,9 +83,12 @@ class RasterPro(RAFORProcessing):
     def _CheckInOutDT(self):
         '''输入输出数据交集'''
         ## 检查输入数据和输出驱动支持的数据是否有交集
-        InDataSetsDT = self.DataSetsInfo['DataType'].drop_duplicates().values
-        FormatDT = self.FormatInfo.loc[0, 'Creation Data Types'].split()
-        if set(FormatDT) & set(InDataSetsDT) == set():
+        InDataSetsDT = set([DS.DataType for DS in self.DataSets])
+        
+        FormatDT = set(self.FormatPro.CreationDataTypes)
+        
+        if FormatDT & InDataSetsDT == set():
+            
             raise TypeError(f'Format "{self.Format}" does not support {InDataSetsDT}. Supported {FormatDT}!')
 
     def _GetRSH(self, Resolution):
@@ -127,6 +96,8 @@ class RasterPro(RAFORProcessing):
         if isinstance(Resolution, (float, int)):
             ResolutionX = ValueType(Resolution, 'preal')
             ResolutionY = ResolutionX
+        elif Resolution is None:
+            ResolutionY = ResolutionX = None
         else:
             if Resolution == False:
                 ValueType(Resolution, 'preal')  
@@ -143,16 +114,16 @@ class MultiRAPro(RasterPro):
     '''多维数据集提取！''' 
     def __init__(self, Input, Output, Format):
 
-        self.MultiDataSets = OpenMultiRaster(Input)
-        
-        MultiInfo = self.MultiDataSets.MDInfo
-        DataSets = [self.MultiDataSets.GetDataSet(i) for i in range(len(MultiInfo))]
-        
-        super().__init__(DataSets, Output, Format)
+        self.DataSets = OpenRasterAsMultiDS(Input, Nor = False)
 
-        self.DataSetsInfo['VarName'] = self.DataSetsInfo['Name'].apply(lambda x:x.split(':')[-1])
+        super().__init__(self.DataSets, Output, Format)
         
-            
+    def _CheckBands(self):
+        '''检查所有数据波段是否一致'''
+        Bands = set([DS.Bands for DS in self.DataSets])
+        if len(Bands) != 1:
+            raise RuntimeError('All input rasters must contain the same number of bands!')
+ 
 class RaToVePro(VEFORProcessing):
     '''栅格输入到矢量输出！'''
     
@@ -165,9 +136,6 @@ class RaToVePro(VEFORProcessing):
         else:
             self.Output = ParentPath(Output, self.Format)
             
-        self.Input = Input
-        self.DataSet = OpenNORRaster(self.Input)
-        
-        # self.MemoryLimit = utils.GetAvailableFreeMemory()
+        self.DataSet = OpenRasterAsMultiDS(Input, Nor = True)[0]
 
     

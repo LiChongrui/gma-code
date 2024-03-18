@@ -32,8 +32,8 @@ def Pansharpen(InPanchromatic, InMultispectral, OutFile, ResampleMethod = None, 
         'Union', 'Intersection', 'None', 'NoneWithoutWarning'.
 
     Bands = list. Default None.
-        List of fused multispectral bands. For example [1,2...], the band count 
-        starts at 1. The default is to fuse all bands of the input multispectral data (None).
+        List of fused multispectral bands. For example [0, 1,2...], the band count 
+        starts at 0. The default is to fuse all bands of the input multispectral data (None).
 
         ***The weight value ('Weights') for each band is the same, determined by the 
         number of Bands, which is 1 / len(Bands).

@@ -12,7 +12,6 @@ class Utils:
 
         # 绘图坐标系
         self.BaseMapProj = SpatRef(BaseMapProj)
-        self.ProjWKT = self.BaseMapProj.Proj
         
         # 初始化子图
         self.Axes = INITAxes(Axes, **kwargs)
@@ -220,7 +219,7 @@ class MapFrame(Utils):
         PlotL.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
                    LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
                    PointMarker = PointMarker, Label = Labels, FieldName = FieldName, 
-                   Connector = Connector, Zorder = Zorder)
+                   Connector = Connector, Zorder = Zorder, **kwargs)
         
         self.PlotX.append(PlotL)
         
@@ -361,17 +360,17 @@ class MapFrame(Utils):
         LegendAX.axis('off')
 
         Legend = LegendAX.legend(Artist, Labels,
-                                 loc = GetLOC(LOC),
-                                 title = LegendName,
-                                 frameon = False,
-                                 **LGP)
+                                  loc = GetLOC(LOC),
+                                  title = LegendName,
+                                  frameon = False,
+                                  **LGP)
 
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
         Legend._legend_box.sep = TitleSEQ
         
         return Legend
-    
+        
     def AddGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), ShowLON = True,
                      ShowLAT = True, LineColor = 'gray', LineStyle = (0, (6, 6)), LineWidth = 0.3):
         '''
@@ -546,7 +545,7 @@ class MapFrame(Utils):
         # 步骤二：添加刻度和标注
 
         ## 1 将刻度点坐标转到 WGS 84 用于标注
-        TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.ProjWKT).TRANCoordinate('WGS84')
+        TLabel = Miscellaneous(TickLOCP.loc[:,['LON0', 'LAT0']], self.BaseMapProj).TRANCoordinate('WGS84')
         TickLOCP.loc[:, ['LabelLON', 'LabelLAT']] = TLabel
 
         ## 2 配置度分秒
@@ -755,7 +754,7 @@ class MapFrame(Utils):
         Corner = (Left + WID * LOC[0], Bottom + HEI * LOC[1])
         Width = Width * WID
 
-        Create = CreateScaleBar(Corner, Width, self.ProjWKT, BarUnit, Precision,
+        Create = CreateScaleBar(Corner, Width, self.BaseMapProj, BarUnit, Precision,
                                 Font, FontSize, FontPROP, Color)
         
         ## 获取比例尺形状和字体
@@ -771,7 +770,7 @@ class MapFrame(Utils):
 
     def AddDataSetDiscrete(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True, Stretch = None,
                    StretchPROP = {}, Correction = None, CorrectionPROP = {}, UseDataRange = True,
-                   Zorder = None):
+                   Zorder = None, **kwargs):
         '''
         Add a discrete dataset to the map frame.
 
@@ -825,11 +824,11 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.WorldFeature,
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.BaseMapProj, self.WorldFeature,
                             ForcedZoom)
 
         IM = PlotD.Discrete(CMap, Stretch, StretchPROP, Correction, CorrectionPROP,
-                            UseDataRange, Zorder)
+                            UseDataRange, Zorder, **kwargs)
         
         # IM.set_clip_path(ptc.Polygon(self.FrameFeature.Points2D))
         
@@ -840,7 +839,8 @@ class MapFrame(Utils):
         return PlotD
     
     def AddDataSetClassify(self, GMADataSet, Bands = None, CMap = None, ForcedZoom = True,
-                           Remap = None, Method = 'Range', Labels = None, Zorder = None):
+                           Remap = None, Method = 'Range', Labels = None, Zorder = None,
+                           **kwargs):
 
         '''
         Add a classify dataset to the map frame.
@@ -917,10 +917,10 @@ class MapFrame(Utils):
 
         '''
         
-        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.ProjWKT, self.WorldFeature,
+        PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.BaseMapProj, self.WorldFeature,
                             ForcedZoom)
 
-        IM = PlotD.Classify(CMap, Remap, Method, Labels, Zorder)
+        IM = PlotD.Classify(CMap, Remap, Method, Labels, Zorder, **kwargs)
         
         self.PlotX.append(PlotD)
 
@@ -1000,7 +1000,7 @@ class MapFrame(Utils):
         GMAFeature = GMAFeature.Intersection(self.WorldFeature)        
         
         # 重投影
-        GMAFeature = GMAFeature.Reproject(self.ProjWKT)
+        GMAFeature = GMAFeature.Reproject(self.BaseMapProj)
 
         if GMAFeature is None:
             return
@@ -1010,7 +1010,7 @@ class MapFrame(Utils):
         PlotF.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
                    LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
                    PointMarker = PointMarker, Label = Label, FieldName = FieldName, 
-                   Connector = Connector, Zorder = Zorder)
+                   Connector = Connector, Zorder = Zorder, **kwargs)
         
   
         self.PlotX.append(PlotF)

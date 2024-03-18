@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import (gdal, os, ogr, cached_property, 
+from ..core.iplib import (gdal, os, ogr, pd, cached_property, 
                           GDALkwargs, Iterable)
+from .tools import GDALWarp, GDALTranslate, CreateLayerMEMDS
+
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
 from ..format.driver import RAFORProcessing
@@ -21,41 +23,119 @@ class DataSet:
         return self._RasterTran
     
     def __getitem__(self, Indices):
-        '''Sclice[Bands] DataSet. -> DataSet'''
-
-        BandsList = list(range(self.Bands))
-        if isinstance(Indices, slice):
-            Indices = BandsList[Indices]
-        elif isinstance(Indices, Iterable):
-            Indices = list(Indices)
-        else:
-            Indices = [Indices]
-            
-        Bands = [B + 1 for B in Indices if B in BandsList]
+        '''Sclice[Bands, Rows, Columns] DataSet. -> DataSet'''
         
-        if Bands:
-            Options = gdal.TranslateOptions(format = 'MEM',
-                                            bandList = Bands,
-                                            **self._kwargs)
+        def _GetBandInd(Ind):
+            '''获取 波段切片'''
+            BandsList = list(range(self.Bands))
+            if isinstance(Ind, slice):
+                Ind = BandsList[Ind]
+            elif isinstance(Ind, Iterable):
+                Ind = list(Ind)
+            else:
+                Ind = [Ind]
+            Bands = [B + 1 for B in Ind if B in BandsList]
+            return Bands
             
-            GDALDataSet = gdal.Translate("", self._ToGDALDataset(), options = Options)
+        def _GetRowOrColumnInd(Ind, MaxNum):
+            '''获取 行切片'''
+            if isinstance(Ind, slice) is False:
+                raise TypeError(r'{Ind} must be slice!')
+
+            ST = Ind.start
+            EN = Ind.stop
+            Start = 0 if ST is None else min([ST, MaxNum])
+            Stop = MaxNum if EN is None else min([EN, MaxNum])
+            Width = Stop - Start
+            
+            if Width == 0:
+                raise TypeError('The output is empty!')
+            
+            return Start, Width
+
+        if isinstance(Indices, tuple) is False:
+            Bands = _GetBandInd(Indices)
+            srcWin = None
+        else:
+            Bands = _GetBandInd(Indices[0])
+            if len(Indices) == 2:
+                top_y, height = _GetRowOrColumnInd(Indices[1], self.Rows)
+                left_x, width = _GetRowOrColumnInd(slice(None, None), self.Columns)
+            else:
+                top_y, height = _GetRowOrColumnInd(Indices[1], self.Rows)
+                left_x, width = _GetRowOrColumnInd(Indices[2], self.Columns)
+            srcWin = [left_x, top_y, width, height]
+
+        if Bands:
+            GDALDataSet = GDALTranslate(self._RasterTran, "", 
+                                        format = 'MEM',
+                                        bandList = Bands,
+                                        srcWin = srcWin)
             
             return DataSet(GDALDataSet)
     
     @cached_property
     def Name(self):
         '''Raster Name.--> str'''
-        return os.path.basename(self._RasterTran.GetDescription()).replace('"', '')
+        
+        Des = self._RasterTran.GetDescription().replace('"', '')
+        return os.path.basename(Des)
     
     @cached_property
     def Info(self):
         '''Raster information.--> dict'''
-        DES = self._RasterTran.GetDescription()
-        if DES == '':
-            return {}
-        else: 
-            return gdal.Info(self._RasterTran.GetDescription(), format = 'json')
+        Info = pd.DataFrame()
+        Info.columns.name = 'Item'
+        
+        # Base
+        Info.loc['Name', 'Value'] = self.Name
+        
+        # Raster
+        Info.loc['Bands', 'Value'] = self.Bands
+        Info.loc['Rows', 'Value'] = self.Rows
+        Info.loc['Columns', 'Value'] = self.Columns 
+        Info.loc['Resolution', 'Value'] = self.Resolution
+        Info.loc['GeoTransform', 'Value'] = self.GeoTransform
+        
+        Info.loc['Driver', 'Value'] = self.Driver
+        Info.loc['Data Type', 'Value'] = self.DataType
+        
+        Info.loc['NoData', 'Value'] = self.NoData
+        
+        try:
+            GDALInfo = gdal.Info(self._RasterTran.GetDescription(), format = 'json')
+            def _GetCOMP(DictInfo):
+                Comp = DictInfo.get('metadata', 
+                                    {}).get('IMAGE_STRUCTURE', 
+                                            {}).get('COMPRESSION', '')
+                return Comp
+            
+            Comp = _GetCOMP(GDALInfo)
+            if Comp == '':
+                MDBands = GDALInfo.get('bands', [])
+                for bmd in MDBands:
+                    Comp = _GetCOMP(bmd)
+                    if Comp != '':
+                        break
+        except:
+            Comp = ''
+        Info.loc['Compression', 'Value'] = Comp
+        
+        Info.loc['Boundary', 'Value'] = self.Boundary
+        
+        Info.loc['Spatial Reference', 'Value'] = self.SpatRef
+        
+        if self.GetColorTable():
+            Info.loc['Color Table', 'Value'] = True
+        else:
+            Info.loc['Color Table', 'Value'] = False
+        
+        return Info
     
+    def _repr_html_(self):
+        '''HTML style for Jupyter NoteBook.'''
+        return self.Info._repr_html_()
+
     @cached_property
     def Metadata(self):
         '''Metadata.--> dict'''
@@ -255,15 +335,17 @@ class DataSet:
         MaskBand = TranBand.GetMaskBand()
         Spat = GDALDataSet.GetSpatialRef()
     
-        oDS = ogr.GetDriverByName('Memory').CreateDataSource("")
-        oLayer = oDS.CreateLayer(f"{self.Name}_{TranBand}", srs = Spat, geom_type = GeomType)
+        GDALDataSet = CreateLayerMEMDS()
+        
+        oLayer = GDALDataSet.CreateLayer(f"{self.Name}_{TranBand}", 
+                                         srs = Spat, geom_type = GeomType)
     
         oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
         oLayer.CreateField(oFieldID)
 
         gdal.FPolygonize(TranBand, MaskBand, oLayer, 0, **self._kwargs)
         
-        return Layer(oLayer)
+        return Layer(GDALDataSet)
 
     def SaveAs(self, Output, Format = 'GTiff'):
         '''
@@ -287,11 +369,11 @@ class DataSet:
 
         Output = check.ParentPath(Output, RaPro.Format)
 
-        Options = gdal.TranslateOptions(format = RaPro.Format,
-                                        creationOptions = RaPro.RCOptions,
-                                        **self._kwargs)
-        
-        gdal.Translate(Output, self._ToGDALDataset(), options = Options)
+        GDALTranslate(self._RasterTran, Output,
+                      format = RaPro.Format,
+                      creationOptions = RaPro.RCOptions,
+                      **self._kwargs)
+
         
     def Reproject(self, NewProj):   
         '''
@@ -315,12 +397,12 @@ class DataSet:
         else:
             TFO = []
 
-        Options = gdal.WarpOptions(format = 'MEM',
-                                   dstSRS = OutProj,
-                                   transformerOptions = TFO,
-                                   **self._kwargs)
 
-        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
+        GDALResult = GDALWarp(self._RasterTran, "", 
+                              format = 'MEM',
+                              dstSRS = OutProj,
+                              transformerOptions = TFO,
+                              **self._kwargs)
  
         return DataSet(GDALResult)
         
@@ -367,12 +449,12 @@ class DataSet:
         else:
             raise ValueError(f'Resample method "{Method}" does not supported! Please select on from {list(RMethods)}!')
         
-        Options = gdal.WarpOptions(format = 'MEM',
-                                   xRes = ResolutionX, yRes = ResolutionY, 
-                                   resampleAlg = MethodCode,
-                                   **self._kwargs)
-
-        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)
+        GDALResult = GDALWarp(self._RasterTran, "", 
+                              format = 'MEM',
+                              xRes = ResolutionX, yRes = ResolutionY,
+                              resampleAlg = MethodCode,
+                              **self._kwargs
+                              )
         
         return DataSet(GDALResult)
 
@@ -400,7 +482,7 @@ class DataSet:
         CTable = self._RasterTran.GetRasterBand(Band + 1).GetColorTable()
     
         if CTable is not None:
-            ColorTable = {i:list(CTable.GetColorEntry(i)) for i in range(CTable.GetCount())}
+            ColorTable = {i:tuple(CTable.GetColorEntry(i)) for i in range(CTable.GetCount())}
         else:
             ColorTable = {}
 
@@ -457,8 +539,6 @@ class DataSet:
         if isinstance(MLayer, Layer) is False:
             raise RuntimeError(f'{MLayer} is not a GMA Layer!')
             
-        # MLayer = MLayer.FixGeometry()
-        
         if self.NoData is not None:
             NoData = check.ValueType(self.NoData, 'real')
         else:
@@ -481,15 +561,15 @@ class DataSet:
  
             SQLWhere = f"ROWID in ({','.join(map(str, FID))})" 
 
-        Options = gdal.WarpOptions(format = 'MEM', 
-                                   dstNodata = NoData,
-                                   cropToCutline = True,
-                                   cutlineWhere = SQLWhere,
-                                   cutlineDSName = MLayer._GDALDataSet.GetDescription(),
-                                   **kwargs,
-                                   **self._kwargs)
-
-        GDALResult = gdal.Warp("", self._ToGDALDataset(), options = Options)     
+        GDALResult = GDALWarp(self._RasterTran, "", 
+                               format = 'MEM', 
+                               dstNodata = NoData,
+                               cropToCutline = True,
+                               cutlineWhere = SQLWhere,
+                               cutlineDSName = MLayer._GDALDataSet.GetDescription(),
+                               **kwargs,
+                               **self._kwargs                               
+                               )     
         
         return DataSet(GDALResult)
     
@@ -510,7 +590,7 @@ class DataSet:
         
         from ...map import plot
 
-        MapF = plot.MapFrame(BaseMapProj = self.Projection)
+        MapF = plot.MapFrame(BaseMapProj = self.SpatRef)
 
         PD = MapF.AddDataSetDiscrete(self, **kwargs)
         

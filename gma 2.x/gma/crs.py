@@ -8,6 +8,6 @@ from .algos.spat import projection as ProjMethod
 
 from .algos.spat.datum import Ellipsoid, Datum
 
-from .algos.spat.default import AngularUnits, LinearUnits, PRIMEMs, Ellips
+from .algos.spat.default import AngularUnits, LinearUnits, Primems, Ellips
 
 

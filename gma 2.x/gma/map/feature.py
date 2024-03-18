@@ -46,7 +46,7 @@ class PlotFeature(PlotFUtils):
                                         )
         
         PlotOI = PlotGeom(self.GeomOptInfo, self.Axes)
-        PlotOI._Plot(zorder = Zorder)
+        PlotOI._Plot(zorder = Zorder, **kwargs)
 
         return PlotOI
     

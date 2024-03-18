@@ -4,8 +4,8 @@
 """
 
 from ..core.iplib import np, osr, spatial
-from .utils import INITPoint
-from ..core.arrpro import ToNumericArray
+from .utils import *
+# from ..core.arrpro import ToNumericArray
 from ..spat.spatref import SpatialReference
 from ..unit.utils import INITUint
 
@@ -21,46 +21,55 @@ def AutoEarthRadius(LAT):
     
     return R
 
-def Haversine(Point1, Point2, R = None):
+def Haversine(Point1, Point2, R = MeanEarthSemi):
     '''
     利用半正矢公式(haversine equation)计算两经纬度点的距离！
     '''
    
     Point1, Point2 = INITPoint(Point1, Point2)
     
+    MaxPT = 1e+7
+    Nums = int(MaxPT / len(Point2)) + 1 
+
     if R is None:
         R = AutoEarthRadius((Point1[:, [1]] + Point2[:, [1]].T) * 0.5) 
     else:
-        R = ToNumericArray(R)
-        if R.size == 1 or R.shape == (len(Point1), len(Point2)):
-            pass
-        else:
-            R = np.mean(R)
+        R = ValueType(R, 'preal')
     
-    LON1, LON2, LAT1, LAT2 = map(np.radians, [Point1[:,[0]], Point2[:,[0]], Point1[:,[1]], Point2[:,[1]]]) 
-
-    DLONs = LON2.T - LON1
-    DLATs = LAT2.T - LAT1
-
-    a = np.sin(DLATs * 0.5) ** 2 + np.cos(LAT1) * np.cos(LAT2.T) * np.sin(DLONs * 0.5) ** 2
-    d = 2 * R * np.arcsin(np.sqrt(a))
+    Point1, Point2 = np.radians(Point1), np.radians(Point2)
     
-    return d
+    LON2 = Point2[:,[0]].T
+    LAT2 = Point2[:,[1]].T
+    
+    PLON1 = Point1[:,[0]]
+    PLAT1 = Point1[:,[1]]
 
-def RecursionHaversine(Points, R = None):
+    Dis = np.zeros((len(Point1), len(Point2)))
+    for i in np.arange(0, len(Point1), Nums):
+        
+        LON1 = PLON1[i:i+Nums]
+        LAT1 = PLAT1[i:i+Nums]
+        
+        DLONs = LON2 - LON1
+        DLATs = LAT2 - LAT1
+    
+        a = np.sin(DLATs * 0.5) ** 2 + np.cos(LAT1) * np.cos(LAT2) * np.sin(DLONs * 0.5) ** 2
+        d = 2 * R * np.arcsin(np.sqrt(a))
+        
+        Dis[i:i+Nums] = d
+
+    return Dis
+
+def RecursionHaversine(Points, R = MeanEarthSemi):
     '''利用半正矢公式计算输入相邻相邻两点距离'''
     
     Points = INITPoint(Points)
     Point1, Point2 = np.radians(Points[:-1]), np.radians(Points[1:])
 
     if R is None:
-        R = AutoEarthRadius((Points[:-1, 1] + Points[1:, 1]) * 0.5) 
+        R = AutoEarthRadius((Points[:, 1].mean())) 
     else:
-        R = ToNumericArray(R)
-        if R.size == 1 or R.shape == (len(Point1), len(Point2)):
-            pass
-        else:
-            R = np.mean(R)
+        R = ValueType(R, 'preal')
     
     DLONs = Point1[:,0] - Point2[:,0]
     DLATs = Point1[:,1] - Point2[:,1]
@@ -140,11 +149,7 @@ def SPArea(Points, R = MeanEarthSemi):
     if R is None:
         R = AutoEarthRadius(np.mean([P1[:,1], P2[:,1], P3[:,1]], axis = 0)) 
     else:
-        R = ToNumericArray(R) 
-        if R.size == 1 or len(R) == len(Points):
-            pass
-        else:
-            R = np.mean(R)
+        R = ValueType(R, 'preal')
     
     Area = ((np.radians(P3[:, 0]) - np.radians(P1[:,0])) * np.sin(np.radians(P2[:, 1])) * R ** 2 * 0.5).sum()
     
@@ -156,6 +161,8 @@ class Miscellaneous:
         self.Points = INITPoint(Points)
         
         self.InSpat = SpatialReference(Projection)._Spat
+        
+        self.GType = self._INITCAL()
         
     def TRANCoordinate(self, OutProjection = 'EPSG:4490'):
         '''
@@ -193,7 +200,7 @@ class Miscellaneous:
         '''
         UnitConversion = INITUint(Unit, Type = 'Length')
         
-        GType = Miscellaneous._INITCAL(self)
+        GType = self._INITCAL()
         
         DistanceMethod = RecursionEuclidean if GType == 'PROJCS' else RecursionHaversine 
         
@@ -208,7 +215,7 @@ class Miscellaneous:
         '''
         UnitConversion = INITUint(Unit, Type = 'Area')
         
-        GType = Miscellaneous._INITCAL(self)
+        
         
         AreaMethod = Shoelace if GType == 'PROJCS' else SPArea
 

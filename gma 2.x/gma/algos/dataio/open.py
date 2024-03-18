@@ -27,6 +27,7 @@ def Open(InFile, *args, **kwargs):
     #     kwargs['nOpenFlags'] = 1
 
     try:
+        # InFile = InFile.strip("\\u202a")
         DataBaseTran = gdal.OpenEx(InFile, *args, **kwargs) 
     except:
         raise RuntimeError(f'Unable to read {InFile}! Unsupported raster/vector file!') from None

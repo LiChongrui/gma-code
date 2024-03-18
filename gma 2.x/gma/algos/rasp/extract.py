@@ -14,20 +14,20 @@ from .utils import RaToVePro, RasterPro
 
 class ExtToVector(RaToVePro):
     '''提取分析（到矢量）'''
-    def __init__(self, Input, Output, Format, Band = 1):
+    def __init__(self, Input, Output, Format, Band = 0):
         
         super().__init__(Input, Output, Format)
         
         self.Band = ValueType(Band, 'uint') 
         
-        if self.Band > self.DataSet.Bands:
-            raise ValueError(f'The band cannot exceed {self.DataSet.Bands}!')
+        if self.Band >= self.DataSet.Bands:
+            raise ValueError(f'The band cannot exceed {self.DataSet.Bands - 1}!')
             
         self.GDALDataSet = self.DataSet._ToGDALDataset()
-        self.TranBand = self.GDALDataSet.GetRasterBand(self.Band)
-        self.NoData = self.TranBand.GetNoDataValue()        
-        self.Spat = self.GDALDataSet.GetSpatialRef()
-              
+        self.TranBand = self.GDALDataSet.GetRasterBand(self.Band + 1)
+        self.NoData = self.DataSet.NoData       
+        self.Spat = self.DataSet.SpatRef._Spat
+        
     def Isopleth(self, Interval = 50, Base = 0):
         '''
         等值线。从任何支持的栅格生成等值线！

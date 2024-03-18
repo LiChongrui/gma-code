@@ -17,7 +17,7 @@ def ExtractValues(Points, GMADataSet):
     GeoT = GMADataSet.GeoTransform
     Bands = GMADataSet.Bands
     
-    BandsList = [f'Band{i + 1}' for i in range(Bands)]
+    BandsList = [f'Band_{i}' for i in range(Bands)]
     Out = pd.DataFrame(columns = ['X', 'Y'] + BandsList)
     Out[['X', 'Y']] = Points
 

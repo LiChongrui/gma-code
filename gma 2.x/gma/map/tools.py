@@ -40,7 +40,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     XPoints = []
     for x in XLOC:
         YL = np.linspace([x, PB], [x, PT], RUS[1])
-        YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj.Proj)
+        YL = Miscellaneous(YL, 'WGS84').TRANCoordinate(TargetProj)
         XPoints.append(YL.tolist()) 
     if XPoints == []:
         XLineFeatrue = None
@@ -50,7 +50,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     YPoints = []
     for y in YLOC:
         XL = np.linspace([PL, y], [PR, y], RUS[0])
-        XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj.Proj)
+        XL = Miscellaneous(XL, 'WGS84').TRANCoordinate(TargetProj)
         YPoints.append(XL.tolist())
     if YPoints == []:
         YLineFeatrue = None

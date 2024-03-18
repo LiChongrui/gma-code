@@ -2,12 +2,12 @@
 
 from ..core.iplib import gdal, os, np
 from ..spat.spatref import SpatialReference
-from ..dataio.open import Open
+from ..dataio.open import ReadVector, ReadRaster
 from ..dataio.rads import DataSet
 from ..core.check import ValueType, IterOBJ
 from ..core import dtype
 
-from .utils import RasterPro, RasterUpPro, OpenNORRaster
+from .utils import RasterPro, RasterUpPro
 
 from . import tools
 
@@ -17,7 +17,8 @@ class MultiInPro(RasterPro):
     def __init__(self, Inputs, Output, Format, **kwargs):
 
         super().__init__(Inputs, Output, Format)
-        self.GDALDataSet = list(self.DataSetsInfo['GDALDataset'])
+        
+        self.GDALDataSet = [DS._ToGDALDataset() for DS in self.DataSets]
 
     def BandSynthesis(self):
         '''
@@ -40,10 +41,7 @@ class MultiInPro(RasterPro):
         【栅格镶嵌】。将多个栅格数据集合并到一个新的栅格数据集中。
         '''
         
-        Bands = self.DataSetsInfo['Bands'].values
-        
-        if len(set(Bands)) != 1:
-            raise RuntimeError('All input rasters must contain the same number of bands!')
+        self._CheckBands()
 
         if InNoData is None:
             WO = ['UNIFIED_SRC_NODATA=NO']
@@ -63,7 +61,7 @@ class MultiInPro(RasterPro):
         
         return DataSet(GDALResult)
 
-    def Deformation(self, CutLineFile = None, ResampleMethod = 'Nearest Neighbour', 
+    def Deformation(self, CutLineFile = None, ResampleMethod = 'Nearest', 
                     Resolution = None, OutProjection = None, 
                     InNoData = None, OutNoData = None):
     
@@ -71,23 +69,24 @@ class MultiInPro(RasterPro):
         【流程化处理】。完成镶嵌-裁剪-重采样-重投影-格式转换等其中一个或多个功能。
         '''
         
-        Bands = self.DataSetsInfo['Bands'].values
-        if len(set(Bands)) != 1:
-            raise RuntimeError('All input rasters must contain the same number of bands!')
-    
+        self._CheckBands()
+        
+        # 裁剪线
         if CutLineFile is not None: 
-            DB = Open(CutLineFile)
-            Layer = DB.GetLayer(0)
+            Layer = ReadVector(CutLineFile)
             if Layer.Projection == '':
                 raise RuntimeError('The cut line file does not contain coordinate system!')
                 
         ResampleMethod = tools.GetResampleCode(ResampleMethod)
         ResolutionX, ResolutionY = self._GetRSH(Resolution)
-        OutProjection = self.DataSetsInfo.loc[0, 'Projection'] if OutProjection is None else OutProjection
-
+        
+        OutProjection = self.DataSets[0].Projection if OutProjection is None else OutProjection
+        
+        ## 坐标系
         OutSpatRef = SpatialReference(OutProjection)
         OutProj = OutSpatRef.Export()
         
+        ## 无效值
         InNoData = None if InNoData is None else ValueType(InNoData, 'real')
         OutNoData = None if OutNoData is None else ValueType(OutNoData, 'real')        
         
@@ -114,18 +113,15 @@ class SingleInPro(RasterPro):
     
     def __init__(self, Input, Output, Format):
         
-        super().__init__([Input], Output, Format)
-        self.GDALDataSet = self.DataSetsInfo.loc[0, 'GDALDataset']
+        super().__init__(Input, Output, Format)
+        self.GDALDataSet = self.DataSets[0]._ToGDALDataset()
 
     def Clip(self, CutLineFile, LayerID = 0, FeatureID = None, InNoData = None, OutNoData = None):
         '''
         按矢量裁剪栅格。
         '''
-        DB = Open(CutLineFile)
-        
         # 图层检查
-        LayerID = ValueType(LayerID, 'uint')
-        Layer = DB.GetLayer(LayerID)
+        Layer = ReadVector(CutLineFile, LayerID)
         if Layer.Projection == '':
             raise RuntimeError('The cut line file does not contain coordinate system!')
         
@@ -147,7 +143,7 @@ class SingleInPro(RasterPro):
         OutNoData = None if OutNoData is None else ValueType(OutNoData, 'real')
         
         # 图层配置
-        LayerName = DB.LayerNames[LayerID]
+        LayerName = Layer.Name
         
         Options = gdal.WarpOptions(format = self.Format,
                                    cutlineDSName = CutLineFile,
@@ -187,6 +183,7 @@ class SingleInPro(RasterPro):
         '''
 
         ResolutionX, ResolutionY = self._GetRSH(Resolution)
+        
         MethodCode = tools.GetResampleCode(Method)
 
         InNoData = None if InNoData is None else ValueType(InNoData, 'real')
@@ -235,7 +232,7 @@ class SingleInPro(RasterPro):
         
         return DataSet(GDALResult)
  
-    def OrthophotoCorrection(self, DEM = None, ResampleMethod = 'Nearest Neighbour'):
+    def OrthophotoCorrection(self, DEM = None, ResampleMethod = 'Nearest'):
         '''
         【正射校正】。根据有理多项式系数（RPC）对影像进行正射校正。
         '''
@@ -244,14 +241,13 @@ class SingleInPro(RasterPro):
         if DEM is None:
             TFO = ''
         elif isinstance(DEM, str):
-            OpenNORRaster(DEM)
+            ReadRaster(DEM)
             TFO = [r'RPC_DEM=%s' % DEM]
         else:
             DEM = ValueType(DEM, 'real')
             TFO = ['RPC_HEIGHT=%s' % DEM]
         
-        DataSet = self.DataSetsInfo.loc[0, 'Dataset']
-        Info = str(DataSet.Info).lower()
+        Info = str(self.DataSet.Metadata).lower()
         
         if 'rpc ' in Info or "'rpc'" in Info:
             pass
@@ -292,10 +288,12 @@ class SingleInPro(RasterPro):
 class SingleSelfPro(RasterUpPro):
     '''单文件输入 => 单文件自身'''
     
-    def __init__(self, Input, Mode = 0):
-        super().__init__(Input, Mode)
+    def __init__(self, Input, nOpenFlags = 1):
+        super().__init__(Input, nOpenFlags = nOpenFlags)
+        self.GDALDataSet = self.DataSet._ToGDALDataset()
+        self.Input = Input
     
-    def GenerateOVR(self, Force = False, MINSize = 10, ResampleMethod = 'NEAREST', BlockSize = 128):
+    def GenerateOVR(self, Force = False, MINSize = 10, ResampleMethod = 'Nearest', BlockSize = 128):
         '''
         【构建栅格金字塔】。为 GTiff 文件构造 .ovr 栅格金字塔，或为其他类型的栅格数据强制构造 .ovr 金字塔 。
         '''
@@ -310,7 +308,7 @@ class SingleSelfPro(RasterUpPro):
             if os.path.getsize(self.Input) / 1024 ** 2 < MINSize:
                 return
 
-            if self.DataType in ['Float32', 'Float64', 'CFloat32', 'CFloat64']:
+            if self.DataSet.DataType in ['Float32', 'Float64', 'CFloat32', 'CFloat64']:
                 PREDICTOR = '3'
             else:
                 PREDICTOR = '2'
@@ -342,29 +340,36 @@ class SingleSelfPro(RasterUpPro):
         # 原始数据集
         self._CheckColorTable()
         
-        Band = self.GDALDataSet.GetRasterBand(1)
-    
+        B = 0
+        
+        BaseTable = self.DataSet.GetColorTable(B)
+
         # 读取模板数据的色彩映射表
         if TemplateFile is not None:
-            TemplateDataSet = OpenNORRaster(TemplateFile)._ToGDALDataset()
-            CTable = TemplateDataSet.GetRasterBand(1).GetColorTable()
-        else:
-            CTable = Band.GetColorTable()
-        if CTable is None:
-            CTable = gdal.ColorTable()
-    
+            TemplateDataSet = ReadRaster(TemplateFile)
+            TFTable = TemplateDataSet.GetColorTable(B)
+            for k, v in TFTable.items():
+                BaseTable[k] = v
+  
         # 更新色彩映射表
         if ColorTable is not None:
             if isinstance(ColorTable, dict):
-                for K, V in ColorTable.items():
-                    K = ValueType(K, 'int')
-                    ColorVUInt8 = tuple(np.clip([ValueType(v, 'int') for v in V ], 0, 255))
+                for k, v in ColorTable.items():
+                    k = ValueType(k, 'int')
+                    ColorVUInt8 = tuple(np.clip([ValueType(c, 'int') for c in v], 0, 255))
                     if len(ColorVUInt8) not in [3, 4]:
-                        raise TypeError(f"The color configuration {V} must be (R, G, B) or (R, G, B, A)!")                
-                    CTable.SetColorEntry(K, ColorVUInt8)
+                        raise TypeError(f"The color configuration {v} must be (R, G, B) or (R, G, B, A)!")  
+                    BaseTable[k] = v
             else:
-                raise TypeError("The color table must be a dictionary: {value: color(R, G, B, A)}!")
-    
-        Band.SetRasterColorTable(CTable)
-        Band.SetRasterColorInterpretation(gdal.GCI_PaletteIndex)
-        self.GDALDataSet.FlushCache()   
+                raise TypeError("The color table must be a dict: {value: color(R, G, B, A)}!")
+                
+        if BaseTable:
+            CTable = gdal.ColorTable()
+            for k, v in BaseTable.items():
+                CTable.SetColorEntry(k, v)
+
+            Band = self.GDALDataSet.GetRasterBand(B + 1)
+            
+            Band.SetRasterColorTable(CTable)
+            Band.SetRasterColorInterpretation(gdal.GCI_PaletteIndex)
+            self.GDALDataSet.FlushCache()   

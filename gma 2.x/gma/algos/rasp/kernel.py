@@ -13,7 +13,7 @@ class IMCalculation(RasterPro):
         
         super().__init__([Input], Output, Format)
         
-        self.DataSet = self.DataSetsInfo.loc[0, 'Dataset']
+        self.DataSet = self.DataSets[0]
         
         self.DataType = self.DataSet.DataType
         self.Projection = self.DataSet.Projection

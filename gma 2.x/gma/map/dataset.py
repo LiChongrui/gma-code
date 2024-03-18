@@ -56,20 +56,20 @@ class PlotDSUtils:
         if ForcedZoom:
             self.GMADataSet = self._ForcedZoom()
             
+        # 2.提取栅格
+        self.GMADataSet = self.GMADataSet[self.BandsID]
+            
         # 3.重投影并控制范围
         self.GMADataSet = self.GMADataSet.Reproject(self.BaseMapProj)
 
-        # 2.裁剪栅格
+        # 4.裁剪栅格
         DSBOUPoints = np.concatenate(CreatExtextBOU(*self.GMADataSet.Boundary))
         DSBOUFT = CreateFeature(DSBOUPoints, GeomType = 'Polygon', Projection = self.GMADataSet.SpatRef)
         
         ClipFT = self.WorldFeature.Intersection(DSBOUFT)
 
         self.GMADataSet = self.GMADataSet.Clip(ClipFT.ToLayer())  
-        
-        # 3.提取栅格
-        self.GMADataSet = self.GMADataSet[self.BandsID]
-        
+ 
         
     def _INITProjInfo(self):  
         '''统一 Axis 和数据的坐标系'''
@@ -100,9 +100,11 @@ class PlotDSUtils:
         '''从色彩映射表生成调色板！'''
         if len(self.BandsID) == 1:
             CTable = self.GMADataSet.GetColorTable(0)
-            self.CT = True
         else:
             CTable = {}
+            
+        if CTable:    
+            self.CT = True
         
         if CTable: ## 将色彩色彩映射表转换为 matplolib 色带
             P = np.array(list(CTable.values())) / 255
@@ -217,7 +219,7 @@ class PlotDataSet(PlotDSUtils):
                          ForcedZoom, **kwargs)
 
     def Discrete(self, CMap = None, Stretch = None, StretchPROP = {}, Correction = None, CorrectionPROP = {},
-                 UseDataRange = True, Zorder = None):
+                 UseDataRange = True, Zorder = None, **kwargs):
         
         '''绘制离散数据集！'''
         Palette = self._CreatePalette(CMap)
@@ -241,24 +243,30 @@ class PlotDataSet(PlotDSUtils):
         
         # 再次掩膜数组
         DrawData = np.ma.masked_values(DrawData, NoData)
+        DrawData = np.ma.masked_invalid(DrawData)
         
-        if UseDataRange is True:
-            VMin, VMax = DrawData.min(), DrawData.max()
-        else:
+        if self.CT:
+            UseDataRange = False
+
+        if UseDataRange is False:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
-        
+        else:
+            VMin, VMax = DrawData.min(), DrawData.max()
+            
         self.IM = self.Axes.imshow(DrawData,
                                    cmap = Palette,
                                    extent = Extent,
                                    vmin = VMin,
                                    vmax = VMax, 
                                    zorder = Zorder,
-                                   interpolation = 'none')
+                                   interpolation = 'none', 
+                                   **kwargs)
   
         return self.IM
 
-    def Classify(self, CMap = None, Remap = None, Method = 'Range', Labels = None, Zorder = None):
+    def Classify(self, CMap = None, Remap = None, Method = 'Range', Labels = None, Zorder = None,
+                 **kwargs):
         '''绘制重分类数据集！'''
         
         Palette = self._CreatePalette(CMap)
@@ -279,17 +287,18 @@ class PlotDataSet(PlotDSUtils):
             VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
         # 再次掩膜数组
-        DrawData = np.ma.masked_values(DrawData, NoData)        
-
+        DrawData = np.ma.masked_values(DrawData, NoData)     
+        DrawData = np.ma.masked_invalid(DrawData)
+        
         if self.CT:
             DT = DrawData.dtype
-            VMin, VMax = self._GetShowRange(DT)     
+            VMin, VMax = self._GetShowRange(DT)
         elif Remap is None:
             VMin, VMax = DrawData.min(),  DrawData.max()          
         else:
             VMin = VNew.min() # None # DrawData.min()
             VMax = VNew.max() # None # DrawData.max()
-
+    
         # 4.绘图
         self.IM = self.Axes.imshow(DrawData,
                                    cmap = Palette,
@@ -297,7 +306,8 @@ class PlotDataSet(PlotDSUtils):
                                    vmin = VMin,
                                    vmax = VMax, 
                                    zorder = Zorder,
-                                   interpolation = 'none')
+                                   interpolation = 'none',
+                                   **kwargs)
             
         ### 生成图例参数以供绘制
         if Remap is None:

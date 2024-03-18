@@ -12,24 +12,24 @@ class MultiOPro(RasterPro):
         Output = DirPath(Output)
         super().__init__([Input], Output, Format)
 
-        self.DataSetInfo = self.DataSetsInfo.loc[0].to_dict()
-        self.GDALDataSet = self.DataSetInfo['GDALDataset']
+        self.GDALDataSet = self.DataSets[0]._ToGDALDataset()
         
         EXT = self.FormatPro.Extension
-        self.OutFileBase = f"{self.Output}/{self.DataSetInfo['Name'][:-len(EXT)]}_%s{EXT}"
+        self.OutFileBase = f"{self.Output}/{''.join(self.DataSets[0].Name.split('.')[:-1])}_%s{EXT}"
 
     def BandDecomposition(self, Bands = None):
         '''
         波段分解。将多波段文件拆分（或提取）为单波段文件。
         '''
-        DataSetBands = self.DataSetInfo['Bands']
+        DataSetBands = self.DataSets[0].Bands
         if Bands is None:
-            Bands = range(1, DataSetBands + 1)
+            Bands = range(DataSetBands)
         else:
             Bands = IterOBJ(Bands)
             
-            Bands = [B for B in Bands if isinstance(B, int) if (1 <= B <= DataSetBands)]
-            if Bands is []:
+            Bands = set(Bands) & set(range(DataSetBands))
+             
+            if Bands == set():
                 raise TypeError('No effective bands are configured!')
 
         for b in Bands:
@@ -38,7 +38,7 @@ class MultiOPro(RasterPro):
 
             Options = gdal.TranslateOptions(format = self.Format,
                                             creationOptions = self.RCOptions,
-                                            bandList = [b],
+                                            bandList = [b + 1],
                                             **self._kwargs)
             
             gdal.Translate(OutFile, self.GDALDataSet, options = Options)
@@ -56,9 +56,9 @@ class MultiOPro(RasterPro):
             raise TypeError(f'Overlap {Lap} must be smaller than slice size {Size}!' )
 
         # 获取无效值
-        NoData = self.DataSetInfo['NoData']
+        NoData = self.DataSets[0].NoData
         # 总行列数
-        Columns, Rows = self.DataSetInfo['Columns'], self.DataSetInfo['Rows']
+        Columns, Rows = self.DataSets[0].Columns, self.DataSets[0].Rows
     
         # 边缘数据处理方式
         if FillValue == 'AUTO':
@@ -67,7 +67,6 @@ class MultiOPro(RasterPro):
             FM = None
         else:
             FM = ValueType(FillValue, 'real')
-
 
         # 切片间隔
         Step = Size - Lap

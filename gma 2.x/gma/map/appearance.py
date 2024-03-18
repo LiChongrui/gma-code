@@ -191,7 +191,7 @@ class CreateScaleBar:
         else:
             Unit = 'meter'
         
-        RealLength = Miscellaneous([self.PST, self.PEN], self.MapProj.Proj).CALDistance(Unit = Unit)
+        RealLength = Miscellaneous([self.PST, self.PEN], self.MapProj).CALDistance(Unit = Unit)
         
         return RealLength
         
