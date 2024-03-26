@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import gdal, np
+from ..core import env
 
 def GDALWarp(GDALDataset, Output = "", **kwargs):
     '''Use gdal.Warp. -> gdal.Dataset'''
@@ -43,8 +44,8 @@ def CreateLayerMEMDS():
     
     return GDALDataSet
 
-def _MEMTempPath(EXT = '.gpkg'):
-    '''Temp layer file path in memory(GPKG). -> str'''
-    return f'/vsimem/{np.random.uniform(10000, 100000)}{EXT}'
+def _MEMTempPath(EXT = ''):
+    '''Temp layer file path in work space(GPKG). -> str'''
+    return f'{env.WorkSpace}/{np.random.randint(1e7, 1e8)}{EXT}'
 
 

@@ -22,12 +22,12 @@ class Layer:
             Driver = GDALDataSet.GetDriver().ShortName.upper()
             FilePath = GDALDataSet.GetDescription().lower()
             
-            if FilePath.startswith('/vsimem/') and Driver == 'GPKG':
+            if Driver == 'GPKG':
                 pass
             else:
                 GDALDataSet = GDALVectorTranslate(GDALDataSet,
                                                   _MEMTempPath(),
-                                                  accessMode = 'update',
+                                                  # accessMode = 'update',
                                                   format = 'GPKG') 
               
         else:
@@ -379,6 +379,7 @@ class Layer:
 
         # 写入属性表信息到内存（二进制）
         VirtualCSVPath = _MEMTempPath('.csv')
+
         # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
 
         ## 将属性表写入虚拟文件

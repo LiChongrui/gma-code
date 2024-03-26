@@ -166,13 +166,16 @@ class GeoDataBase:
         Type: Layer.  
 
         '''
-        try:
-            LY = self._DataBaseTran.GetLayer(LYIDOrName)
-        except:
-            raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.') from None
+        if self.LayerCount == 1 and LYIDOrName == 0:
+            LY = self._DataBaseTran
+        else:
+            try:
+                LY = self._DataBaseTran.GetLayer(LYIDOrName)
+            except:
+                raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.') from None
         
-        if LY is None:
-            raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.')
+            if LY is None:
+                raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.')
             
         GMALayer = Layer(LY) 
         
