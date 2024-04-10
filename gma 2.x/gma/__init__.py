@@ -15,6 +15,7 @@ finally:
 
 try:
     from . import rsvi, climet, math, osf, rasp, vesp, smc, crs, gft, io
+    from .algos.core import env
  
 except ModuleNotFoundError as F:
     Package = str(F).split()[-1].replace("'",'').split('.')[0]

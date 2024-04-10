@@ -20,7 +20,7 @@ class Layer:
         elif isinstance(GDALDataSetOrOGRLayer, gdal.Dataset):
             GDALDataSet = GDALDataSetOrOGRLayer
             Driver = GDALDataSet.GetDriver().ShortName.upper()
-            FilePath = GDALDataSet.GetDescription().lower()
+            # FilePath = GDALDataSet.GetDescription().lower()
             
             if Driver == 'GPKG':
                 pass
@@ -379,7 +379,6 @@ class Layer:
 
         # 写入属性表信息到内存（二进制）
         VirtualCSVPath = _MEMTempPath('.csv')
-
         # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
 
         ## 将属性表写入虚拟文件

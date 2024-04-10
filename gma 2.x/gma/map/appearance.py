@@ -165,8 +165,9 @@ class CreateCompass:
     
 class CreateScaleBar:
     
-    def __init__(self, Corner = (0.85, 0.85), BarLength = 0.05, MapProj = 'WGS84', BarUnit = 'km', Precision = 1,
-                 Font = None, FontSize = 5, FontPROP = {}, Color = 'black'):
+    def __init__(self, Corner = (0.85, 0.85), BarLength = 0.05, MapProj = 'WGS84', 
+                 BarUnit = 'km', Precision = 1, Font = None, FontSize = 5, FontPROP = {}, 
+                 Color = 'black'):
 
         self.Corner = Corner
         self.BarLength = BarLength

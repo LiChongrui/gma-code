@@ -64,8 +64,8 @@ class MoistureVI(RSVIPreparation):
                 WetLST = np.append(WetLST, min(SectionLST))
 
         XVI = np.delete(XVI, NoVI)
-        if len(XVI) < 2:
-            return np.full(VI.shape, np.nan)
+        # if len(XVI) < 2:
+        #     return np.full(VI.shape, np.nan)
         
         # 干湿边方程拟合
         WetA, WetB = np.polyfit(XVI, WetLST, deg = 1)

@@ -6,8 +6,8 @@
 from ..core.iplib import np, ogr, combinations, spatial
 from .utils import INITPoint, INITInput, INITBoundary
 from .static import Letters
-from ..core.arrpro import ToNumericArray
 from ..core.check import ValueType
+from ..core import env
 
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
@@ -58,16 +58,17 @@ class SPINT:
     def __init__(self, Points, Values, Boundary = None, Resolution = None):
         
         self.Points, self.Values = INITInput(Points, Values)
-        SPINT._GetBoundary(self, Boundary)  
-        SPINT._GetResolution(self, Resolution)
+        self._GetBoundary(Boundary)  
+        self._GetResolution(Resolution)
         
-        self.HR = self.Resolution * 0.5
-        if Boundary is None:
-            self.Transform = (self.Left - self.HR, self.Resolution, 0, self.Top + self.HR, 0, -self.Resolution)
-        else:
-            self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
+        # self.HR = self.Resolution * 0.5
+        # if Boundary is None:
+        #     self.Transform = (self.Left - self.HR, self.Resolution, 0, self.Top + self.HR, 0, -self.Resolution)
+        # else:
+            
+        self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
   
-        SPINT._GetRangeArray(self)
+        self._GetRangeArray()
     
     def _GetBoundary(self, Boundary):
         '''获取边界！'''
@@ -84,16 +85,25 @@ class SPINT:
         else:
             self.Resolution = ValueType(Resolution, 'preal')
             
+    def _PixOffset(self):
+        '''获取像素偏移量'''
+        if env.PixOffset == 1:
+            HR = self.Resolution * 0.5
+        else:
+            HR = 0
+        return HR
+                  
     def _GetRangeArray(self):
         '''生成目标经纬度数组及长宽！'''
-
-        self.XLON = int(np.ceil((self.Right - self.Left) / self.Resolution))
-        self.YLAT = int(np.ceil((self.Top - self.Bottom) / self.Resolution))
+        HR = self._PixOffset()
         
-        LON = np.arange(self.XLON) * self.Resolution + self.Left
-        LAT = self.Top - np.arange(self.YLAT) * self.Resolution     
+        self.XLON = int(np.ceil((self.Right - self.Left) / self.Resolution))
+        self.YLAT = int(np.ceil((self.Top - self.Bottom) / self.Resolution)) 
+        
+        LON = np.arange(self.XLON) * self.Resolution + self.Left + HR
+        LAT = self.Top - np.arange(self.YLAT) * self.Resolution - HR
 
-        self.XYs = ToNumericArray(np.meshgrid(LON, LAT)).reshape(2, self.XLON * self.YLAT).T
+        self.XYs = np.reshape(np.meshgrid(LON, LAT), (2, self.XLON * self.YLAT)).T
 
 def VoronoiVertices(Points):
     """

@@ -2,7 +2,7 @@
 
 from ..core.iplib import (gdal, os, ogr, pd, cached_property, 
                           GDALkwargs, Iterable)
-from .tools import GDALWarp, GDALTranslate, CreateLayerMEMDS
+from .tools import GDALWarp, GDALTranslate, CreateLayerMEMDS, _MEMTempPath
 
 from ..core import dtype, check
 from ..spat.spatref import SpatialReference
@@ -67,8 +67,8 @@ class DataSet:
             srcWin = [left_x, top_y, width, height]
 
         if Bands:
-            GDALDataSet = GDALTranslate(self._RasterTran, "", 
-                                        format = 'MEM',
+            GDALDataSet = GDALTranslate(self._RasterTran, _MEMTempPath(), 
+                                        # format = 'MEM',
                                         bandList = Bands,
                                         srcWin = srcWin)
             
@@ -398,8 +398,8 @@ class DataSet:
             TFO = []
 
 
-        GDALResult = GDALWarp(self._RasterTran, "", 
-                              format = 'MEM',
+        GDALResult = GDALWarp(self._RasterTran, _MEMTempPath(), 
+                              # format = 'MEM',
                               dstSRS = OutProj,
                               transformerOptions = TFO,
                               **self._kwargs)
@@ -449,8 +449,8 @@ class DataSet:
         else:
             raise ValueError(f'Resample method "{Method}" does not supported! Please select on from {list(RMethods)}!')
         
-        GDALResult = GDALWarp(self._RasterTran, "", 
-                              format = 'MEM',
+        GDALResult = GDALWarp(self._RasterTran, _MEMTempPath(), 
+                              # format = 'MEM',
                               xRes = ResolutionX, yRes = ResolutionY,
                               resampleAlg = MethodCode,
                               **self._kwargs
@@ -561,8 +561,8 @@ class DataSet:
  
             SQLWhere = f"ROWID in ({','.join(map(str, FID))})" 
 
-        GDALResult = GDALWarp(self._RasterTran, "", 
-                               format = 'MEM', 
+        GDALResult = GDALWarp(self._RasterTran, _MEMTempPath(), 
+                               # format = 'MEM', 
                                dstNodata = NoData,
                                cropToCutline = True,
                                cutlineWhere = SQLWhere,

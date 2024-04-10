@@ -154,7 +154,7 @@ def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
 
     Returns
     ----------
-    Type: array.(%)
+    Type: array.
     
     References
     ----------
@@ -196,3 +196,44 @@ def RMI(PRE, PET, Axis = None, Scale = 1):
 
     return _CI.RMI(PRE, PET, Axis, Scale)
 
+def PCI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+    '''
+    Calculate Precipitation Concentration Index.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+
+    Periodicity = int. Default 12. 
+        Periodicity of data. For example: the monthly scale can have a period of 12.
+    
+    *Note: Scale, Periodicity are based on calculated axis!
+
+    Returns
+    ----------
+    Type: array.
+    
+    *Note: The PCI index scales down the amount of Axis data. On Axis, 
+    there is only one set of results per Periodicity.
+    
+    References
+    ----------
+    De Luis M, González-Hidalgo J C, Raventós J, et al. 1997. Distribucion espacial de la 
+    concentracion y agresividad de la lluvia en el territorio de la Comunidad Valenciana [J]. 
+    Cuaternario y Geomorfologia, 11: 33–44.
+    
+    Oliver J E. 1980. Monthly precipitation distribution: A comparative index [J]. Professional
+    Geographer, 32: 300–309.
+    
+    '''
+
+    return _CI.PCI(PRE, Axis, Scale, Periodicity)

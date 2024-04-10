@@ -12,7 +12,7 @@ from .utils import ParameterFitting, DataPreparation, UAxisInit
 #################################### SPEI
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic',
          FitMethod = 'LMoment', Calibration = None):
-    '''计算SPEI'''
+    '''计算 标准化降水蒸散指数！'''
 
     PRE, PET = ToNumArraysWithSameShape(PRE, PET)
 
@@ -26,7 +26,7 @@ def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Log
 
 #################################### PAP
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
-    '''降水距平百分率'''
+    '''计算 降水距平百分率！'''
     
     CalIndices = Indices(PRE, Axis, Scale, Periodicity)
 
@@ -34,11 +34,21 @@ def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     
     return PAPInScale
 
+#################################### PAP
+def PCI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+    '''相对 降水聚集度指数！'''
+    
+    CalIndices = Indices(PRE, Axis, Scale, Periodicity)
+
+    PCIInScale = CalIndices.Concentration()
+    
+    return PCIInScale
+
 
 #################################### SPI
 def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma', 
         FitMethod = 'MLE', Calibration = None):   
-    '''计算 SPI'''
+    '''计算 标准化降水指数！'''
     CalIndices = Indices(PRE, Axis, Scale, Periodicity)
     
     SPIResult = CalIndices.AutoFit(Distribution, FitMethod, Calibration)
@@ -47,7 +57,7 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma',
 
 #################################### SPI
 def RMI(PRE, PET, Axis = None, Scale = 1):   
-    '''计算 RMI'''
+    '''计算 相对湿润度指数！'''
     
     PRE, PET = ToNumArraysWithSameShape(PRE, PET)
     
@@ -74,6 +84,7 @@ class Indices(DataPreparation):
         super().__init__(Data, Axis)
         
         self.Data = self.SumScale(self.Scale)
+        self.DataShape = list(self.Data.shape)
         
     def _ReshapeAndExtend(self):
         '''更改输入数据维度为 （Axis / Periodicity, Periodicity, N），并补充末尾缺失数据'''
@@ -105,7 +116,7 @@ class Indices(DataPreparation):
         # 去除尾部填充值
         ScaleData = ScaleData[:len(ScaleData) - self.AddRows]
 
-        ScaleData = np.swapaxes(ScaleData, self.Axis, 0).reshape(self.Data.shape)
+        ScaleData = np.swapaxes(ScaleData, self.Axis, 0).reshape(self.DataShape)
         
         return ScaleData
     
@@ -120,6 +131,25 @@ class Indices(DataPreparation):
         OutInScale = self._RestoreReshapeAndExtend(PAPInScale)    
 
         return  OutInScale      
+    
+    def Concentration(self):
+        '''聚集度指数'''
+        ReData = self._ReshapeAndExtend()
+        
+        # Mean = np.nanmean(ReData, axis = 0, keepdims = True)
+        SqSum = np.nansum(ReData ** 2, axis = 1, keepdims = True)
+        
+        SumSq = np.nansum(ReData, axis = 1, keepdims = True) ** 2
+
+        PAPInScale = SqSum / SumSq # * 100
+        
+        self.DataShape[self.Axis] = PAPInScale.shape[0]
+        
+        # print(ReData.shape, PAPInScale.shape)
+        
+        OutInScale = self._RestoreReshapeAndExtend(PAPInScale)    
+
+        return  OutInScale  
         
     def AutoFit(self, Distribution = 'Gamma', FitMethod = 'MLE', Calibration = None):
         '''自动拟合参数'''
@@ -191,7 +221,13 @@ class Probabilities:
         PF = ParameterFitting(FitData, self.Axis)
         Pars = getattr(PF, self.FitMethod)()
         
-        return Pars
+        #### 统一处理为3参数
+        if len(Pars) == 3:
+            P1, P2, P3 = Pars
+        else:
+            P1, P2, P3 = *Pars, 0
+        
+        return P1, P2, P3
     
     def Gamma(self):
         '''gamma 分布累积概率'''
@@ -201,11 +237,7 @@ class Probabilities:
         ProOfZero = Zeros / self.Data.shape[self.Axis]
         self.Data[self.Data == 0] = np.nan
         
-        Pars = self._FitPars()
-        if len(Pars) == 3:
-            Alpha, Beta = Pars[0], Pars[1]
-        else:
-            Alpha, Beta = Pars
+        Alpha, Beta = self._FitPars()[:2]
 
         # 使用gamma CDF 查找 gamma 概率值
         GammaPro = stats.gamma.cdf(self.Data, a = Alpha, scale = Beta)
@@ -216,13 +248,7 @@ class Probabilities:
     
     def LogLogistic(self):
         '''Log-Logistic 分布累积概率'''
-        Pars = self._FitPars(MakePositive = False)
-        
-        if len(Pars) == 3:
-            Alpha, Beta, Gamma1 = Pars
-        else:
-            Alpha, Beta = Pars
-            Gamma1 = 0
+        Alpha, Beta, Gamma1 = self._FitPars(MakePositive = False)
 
         LogLogisticPro = 1 / (1 + (Alpha / (self.Data - Gamma1)) ** Beta)
         # Probabilities = stats.fisk.cdf(PF.Data, Beta, loc = Gamma1, scale = Alpha)
@@ -232,13 +258,7 @@ class Probabilities:
     def Pearson3(self):
         '''pearson III 分布累积概率'''  
         
-        Pars = self._FitPars()
-        
-        if len(Pars) == 3:
-            Scale, Skew, Loc = Pars
-        else:
-            Scale, Skew, Loc = Pars
-            Loc = 0
+        Scale, Skew, Loc = self._FitPars()
 
         Alpha = 4.0 / (Skew ** 2)
         MINPossible = Loc - ((Alpha * Scale * Skew) / 2.0)

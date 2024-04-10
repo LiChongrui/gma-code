@@ -338,7 +338,7 @@ class MapFrame(Utils):
             PlotLG = GetPlotLG(PlotID)
         else:
             PlotLG = GetPlotLG([PlotID])
-          
+        
         if PlotLG == []:
             return None
         
@@ -350,7 +350,7 @@ class MapFrame(Utils):
                                        MarkerFirst, NColumns)        
         
         TFP, TitleColor, TitleLignment, TitleSEQ = TGP
-        
+
         Artist, Labels = self._GetLegendAL(PlotLG, Labels)
         
         LegendAX = inset_axes(self.Axes, width = "100%", height = "100%", 
@@ -688,7 +688,7 @@ class MapFrame(Utils):
         return Compasses, Texts
 
     def AddScaleBar(self, LOC = (0.1, 0.1), Width = 0.2, BarUnit = 'km', Precision = 0, Font = None, FontSize = None, FontPROP = {},
-                    Color = 'black', SpindleWidth = 0.5, ScaleHeight = 0.05, SubSCAScaling = 0.5, Style = 'ScaleBar1'):
+                    Color = 'black', SpindleWidth = 0.5, ScaleHeight = 0.05, SubSCAScaling = 0.5, Style = 'GMAScaleBar1'):
         '''
         Adds a scale bar.
 
@@ -757,8 +757,14 @@ class MapFrame(Utils):
         Create = CreateScaleBar(Corner, Width, self.BaseMapProj, BarUnit, Precision,
                                 Font, FontSize, FontPROP, Color)
         
-        ## 获取比例尺形状和字体
-        Bars, Texts = Create.GMAScaleBar1(SpindleWidth, ScaleHeight, SubSCAScaling)
+        Styles = [s for s in dir(Create) if 'GMA' in s]
+
+        ## 获取指北针形状和字体
+        if Style in Styles:
+            Bars, Texts = getattr(Create, Style)(SpindleWidth, ScaleHeight, SubSCAScaling)
+        else:
+            raise TypeError(f'Style {Style} is not supported. Please select one from {Styles}!')         
+        
         for Bar in Bars:
             self.Axes.add_collection(Bar)
         for Text in Texts:    
