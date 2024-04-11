@@ -136,14 +136,15 @@ class Indices(DataPreparation):
         '''聚集度指数'''
         ReData = self._ReshapeAndExtend()
         
-        # Mean = np.nanmean(ReData, axis = 0, keepdims = True)
-        SqSum = np.nansum(ReData ** 2, axis = 1, keepdims = True)
+        SqSum = np.sum(ReData ** 2, axis = 1, keepdims = True)
         
-        SumSq = np.nansum(ReData, axis = 1, keepdims = True) ** 2
+        SumSq = np.sum(ReData, axis = 1, keepdims = True) ** 2
 
         PAPInScale = SqSum / SumSq # * 100
         
+        ### 重建数组据形状
         self.DataShape[self.Axis] = PAPInScale.shape[0]
+        self.AddRows = 0
         
         # print(ReData.shape, PAPInScale.shape)
         
