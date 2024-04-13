@@ -20,7 +20,7 @@ def Open(InFile, *args, **kwargs):
     
     Returns
     ----------
-    Type: DataBase.
+    Type: GeoDataBase.
     
     '''
     # if 'nOpenFlags' not in kwargs:

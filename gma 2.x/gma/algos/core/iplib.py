@@ -23,6 +23,7 @@ from collections.abc import Iterable
 
 import numpy as np
 np.seterr(all = 'ignore')
+np.set_printoptions(suppress = True)
 
 from scipy import special, signal, stats, spatial, optimize, interpolate, linalg
 

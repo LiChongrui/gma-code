@@ -130,7 +130,7 @@ class Indices(DataPreparation):
 
         OutInScale = self._RestoreReshapeAndExtend(PAPInScale)    
 
-        return  OutInScale      
+        return OutInScale      
     
     def Concentration(self):
         '''聚集度指数'''
@@ -226,7 +226,8 @@ class Probabilities:
         if len(Pars) == 3:
             P1, P2, P3 = Pars
         else:
-            P1, P2, P3 = *Pars, 0
+            P1, P2 = Pars
+            P3 = 0
         
         return P1, P2, P3
     

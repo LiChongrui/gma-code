@@ -506,11 +506,11 @@ class DataSet:
         CName = ['Band', 'Min', 'Max', 'Mean', 'Std']
         Stats = pd.DataFrame(columns = CName)
 
-        for i in range(1, self.Bands + 1):
+        for i in range(self.Bands):
 
-            TempData = self._RasterTran.GetRasterBand(i)
+            TempData = self._RasterTran.GetRasterBand(i + 1)
  
-            Stats.loc[i - 1, CName] = [f'Band{i}'] + TempData.ComputeStatistics(0)
+            Stats.loc[i, CName] = [f'Band{i}'] + TempData.ComputeStatistics(0)
 
         return Stats      
         

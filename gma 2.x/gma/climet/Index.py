@@ -222,8 +222,12 @@ def PCI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     ----------
     Type: array.
     
-    *Note: The PCI index scales down the amount of Axis data. On Axis, 
+    *Note: 
+        
+        1.The PCI index scales down the amount of Axis data. On Axis, 
     there is only one set of results per Periodicity.
+    
+        2.Data on Axis with less than one Periodicity will not be computed!.
     
     References
     ----------

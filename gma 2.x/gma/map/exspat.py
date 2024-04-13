@@ -81,11 +81,12 @@ class SpatRef(SpatialReference):
 
         MapF = plot.MapFrame(BaseMapProj = 4326)
 
-        MapL0 = MapF.AddLayer(inres.WorldLayer.Land, FaceColor = '#E6E6FA', EdgeColor = 'lightgray', LineWidth = 0.1)
+        MapL0 = MapF.AddLayer(inres.WorldLayer.Land, FaceColor = '#E6E6FA', 
+                              LineColor = 'lightgray', LineWidth = 0.1)
 
         MapF0 = MapF.AddFeature(self.GetUseFeatureInWGS84(),
                                 FaceColor = [1, 0.84, 0, 0.4],
-                                EdgeColor = 'gray', LineWidth = 0.2)
+                                LineColor = 'gray', LineWidth = 0.2)
         
         return MapF
     

@@ -57,7 +57,7 @@ def CreateFeatureFromPoints(Points, GeomType = 'Polygon', Projection = 'WGS84', 
     Type: Feature.
     '''
     
-    print("This function is deprecated, please use CreateFeature instead.")
+    print("This function will be deprecated in gma 2.0.10, please use CreateFeature instead.")
 
     return _GCT.CreateFeature(Points, GeomType, Projection)
 
@@ -141,8 +141,8 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG'):
     Format = str or a class of gma VectorFormat. Default 'GPKG'.
         Output file format. Supported formats include:
         
-        'NGW', 'S57', 'GPKG', 'KML', 'GML', 'DGN', 'ODS', 'Memory', 'LIBKML',
-        'PostgreSQL', 'PDF', 'SQLite', 'DXF', 'GPX', 'MSSQLSpatial', 'XLSX'
+        'NGW', 'S57', 'GPKG', 'KML', 'GML', 'DGN', 'ODS', 'LIBKML', 'PostgreSQL', 
+        'PDF', 'SQLite', 'DXF', 'GPX', 'MSSQLSpatial', 'XLSX'
  
     Returns
     ----------
