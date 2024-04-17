@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
-
-from osgeo import ogr, osr, gdal
 import os, io
 import datetime as dt
+
+## 将 osgeo 添加到 Python 目录
+import sys
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from osgeo import ogr, osr, gdal
 
 os.environ['GDAL_DISABLE_ALL_WARNINGS'] = 'TRUE' 
 ogr.UseExceptions()

@@ -11,32 +11,31 @@ from ..format.driver import VEFORProcessing
 class Layer:
     
     def __init__(self, GDALDataSetOrOGRLayer):
+        
+
+        def CopyOGRLayer(OGRLayer):
+            GDALDataSet = CreateLayerMEMDS()
+            GDALDataSet.CopyLayer(OGRLayer, OGRLayer.GetName())
+            return GDALDataSet
             
         if isinstance(GDALDataSetOrOGRLayer, ogr.Layer):
-            OGRLayer = GDALDataSetOrOGRLayer
-            GDALDataSet = CreateLayerMEMDS()
-            GDALDataSet.CopyLayer(OGRLayer, OGRLayer.GetName())            
+            GDALDataSet = CopyOGRLayer(GDALDataSetOrOGRLayer)
             
         elif isinstance(GDALDataSetOrOGRLayer, gdal.Dataset):
             GDALDataSet = GDALDataSetOrOGRLayer
             Driver = GDALDataSet.GetDriver().ShortName.upper()
             # FilePath = GDALDataSet.GetDescription().lower()
-            
-            if Driver == 'GPKG':
-                pass
-            else:
-                GDALDataSet = GDALVectorTranslate(GDALDataSet,
-                                                  _MEMTempPath(),
-                                                  # accessMode = 'update',
-                                                  format = 'GPKG') 
-              
+            if Driver != 'GPKG':
+                OGRLayer = GDALDataSet.GetLayer()
+                GDALDataSet = CopyOGRLayer(OGRLayer)
+      
         else:
             raise RuntimeError(f'Does not support {GDALDataSetOrOGRLayer} to Layer!')   
             
         self._GDALDataSet = GDALDataSet  
         
         self._Encoding = 'UTF-8'
- 
+        
         ## 移除临时文件
         # try:
         #     gdal.Unlink(self._GDALDataSet.GetDescription())
@@ -489,7 +488,7 @@ class Layer:
             
         MDSQL = 'ST_Union(geom)'
             
-        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._FieldsSQL} FROM "{self.Name}" {Group}'''
+        SQLStatement = f'''SELECT {MDSQL} AS geom, {self._FieldsSQL} FROM "{self.Name}" {Group}'''
 
         GDALResult = self._ExecuteSQLITE(SQLStatement = SQLStatement)
         

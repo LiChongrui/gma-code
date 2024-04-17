@@ -150,8 +150,8 @@ class FTOptInfo:
         for F in FieldName:
             if F not in Fields:
                 raise ValueError(f'Field name "{F}" does not exist!')
-                
-        Label = str(Connector).join([str(Fields[F]) for F in FieldName])
+        Connector = str(Connector)        
+        Label = Connector.join([str(Fields[F]) for F in FieldName])
         
         return Label
             

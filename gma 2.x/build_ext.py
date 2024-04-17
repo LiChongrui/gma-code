@@ -11,11 +11,15 @@ import glob
 import os
 import shutil
 
-for pyd in glob.glob('**/*.pyd', recursive=True):
+for pyd in glob.glob('gma/**/*.pyd', recursive=True):
     os.remove(pyd)
 
+if os.path.exists('gma/algos/core/osgeo'):
+    shutil.rmtree('gma/algos/core/osgeo') 
+    
+
 # 编译其他文件为pyd
-model_list = [f for f in glob.glob('*/**/*[!_].py', recursive=True) if 'setup' not in f]
+model_list = [f for f in glob.glob('gma/**/*[!_].py', recursive=True) if 'setup' not in f]
 pyd_modules = cythonize(model_list, compiler_directives={'language_level': "3"})
 setup(ext_modules=pyd_modules)
 
@@ -27,14 +31,14 @@ if os.path.exists('build'):
 if os.path.exists('build-pyd'):
     shutil.rmtree('build-pyd')
 
-c_files = glob.glob('**/*.c', recursive=True)
+c_files = glob.glob('gma/**/*.c', recursive=True)
 for c in c_files:
     os.remove(c)    
 
 # 重命名pyd文件，并将pyd文件其移动至 **-pyd 文件夹下对应位置
-pyd_model_name = glob.glob('**/*.pyd', recursive=True)
-init_model_name = glob.glob('**/__*__.py', recursive=True)
-config_model_name = glob.glob('**/*.luo', recursive=True)
+pyd_model_name = glob.glob('gma/**/*.pyd', recursive=True)
+init_model_name = glob.glob('gma/**/__*__.py', recursive=True)
+config_model_name = glob.glob('gma/**/*.luo', recursive=True)
 
 # 剔除前次生成的-pyd文件夹下的.py文件
 BuildFile = [f for f in pyd_model_name + init_model_name + config_model_name if '-pyd' not in f]
@@ -69,8 +73,29 @@ for pm in BuildFile:
     else:
         shutil.move(NewName, NewLOC)
         
-## 复制 shp 文件
+## 复制资源文件
 SourcePath = 'gma/map/data'
 TargetPath = 'gma-pyd/gma/map/data'
 
 shutil.copytree(SourcePath, TargetPath)
+
+
+## 打包 gdal
+import platform, sys
+
+if platform.system() == 'Windows':
+    
+    TargetOSGEO = 'gma-pyd/gma/algos/core/osgeo'
+    
+    Core = 'osgeo/core'
+    shutil.copytree(Core, TargetOSGEO, dirs_exist_ok = True)
+    
+    ## 打包 gdal 的 python .pyd 文件
+    Ind = 'py' + ''.join(sys.version.split('.')[:2])
+    GDALpyd = f'osgeo/{Ind}'
+
+    shutil.copytree(GDALpyd, TargetOSGEO, dirs_exist_ok = True)
+    
+    
+    
+    

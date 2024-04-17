@@ -176,7 +176,7 @@ class GeoDataBase:
         
             if LY is None:
                 raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.')
-            
+
         GMALayer = Layer(LY) 
         
         return GMALayer

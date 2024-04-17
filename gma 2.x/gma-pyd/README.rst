@@ -9,12 +9,9 @@ In order to solve these problems, gma (Geographic and Meteorological Analysis) e
 Requires
 --------------------------------------
 
-* gdal: >= 3.4.1
 * pandas: >= 1.4.2
 * numpy: >= 1.23.3
 * scipy: >= 1.7.3
-* psutil: >= 5.8.0
-* tqdm: >= 4.64.1
 * matplotlib: >= 3.5.2
 
 

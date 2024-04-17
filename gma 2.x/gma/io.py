@@ -138,11 +138,10 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG'):
         
     **Optional
     ----------
-    Format = str or a class of gma VectorFormat. Default 'GPKG'.
+    Format = str. Default 'GPKG'.
         Output file format. Supported formats include:
         
-        'NGW', 'S57', 'GPKG', 'KML', 'GML', 'DGN', 'ODS', 'LIBKML', 'PostgreSQL', 
-        'PDF', 'SQLite', 'DXF', 'GPX', 'MSSQLSpatial', 'XLSX'
+        'LIBKML', 'SQLite', 'ODS', 'GPKG', 'OpenFileGDB'
  
     Returns
     ----------

@@ -14,17 +14,15 @@ from .veds import Layer, Feature
 
 def CreateGeoDataBase(DBPath, Format = 'GPKG'):
     '''创建数据库'''
-    VFT = VectorSummary()
-    DBFormat = VFT.MultiLayersFormats & VFT.CreatableFormats
+
+    DBFormat = ['LIBKML', 'SQLite', 'ODS', 'GPKG', 'OpenFileGDB']
     
-    if Format in DBFormat:
-        FT = VEFORProcessing(Format)
-    else:
-        raise TypeError(f'Unsupported GeoDataBase Format! Please select one from {list(DBFormat)}!')
+    if Format not in DBFormat:
+        raise TypeError(f'Unsupported GeoDataBase Format! Please select one from {DBFormat}!')
         
     Driver = ogr.GetDriverByName(Format)
 
-    Driver.CreateDataSource(DBPath, options = FT.VLCOptions)
+    Driver.CreateDataSource(DBPath)
     from .open import Open
     
     return Open(DBPath, 1)

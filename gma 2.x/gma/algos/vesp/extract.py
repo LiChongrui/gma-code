@@ -36,12 +36,13 @@ class ExtToVector(VectorPro):
     def SplitFeature(self, FieldName = None, Connector = ''):
         '''将矢量文件中的每个要素【拆分】为单个矢量文件。'''
         FieldName = self._CheckLayerField(FieldName)
-        
+        Connector = str(Connector)
         for i in range(self.GMALayer.FeatureCount):
             GMAFeature = self.GMALayer.GetFeature(i)
             Fields = GMAFeature.Fields
             if FieldName is not None:
-                AddName = str(Connector).join([str(Fields[s]) for s in FieldName])
+                AddFields = [Fields[s] for s in FieldName if s in Fields]
+                AddName = Connector.join(AddFields)
             else:
                 AddName = i
 

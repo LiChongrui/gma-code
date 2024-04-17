@@ -124,12 +124,16 @@ class SpatialReference:
     @property 
     def WKID(self):    
         '''Well-known ID Code and name. -> list [Value, Name]'''  
-        if self._Spat.AutoIdentifyEPSG() == 0:
-            ID = int(self._Spat.GetAttrValue('AUTHORITY', 1))
-            IDName = self._Spat.GetAttrValue('AUTHORITY', 0)  
-        else:
-            ID = IDName = ''
         
+        try:
+            if self._Spat.AutoIdentifyEPSG() == 0:
+                ID = int(self._Spat.GetAttrValue('AUTHORITY', 1))
+                IDName = self._Spat.GetAttrValue('AUTHORITY', 0)  
+            else:
+                ID = IDName = ''
+        except:
+            ID = IDName = ''
+            
         return [ID, IDName]
 
     @property 
