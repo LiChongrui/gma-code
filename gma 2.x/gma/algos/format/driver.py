@@ -3,7 +3,6 @@
 from .summary import VectorSummary, RasterSummary
 from .get import VectorFormat, RasterFormat
 from ..core.check import ValueType
-from ..core.iplib import GDALkwargs 
 
 class RAFORProcessing:
     
@@ -23,7 +22,7 @@ class RAFORProcessing:
 
         self.RCOptions = self.FormatPro.RCOptions
         
-        self._kwargs = GDALkwargs 
+        self._kwargs = {}
 
     def _CheckBands(self, Bands = 1):
         '''波段检查'''
@@ -71,6 +70,4 @@ class VEFORProcessing:
         self.Format = self.FormatPro.Format
         
         self.VLCOptions = self.FormatPro.VLCOptions
-        
-        self._kwargs = GDALkwargs
 

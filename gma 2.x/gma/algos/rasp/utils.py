@@ -62,7 +62,7 @@ class RasterPro(RAFORProcessing):
         self.Inputs = IterOBJ(Inputs)
         
         # 限制内存大小
-        self.MemoryLimit = utils.GetAvailableFreeMemory()
+        self.MemoryLimit = None# utils.GetAvailableFreeMemory()
         
         ## 读取所有数据集
         self.DataSets = sum([OpenRasterAsMultiDS(f) for f in self.Inputs], [])

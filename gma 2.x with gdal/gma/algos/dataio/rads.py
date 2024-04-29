@@ -1,0 +1,534 @@
+# -*- coding: utf-8 -*-
+from . import dtype
+
+from .warp import Warp, Translate
+from .base import (_gdal, BaseDataSet,  DatasetIONumPy, cached_property, os, 
+                   Iterable, pd, np, check)
+from .utils import _MEMTempPath, LoadJson, GetResolution
+from .spatref import SpatialReference
+
+class DataSet: 
+    '''Raster data set.'''
+
+    def __init__(self, GMADataSet):
+        
+        if isinstance(GMADataSet, DataSet):
+            self._dataset = DataSet._dataset
+        elif isinstance(GMADataSet, BaseDataSet):
+            self._dataset = GMADataSet
+        else:
+            raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')           
+    
+    @cached_property
+    def Bands(self):
+        '''The number of raster bands.--> int'''
+        return _gdal.Dataset_RasterCount_get(self._dataset)
+    
+    @cached_property
+    def Boundary(self):
+        '''Boundary.--> tuple'''
+        
+        GEOT = self.GeoTransform
+        C = self.Columns
+        R = self.Rows
+        Boundary = (GEOT[0], GEOT[3] + GEOT[-1] * R,
+                    GEOT[0] + GEOT[1] * C, GEOT[3])
+        
+        return Boundary
+    
+    def Clip(self, MLayer, **kwargs):
+        '''
+        Clip off areas that are not covered by the method layer.
+        
+        Parameters
+        ----------
+        MLayer: Layer.
+            An GMA Layer!
+               
+        Returns
+        ----------
+        Type: DataSet.  
+
+        '''
+        from .veds import Layer
+
+        if isinstance(MLayer, Layer) is False:
+            raise RuntimeError(f'{MLayer} is not a GMA Layer!')
+        
+        if self.NoData is not None:
+            NoData = check.ValueType(self.NoData, 'real')
+        else:
+            NoData = dtype.GetDefaultNoDataValue(self.DataType)
+
+        BaseResult = Warp(self._dataset, _MEMTempPath(), 
+                          dstNodata = NoData,
+                          cropToCutline = True,
+                          cutlineDSName = _gdal.MajorObject_GetDescription(MLayer._dataset),
+                          **kwargs)     
+        
+        return DataSet(BaseResult)
+
+    @cached_property
+    def Columns(self):
+        '''Raster columns (X).--> int'''
+        return _gdal.Dataset_RasterXSize_get(self._dataset)
+    
+    def ComputeStatistics(self):
+        '''
+        Calculate statistics.
+        
+        Includes Max, Min, Mean, and Std Deviation (NoData is not counted).
+    
+        Returns
+        ----------
+        Type: DataFrame.        
+
+        '''
+        CName = ['Min', 'Max', 'Mean', 'Std']
+        Stats = pd.DataFrame(columns = CName)
+
+        for b in range(1, self.Bands + 1):
+            
+            Band = _gdal.Dataset_GetRasterBand(self._dataset, b)
+            Statistics = _gdal.Band_ComputeStatistics(Band, False)
+
+            Stats.loc[f'Band_{b}', CName] = Statistics
+
+        return Stats     
+    
+    @cached_property
+    def DataType(self):
+        '''Raster data type.--> str'''
+        if self.Bands == 0:
+            return 'Byte'
+        Band = _gdal.Dataset_GetRasterBand(self._dataset, 1)
+
+        return dtype.GDALCodeToGMA(_gdal.Band_DataType_get(Band))
+    
+    @cached_property
+    def Driver(self):
+        '''Raster format.--> str'''
+        Driver = _gdal.Dataset_GetDriver(self._dataset)
+        return _gdal.Driver_ShortName_get(Driver)
+    
+    @cached_property
+    def GeoTransform(self):
+        '''Affine transformation.--> tuple'''
+        return _gdal.Dataset_GetGeoTransform(self._dataset)
+    
+    def GetColorTable(self, Band = 0):
+        '''
+        Get color table of the band.
+    
+        **Optional
+        ----------
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 0.
+        
+        Returns
+        ----------
+        Type: dict({Value:[R, G, B, A]}).        
+
+        '''
+        if self.Bands == 0:
+            return {}
+        
+        Band = check.ValueType(Band, 'int')
+        
+        if Band < 0 or Band >= self.Bands:
+            BandLimit = f'0 ~ {self.Bands - 1}'
+            raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
+
+        BandShaw = _gdal.Dataset_GetRasterBand(self._dataset, Band + 1)
+        
+        CTable = _gdal.Band_GetColorTable(BandShaw)
+        if CTable is None:
+            return {}
+        
+        Count = _gdal.ColorTable_GetCount(CTable)
+        
+        ColorTable = {i:tuple(_gdal.ColorTable_GetColorEntry(CTable, i)) for i in range(Count)}
+
+        return ColorTable
+
+    @cached_property
+    def Info(self):
+        '''Raster information.--> dict'''
+        Info = pd.DataFrame()
+        Info.columns.name = 'Item'
+
+        # Base
+        Info.loc['Name', 'Value'] = self.Name
+        
+        # Raster
+        Info.loc['Bands', 'Value'] = self.Bands
+        Info.loc['Rows', 'Value'] = self.Rows
+        Info.loc['Columns', 'Value'] = self.Columns 
+        Info.loc['Resolution', 'Value'] = self.Resolution
+        Info.loc['GeoTransform', 'Value'] = self.GeoTransform
+        
+        Info.loc['Driver', 'Value'] = self.Driver
+        Info.loc['Data Type', 'Value'] = self.DataType
+        
+        Info.loc['NoData', 'Value'] = self.NoData
+
+        GDALInfo = self.Metadata
+        def _GetCOMP(DictInfo):
+            Comp = DictInfo.get('IMAGE_STRUCTURE', 
+                                {}).get('COMPRESSION', '')
+            return Comp
+        Comp = _GetCOMP(GDALInfo)
+        if Comp == '':
+            MDBands = GDALInfo.get('bands', [])
+            for bmd in MDBands:
+                Comp = _GetCOMP(bmd)
+                if Comp != '':
+                    break
+        Info.loc['Compression', 'Value'] = Comp
+        
+        Info.loc['Boundary', 'Value'] = self.Boundary
+        
+        Info.loc['Spatial Reference', 'Value'] = self.SpatRef
+        
+        if self.GetColorTable():
+            Info.loc['Color Table', 'Value'] = True
+        else:
+            Info.loc['Color Table', 'Value'] = False
+        
+        return Info
+    
+    @cached_property
+    def Metadata(self):
+        '''Metadata.--> dict'''
+        opt = ['-json', '-mdd', 'all']
+        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
+        
+        MeDict = LoadJson(MeStr)
+        
+        return MeDict.get('metadata', {}) 
+
+    @cached_property
+    def Name(self):
+        '''Raster Name.--> str'''
+        Des = _gdal.MajorObject_GetDescription(self._dataset).replace('"', '')
+        
+        return os.path.basename(os.path.splitext(Des)[0])
+    
+    @cached_property
+    def NoData(self):
+        '''Raster nodata values.--> float'''
+        if self.Bands == 0:
+            return dtype.GetDefaultNoDataValue(self.DataType)
+        
+        Band = _gdal.Dataset_GetRasterBand(self._dataset, 1)
+
+        return _gdal.Band_GetNoDataValue(Band)
+    
+    def Preview(self, **kwargs):
+        '''
+        Preview DataSet.
+        
+        **Optional
+        ----------    
+        **kwargs:
+            Optional parameter inherited from gma.map.plot.MapFrame.AddDataSetDiscrete.
+        
+        Returns
+        ----------
+        Type: <gma.map.dataset.PlotDataSet>.         
+        
+        '''
+        
+        from ...map import plot
+
+        MapF = plot.MapFrame(BaseMapProj = self.SpatRef)
+
+        PD = MapF.AddDataSetDiscrete(self, **kwargs)
+        
+        return PD    
+    
+    @cached_property
+    def Projection(self):
+        '''Raster coordinate system/projection.--> str'''
+        return _gdal.Dataset_GetProjection(self._dataset) 
+    
+    def Reproject(self, NewProj):   
+        '''
+        Reproject to another coordinate system.
+        
+        Parameters
+        ----------
+        NewProj: str or int.
+            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
+            characters.
+
+        Returns
+        ----------
+        Type: DataSet.
+        
+        '''     
+        OutProj = SpatialReference(NewProj).Export()   
+        
+        if self.Projection == '':
+            TFO = ['SRC_METHOD=NO_GEOTRANSFORM']
+        else:
+            TFO = []
+
+        BaseResult = Warp(self._dataset, _MEMTempPath(), 
+                         dstSRS = OutProj,
+                         transformerOptions = TFO)
+ 
+        return DataSet(BaseResult)
+    
+    def Resample(self, Resolution, Method = 'Nearest'):       
+        '''
+        Change the spatial resolution of the DataSet.
+
+        Parameters
+        ----------
+        Resolution: float or list.
+            Resampling resolution(X, Y).
+    
+        **Optional
+        ----------
+        Method = str. Default 'Nearest'.
+            Resampling method. Supported resampling methods include: 
+                
+            'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
+            'Average', 'RMS', 'Mode'.       
+        
+        Returns
+        ----------
+        Type: Layer.        
+
+        '''
+
+        ResolutionX, ResolutionY = GetResolution(Resolution)
+  
+        Method = dtype.ResampleMethod[Method]
+
+        BaseResult = Translate(self._dataset, _MEMTempPath(), 
+                              xRes = ResolutionX, yRes = ResolutionY,
+                              resampleAlg = Method)
+        
+        return DataSet(BaseResult)
+    
+    @cached_property
+    def Resolution(self):  
+        '''X, Y resolution.--> tuple'''
+        GTF = self.GeoTransform
+        return GTF[1], abs(GTF[-1])
+    
+    @cached_property
+    def Rows(self):
+        '''Raster rows (Y).--> int'''
+        return _gdal.Dataset_RasterYSize_get(self._dataset)    
+    
+    def SaveAs(self, Output, Format = 'GTiff'):
+        '''
+        Save DataSet as a raster file.
+
+        Parameters
+        ----------
+        Output: str.
+            The output raster file path.
+            
+        **Optional
+        ----------
+        Format = str. Default 'GTiff'.
+            Output file format. For other formats, see rasp.ToOtherFormat.    
+
+        '''
+        from ..format.get import GetRasterFormat
+        RaFormat = GetRasterFormat(Format)
+        Output = check.ParentPath(Output, RaFormat.Format)
+
+        Translate(self._dataset, Output, format = RaFormat.Format,
+                  creationOptions = RaFormat.RCOptions
+                  )
+        
+    @property
+    def SpatRef(self):
+        '''Spatial Reference. -> SpatialReference'''
+
+        return SpatialReference(_gdal.Dataset_GetSpatialRef(self._dataset))
+    
+
+    def ToArray(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
+        '''
+        Reads the raster dataset as a Numpy array.
+        
+        **Optional
+        ----------
+        TopRow = int. Default 0.
+            The starting row of the data to be read.
+        
+        LeftColumn = int. Default 0.
+            The starting column of the data to be read.
+        
+        RowSize = int. Default None.
+            The number of rows to read from the start row (the row width of the data window). The default (None) is all rows from the start row.
+        
+        ColumnSize = int. Default None.
+            The number of columns to read from the start column (the column width of the data window). Default (None) All columns from the start column.
+        
+        BandList = int or list. Default None.
+            The band number or list of band numbers to be read. Default (None) All bands (numbering starts from 1).
+   
+        Returns
+        ----------
+        Type: array.
+        
+        '''
+        
+        Rows = self.Rows
+        Columns = self.Columns
+        
+        TopRow = min([check.ValueType(TopRow, 'int'), Rows])
+        LeftColumn = min([check.ValueType(LeftColumn, 'int'), Columns])
+        
+        if RowSize is None:
+            RowSize = Rows - TopRow
+        else:
+            RowSize = check.ValueType(RowSize, 'pint')
+        RowSize = min([RowSize, Rows - TopRow])  
+            
+        if ColumnSize is None:
+            ColumnSize = Columns - LeftColumn
+        else:
+            ColumnSize = check.ValueType(ColumnSize, 'pint')
+        ColumnSize = min([ColumnSize, Columns - LeftColumn])
+               
+        if BandList is None:
+            BandListN = list(range(1, self.Bands + 1))
+        else:
+            if isinstance(BandList, Iterable) is False:
+                BandList = [BandList]
+                
+            Bands = list(range(1, self.Bands + 1))
+            
+            BandListN = [b for b in BandList if b in Bands]
+            
+            if BandListN == []:
+                raise ValueError(f'All values are not in the allowed '
+                                 f'frequency band 1~{self.Bands}!')
+                     
+        if (len(BandListN) <= 0) or (RowSize <= 0) or (ColumnSize <= 0):
+            raise RuntimeError('NumPy array size is 0!')
+                
+                
+        NumPyDT = dtype.GMAToNumpyDT(self.DataType)
+        BufArray = np.empty((len(BandListN), RowSize, ColumnSize), dtype = NumPyDT)
+
+        BufType = dtype.GMADTToGDALCode(self.DataType)
+    
+        
+        if DatasetIONumPy(self._dataset, 0, LeftColumn, TopRow, ColumnSize, 
+                          RowSize, BufArray, BufType, 0, band_list = BandListN) != 0:
+            
+            raise RuntimeError(_gdal.GetLastErrorMsg())
+        if len(BandListN) == 1 and BufArray.shape[0] == 1:
+            BufArray = BufArray[0]
+        return BufArray
+
+    def ToLayer(self, FieldName = 'Value', TranBand = 0, GeomType = None):
+        '''
+        Translate DataSet to Layer!
+        
+        **Optional
+        ----------
+        FieldName = str. Default 'Value'.
+            The name of the output vector field.
+    
+        TranBand = int. Default 0.
+            Number of the element calculation band. Start with 0.
+            
+        GeomType = str. Default None.
+            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
+            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
+        
+        Returns
+        ----------
+        Type: Layer.          
+
+        '''
+        from .veds import Layer
+        from .create import CreateLayer
+        from .base import BaseFieldDefn, _ogr
+        
+        FieldName = str(FieldName)
+        TranBand = check.ValueType(TranBand, 'uint')
+        if TranBand >= self.Bands:
+            raise ValueError(f'The maximum value of the conversion band is {self.Bands - 1}!')
+        
+        oDS = CreateLayer(Name = f"{self.Name}_{TranBand}", 
+                          Proj = self.SpatRef,
+                          GeomType = GeomType)
+
+        TranB = _gdal.Dataset_GetRasterBand(self._dataset, TranBand + 1)
+        MaskBand = _gdal.Band_GetMaskBand(TranB)
+        
+        oFieldID = BaseFieldDefn(FieldName, 0) 
+        _ogr.Layer_CreateField(oDS._layer, oFieldID)
+
+        _gdal.FPolygonize(TranB, MaskBand, oDS._layer, 0)
+        
+        return Layer(oDS)
+    
+    def __getitem__(self, Indices):
+        '''Sclice[Bands, Rows, Columns] DataSet. -> DataSet'''
+        
+        def _GetBandInd(Ind):
+            '''获取 波段切片'''
+            BandsList = list(range(self.Bands))
+            if isinstance(Ind, slice):
+                Ind = BandsList[Ind]
+            elif isinstance(Ind, Iterable):
+                Ind = list(Ind)
+            else:
+                Ind = [Ind]
+            Bands = [B + 1 for B in Ind if B in BandsList]
+            return Bands
+            
+        def _GetRowOrColumnInd(Ind, MaxNum):
+            '''获取 行切片'''
+            if isinstance(Ind, slice) is False:
+                raise TypeError(r'{Ind} must be slice!')
+
+            ST = Ind.start
+            EN = Ind.stop
+            Start = 0 if ST is None else min([ST, MaxNum])
+            Stop = MaxNum if EN is None else min([EN, MaxNum])
+            Width = Stop - Start
+            
+            if Width == 0:
+                raise TypeError('The output is empty!')
+            
+            return Start, Width
+
+        if isinstance(Indices, tuple) is False:
+            Bands = _GetBandInd(Indices)
+            srcWin = None
+        else:
+            Bands = _GetBandInd(Indices[0])
+            if len(Indices) == 2:
+                top_y, height = _GetRowOrColumnInd(Indices[1], self.Rows)
+                left_x, width = _GetRowOrColumnInd(slice(None, None), self.Columns)
+            else:
+                top_y, height = _GetRowOrColumnInd(Indices[1], self.Rows)
+                left_x, width = _GetRowOrColumnInd(Indices[2], self.Columns)
+            srcWin = [left_x, top_y, width, height]
+
+        if Bands:
+            BaseResult = Translate(self._dataset, _MEMTempPath(), 
+                                    bandList = Bands,
+                                    srcWin = srcWin)
+            return DataSet(BaseResult)
+        else:
+            raise TypeError('The output is empty!')
+      
+    def _repr_html_(self):
+        '''HTML style for Jupyter NoteBook.'''
+        return self.Info._repr_html_()
+    
+    

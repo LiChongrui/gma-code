@@ -26,7 +26,7 @@ class GeneralLAT(GeneralDay):
     
     def __init__(self, Day, LAT):
         '''计算基于纬度和日序的通用指标。返回一个 LAT × Day 的二维数组！'''
-        GeneralDay.__init__(self, Day)
+        super().__init__(Day)
         self.LAT = ToNumericArray(LAT)
         
         if self.Day.ndim >= 2:
@@ -40,20 +40,20 @@ class GeneralLAT(GeneralDay):
     def TimeAngle(self):
         '''时角。（AU）'''
         self.RAD = np.deg2rad(self.LAT)  # 弧度，取决于纬度
-        self.Dec = GeneralDay.Declination(self)
+        self.Dec = self.Declination()
         WS  = np.arccos(-np.tan(self.RAD) * np.tan(self.Dec)) # 时角,取决于纬度
         return WS
     
     def SolarRadiationFluxOA(self):
         '''大气层外太阳辐射通量'''
-        DR = GeneralDay.RDBSunAndEarth(self)
-        WS = GeneralLAT.TimeAngle(self)
+        DR = self.RDBSunAndEarth()
+        WS = self.TimeAngle()
         RA = 24 * 60 / np.pi * 0.082 * DR * (WS * np.sin(self.RAD) * np.sin(self.Dec) + np.cos(self.RAD) * np.cos(self.Dec) * np.sin(WS))  # 大气层外太阳辐射通量  
         return RA
     
     def DaylightHours(self):
         '''白昼时数。（h）'''
-        WS = GeneralLAT.TimeAngle(self)
+        WS = self.TimeAngle()
         ND = 24 * WS / np.pi #白昼时数
         return ND
 
@@ -94,7 +94,7 @@ class PenmanMonteith:
     def CAL(self):
         '''【PM_ET0】。彭曼法（Penman Monteith）计算【日】【作物参考蒸散量（ET0）】。'''
         # AS = 0.25, BS = 0.5, A = 0.23
-        # AS, BS, A = ToNumericArray([str(AS), str(BS), str(A)])
+        
         AS, BS, A = ET0PM
             
         Dec = 0.409 * np.sin(2 * np.pi * self.Day / 365 - 1.39)    #赤纬，取决于日序
@@ -320,12 +320,7 @@ class Hargreaves:
         HGET0 = np.full(self.TMAX.shape, np.NaN)
         
         for S in range(0, self.SHP[self.Axis], Slice):
-            
-            # 将纬度平铺
-            # if self.LAT.size == 1:
-            #     LL = self.LAT
-            # else:
-            #    LL = self.LAT[S:S+Slice]
+        
             LL = self.LAT
 
             RA = GeneralLAT(DOYs[S:S+Slice], LL).SolarRadiationFluxOA()

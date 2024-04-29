@@ -1,12 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from ..spat.spatref import SpatialReference
-from ..core.iplib import ogr, gdal, np
+from ..core.iplib import ogr, np
 from ..core import dtype
-
-# 回调数据和回调函数
-CallBack = gdal.TermProgress_nocb
-CallBackData = None
 
 def CreateFieldDefn(FieldsDefn = {}):
     '''生成 OGR FieldDefn！'''

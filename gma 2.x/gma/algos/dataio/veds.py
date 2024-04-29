@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import (ogr, osr, gdal, pd, np, io, Iterable,
-                          cached_property, lru_cache, GDALkwargs)
+                          cached_property, lru_cache,)
 from .tools import _MEMTempPath, CreateLayerMEMDS, GDALVectorTranslate
 
 from ..core import dtype, check
@@ -41,9 +41,6 @@ class Layer:
         #     gdal.Unlink(self._GDALDataSet.GetDescription())
         # except:
         #     pass
-    
-        self._kwargs = GDALkwargs
-
     
     def Copy(self):
         '''
@@ -525,7 +522,6 @@ class Layer:
                                          SQLDialect = "SQLITE",
                                          SQLStatement = SQLStatement,
                                          layerName = self.Name,
-                                         **self._kwargs,
                                          **kwargs                                             
                                          )
 
@@ -1531,7 +1527,6 @@ class Layer:
                             format = VePro.Format,
                             skipFailures = True,
                             layerCreationOptions = VePro.VLCOptions,
-                            **self._kwargs
                             )
 
     def Buffer(self, Distance = 10, LineSide = 'Both', Dissolve = False):
@@ -1701,9 +1696,8 @@ class Layer:
                                          format = 'GPKG',
                                          skipFailures = True,
                                          makeValid = True, 
-                                         dstSRS = NewSpat.Export(),
-                                         **self._kwargs
-                            )
+                                         dstSRS = NewSpat.Export()
+                                         )
 
         return Layer(GDALResult)
 
@@ -1720,8 +1714,7 @@ class Layer:
         GDALResult = GDALVectorTranslate(self._GDALDataSet, _MEMTempPath(),
                                          format = 'GPKG',
                                          skipFailures = True,
-                                         makeValid = True, 
-                                         **self._kwargs
+                                         makeValid = True
                                          )
         
         return Layer(GDALResult)      
@@ -1799,8 +1792,7 @@ class Layer:
                                          format = 'GPKG',
                                          skipFailures = True,
                                          makeValid = True, 
-                                         geometryType = GType,
-                                         **self._kwargs
+                                         geometryType = GType
                                          )
 
         return Layer(GDALResult)    

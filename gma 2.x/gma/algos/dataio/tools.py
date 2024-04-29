@@ -3,8 +3,11 @@
 from ..core.iplib import gdal, np
 from ..core import env
 
+
 def GDALWarp(GDALDataset, Output = "", **kwargs):
     '''Use gdal.Warp. -> gdal.Dataset'''
+    kwargs.update({'callback': env.CallBack})
+    
     try:
         Options = gdal.WarpOptions(**kwargs)
         GDALResult = gdal.Warp(Output, GDALDataset, options = Options)
@@ -16,6 +19,7 @@ def GDALWarp(GDALDataset, Output = "", **kwargs):
 
 def GDALTranslate(GDALDataset, OutFile = "", **kwargs):
     '''Use gdal.Translate. -> gdal.Dataset'''
+    kwargs.update({'callback': env.CallBack})
     try:
         Options = gdal.TranslateOptions(**kwargs)
         GDALResult = gdal.Translate(OutFile, GDALDataset, options = Options)
@@ -27,6 +31,7 @@ def GDALTranslate(GDALDataset, OutFile = "", **kwargs):
 
 def GDALVectorTranslate(GDALDataset, OutFile = "", **kwargs):
     '''Use gdal.VectorTranslate. -> gdal.Dataset'''
+    kwargs.update({'callback': env.CallBack})
     try:
         Options = gdal.VectorTranslateOptions(**kwargs)
         GDALResult = gdal.VectorTranslate(OutFile, GDALDataset, options = Options)

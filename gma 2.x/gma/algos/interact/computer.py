@@ -2,11 +2,11 @@
 """
 系统交互操作。
 """
-from ..core.iplib import os, tqdm, ThreadPoolExecutor, partial, Iterable
+from ..core.iplib import os, ThreadPoolExecutor, partial, Iterable
 
 def MultiThreading(Function, MTParameters, THNumber = 'ALL_CPUS', Process = True, *args, **kwargs):
     '''【多线程】。创建多个线程，实现同一函数多个参数的同步执行。'''
-
+    import tqdm
     # 构造偏函数来固定特定参数
     if args:
         if kwargs:

@@ -14,7 +14,6 @@ gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 gdal.SetConfigOption('OGR_ENABLE_PARTIAL_REPROJECTION', 'TRUE')
 gdal.PushErrorHandler('CPLQuietErrorHandler')
 
-import psutil
 import re
 import pandas as pd
 
@@ -31,13 +30,9 @@ np.set_printoptions(suppress = True)
 from scipy import special, signal, stats, spatial, optimize, interpolate, linalg
 
 ## osf 专用
-import glob, tqdm, zipfile
+import glob, zipfile
 from concurrent.futures import ThreadPoolExecutor
-
 
 import types
 
 from functools import cached_property, lru_cache
-
-GDALkwargs = dict(callback = gdal.TermProgress_nocb, callback_data = None)
-

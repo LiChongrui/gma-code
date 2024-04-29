@@ -169,9 +169,9 @@ class SpatialReference:
     @property 
     def AeraOfUse(self):
         '''Get the area where the coordinate system is used. West, South, East, North in degree.'''
-        AOU = self._Spat.GetAreaOfUse()
         
         try:
+            AOU = self._Spat.GetAreaOfUse()
             West = AOU.west_lon_degree
             East = AOU.east_lon_degree
             South = AOU.south_lat_degree
@@ -190,11 +190,11 @@ class SpatialReference:
                 return (BOUOne - Max) % (Max * 2) - Max
             else:
                 return (BOUOne + Max) % (-Max * 2) + Max
-        
+
         West = TranLON(West, 180)
         East = TranLON(East, 180)
-        South = TranLON(South, 180)
-        North = TranLON(North, 180)
+        South = TranLON(South, 90)
+        North = TranLON(North, 90)
 
         return [West, South, East, North]
     

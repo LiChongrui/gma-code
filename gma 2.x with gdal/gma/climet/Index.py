@@ -1,0 +1,243 @@
+# -*- coding: utf-8 -*-
+
+from ..algos.climet import clindex as _CI
+
+def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic',
+         FitMethod = 'LMoment', Calibration = None):
+    '''
+    Calculate the Standardized Precipitation Evapotranspiration Index. 
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+
+    PET: array. 
+        Potential evapotranspiration (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+    
+    Periodicity = int. Default 12. 
+        Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'LogLogistic'.
+        Distribution type to be used for the internal fitting/transform computation. 
+        Supported distributions include: 
+ 
+            'Gamma', 'LogLogistic', 'Pearson3'.
+            
+    FitMethod = str. Default 'LMoment'.
+        Fitting methods for distribution parameters. 
+        Supported method include: 
+ 
+            'MLE': Maximum Likelihood Estimation, 
+            
+            'LMoment': L-Moment Estimation(PWD),
+            
+            'LMoment2': L-Moment Estimation.
+
+    Calibration = list, slice or None. Default None.
+        Fit the calibration interval of distribution parameter data, Based on the Periodicity.
+        Default(None) using all data. For example: 
+            
+            Select the data from 1-5 Periodicity to fit parameters: 
+                
+                Calibration = [0, 5]
+            
+            Then apply the parameter fitting results to all data.
+    
+    *Note: Scale, Periodicity, Calibration are based on calculated axis!
+
+    Returns
+    ----------
+    Type: array.
+    
+    References
+    ----------
+    Vicente-Serrano S M , S Beguería, JI López-Moreno. A Multiscalar Drought Index 
+    Sensitive to Global Warming: The Standardized Precipitation Evapotranspiration Index[J]. 
+    Journal of Climate, 2010, 23(7):1696-1718.  
+    
+    '''
+    
+    return _CI.SPEI(PRE, PET, Axis, Scale, Periodicity, Distribution, FitMethod, Calibration)
+    
+def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma',
+        FitMethod = 'MLE', Calibration = None):
+    '''
+    Calculate the Standardized Precipitation Index.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+    
+    Periodicity = int. Default 12. 
+        Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'Gamma'.
+        Distribution type to be used for the internal fitting/transform computation. 
+        Supported distributions include: 
+ 
+            'Gamma', 'LogLogistic', 'Pearson3'.
+            
+    FitMethod = str. Default 'MLE'.
+        Fitting methods for distribution parameters. 
+        Supported method include: 
+ 
+            'MLE': Maximum Likelihood Estimation, 
+            
+            'LMoment': L-Moment Estimation(PWD),
+            
+            'LMoment2': L-Moment Estimation.
+
+    Calibration = list, slice or None. Default None.
+        Fit the calibration interval of distribution parameter data, Based on the Periodicity.
+        Default(None) using all data. For example: 
+            
+            Select the data from 1-5 Periodicity to fit parameters: 
+                
+                Calibration = [0, 5]
+            
+            Then apply the parameter fitting results to all data.
+    
+    *Note: Scale, Periodicity, Calibration are based on calculated axis!
+
+    Returns
+    ----------
+    Type: array.
+    
+    References
+    ----------
+    McKee T B, Doesken N J, Kleis J. The relationship of drought frequency and duration to time scales[R]. 
+    Eighth Conf. on Applied Climatology, Anaheim, CA: American Meteor Society, 1993.
+    
+    '''
+
+    return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution, FitMethod, Calibration)
+
+def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
+    '''
+    Calculate fluctuation of precipitation to multi-year averages.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+    
+    Periodicity = int. Default 12. 
+        Periodicity of data. For example: the monthly scale can have a period of 12.
+    
+    *Note: Scale, Periodicity are based on calculated axis!
+
+    Returns
+    ----------
+    Type: array.
+    
+    References
+    ----------
+    https://image.data.cma.cn/staticDry/article/20170927151824947.pdf
+    
+    '''
+
+    return _CI.PAP(PRE, Axis, Scale, Periodicity)
+
+def RMI(PRE, PET, Axis = None, Scale = 1):
+    '''
+    Calculate Relative Moisture Index.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+        
+    PET: array. 
+        Potential evapotranspiration (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+
+    Returns
+    ----------
+    Type: array.
+    
+    References
+    ----------
+    https://image.data.cma.cn/staticDry/article/20170927151824947.pdf
+    
+    '''
+
+    return _CI.RMI(PRE, PET, Axis, Scale)
+
+def PCI(PRE, Axis = None, Scale = 1, Periodicity = 12):
+    '''
+    Calculate Precipitation Concentration Index.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+
+    Periodicity = int. Default 12. 
+        Periodicity of data. For example: the monthly scale can have a period of 12.
+    
+    *Note: Scale, Periodicity are based on calculated axis!
+
+    Returns
+    ----------
+    Type: array.
+    
+    *Note: 
+        
+        1.The PCI index scales down the amount of Axis data. On Axis, 
+    there is only one set of results per Periodicity.
+    
+        2.Data on Axis with less than one Periodicity will not be computed!.
+    
+    References
+    ----------
+    De Luis M, González-Hidalgo J C, Raventós J, et al. 1997. Distribucion espacial de la 
+    concentracion y agresividad de la lluvia en el territorio de la Comunidad Valenciana [J]. 
+    Cuaternario y Geomorfologia, 11: 33–44.
+    
+    Oliver J E. 1980. Monthly precipitation distribution: A comparative index [J]. Professional
+    Geographer, 32: 300–309.
+    
+    '''
+
+    return _CI.PCI(PRE, Axis, Scale, Periodicity)

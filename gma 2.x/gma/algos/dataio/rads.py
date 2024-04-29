@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import (gdal, os, ogr, pd, cached_property, 
-                          GDALkwargs, Iterable)
+from ..core.iplib import (gdal, os, ogr, pd, cached_property, Iterable)
 from .tools import GDALWarp, GDALTranslate, CreateLayerMEMDS, _MEMTempPath
 
 from ..core import dtype, check
@@ -15,8 +14,6 @@ class DataSet:
             self._RasterTran = RasterTran
         else:
             raise RuntimeError(f'Does not support {RasterTran} to DataSet!')
-        
-        self._kwargs = GDALkwargs
     
     def _ToGDALDataset(self):
         '''To gdal.GDALDataset.'''
@@ -276,8 +273,8 @@ class DataSet:
                                             yoff = TopRow, 
                                             xsize = ColumnSize, 
                                             ysize = RowSize, 
-                                            band_list = BandListN,
-                                            **self._kwargs)
+                                            band_list = BandListN
+                                            )
 
     @cached_property
     def DataType(self):
@@ -343,7 +340,7 @@ class DataSet:
         oFieldID = ogr.FieldDefn(FieldName, ogr.wkbUnknown)
         oLayer.CreateField(oFieldID)
 
-        gdal.FPolygonize(TranBand, MaskBand, oLayer, 0, **self._kwargs)
+        gdal.FPolygonize(TranBand, MaskBand, oLayer, 0)
         
         return Layer(GDALDataSet)
 
@@ -371,8 +368,8 @@ class DataSet:
 
         GDALTranslate(self._RasterTran, Output,
                       format = RaPro.Format,
-                      creationOptions = RaPro.RCOptions,
-                      **self._kwargs)
+                      creationOptions = RaPro.RCOptions
+                      )
 
         
     def Reproject(self, NewProj):   
@@ -401,8 +398,7 @@ class DataSet:
         GDALResult = GDALWarp(self._RasterTran, _MEMTempPath(), 
                               # format = 'MEM',
                               dstSRS = OutProj,
-                              transformerOptions = TFO,
-                              **self._kwargs)
+                              transformerOptions = TFO)
  
         return DataSet(GDALResult)
         
@@ -452,8 +448,7 @@ class DataSet:
         GDALResult = GDALWarp(self._RasterTran, _MEMTempPath(), 
                               # format = 'MEM',
                               xRes = ResolutionX, yRes = ResolutionY,
-                              resampleAlg = MethodCode,
-                              **self._kwargs
+                              resampleAlg = MethodCode
                               )
         
         return DataSet(GDALResult)
@@ -567,8 +562,7 @@ class DataSet:
                                cropToCutline = True,
                                cutlineWhere = SQLWhere,
                                cutlineDSName = MLayer._GDALDataSet.GetDescription(),
-                               **kwargs,
-                               **self._kwargs                               
+                               **kwargs                               
                                )     
         
         return DataSet(GDALResult)

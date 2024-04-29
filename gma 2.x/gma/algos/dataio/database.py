@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..core.iplib import gdal, os, pd, GDALkwargs
+from ..core.iplib import gdal, os, pd
 from .veds import Layer
 from .rads import DataSet
 
@@ -12,8 +12,6 @@ class GeoDataBase:
             self._DataBaseTran = DataBaseTran
         else:
             raise RuntimeError(f'Does not support {DataBaseTran} to DataBase!')
-        
-        self._kwargs = GDALkwargs
         
     def AddLayer(self, GMALayer):
         '''

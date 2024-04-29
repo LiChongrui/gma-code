@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from ..core.iplib import np
-from ..core.arrpro import ToNumericArray, ValueType
+from ..core.check import ValueType
+from ..core.arrpro import ToNumericArray
 
 class Stretch:
     '''数据拉伸'''
