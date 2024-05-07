@@ -59,7 +59,7 @@ class Layer:
         
         # 使用 Pandas 读取二进制属性表数据
         try:
-            AT = pd.read_csv(io.StringIO(DataBytes))
+            AT = pd.read_csv(io.StringIO(DataBytes), low_memory = False)
             if len(self._field_names) == 1:
                 AT = AT.iloc[:, [0]]
         except:
@@ -909,10 +909,7 @@ class Layer:
     @cached_property
     def Metadata(self):
         '''Layer metadata. -> dict'''
-        opt = ['-json', '-mdd', 'all']
-        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
-        
-        MeDict = LoadJson(MeStr)
+        MeDict = self._source_information
         
         return MeDict.get('metadata', {}) 
 
@@ -1614,6 +1611,14 @@ class Layer:
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
         return self.AttributeTable._repr_html_()
+    
+    @cached_property
+    def _source_information(self):
+        '''Source information.'''
+        opt = ['-json', '-mdd', 'all']
+        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
+        MeDict = LoadJson(MeStr)        
+        return MeDict    
 
     def __getitem__(self, Indices):
         '''Sclice[index, columns] Layer. -> Layer'''
@@ -1838,7 +1843,7 @@ class Feature:
     @cached_property
     def Fields(self):
         '''Feature attribute table fields. -> dict'''
-        return self._field_names
+        return dict(zip(*self.FieldsInfo.iloc[:,:2].T.values))
     
     @cached_property
     def FieldsInfo(self):
@@ -1847,9 +1852,8 @@ class Feature:
         ColumnsDT = ['Field Name', 'Values', 'Data Type', 'Data Type Code',
                       'Precision', 'Width']
         
-        FieldsInfo = pd.DataFrame(columns = ColumnsDT, dtype = 'object')
-        
-        
+        FInfo = pd.DataFrame(columns = ColumnsDT, dtype = 'object')
+
         for i, FDR in self._iter_field_defns_():
          
             Name = _ogr.FieldDefn_GetName(FDR)
@@ -1861,13 +1865,12 @@ class Feature:
             
             FieldValue = self._get_field_names_value_(i, TypeCode)
             
-            FieldsInfo.loc[i, :] = [Name, FieldValue,
-                                    TypeName,
-                                    TypeCode,
-                                    Precision,
-                                    Width] 
-         
-        return FieldsInfo    
+            FInfo.loc[i, :] = [Name, FieldValue,
+                               TypeName,
+                               TypeCode,
+                               Precision,
+                               Width]
+        return FInfo
  
     @cached_property
     def GeomPoints(self):

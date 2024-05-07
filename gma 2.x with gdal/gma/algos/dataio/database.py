@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .warp import VectorTranslate
-from .base import (_gdal, _ogr, BaseDataSet, os, pd, env)
+from .base import (_gdal, _ogr, BaseDataSet, os, pd, env, cached_property)
 from .utils import _MEMTempPath, LoadJson
 
 from .veds import Layer
@@ -64,10 +64,8 @@ class GeoDataBase:
     @property
     def Metadata(self):
         '''DataBase metadata. -> dict'''
-        opt = ['-json', '-mdd', 'all']
-        MeStr = _gdal.InfoInternal(self._dataset, 
-                                         _gdal.new_GDALInfoOptions(opt))
-        MeDict = LoadJson(MeStr)
+
+        MeDict = self._source_information
         
         return MeDict.get('metadata', {}) 
             
@@ -99,32 +97,6 @@ class GeoDataBase:
         DBInfo.columns.name = 'Name'
 
         return DBInfo
-    
-    def _repr_html_(self):
-        '''HTML style for Jupyter NoteBook.'''
-        return self.Info._repr_html_()
-
-    @property
-    def _dataset_info(self):
-        '''Data Info.'''
-        SDMeta = self.Metadata.get('SUBDATASETS', {})
-
-        if SDMeta:
-            N, D = [], []
-            for k, v in SDMeta.items():
-                if k.endswith('_NAME'):
-                    N.append(v) 
-                if k.endswith('_DESC'):
-                    D.append(v.split()[1])  
-            SDDict = dict(zip(D, N))    
-        else: 
-            SDDict = {}
-            if (_gdal.Dataset_RasterCount_get(self._dataset) != 0):
-                Path = _gdal.MajorObject_GetDescription(self._dataset).replace('"', '')
-                Name = os.path.basename(Path).split('.')[0]
-                SDDict[Name] = Path
-    
-        return SDDict
     
     @property
     def DataSetNames(self):
@@ -232,4 +204,36 @@ class GeoDataBase:
         
         return Layer(GMAResult)
 
-        
+    @property
+    def _dataset_info(self):
+        '''Data Info.'''
+        SDMeta = self.Metadata.get('SUBDATASETS', {})
+
+        if SDMeta:
+            N, D = [], []
+            for k, v in SDMeta.items():
+                if k.endswith('_NAME'):
+                    N.append(v) 
+                if k.endswith('_DESC'):
+                    D.append(v.split()[1])  
+            SDDict = dict(zip(D, N))    
+        else: 
+            SDDict = {}
+            if (_gdal.Dataset_RasterCount_get(self._dataset) != 0):
+                Path = _gdal.MajorObject_GetDescription(self._dataset).replace('"', '')
+                Name = os.path.basename(Path).split('.')[0]
+                SDDict[Name] = Path
+    
+        return SDDict
+
+    def _repr_html_(self):
+        '''HTML style for Jupyter NoteBook.'''
+        return self.Info._repr_html_()
+    
+    @cached_property
+    def _source_information(self):
+        '''Source information.'''
+        opt = ['-json', '-mdd', 'all']
+        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
+        MeDict = LoadJson(MeStr)        
+        return MeDict         

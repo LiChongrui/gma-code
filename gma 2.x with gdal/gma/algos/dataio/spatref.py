@@ -384,7 +384,7 @@ class SpatialReference:
     
     def __str__(self):
         '''WKT -> str'''    
-        return self.Export('Proj4') 
+        return self.Name # Export('Proj4') 
     
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''

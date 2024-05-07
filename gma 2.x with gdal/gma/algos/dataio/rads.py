@@ -200,10 +200,8 @@ class DataSet:
     @cached_property
     def Metadata(self):
         '''Metadata.--> dict'''
-        opt = ['-json', '-mdd', 'all']
-        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
-        
-        MeDict = LoadJson(MeStr)
+
+        MeDict = self._source_information
         
         return MeDict.get('metadata', {}) 
 
@@ -530,5 +528,20 @@ class DataSet:
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
         return self.Info._repr_html_()
+    
+    @cached_property
+    def _source_information(self):
+        '''Source information.'''
+        opt = ['-json', '-mdd', 'all']
+        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
+        MeDict = LoadJson(MeStr)        
+        return MeDict 
+        
+        
+        
+        
+        
+        
+        
     
     

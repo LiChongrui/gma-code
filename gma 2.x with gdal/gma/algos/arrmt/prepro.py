@@ -78,7 +78,7 @@ def FillNoData(Data, FillValue = None, Method = 'linear', Axis = None, **kwargs)
         # 格式化边缘数据
         if FData.isna().values.any() == True:
             FData = FData.ffill()
-            FData = FData.backfill()
+            FData = FData.bfill()
 
         return FData
 

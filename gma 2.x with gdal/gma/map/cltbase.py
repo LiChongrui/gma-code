@@ -69,6 +69,7 @@ class FTOptInfo:
         # 4.标记几何体限制
         Select = utils.iGetElement(self.FID, Select)
         Select = Select if isinstance(Select, Iterable) else [Select]
+        
         GeometryCount = self.PlotFeature.GeometryCount
         GeometryCount = 1 if GeometryCount <= 1 else GeometryCount
         Limit = list(set(Select) & set(range(GeometryCount)))
@@ -79,20 +80,21 @@ class FTOptInfo:
         # 6.生成 Path
         LOCs = []
         if Limit:
-            OGRGeomRef = self.PlotFeature._OGRGeometryRef
             if (GeometryCount <= 1):
-                LOCs = eval(f'OGRGeomRef.{FUN}().GetPoints(2)')
+                LOCs = eval(f'self.PlotFeature._geom.{FUN}().GetPoints(2)')
             else:
-                ## 统计所以几何体的面积（面）/长度（点、线）
-                if 'polygon' in self.LType:
-                    GeomAT = [OGRGeomRef.GetGeometryRef(i).Area() for i in range(GeometryCount)]
-                elif 'point' in self.LType:
-                    GeomAT = [0] * GeometryCount
-                else:
-                    GeomAT = [OGRGeomRef.GetGeometryRef(i).Length() for i in range(GeometryCount)]  
+                GeomAT = []
+                for _, geom in self.PlotFeature._iter_geoms_():
+                    if 'polygon' in self.LType:
+                        GeomAT.append(geom.GetArea())
+                    elif 'point' in self.LType:
+                        GeomAT.append(0)
+                    else:
+                        GeomAT.append(geom.GetLength())
                 Limit = np.argsort(GeomAT)[::-1][Limit]
                 for i in Limit:
-                    LOCs += eval(f'OGRGeomRef.GetGeometryRef({i}).{FUN}().GetPoints(2)')
+                    LOCs += eval(f'self.PlotFeature._geom.GetGeometryRef({i}).'
+                                 f'{FUN}().GetPoints(2)') 
             
         self.TextOptInfo = dict(Label = Label, LOCs = LOCs, FontColor = FontColor, 
                                 Offset = Offset, FontPROP = FontPROP)

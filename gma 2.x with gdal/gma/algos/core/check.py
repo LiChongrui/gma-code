@@ -84,7 +84,7 @@ def ParentPath(Path, Format = None):
     DirPath = os.path.dirname(Path)
     
     if os.path.isdir(DirPath) is False:
-        raise ValueError(f'The path "{Path}" does not exist!')
+        raise ValueError(f'The folder path "{DirPath}" does not exist!')
         
     return Path
                 

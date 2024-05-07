@@ -2,7 +2,10 @@
 try:
     from .extlib import _gdal, _gdal_array, _ogr, _osr
 except:
-    from osgeo import _gdal, _gdal_array, _ogr, _osr
+    try:
+        from osgeo import _gdal, _gdal_array, _ogr, _osr
+    except:
+        raise ImportError('Failed to load gdal kernel!') from None
     
 from ..core import env, check, arrpro
 from ..format import get
@@ -62,7 +65,22 @@ class BaseGeometry:
     
     def GetArea(self, *args):
         return _ogr.Geometry_GetArea(self, *args)
+
+    def GetLength(self, *args):
+        return _ogr.Geometry_GetLength(self, *args)
     
+    def GetPoints(self, *args):
+        return _ogr.Geometry_GetPoints(self, *args)
+
+    def GetGeometryRef(self, *args):
+        return _ogr.Geometry_GetGeometryRef(self, *args)
+    
+    def Centroid(self, *args):
+        return _ogr.Geometry_Centroid(self, *args)
+    
+    def PointOnSurface(self, *args):
+        return _ogr.Geometry_PointOnSurface(self, *args)
+
     def AddPoint(self, *args, **kwargs):
         return _ogr.Geometry_AddPoint(self, *args, **kwargs)
     
