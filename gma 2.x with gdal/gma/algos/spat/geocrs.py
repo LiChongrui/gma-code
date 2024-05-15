@@ -79,7 +79,7 @@ def GeogCS(Name = 'GMA GCS', AngularUnit = 'Degree', Primem = 'Greenwich', Ellip
         EllpsName = Datum.EllpsName
         SemiMajor = Datum.SemiMajor
         InvFlattening = Datum.InvFlattening   
-        DatumName = Datum.Name
+        DatumName = Datum.DatumName
     else:
         raise ValueError(f'"{Datum}" is not a GMA Datum.')      
         
