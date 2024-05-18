@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .base import (_ogr, _gdal, _gdal_array, BaseFeature, BaseFieldDefn, np, 
-                   pd, arrpro, check, env, OpenEx)
+                   pd, arrpro, check, env, OpenEx, Iterable)
 
 from .utils import _MEMTempPath, CreateVectorEx
 from . import dtype
@@ -118,11 +118,12 @@ def CreateLayer(*Features, Name = 'GMALayer', Proj = 'WGS84', GeomType = None,
             _ogr.Layer_CreateField(OGRLayer, FieldD)
         except:
             pass
-        return 
+        return
 
-    for FT in Features:
+    def SetFeature(FT):
+        
         if isinstance(FT, Feature) is False:
-            continue
+            return
         if FT.SpatRef != SpatRef:
             FT = FT.Reproject(SpatRef)
 
@@ -138,6 +139,7 @@ def CreateLayer(*Features, Name = 'GMALayer', Proj = 'WGS84', GeomType = None,
                 
             FTNew = BaseFeature(_ogr.Layer_GetLayerDefn(OGRLayer))
             _ogr.Feature_SetFrom(FTNew, FT._feature)
+        
         try:
             _ogr.Layer_UpsertFeature(OGRLayer, FTNew)
         except:
@@ -145,7 +147,14 @@ def CreateLayer(*Features, Name = 'GMALayer', Proj = 'WGS84', GeomType = None,
                 _ogr.Layer_CreateFeature(OGRLayer, FTNew)
             except:
                 pass
-        
+
+    for FT in Features:
+        if isinstance(FT, Iterable):
+            for ft in FT:
+                SetFeature(ft)
+        else:
+            SetFeature(FT)
+ 
     Path = _ogr.MajorObject_GetDescription(BaseDataSource)
     BaseDataSource = None
         

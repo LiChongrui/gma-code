@@ -69,18 +69,18 @@ class SpatialReference:
     
     @property 
     def AeraOfUse(self):
-        '''Get the area where the coordinate system is used. West, South, East, North in degree.'''            
-        AOU = _osr.SpatialReference_GetAreaOfUse(self._spat_ref)
-        if AOU is not None:
-            West = _osr.OSRAreaOfUse_west_lon_degree_get(AOU)
-            East = _osr.OSRAreaOfUse_east_lon_degree_get(AOU)
-            South = _osr.OSRAreaOfUse_south_lat_degree_get(AOU)
-            North = _osr.OSRAreaOfUse_north_lat_degree_get(AOU)
-        else:
-            try:
-                West, South, East, North = [float(l) for l in
-                                            self._metadata.get('USAGE')]
-            except:
+        '''Get the area where the coordinate system is used. West, South, East, North in degree.'''    
+        try:
+            West, South, East, North = [float(l) for l in
+                                        self._metadata.get('USAGE')]
+        except:        
+            AOU = _osr.SpatialReference_GetAreaOfUse(self._spat_ref)
+            if AOU is not None:
+                West = _osr.OSRAreaOfUse_west_lon_degree_get(AOU)
+                East = _osr.OSRAreaOfUse_east_lon_degree_get(AOU)
+                South = _osr.OSRAreaOfUse_south_lat_degree_get(AOU)
+                North = _osr.OSRAreaOfUse_north_lat_degree_get(AOU)
+            else:
                 CLONG = self._central_longitude
                 West = CLONG - 180
                 East = CLONG + 180          

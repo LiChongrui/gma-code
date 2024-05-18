@@ -1570,8 +1570,10 @@ class Layer:
         elif isinstance(Ind, int):
             Sels = [SelList[Ind]]    
         else:
-            if isinstance(Ind, Iterable):
-                Sels = list(Ind)
+            if isinstance(Ind, str):
+                Sels = [Ind]
+            elif isinstance(Ind, Iterable):
+                Sels = Ind
             else:
                 Sels = [Ind]
             Sels = [s for s in Sels if s in SelList]
@@ -1626,19 +1628,20 @@ class Layer:
         if isinstance(Indices, str):
             raise TypeError('Row slice can not be str!')
             
-        Rows = [r + self._first_fid for r in range(self.FeatureCount)]
+        Rows = range(self.FeatureCount)
         Columns = self._field_names
         
-        if isinstance(Indices, Iterable):
+        if isinstance(Indices, tuple):
             SelRows = self._get_slice_(Indices[0], Rows)
             if len(Indices) == 1:
                 SelColumns = Columns
-            else:    
+            else:
                 SelColumns = self._get_slice_(Indices[1], Columns) 
         else:
             SelRows = self._get_slice_(Indices, Rows)
             SelColumns = Columns 
-
+         
+        SelRows = [r + self._first_fid for r in SelRows]    
         SelRows = str(tuple(SelRows)).replace(',)',')') 
         SelColumns = '","'.join(SelColumns)
         
