@@ -17,13 +17,13 @@ class SpatRef(SpatialReference):
     def __init__(self, Proj = 'WGS84'):
         
         if isinstance(Proj, SpatRef):
-            Proj = Proj._spat_ref
-        super().__init__(Proj)
-
-        self.PlotAeraOfUse = self._PlotAeraOfUse
+            self._spat_ref = Proj._spat_ref
+            self._metadata = Proj._metadata
+        else:
+            super().__init__(Proj)
         
     @property     
-    def _PlotAeraOfUse(self):
+    def PlotAeraOfUse(self):
         West, South, East, North = self.AeraOfUse
           
         if South > North:

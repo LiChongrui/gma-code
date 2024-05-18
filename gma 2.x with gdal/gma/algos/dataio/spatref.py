@@ -15,7 +15,9 @@ class SpatialReference:
     '''
     
     def __init__(self, Proj = 'WGS84'):
-
+        
+        self._metadata = {}
+        
         def ImportFromWKID(WKID):
             try:
                 WKID = int(WKID)
@@ -43,6 +45,13 @@ class SpatialReference:
                 if Info == 0:
                     return 0
             return 5 
+        
+        def SetMetadata(Proj):
+            try:  
+                USAGE = list(eval(Proj.split('BBOX[')[-1].split(']')[0]))
+                self._metadata['USAGE'] = [USAGE[1], USAGE[0], USAGE[3], USAGE[2]]
+            except:
+                pass
 
         if isinstance(Proj, SpatialReference):
             self._spat_ref = Proj._spat_ref  
@@ -54,13 +63,13 @@ class SpatialReference:
                 Info = ImportFromWKID(Proj)
                 if Info != 0:
                     Info = ImportFromStr(Proj)
+                    SetMetadata(Proj)  
                 if Info != 0:
                     raise ValueError(f'Unsupported coordinate system: {Proj}!')
-            
+    
     @property 
     def AeraOfUse(self):
-        '''Get the area where the coordinate system is used. West, South, East, North in degree.'''
-
+        '''Get the area where the coordinate system is used. West, South, East, North in degree.'''            
         AOU = _osr.SpatialReference_GetAreaOfUse(self._spat_ref)
         if AOU is not None:
             West = _osr.OSRAreaOfUse_west_lon_degree_get(AOU)
@@ -68,11 +77,15 @@ class SpatialReference:
             South = _osr.OSRAreaOfUse_south_lat_degree_get(AOU)
             North = _osr.OSRAreaOfUse_north_lat_degree_get(AOU)
         else:
-            CLONG = self._central_longitude
-            West = CLONG - 180
-            East = CLONG + 180          
-            South = -90
-            North = 90
+            try:
+                West, South, East, North = [float(l) for l in
+                                            self._metadata.get('USAGE')]
+            except:
+                CLONG = self._central_longitude
+                West = CLONG - 180
+                East = CLONG + 180          
+                South = -90
+                North = 90
             
         def TranLON(BOUOne, Max = 180):
             if (Max >= BOUOne >= -Max):

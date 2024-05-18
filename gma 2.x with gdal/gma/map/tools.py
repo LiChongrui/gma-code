@@ -68,8 +68,10 @@ def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
     except:
         Left, Bottom, Right, Top = DefaultMaxBOU
            
-    UsedProj = SpatRef(4326)    
-    UsedProj.PlotAeraOfUse = Left, Bottom, Right, Top    
+    UsedProj = SpatRef(4326) 
+    
+    UsedProj._metadata['USAGE'] = [Left, Bottom, Right, Top]
+    # UsedProj.PlotAeraOfUse = Left, Bottom, Right, Top    
 
     Frame = UsedProj.GetUseFeature()    
     
