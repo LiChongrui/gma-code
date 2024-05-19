@@ -157,6 +157,10 @@ def WarpOptions(options=None, format=None,
                 new_options += ['-dstband', str(b)]
         if format is not None:
             new_options += ['-of', format]
+        else:
+            newf = env.Config.get("RaFormat", 'GTiff')
+            new_options += ['-of', newf]
+            
         if outputType != 0:
             new_options += ['-ot', GetDataTypeName(outputType)]
         if workingType != 0:
@@ -209,6 +213,11 @@ def WarpOptions(options=None, format=None,
             else:
                 for opt in creationOptions:
                     new_options += ['-co', opt]
+        else:
+            creationOptions = env.Config.get("RCOptions", [])
+            for opt in creationOptions:
+                new_options += ['-co', opt]                        
+          
         if srcNodata is not None:
             new_options += ['-srcnodata', str(srcNodata)]
         if dstNodata is not None:
@@ -422,6 +431,9 @@ def TranslateOptions(options=None, format=None,
         new_options = options
         if format is not None:
             new_options += ['-of', format]
+        else:
+            newf = env.Config.get("RaFormat", 'GTiff')
+            new_options += ['-of', newf]
         if outputType != 0:
             new_options += ['-ot', GetDataTypeName(outputType)]
         if maskBand != None:
@@ -442,6 +454,13 @@ def TranslateOptions(options=None, format=None,
             else:
                 for opt in creationOptions:
                     new_options += ['-co', opt]
+                    
+        else:
+            creationOptions = env.Config.get("RCOptions", [])
+            for opt in creationOptions:
+                new_options += ['-co', opt]            
+                    
+                    
         if srcWin is not None:
             new_options += ['-srcwin', 
                             _strHighPrec(srcWin[0]),
@@ -750,7 +769,8 @@ def VectorTranslateOptions(options=None, format=None,
         if format is not None:
             new_options += ['-f', format]
         else:
-            new_options += ['-f', 'GPKG']
+            newf = env.Config.get("VeFormat", 'GPKG')
+            new_options += ['-f', newf]
             
         if srcSRS is not None:
             new_options += ['-s_srs', str(srcSRS)]
@@ -807,7 +827,11 @@ def VectorTranslateOptions(options=None, format=None,
             else:
                 for opt in layerCreationOptions:
                     new_options += ['-lco', opt]
-
+        else:
+            layerCreationOptions = env.Config.get("VLCOptions", [])
+            for opt in layerCreationOptions:
+                new_options += ['-lco', opt]   
+                
         if layers is not None:
             if isinstance(layers, str):
                 new_options += [layers]
@@ -1194,6 +1218,10 @@ def DEMProcessingOptions(options=None, colorFilename=None, format=None,
         new_options = options
         if format is not None:
             new_options += ['-of', format]
+        else:
+            newf = env.Config.get("RaFormat", 'GTiff')
+            new_options += ['-of', newf]
+            
         if creationOptions is not None:
             if isinstance(creationOptions, dict):
                 for k, v in creationOptions.items():
@@ -1201,6 +1229,11 @@ def DEMProcessingOptions(options=None, colorFilename=None, format=None,
             else:
                 for opt in creationOptions:
                     new_options += ['-co', opt]
+        else:
+            creationOptions = env.Config.get("RCOptions", [])
+            for opt in creationOptions:
+                new_options += ['-co', opt]
+       
         if computeEdges:
             new_options += ['-compute_edges']
         if alg:

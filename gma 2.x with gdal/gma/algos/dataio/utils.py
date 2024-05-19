@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import _gdal, _ogr, get, check, json, np, io, env, Iterable
+from .base import _gdal, _ogr, get, check, json, np, io, env, Iterable, os
 
 def GetResolution(Resolution):
     
@@ -64,4 +64,11 @@ def LoadJson(JsonText):
         
 def _MEMTempPath(EXT = ''):
     '''Temp layer file path in work space. -> str'''
+    OutputTempFile = env.Config.get("TempFile")
+    if OutputTempFile:
+        Ext = '.' + OutputTempFile.split(os.path.extsep)[-1]
+        while os.path.exists(OutputTempFile) is True:
+            OutputTempFile = OutputTempFile[:-len(Ext)] + '_1' + Ext
+        return OutputTempFile + EXT
+
     return f'{env.WorkSpace}/{np.random.randint(1e7, 1e8)}{EXT}'

@@ -17,7 +17,7 @@ def const(pycls, ermsg = ''):
     
     return pycls()
 
-def CallBack(x1, x2, x3):
+def CallBack(x1, *args):
     
     print('{:□<50s}'.format("█" * int((x1 * 50))) + '{:>3d}%'.format(int(x1 * 100)),
           end = '\r')

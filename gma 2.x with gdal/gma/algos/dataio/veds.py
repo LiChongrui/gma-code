@@ -1044,7 +1044,7 @@ class Layer:
             kwargs['layers'] = [self.Name]
             
         if 'skipFailures' not in kwargs:
-            kwargs['skipFailures'] = True    
+            kwargs['skipFailures'] = True
         
         OutPath = _MEMTempPath()
 
