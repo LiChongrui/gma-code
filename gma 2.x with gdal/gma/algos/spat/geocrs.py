@@ -170,7 +170,7 @@ def ProjCS(Name = 'GMA PCS', LinearUnit = 'Meter', ProjMethod = 'AlbersConicEqua
         UseBOU = ProjM.AeraOfUse
     else:
         UseBOU = INITBoundary(AeraOfUse)
-    AeraOfUse = f',USAGE[BBOX[{UseBOU[0]},{UseBOU[1]},{UseBOU[2]},{UseBOU[3]}]]'
+    AeraOfUse = f',USAGE[BBOX[{UseBOU[1]},{UseBOU[0]},{UseBOU[3]},{UseBOU[2]}]]'
     
     WKT = ' PROJCS["%s",%s,%s,UNIT["%s",%s],AXIS["Easting",EAST],AXIS["Northing",NORTH]%s]'
     
