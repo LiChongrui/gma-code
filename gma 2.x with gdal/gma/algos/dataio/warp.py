@@ -908,15 +908,14 @@ def VectorTranslateOptions(options=None, format=None,
             new_options += ['-skip']
         if limit is not None:
             new_options += ['-limit', str(limit)]
-    if callback is not None:
-        new_options += ['-progress']
-
-    if return_option_list:
-        return new_options
-    
+            
+    new_options += ['-progress']        
     if callback is None:
         callback = env.CallBack
 
+    if return_option_list:
+        return new_options
+        
     return (GDALVectorTranslateOptions(new_options), callback, callback_data)
 
 def VectorTranslate(srcDS, destNameOrDestDS, **kwargs):
