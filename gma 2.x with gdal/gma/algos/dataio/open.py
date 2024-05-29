@@ -97,7 +97,6 @@ def ReadRaster(InFile, DSIDOrName = 0, *args, **kwargs):
     '''
 
     try:
-           
         GMAResult = Open(InFile, nOpenFlags = 2, *args, **kwargs) 
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported raster file!') from None

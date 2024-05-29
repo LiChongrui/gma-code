@@ -4,9 +4,8 @@ from .utils import VectorTool, RasterTool
 class ExtractToVector(VectorTool):
     
     def __init__(self, Inputs, Output = None, Format = 'ESRI Shapefile'):
-        if isinstance(Inputs, str):
-            Inputs = [Inputs]
-        super().__init__(*Inputs, Output = Output, Format = Format)
+        
+        super().__init__(Inputs, Output = Output, Format = Format)
         self._check_single_dataset_()
    
     def ToVector(self, FieldName = 'Value', GeomType = 'MultiPolygon', Band = 1):
@@ -14,10 +13,10 @@ class ExtractToVector(VectorTool):
         【栅格转矢量】。将栅格数据转换为矢量数据。
         
         '''
- 
+        
         BaseBand = self._gdal.Dataset_GetRasterBand(self.GMADataSets[0]._dataset, 
                                                     Band)
- 
+        
         GMAResult = self.GMACreateLayer(Name = f"{self.GMADataSets[0].Name}", 
                                         Output = self.Output,
                                         Proj = self.GMADataSets[0].SpatRef,
@@ -54,18 +53,21 @@ class ExtractToVector(VectorTool):
         self._ogr.Layer_CreateField(GMAResult._layer, CFD)
         CFD = self.GMABaseFieldDefn("ELEV", 2)
         self._ogr.Layer_CreateField(GMAResult._layer, CFD)
+        
+        NoData = self.GMADataSets[0].NoData
+        if NoData is None:
+            from ..dataio.dtype import GetDefaultNoDataValue
+            NoData = GetDefaultNoDataValue(self.GMADataSets[0].DataType)
 
         self._gdal.ContourGenerate(BaseBand, Interval, Base, [], 1, 
-                                   self.GMADataSets[0].NoData, GMAResult._layer,
+                                   NoData, GMAResult._layer,
                                    0, 1, callback = self.env.CallBack) 
 
 class ExtractToRaster(RasterTool):
     '''提取分析（到栅格）'''
     def __init__(self, Inputs, Output = None, Format = 'GTiff'):
-        if isinstance(Inputs, str):
-            Inputs = [Inputs]
 
-        super().__init__(*Inputs, Output = Output, Format = Format)
+        super().__init__(Inputs, Output = Output, Format = Format)
         self._check_single_dataset_()
         
     def _remap_range_(self, Remap, NoData, Method):

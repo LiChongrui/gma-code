@@ -22,7 +22,10 @@ class PlotDSUtils:
         # 记录需要波段, 超过4个波段则仅取前4个波段
         DSBands = list(range(self.GMADataSet.Bands))
         if Bands is None:
-            self.BandsID = DSBands[:4]
+            if len(DSBands) > 4:
+                self.BandsID = [0]
+            else:
+                self.BandsID = DSBands[:4]
         else:
             if isinstance(Bands, Iterable) is False:
                 Bands = [Bands]
@@ -251,8 +254,8 @@ class PlotDataSet(PlotDSUtils):
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
         else:
-            VMin, VMax = DrawData.min(), DrawData.max()
-        
+            VMin, VMax = np.nanmin(DrawData), np.nanmax(DrawData)
+
         self.IM = self.Axes.imshow(DrawData,
                                    cmap = Palette,
                                    extent = Extent,

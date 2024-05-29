@@ -5,9 +5,8 @@ from .utils import RasterTool
 class BasicProMulti(RasterTool):
     
     def __init__(self, Inputs, Output = None, Format = 'GTiff'):
-        if isinstance(Inputs, str):
-            Inputs = [Inputs]      
-        super().__init__(*Inputs, Output = Output, Format = Format)
+     
+        super().__init__(Inputs, Output = Output, Format = Format)
 
     def BandSynthesis(self):
         '''

@@ -3,26 +3,35 @@
 from ..format.get import GetRasterFormat, GetVectorFormat
 from ..core.check import ParentPath, ValueType
 from ..dataio.open import Open
+from ..dataio.rads import DataSet
 from ..dataio.dtype import GetDefaultNoDataValue, GMADTToGDALCode
 from ..dataio.warp import Translate, Warp, BuildVRT, VectorTranslate, DEMProcessing
 from ..dataio.spatref import SpatialReference
 from ..dataio.utils import GetResolution, _MEMTempPath
-from ..core.iplib import os, np
+from ..core.iplib import os, np, Iterable
 from ..core import env
 from ..dataio.create import CreateLayer, CreateDataSet
 from ..dataio.base import _gdal, _ogr, BaseFieldDefn, BaseColorTable
-
+    
 class BaseFuns:
 
     def __init__(self, *Inputs):
-
+        
         self.GMADataSets = []
-        for f in Inputs:
-            '''解包所有数据数据集'''
-            GDB = Open(f)
-            for i in range(GDB.DataSetCount):
-                DS = GDB.GetDataSet(i)
-                self.GMADataSets.append(DS)
+        def _ext_ds_(Inputs):
+            '''解包所有数据集'''
+            for f in Inputs:
+                
+                if isinstance(f, Iterable) and (not isinstance(f, str)):
+                    _ext_ds_(f)
+                elif isinstance(f, DataSet):
+                    self.GMADataSets.append(f) 
+                else:
+                    GDB = Open(f)
+                    for i in range(GDB.DataSetCount):
+                        DS = GDB.GetDataSet(i)
+                        self.GMADataSets.append(DS)
+        _ext_ds_(Inputs)
         
         self.GMASpatRef = SpatialReference
         self.GMAGetXYRes = GetResolution
@@ -102,7 +111,7 @@ class RasterTool(BaseFuns):
 class VectorTool(BaseFuns):
 
     def __init__(self, *Inputs, Output = None, Format = 'ESRI Shapefile'):
-        
+
         super().__init__(*Inputs)
         
         self.Driver = self.GMAGetVEFormat(Format)     

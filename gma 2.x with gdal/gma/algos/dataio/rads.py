@@ -116,6 +116,31 @@ class DataSet:
         '''Affine transformation.--> tuple'''
         return _gdal.Dataset_GetGeoTransform(self._dataset)
     
+    def GenLonLat(self):
+        GeoT = self.GeoTransform
+        Rows, Columns = self.Rows, self.Columns
+    
+        Result = np.zeros((2, Rows, Columns), dtype = np.float32)
+        Result[0] = np.atleast_2d(np.arange(Columns) * GeoT[1] + GeoT[0]).repeat(Rows, axis = 0)
+        Result[1] = np.atleast_2d(np.arange(Rows) * GeoT[5] + GeoT[3]).T.repeat(Columns, axis = 1)
+        
+        from .spatref import CreateCoordinateTransformation
+        from .base import _gdal_array
+        
+        if self.SpatRef.Type == 'Geographic':
+            pass
+        else: # 进行坐标转换
+            Result = Result.reshape(2, (Rows * Columns)).T
+            Tran = CreateCoordinateTransformation(self.SpatRef, 'WGS84')
+            Result = np.array(Tran.TransformPoints(Result))[:, :2]
+            Result = Result.T.reshape(2, Rows, Columns)
+    
+        BaseDataSet = _gdal_array.OpenNumPyArray(Result, True) 
+        _gdal.Dataset_SetSpatialRef(BaseDataSet, self.SpatRef._spat_ref) 
+        _gdal.Dataset_SetGeoTransform(BaseDataSet, GeoT)  
+       
+        return DataSet(BaseDataSet)
+    
     def GetColorTable(self, Band = 0):
         '''
         Get color table of the band.
@@ -150,7 +175,7 @@ class DataSet:
         ColorTable = {i:tuple(_gdal.ColorTable_GetColorEntry(CTable, i)) for i in range(Count)}
 
         return ColorTable
-
+    
     @cached_property
     def Info(self):
         '''Raster information.--> dict'''

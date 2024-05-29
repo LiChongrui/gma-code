@@ -68,7 +68,10 @@ def _MEMTempPath(EXT = ''):
     if OutputTempFile:
         Ext = '.' + OutputTempFile.split(os.path.extsep)[-1]
         while os.path.exists(OutputTempFile) is True:
-            OutputTempFile = OutputTempFile[:-len(Ext)] + '_1' + Ext
+            try:
+                os.remove(OutputTempFile)
+            except:
+                OutputTempFile = OutputTempFile[:-len(Ext)] + '_1' + Ext
         return OutputTempFile + EXT
 
     return f'{env.WorkSpace}/{np.random.randint(1e7, 1e8)}{EXT}'

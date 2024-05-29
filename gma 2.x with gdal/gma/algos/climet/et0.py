@@ -64,31 +64,32 @@ class PenmanMonteith:
         self.PRS, self.WIN, self.TMAX, self.TMIN, self.RHU, self.SSH = Data 
         self.LAT, self.Day, self.ELE = ToNumericArray(LAT), ToNumericArray(Day), ToNumericArray(ELE)
         
-        PenmanMonteith._Check(self)
+    #     PenmanMonteith._Check(self)
         
-    def _Check(self):
+    # def _Check(self):
         
-        '''数据检查'''
-        ### 1.纬度值检查
-        LATShape = self.LAT.shape
-        FACShape = self.PRS.shape
-        ErrorInfo = '%s must be a single number or an array type data with the same shape as the input element! Input latitude data shape %s, input element data shape %s !'
-        if LATShape == FACShape or LATShape == (1,):
-            pass
-        else:
-            raise ValueError(ErrorInfo % ('Latitude', LATShape, FACShape))
-        ### 2.日序检查
-        DayShape = self.Day.shape
-        if DayShape == (1,) or DayShape == FACShape:
-            pass
-        else:
-            raise ValueError(ErrorInfo % ('Doy', DayShape, FACShape))
-        ### 3.高程检查
-        EleShape = self.ELE.shape
-        if EleShape == (1,) or EleShape == FACShape:
-            pass
-        else:
-            raise ValueError(ErrorInfo % ('Elevation', EleShape, FACShape))
+    #     '''数据检查'''
+    #     ### 1.纬度值检查
+    #     LATShape = self.LAT.shape
+    #     FACShape = self.PRS.shape
+    #     ErrorInfo = ('%s must be a single number or an array type data with the same shape as the input element! '
+    #                   'Input latitude data shape %s, input element data shape %s !')
+    #     if LATShape == FACShape or LATShape == (1,):
+    #         pass
+    #     else:
+    #         raise ValueError(ErrorInfo % ('Latitude', LATShape, FACShape))
+    #     ### 2.日序检查
+    #     DayShape = self.Day.shape
+    #     if DayShape == (1,) or DayShape == FACShape:
+    #         pass
+    #     else:
+    #         raise ValueError(ErrorInfo % ('Doy', DayShape, FACShape))
+    #     ### 3.高程检查
+    #     EleShape = self.ELE.shape
+    #     if EleShape == (1,) or EleShape == FACShape:
+    #         pass
+    #     else:
+    #         raise ValueError(ErrorInfo % ('Elevation', EleShape, FACShape))
              
     def CAL(self):
         '''【PM_ET0】。彭曼法（Penman Monteith）计算【日】【作物参考蒸散量（ET0）】。'''

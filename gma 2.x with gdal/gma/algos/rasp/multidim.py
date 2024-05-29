@@ -5,9 +5,8 @@ from .utils import RasterTool
 class MultiExtractToSingle(RasterTool):
     
     def __init__(self, Inputs, Output = None, Format = 'GTiff'):
-        if isinstance(Inputs, str):
-            Inputs = [Inputs]
-        super().__init__(*Inputs, Output = Output, Format = Format)
+
+        super().__init__(Inputs, Output = Output, Format = Format)
         
         self._make_output_dir_()
       

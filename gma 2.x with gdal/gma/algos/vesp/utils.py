@@ -3,11 +3,12 @@
 from ..format.get import GetRasterFormat, GetVectorFormat
 from ..core.check import ParentPath, ValueType, INITBoundary
 from ..dataio.open import Open
+from ..dataio.veds import Layer
 from ..dataio import dtype
 from ..dataio.warp import VectorTranslate
 from ..dataio.spatref import SpatialReference
 from ..dataio.utils import GetResolution, _MEMTempPath
-from ..core.iplib import os, np
+from ..core.iplib import os, np, Iterable
 from ..core import env
 from ..dataio.create import CreateLayer
 from ..dataio.base import _gdal, _ogr, BaseFieldDefn
@@ -19,12 +20,20 @@ class BaseFuns:
         self.GMALayers = []
 
         env.VectorReadMode = 0
-        for f in Inputs:
-            '''解包所有数据数据集'''
-            GDB = Open(f)
-            for i in range(GDB.LayerCount):
-                LY = GDB.GetLayer(i)
-                self.GMALayers.append(LY)
+        def _ext_ly_(Inputs):
+            '''解包所有数据集'''
+            for f in Inputs:
+                
+                if isinstance(f, Iterable) and (not isinstance(f, str)):
+                    _ext_ly_(f)
+                elif isinstance(f, Layer):
+                    self.GMALayers.append(f) 
+                else:
+                    GDB = Open(f)
+                    for i in range(GDB.LayerCount):
+                        LY = GDB.GetLayer(i)
+                        self.GMALayers.append(LY)
+        _ext_ly_(Inputs)
         env.VectorReadMode = 1
         
         self.GMASpatRef = SpatialReference
