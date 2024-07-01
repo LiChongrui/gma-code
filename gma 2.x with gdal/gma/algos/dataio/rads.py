@@ -178,7 +178,7 @@ class DataSet:
     
     @cached_property
     def Info(self):
-        '''Raster information.--> dict'''
+        '''Raster information.--> DataFrame'''
         Info = pd.DataFrame()
         Info.columns.name = 'Item'
 

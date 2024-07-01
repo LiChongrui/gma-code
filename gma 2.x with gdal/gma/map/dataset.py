@@ -22,10 +22,10 @@ class PlotDSUtils:
         # 记录需要波段, 超过4个波段则仅取前4个波段
         DSBands = list(range(self.GMADataSet.Bands))
         if Bands is None:
-            if len(DSBands) > 4:
-                self.BandsID = [0]
+            if 3 <= len(DSBands) <= 4:
+                self.BandsID = DSBands[:4]     
             else:
-                self.BandsID = DSBands[:4]
+                self.BandsID = [0]
         else:
             if isinstance(Bands, Iterable) is False:
                 Bands = [Bands]
