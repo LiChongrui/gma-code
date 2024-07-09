@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..algos.climet import clindex as _CI
+from ..algos.climet import meindex as _MI
 
 def SPEI(PRE, PET, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'LogLogistic',
          FitMethod = 'LMoment', Calibration = None):
@@ -241,3 +242,43 @@ def PCI(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
 
     return _CI.PCI(PRE, Axis, Scale, Periodicity)
+
+def CWDI(PRE, ETc, Axis = None, Weights = [0.3, 0.25, 0.2, 0.15, 0.1], DurationPerWeight = 10):
+    '''
+    Calculate Crop Water Deficit Index.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+        
+    ETc: array. 
+        Crop water requirements (mm).
+
+    **Optional
+    ----------
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Weights = list. Default [0.3, 0.25, 0.2, 0.15, 0.1].
+        Weighting factors.
+
+    DurationPerWeight = int. Default 10. 
+        The length of water deficit corresponding to each weighting factor.
+    
+    *Note: The data used in calculating each CWDI is len(Weights) × DurationPerWeight.
+
+    Returns
+    ----------
+    Type: array(%).
+    
+    References
+    ----------
+    Li Chongrui, You Songcai, Wu Yongfeng, Wang Yihao. Improved crop water deficit index for monitoring 
+    drought disaster change process of spring maize in the Northeast China[J]. 
+    Transactions of the Chinese Society of Agricultural Engineering (Transactions of the CSAE), 
+    2019, 35(21): 175-185. DOI: 10.11975/j.issn.1002-6819.2019.21.021
+    
+    '''
+
+    return _MI.PreET0Idx(PRE, ETc, Axis).CWDI(Weights, DurationPerWeight)
