@@ -213,7 +213,40 @@ class SpatialReference:
     @property
     def ProjMethod(self):
         '''The project method name. -> str'''  
-        return _osr.SpatialReference_GetAttrValue(self._spat_ref, 'PROJECTION')    
+        return _osr.SpatialReference_GetAttrValue(self._spat_ref, 'PROJECTION')  
+    
+    # def SaveAs(self, Output, Format = 'ArcGIS'):
+    #     '''
+    #     Save DataSet as a raster file.
+
+    #     Parameters
+    #     ----------
+    #     Output: str.
+    #         The output spatial reference file path.
+            
+    #     **Optional
+    #     ----------
+    #     Format = str. Default 'ArcGIS'.
+    #         Output file format. Supported formats include: 
+                
+    #             'ArcGIS', 'GMA', 'Proj4'.
+
+    #     '''
+        
+    #     SupFormats = ['ArcGIS', 'GMA', 'Proj4']
+    #     if Format not in SupFormats:
+    #         raise ValueError(f'Unsupported formats {Format}, '
+    #                          'please select one from {", ".join(SupFormats)}!')
+        
+    #     if Format == 'Proj4':
+    #         Proj = self.Spat.Export('Proj4')
+    #     elif Format == 'GMA':
+    #         Proj = str({'WKT':self.Spat.Export(), 
+    #                     'Metadata': self.Spat._metadata})
+    #     else:
+    #         Proj = self.Spat.Export()  
+    #     with open(Output, 'w') as f:
+    #         f.write(Proj)
       
     @property 
     def SemiMajor(self):    

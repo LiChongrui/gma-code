@@ -845,6 +845,33 @@ class Layer:
                                 callback = env.CallBack)
              
         return Layer(NewLayer)
+    
+    def Merge(self, *MLayers):
+        '''
+        Merge all layers.
+
+        Parameters
+        ----------
+        *MLayers: Layer or list of Layer.
+            Other GMA Layers!
+
+        Returns
+        ----------
+        Type: Layer.
+        
+        '''
+        from .create import ReadDataFrameAsLayer
+        
+        MLayers = [self._norm_mlayer_(MLayer) for MLayer in MLayers]
+
+        MLayersData = [MLayer.ToDataFrame(WKTGeometry = True) for MLayer in MLayers]
+        LayerData = self.ToDataFrame(WKTGeometry = True)
+        
+        Data = pd.concat([LayerData] + MLayersData)
+        
+        MergedLayer = ReadDataFrameAsLayer(Data, self.Projection)
+             
+        return MergedLayer
 
     def MergeTable(self, RLayer, LeftOn = None, RightOn = None):
         '''
@@ -1424,7 +1451,8 @@ class Layer:
         
         _ogr.Layer_Update(self._layer, MLayer._layer, NewLayer._layer,
                          options = ['SKIP_FAILURES=YES', 
-                                    'PROMOTE_TO_MULTI=YES'],
+                                    'PROMOTE_TO_MULTI=YES',
+                                    'METHOD_PREFIX=""'],
                          callback = env.CallBack)
              
         return Layer(NewLayer)
