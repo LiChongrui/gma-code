@@ -47,6 +47,9 @@ class RaterDataType:
     CInt32 = 'CInt32'
     CFloat32 = 'CFloat32'
     CFloat64 = 'CFloat64'
+    UInt64 = 'UInt64'
+    Int8 = 'Int8'
+    Int64 = 'Int64'
     
 @const    
 class DefaultNoDataValue:
