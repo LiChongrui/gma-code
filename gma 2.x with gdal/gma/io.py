@@ -122,7 +122,8 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG'):
     
     return Layer    
 
-def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = None, NoData = None):
+def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = None, NoData = None,
+                       ComputeStatistics = True, Metadata = {}):
     '''
     Read NumPy array as gma DataSet.
     
@@ -147,7 +148,13 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
 
     NoData = float. Default None.
         Invalid value for output raster. The default is not specified (None).
-    
+        
+    ComputeStatistics = bool. Default True.
+        Whether to calculate statistics.
+        
+    Metadata = dict. Default {}.
+        Metadata to be added.      
+
     Returns
     ----------
     Type: DataSet.
@@ -156,11 +163,13 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
 
     DataSet = _GCT.CreateDataSet(Array, Output = None, Projection = Projection, 
                                  Transform = Transform, DataType = DataType, 
-                                 NoData = NoData, Format = None)#'GTiff')
+                                 NoData = NoData, Format = None, ComputeStatistics = ComputeStatistics, 
+                                 Metadata = Metadata)#'GTiff')
   
     return DataSet
 
-def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, Format = 'GTiff'):
+def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, 
+                      Format = 'GTiff', ComputeStatistics = True, Metadata = {}):
     '''
     Save NumPy array to a raster file.
 
@@ -191,9 +200,17 @@ def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataTy
         
     Format = str. Default 'GTiff'.
         Output file format. For other formats, see rasp.ToOtherFormat.
+        
+    ComputeStatistics = bool. Default True.
+        Whether to calculate statistics.
+        
+    Metadata = dict. Default {}.
+        Metadata to be added.
     
     '''
     
     _GCT.CreateDataSet(Array, Output = Output, Projection = Projection, Transform = Transform,
-                       DataType = DataType, NoData = NoData, Format = Format)
+                       DataType = DataType, NoData = NoData, Format = Format,
+                       ComputeStatistics = ComputeStatistics, 
+                       Metadata = Metadata)#'GTiff')
     

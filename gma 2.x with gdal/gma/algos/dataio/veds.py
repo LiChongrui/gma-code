@@ -32,7 +32,7 @@ class Layer:
             
         self._feature_defn = _ogr.Layer_GetLayerDefn(self._layer)
         
-        # self._fid_col = _ogr.Layer_GetFIDColumn(self._layer)
+        self._fid_col = _ogr.Layer_GetFIDColumn(self._layer)
         self._encoding = 'UTF-8'
         
     @cached_property    
@@ -615,7 +615,27 @@ class Layer:
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement)
         
         return GMALayer
+    
+    # def InteriorRing(self, N = 1):
+    #     '''
+    #     Returns a of LinearRings representing the inner boundary of each polygon.
 
+    #     Returns
+    #     ----------
+    #     Type: Layer.
+
+    #     '''
+
+    #     SQLStatement = f'''
+    #             SELECT
+    #                 ST_InteriorRingN({self._geom_col}, {N}) AS geom
+    #             FROM "{self.Name}"
+    #             WHERE ST_NumInteriorRings({self._geom_col}) >= 1
+    #             '''
+    #     GMALayer = self.SQLQuery(SQLExpr = SQLStatement)
+        
+    #     return GMALayer   
+    
     @cached_property
     def FeatureCount(self):
         '''The number of feature. -> int'''
@@ -706,8 +726,12 @@ class Layer:
 
         GDALResult = self.SQLQuery(SQLExpr = SQLStatement)
         
+        try:
+            pd.set_option('future.no_silent_downcasting', True)
+        except:
+            pass
         GeomTestRe = Layer(GDALResult).AttributeTable
-        GeomTestRe.replace([-1, 0, 1], [False, False, True], inplace = True)
+        GeomTestRe = GeomTestRe.replace([-1, 0, 1], [False, False, True])
         
         return GeomTestRe     
     
@@ -810,7 +834,7 @@ class Layer:
                
         LayerInfo.iat[4, 0] = self.Boundary
             
-        LayerInfo.iat[5, 0] = self.SpatRef
+        LayerInfo.iat[5, 0] = self.SpatRef.__str__()
             
         return LayerInfo
 
@@ -1099,7 +1123,7 @@ class Layer:
         '''
         from ..format.get import GetVectorFormat
         VeFormat = GetVectorFormat(Format)
-        Output = check.ParentPath(Output, VeFormat.Format)
+        # Output = check.ParentPath(Output, VeFormat.Format)
         
         VectorTranslate(self._dataset, Output,
                         format = VeFormat.Format,

@@ -13,11 +13,34 @@ class DataSet:
     def __init__(self, GMADataSet):
         
         if isinstance(GMADataSet, DataSet):
-            self._dataset = DataSet._dataset
+            self._dataset = GMADataSet._dataset
         elif isinstance(GMADataSet, BaseDataSet):
             self._dataset = GMADataSet
         else:
-            raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')           
+            raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')
+        
+        self._numpy_data = None
+            
+    def AlgebraicCalculus(self, AggFunOrExp = 'np.int32(GDS)'):
+        '''
+        Perform algebraic operations on DataSet.
+            
+        **Optional
+        ----------
+        AggFunOrExp = str||def. Default 'np.int32(GDS)'.
+
+            Calculate functions or expressions. Among them:
+                
+            GDS: The entire raster dataset;
+            GBi: The band, i is the band number, starting from 1.
+            
+            Supports all NumPy functions.
+
+        Returns
+        ----------
+        Type: DataSet.        
+        '''
+        return self._expression_(AggFunOrExp)  
     
     @cached_property
     def Bands(self):
@@ -91,6 +114,12 @@ class DataSet:
             
             Band = _gdal.Dataset_GetRasterBand(self._dataset, b)
             Statistics = _gdal.Band_ComputeStatistics(Band, False)
+            
+            # 尝试写入 统计量
+            try:
+                _gdal.Band_SetStatistics(Band, *Statistics)
+            except:
+                pass
 
             Stats.loc[f'Band_{b}', CName] = Statistics
 
@@ -141,14 +170,14 @@ class DataSet:
        
         return DataSet(BaseDataSet)
     
-    def GetColorTable(self, Band = 0):
+    def GetColorTable(self, Band = 1):
         '''
         Get color table of the band.
     
         **Optional
         ----------
         Band = int. Default 1.
-            Number of the element calculation band. Start with 0.
+            Number of the element calculation band. Start with 1.
         
         Returns
         ----------
@@ -158,13 +187,17 @@ class DataSet:
         if self.Bands == 0:
             return {}
         
-        Band = check.ValueType(Band, 'int')
+        if isinstance(Band, np.ndarray):
+            if Band.size == 1:
+                Band = int(Band)
+    
+        # Band = check.ValueType(Band, 'int')
         
-        if Band < 0 or Band >= self.Bands:
-            BandLimit = f'0 ~ {self.Bands - 1}'
-            raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
+        # if Band < 1 or Band > self.Bands:
+        #     BandLimit = f'1 ~ {self.Bands}'
+        #     raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
 
-        BandShaw = _gdal.Dataset_GetRasterBand(self._dataset, Band + 1)
+        BandShaw = _gdal.Dataset_GetRasterBand(self._dataset, Band)
         
         CTable = _gdal.Band_GetColorTable(BandShaw)
         if CTable is None:
@@ -210,10 +243,10 @@ class DataSet:
                 if Comp != '':
                     break
         Info.loc['Compression', 'Value'] = Comp
-        
+
         Info.loc['Boundary', 'Value'] = self.Boundary
-        
-        Info.loc['Spatial Reference', 'Value'] = self.SpatRef
+
+        Info.loc['Spatial Reference', 'Value'] = self.SpatRef.__str__()
         
         if self.GetColorTable():
             Info.loc['Color Table', 'Value'] = True
@@ -364,7 +397,7 @@ class DataSet:
         '''
         from ..format.get import GetRasterFormat
         RaFormat = GetRasterFormat(Format)
-        Output = check.ParentPath(Output, RaFormat.Format)
+        # Output = check.ParentPath(Output, RaFormat.Format)
 
         Translate(self._dataset, Output, format = RaFormat.Format,
                   creationOptions = RaFormat.RCOptions
@@ -498,6 +531,224 @@ class DataSet:
         
         return Layer(oDS)
     
+    def _norm_mdataset_(self, MDataSet):
+        '''Normalize the MDataSet array by referencing the self.'''
+        MDataSet = DataSet(MDataSet)
+
+        if self.SpatRef != MDataSet.SpatRef:
+            MDataSet = MDataSet.Reproject(self.SpatRef)
+            
+        ### 用两组栅格的最大范围重建数据   
+        MBoundary = MDataSet.Boundary
+        Boundary = self.Boundary
+        
+        if MBoundary != Boundary:
+            outputBounds = [min(MBoundary[0], Boundary[0]),
+                            min(MBoundary[1], Boundary[1]),
+                            max(MBoundary[2], Boundary[2]),
+                            max(MBoundary[3], Boundary[3])]
+            
+            # 处理MDataSet
+            Resolution = self.Resolution
+            MNoData = MDataSet.NoData
+            if MNoData is None:
+                MNoData = dtype.GetDefaultNoDataValue(MDataSet.DataType)
+                
+            MDataSetBase = Warp(MDataSet._dataset, _MEMTempPath(), 
+                                xRes = Resolution[0], yRes = Resolution[1],
+                                dstNodata = MNoData, 
+                                outputBounds = outputBounds)
+            
+            # 处理 self
+            NoData = self.NoData
+            if NoData is None:
+                NoData = dtype.GetDefaultNoDataValue(self.DataType)            
+            
+            GmaDataSetBase = Warp(self._dataset, _MEMTempPath(), dstNodata = NoData, 
+                                  outputBounds = outputBounds) 
+            
+            MDataSet, GmaDataSet = DataSet(MDataSetBase), DataSet(GmaDataSetBase)    
+        else:
+            GmaDataSet = self   
+ 
+        return (GmaDataSet, MDataSet)
+    
+    def _math_(self, MDataSet, Method = '+'):
+        
+        from .create import CreateDataSet
+        
+        if isinstance(MDataSet, (int, float, np.ndarray)):
+            m_np_array = MDataSet
+            if self._numpy_data is not None:
+                self_np_array = self._numpy_data.copy()
+            else:
+                self_np_array = self.ToArray()
+                self._numpy_data = self_np_array
+            MNoData = None
+            NoData = self.NoData
+            GeoTransform = self.GeoTransform
+        else:
+            GmaDataSet, MDataSet = self._norm_mdataset_(MDataSet)
+            GeoTransform = GmaDataSet.GeoTransform
+            
+            m_np_array = MDataSet.ToArray()
+            if GmaDataSet._numpy_data is not None:
+                self_np_array = GmaDataSet._numpy_data.copy()
+            else:
+                self_np_array = GmaDataSet.ToArray()
+            
+            ## 避免出现误差，这里稍作处理
+            if m_np_array.ndim == 2:
+                m_np_array = m_np_array[None, :, :]
+            if self_np_array.ndim == 2:
+                self_np_array = self_np_array[None, :, :]
+                
+            if m_np_array.shape != self_np_array.shape:
+                _, row_min, col_min = np.min([m_np_array.shape, self_np_array.shape], axis = 0)
+                m_np_array = m_np_array[:, :row_min, :col_min]
+                self_np_array = self_np_array[:, :row_min, :col_min]
+
+            MNoData = MDataSet.NoData
+            NoData = GmaDataSet.NoData
+
+        if Method == '**' and GmaDataSet.DataType in ['UInt16', 'Int16', 'UInt32', 'Int32']:
+            self_np_array = self_np_array.astype(np.float32)
+            
+        result = eval(f'self_np_array {Method} m_np_array')
+        
+        if Method in ['<', '<=', '>', '>=', '==', '!=']:
+            result = result.astype(np.int8)
+            NoData = 0 
+
+        # 处理 NoData
+        if NoData is not None:
+            nodata_loc = (self_np_array == NoData) | (m_np_array == MNoData)
+            result[nodata_loc] = NoData
+
+        NewDataset = CreateDataSet(result, 
+                                   Projection = self.Projection, 
+                                   Transform = GeoTransform,
+                                   NoData = NoData, 
+                                   Format = None,
+                                   ComputeStatistics = False)
+        return NewDataset
+    
+    def _expression_(self, AggFunOrExp = 'np.int(GDS)'):
+        '''Calculate data using expressions. -> DataSet'''
+        
+        from .create import CreateDataSet
+ 
+        if isinstance(AggFunOrExp, str) is False:
+            AggFunPars = AggFunOrExp.__code__.co_varnames
+            UsePars = {}
+            if 'GDS' in AggFunPars:
+                UsePars['GDS'] = self.ToArray()
+            for i in range(1, self.Bands + 1):
+                if f'GB{i}' in AggFunPars:
+                    exec(f'UsePars["GB{i}"] = self.ToArray(BandList=[{i}])[None,:,:]')
+            result = AggFunOrExp(**UsePars)
+            
+        else:
+            if 'GDS' in AggFunOrExp:
+                exec('GDS = self.ToArray()')
+            for i in range(1, self.Bands + 1):
+                if f'GB{i}' in AggFunOrExp:
+                    exec(f'GB{i} = self.ToArray(BandList=[{i}])[None,:,:]')
+            result = eval(AggFunOrExp)
+        
+        NoData = self.NoData
+        if self.NoData is not None:
+            nodata_loc = self.ToArray(BandList=[1])[None,:,:] == self.NoData
+            result[nodata_loc] = NoData
+
+        NewDataset = CreateDataSet(result, 
+                                   Projection = self.Projection, 
+                                   Transform = self.GeoTransform,
+                                   NoData = NoData, 
+                                   Format = None,
+                                   ComputeStatistics = False)
+        return NewDataset        
+        
+    def __add__(self, MDataSet):
+        '''DataSet + MDataSet. -> DataSet'''  
+        return self._math_(MDataSet, Method = '+')
+    
+    def __sub__(self, MDataSet):
+        '''DataSet - MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '-')
+    
+    def __mul__(self, MDataSet):
+        '''DataSet * MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '*')
+    
+    def __truediv__(self, MDataSet):
+        '''DataSet / MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '/')   
+    
+    def __floordiv__(self, MDataSet):
+        '''DataSet // MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '//')        
+
+    def __mod__(self, MDataSet):
+        '''DataSet % MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '%')  
+
+    def __pow__(self, MDataSet):
+        '''DataSet ** MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '**')  
+    
+    def __lshift__(self, MDataSet):
+        '''DataSet << MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '<<')  
+
+    def __rshift__(self, MDataSet):
+        '''DataSet >> MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '>>')      
+
+    def __and__(self, MDataSet):
+        '''DataSet & MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '&')  
+    
+    def __xor__(self, MDataSet):
+        '''DataSet ^ MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '^')  
+    
+    def __or__(self, MDataSet):
+        '''DataSet | MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '|')  
+
+    def __lt__(self, MDataSet):
+        '''DataSet < MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '<')  
+    
+    def __le__(self, MDataSet):
+        '''DataSet <= MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '<=')  
+
+    def __eq__(self, MDataSet):
+        '''DataSet == MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '==')  
+    
+    def __ne__(self, MDataSet):
+        '''DataSet != MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '!=')  
+    
+    def __gt__(self, MDataSet):
+        '''DataSet > MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '>')  
+    
+    def __ge__(self, MDataSet):
+        '''DataSet >= MDataSet. -> DataSet'''
+        return self._math_(MDataSet, Method = '>=')  
+    
+    def __iter__(self):
+        for i in range(self.Bands):
+            yield self[i]
+            
+    def __len__(self):
+        '''Len of DataSet. -> int'''
+        return self.Bands
+    
     def __getitem__(self, Indices):
         '''Sclice[Bands, Rows, Columns] DataSet. -> DataSet'''
         
@@ -544,8 +795,9 @@ class DataSet:
 
         if Bands:
             BaseResult = Translate(self._dataset, _MEMTempPath(), 
-                                    bandList = Bands,
-                                    srcWin = srcWin)
+                                   bandList = Bands,
+                                   srcWin = srcWin)
+            
             return DataSet(BaseResult)
         else:
             raise TypeError('The output is empty!')

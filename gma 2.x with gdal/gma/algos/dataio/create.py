@@ -161,13 +161,20 @@ def CreateLayer(*Features, Name = 'GMALayer', Proj = 'WGS84', GeomType = None,
     return Layer(OpenEx(Path, 1))
 
 def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
-                  DataType = None, NoData = None, Format = 'GTiff'):
+                  DataType = None, NoData = None, Format = 'GTiff', 
+                  ComputeStatistics = True, Metadata = None):
     '''创建 gma DataSet！'''
     
-    Array = arrpro.ToNumericArray(Array)
+    Array = np.atleast_2d(arrpro.ToNumericArray(Array))
     if DataType is not None:
         NumpyDataType = dtype.GMAToNumpyDT(DataType)
         Array = Array.astype(NumpyDataType)
+        
+    ## gdal 无法识别 np.uintc 和 np.intc 两种数据标识
+    if Array.dtype.type == np.uintc:
+        Array = Array.astype(np.uint32)
+    elif Array.dtype.type == np.intc:
+        Array = Array.astype(np.int32)
     
     if Array.ndim not in [2, 3]:
         raise TypeError('The array must be 2 or 3 dimensional! '
@@ -180,7 +187,7 @@ def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
         NoData = dtype.GetDefaultNoDataValue(GMADT)
     else:
         NoData = check.ValueType(NoData, 'unfinite')
-        
+   
     BaseDataSet = _gdal_array.OpenNumPyArray(Array, True) 
     if Projection is not None:
         Spat = SpatialReference(Projection)
@@ -189,19 +196,27 @@ def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
     if Transform is None:    
         Transform = (1, 1, 0, 1, 0, -1)
     _gdal.Dataset_SetGeoTransform(BaseDataSet, Transform)  
-         
-    # 写入波段
+    
+    if isinstance(Metadata, dict):
+        _gdal.MajorObject_SetMetadata(BaseDataSet, Metadata)
+
     for i in range(len(Array)):
         BaseBand = _gdal.Dataset_GetRasterBand(BaseDataSet, i + 1)
-        _gdal.Band_SetNoDataValue(BaseBand, NoData)
-        try:
-            _gdal.Band_ComputeStatistics(BaseBand, False)
-        except:
-            pass
+        # 写入波段NoData
+        _gdal.Band_SetNoDataValue(BaseBand, NoData)  
+        # 写入波段统计量
+        if ComputeStatistics:
+            try:
+                Statistics = _gdal.Band_ComputeStatistics(BaseBand, False)
+                _gdal.Band_SetStatistics(BaseBand, *Statistics)
+            except:
+                pass
             
     _gdal.Dataset_FlushCache(BaseDataSet)
     
     GMAResule = DataSet(BaseDataSet) 
+    GMAResule._numpy_data = Array
+    
     if Format is None:
         return GMAResule   
     else:     

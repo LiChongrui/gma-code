@@ -20,21 +20,21 @@ class PlotDSUtils:
         self._INITProjInfo()
             
         # 记录需要波段, 超过4个波段则仅取前4个波段
-        DSBands = list(range(self.GMADataSet.Bands))
+        DSBands = np.arange(1, self.GMADataSet.Bands + 1)
         if Bands is None:
             if 3 <= len(DSBands) <= 4:
                 self.BandsID = DSBands[:4]     
             else:
-                self.BandsID = [0]
+                self.BandsID = np.array([1])
         else:
             if isinstance(Bands, Iterable) is False:
                 Bands = [Bands]
-            self.BandsID = [B for B in Bands if B in DSBands][:4]
-        if self.BandsID == []:
-            raise TypeError(f'Please make sure at least one band ID <= {DSBands}!')
-        elif len(self.BandsID) == 2:
-            self.BandsID.append(self.BandsID[-1])
-        
+            self.BandsID = np.array([B for B in Bands if B in DSBands][:4])
+        if self.BandsID.size == 0:
+            raise TypeError(f'Please make sure at least one band ID <= {list(DSBands)}!')
+        elif self.BandsID.size == 2:
+            self.BandsID = self.BandsID[:1]
+
         # 范围框（与矢量数据不同，这里不需要用变更线切）    
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature.Reproject(self.BaseMapProj)
@@ -52,7 +52,7 @@ class PlotDSUtils:
         '''调整栅格数据集'''
             
         # 1.提取栅格
-        self.GMADataSet = self.GMADataSet[self.BandsID]
+        self.GMADataSet = self.GMADataSet[self.BandsID - 1]
         
         if self.GMADataSet.Projection == '':
             return
@@ -100,8 +100,8 @@ class PlotDSUtils:
 
     def _GetPaletteFromColorTable(self):
         '''从色彩映射表生成调色板！'''
-        if len(self.BandsID) == 1:
-            CTable = self.GMADataSet.GetColorTable(0)
+        if self.BandsID.size == 1:
+            CTable = self.GMADataSet.GetColorTable(self.BandsID)
         else:
             CTable = {}
             
@@ -167,7 +167,7 @@ class PlotDSUtils:
             Palette = None
 
         ## 步骤2：更新色带
-        if len(self.BandsID) == 1 and Palette is None: # 波段只有一个且调色板未配置
+        if self.BandsID.size == 1 and Palette is None: # 波段只有一个且调色板未配置
             Palette = self._GetPaletteFromColorTable()
             
         if isinstance(Palette, cor.Colormap) is False:

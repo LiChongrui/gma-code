@@ -61,6 +61,9 @@ class DefaultNoDataValue:
     CInt32 = (-2147483647+0j)
     CFloat32 = (3.402823466e+38+0j)
     CFloat64 = (1.7976931348623157e+308+0j)
+    UInt64 = 18446744073709551615
+    Int8 = 127
+    Int64 = 9223372036854775808
     Unknown = 0   
 
 ####### gma 和 numpy 数据类型互转
@@ -83,7 +86,13 @@ def GMAToNumpyDT(GMADT):
         return np.float64
     elif GMADT in ['CINT16', 'CINT32', 'CFLOAT32', 'CFLOAT64']:
         return np.complex64  
-    else:
+    elif GMADT in ['INT8']:
+        return np.int8
+    elif GMADT in ['UINT64']:
+        return np.uint64
+    elif GMADT in ['INT64']:
+        return np.int64
+    else:    
         raise ValueError(f'Undefined data type: {GMADT}!')  
 
 def NumpyToGMADT(NumPyDT):
@@ -103,6 +112,12 @@ def NumpyToGMADT(NumPyDT):
         return 'Float32'
     elif NumPyDT == 'float64':
         return 'Float64'
+    elif NumPyDT == 'int8':
+        return 'Int8'    
+    elif NumPyDT == 'int64':
+        return 'Int64'  
+    elif NumPyDT == 'uint64':
+        return 'UInt64'
     elif 'complex' in NumPyDT:
         return 'CFloat32'
     elif 'uint' in NumPyDT:

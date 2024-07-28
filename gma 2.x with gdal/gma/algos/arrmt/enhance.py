@@ -29,7 +29,7 @@ class Stretch:
             self.MaxLabel = ValueType(MaxLabel, 'real') 
             
         if MinLabel is None:
-            self.MinLabel = np.nanmin(self.Data.min())
+            self.MinLabel = np.nanmin(self.Data)
         else:
             self.MinLabel = ValueType(MinLabel, 'real') 
 
@@ -65,7 +65,7 @@ class Stretch:
 
         MeanV = np.nanmean(self.Data)
         STDV = np.nanstd(self.Data)
-        
+
         return Stretch._Linear(self, MeanV - STDV * NUMofSTD, MeanV + STDV * NUMofSTD)
     
     def MaxMin(self, MinV = None, MaxV = None):
