@@ -43,6 +43,13 @@ class Ellipsoid:
             self.EllpsName = str(Name)
             self.SemiMajor = ValueType(SemiMajor, 'preal')
             self.InvFlattening = ValueType(InvFlattening, 'preal')
+            
+    def __str__(self):  
+        return f'<Ellipsoid:{self.EllpsName}>'
+    
+    def __repr__(self):
+        return f'<Ellipsoid:{self.EllpsName}>'              
+            
         
 class Datum(Ellipsoid):
     '''
@@ -80,3 +87,8 @@ class Datum(Ellipsoid):
         super().__init__(Name = EllipsoidName, UseDefault = UseDefaultEllips, 
                          SemiMajor = SemiMajor, InvFlattening = InvFlattening)
          
+    def __str__(self):  
+        return f'<Datum:{self.DatumName}>'
+    
+    def __repr__(self):
+        return f'<Datum:{self.DatumName}>'   

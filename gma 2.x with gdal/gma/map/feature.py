@@ -11,8 +11,16 @@ class PlotFUtils:
             self.PlotFeature = GMAFeature
         else:
             raise TypeError('Please enter the gma Feature.')
+            
+        self._plot_ft_type = self.PlotFeature.GeomType
 
         self.Axes = utils.INITAxes(Axes, **kwargs)
+        
+    def __str__(self):  
+        return f'<{self.__class__.__name__}:{self._plot_ft_type}>'
+    
+    def __repr__(self):
+        return f'<{self.__class__.__name__}:{self._plot_ft_type}>'   
           
 class PlotFeature(PlotFUtils):
     '''绘制多边形'''

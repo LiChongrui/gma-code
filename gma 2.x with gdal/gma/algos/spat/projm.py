@@ -39,7 +39,14 @@ class ProjPARUtils:
                     }   
         
         return ProjPARs
-
+    
+    
+    def __str__(self):  
+        return f'<ProjMethod:{self.__class__.__name__}>'
+    
+    def __repr__(self):
+        return f'<ProjMethod:{self.__class__.__name__}>'      
+    
 class AlbersConicEqualArea(ProjPARUtils):
     '''
     Albers Conic Equal Area projection method.

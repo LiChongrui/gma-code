@@ -68,6 +68,12 @@ class RasterSummary:
         '''Get compressible raster formats.--> set'''
         return set(self._RAConfig.loc[self._RAConfig['Compress'].isnull() == False].index)
 
+    def __str__(self):
+        return '<RasterSummary>'
+
+    def __repr__(self):
+        return '<RasterSummary>'
+
 #########################################矢量
 class VectorSummary:
     '''Vector format summary.'''
@@ -123,4 +129,10 @@ class VectorSummary:
     def MultiLayersFormats(self):
         '''Get supported Multi-layer vetor formats.--> set'''
         return set(self._VEConfig.loc[self._VEConfig['Multiple Vector Layers'] == 'Yes'].index)
+    
+    def __str__(self):
+        return '<VectorSummary>'
+
+    def __repr__(self):
+        return '<VectorSummary>'
     

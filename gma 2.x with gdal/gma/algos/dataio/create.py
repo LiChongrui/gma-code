@@ -160,12 +160,20 @@ def CreateLayer(*Features, Name = 'GMALayer', Proj = 'WGS84', GeomType = None,
         
     return Layer(OpenEx(Path, 1))
 
-def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
-                  DataType = None, NoData = None, Format = 'GTiff', 
-                  ComputeStatistics = True, Metadata = None):
-    '''创建 gma DataSet！'''
+
+def CreateDataSetBase(Array, Projection = None, Transform = None, DataType = None, NoData = None, 
+                      ComputeStatistics = True, Metadata = None):
     
-    Array = np.atleast_2d(arrpro.ToNumericArray(Array))
+    '''创建 gma DataSetBase！'''
+
+    Array = arrpro.ToNumericArray(Array)
+    
+    if Array.ndim not in [2, 3]:
+        raise TypeError('The array must be 2 or 3 dimensional! '
+                        f'Input dimension: {Array.ndim}!')
+    elif Array.ndim == 2:
+        Array = np.expand_dims(Array, 0)    
+    
     if DataType is not None:
         NumpyDataType = dtype.GMAToNumpyDT(DataType)
         Array = Array.astype(NumpyDataType)
@@ -175,12 +183,6 @@ def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
         Array = Array.astype(np.uint32)
     elif Array.dtype.type == np.intc:
         Array = Array.astype(np.int32)
-    
-    if Array.ndim not in [2, 3]:
-        raise TypeError('The array must be 2 or 3 dimensional! '
-                        f'Input dimension: {Array.ndim}!')
-    elif Array.ndim == 2:
-        Array = np.expand_dims(Array, 0)
         
     if NoData is None:
         GMADT = dtype.NumpyToGMADT(Array.dtype)
@@ -212,7 +214,18 @@ def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
             except:
                 pass
             
-    _gdal.Dataset_FlushCache(BaseDataSet)
+    _gdal.Dataset_FlushCache(BaseDataSet)    
+    
+    return BaseDataSet
+    
+
+def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
+                  DataType = None, NoData = None, Format = 'GTiff', 
+                  ComputeStatistics = True, Metadata = None):
+    '''创建 gma DataSet！'''
+    
+    BaseDataSet = CreateDataSetBase(Array, Projection, Transform, DataType, NoData, 
+                                    ComputeStatistics, Metadata)
     
     GMAResule = DataSet(BaseDataSet) 
     GMAResule._numpy_data = Array

@@ -428,9 +428,11 @@ class SpatialReference:
 
         return SpatRefInfo         
     
-    def __str__(self):
-        '''WKT -> str'''    
-        return self.Name # Export('Proj4') 
+    def __str__(self):  
+        return f'<SpatRef:{self.Name}>'
+    
+    def __repr__(self):
+        return f'<SpatRef:{self.Name}>'  
     
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''

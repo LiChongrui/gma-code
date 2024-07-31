@@ -834,7 +834,7 @@ class Layer:
                
         LayerInfo.iat[4, 0] = self.Boundary
             
-        LayerInfo.iat[5, 0] = self.SpatRef.__str__()
+        LayerInfo.iat[5, 0] = self.SpatRef.Name
             
         return LayerInfo
 
@@ -1789,6 +1789,13 @@ class Layer:
         '''Layer | MLayer. -> Layer'''
         return self.Update(MLayer)
     
+    def __str__(self):
+        return f'<Layer:{self.Name}>'
+
+    def __repr__(self):
+        return f'<Layer:{self.Name}>'
+        
+    
     def __iter__(self):
         _ogr.Layer_ResetReading(self._layer)
         while True:
@@ -2118,7 +2125,8 @@ class Feature:
 
         PF = MapF.AddFeature(self, **kwargs)
         
-        return PF    
+        return PF
+    
     @property
     def Projection(self):
         '''Feature projection. -> str'''
@@ -2377,6 +2385,12 @@ class Feature:
             MFeature = MFeature.Reproject(self.SpatRef)
             
         return MFeature  
+    
+    def __str__(self):
+        return f'<Feature:{self.GeomType}>'
+
+    def __repr__(self):
+        return f'<Feature:{self.GeomType}>'
     
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''

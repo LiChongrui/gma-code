@@ -246,7 +246,7 @@ class DataSet:
 
         Info.loc['Boundary', 'Value'] = self.Boundary
 
-        Info.loc['Spatial Reference', 'Value'] = self.SpatRef.__str__()
+        Info.loc['Spatial Reference', 'Value'] = self.SpatRef.Name
         
         if self.GetColorTable():
             Info.loc['Color Table', 'Value'] = True
@@ -266,8 +266,7 @@ class DataSet:
     @cached_property
     def Name(self):
         '''Raster Name.--> str'''
-        Des = _gdal.MajorObject_GetDescription(self._dataset).replace('"', '')
-        
+        Des = self._dataset_link.replace('"', '')
         return os.path.basename(os.path.splitext(Des)[0])
     
     @cached_property
@@ -331,9 +330,9 @@ class DataSet:
             TFO = []
 
         BaseResult = Warp(self._dataset, _MEMTempPath(), 
-                         dstSRS = OutProj,
-                         transformerOptions = TFO)
- 
+                          dstSRS = OutProj,
+                          transformerOptions = TFO)
+
         return DataSet(BaseResult)
     
     def Resample(self, Resolution, Method = 'Nearest'):       
@@ -437,56 +436,19 @@ class DataSet:
         
         '''
         
-        Rows = self.Rows
-        Columns = self.Columns
-        
-        TopRow = min([check.ValueType(TopRow, 'int'), Rows])
-        LeftColumn = min([check.ValueType(LeftColumn, 'int'), Columns])
-        
-        if RowSize is None:
-            RowSize = Rows - TopRow
+        if (TopRow == LeftColumn == 0) and (RowSize == ColumnSize == BandList == None) and \
+            (self._numpy_data is not None): 
+                BufArray = self._numpy_data
         else:
-            RowSize = check.ValueType(RowSize, 'pint')
-        RowSize = min([RowSize, Rows - TopRow])  
+            BufArray = self._get_numpy_array_(TopRow, LeftColumn, RowSize, ColumnSize, BandList)
+            if self._numpy_data is None:
+                self._numpy_data = BufArray
             
-        if ColumnSize is None:
-            ColumnSize = Columns - LeftColumn
-        else:
-            ColumnSize = check.ValueType(ColumnSize, 'pint')
-        ColumnSize = min([ColumnSize, Columns - LeftColumn])
-               
-        if BandList is None:
-            BandListN = list(range(1, self.Bands + 1))
-        else:
-            if isinstance(BandList, Iterable) is False:
-                BandList = [BandList]
-                
-            Bands = list(range(1, self.Bands + 1))
-            
-            BandListN = [b for b in BandList if b in Bands]
-            
-            if BandListN == []:
-                raise ValueError(f'All values are not in the allowed '
-                                 f'frequency band 1~{self.Bands}!')
-                     
-        if (len(BandListN) <= 0) or (RowSize <= 0) or (ColumnSize <= 0):
-            raise RuntimeError('NumPy array size is 0!')
-                
-                
-        NumPyDT = dtype.GMAToNumpyDT(self.DataType)
-        BufArray = np.empty((len(BandListN), RowSize, ColumnSize), dtype = NumPyDT)
-
-        BufType = dtype.GMADTToGDALCode(self.DataType)
-    
-        
-        if DatasetIONumPy(self._dataset, 0, LeftColumn, TopRow, ColumnSize, 
-                          RowSize, BufArray, BufType, 0, band_list = BandListN) != 0:
-            
-            raise RuntimeError(_gdal.GetLastErrorMsg())
-        if len(BandListN) == 1 and BufArray.shape[0] == 1:
+        if BufArray.ndim == 3 and BufArray.shape[0] == 1:
             BufArray = BufArray[0]
-        return BufArray
 
+        return BufArray
+        
     def ToLayer(self, FieldName = 'Value', TranBand = 0, GeomType = None):
         '''
         Translate DataSet to Layer!
@@ -531,69 +493,218 @@ class DataSet:
         
         return Layer(oDS)
     
+    def _clear_caches_(self):
+        '''Clear cache results.'''
+        
+        for attr_name, attr_value in self.__class__.__dict__.items():
+            if isinstance(attr_value, cached_property):
+                if hasattr(self, attr_name):
+                    delattr(self, attr_name)
+    
+    @cached_property
+    def _dataset_link(self):
+        '''DataSet path link.--> str'''
+
+        return _gdal.MajorObject_GetDescription(self._dataset)
+    
+    def _get_numpy_array_(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
+        '''Get NumPy array.'''
+        
+        Rows = self.Rows
+        Columns = self.Columns
+        
+        TopRow = min([check.ValueType(TopRow, 'int'), Rows])
+        LeftColumn = min([check.ValueType(LeftColumn, 'int'), Columns])
+        
+        if RowSize is None:
+            RowSize = Rows - TopRow
+        else:
+            RowSize = check.ValueType(RowSize, 'pint')
+        RowSize = min([RowSize, Rows - TopRow])  
+            
+        if ColumnSize is None:
+            ColumnSize = Columns - LeftColumn
+        else:
+            ColumnSize = check.ValueType(ColumnSize, 'pint')
+        ColumnSize = min([ColumnSize, Columns - LeftColumn])
+               
+        if BandList is None:
+            BandListN = list(range(1, self.Bands + 1))
+        else:
+            if isinstance(BandList, Iterable) is False:
+                BandList = [BandList]
+                
+            Bands = list(range(1, self.Bands + 1))
+            
+            BandListN = [b for b in BandList if b in Bands]
+            
+            if BandListN == []:
+                raise ValueError(f'All values are not in the allowed '
+                                 f'frequency band 1~{self.Bands}!')
+                     
+        if (len(BandListN) <= 0) or (RowSize <= 0) or (ColumnSize <= 0):
+            raise RuntimeError('NumPy array size is 0!')
+                        
+        NumPyDT = dtype.GMAToNumpyDT(self.DataType)
+        BufArray = np.empty((len(BandListN), RowSize, ColumnSize), dtype = NumPyDT)
+
+        BufType = dtype.GMADTToGDALCode(self.DataType)
+    
+        if DatasetIONumPy(self._dataset, 0, LeftColumn, TopRow, ColumnSize, 
+                          RowSize, BufArray, BufType, 0, band_list = BandListN) != 0:
+            
+            raise RuntimeError(_gdal.GetLastErrorMsg())
+       
+        return BufArray
+    
+    def _to_default_dataset_(self, Inplace = False, NumPy = True):
+        '''Change DataSet to NUMPY driver!'''
+        
+        def _clear_():
+            ## 清理内存
+            self.__del__()
+            
+            ## 更新结果
+            self._dataset = GmaDataSetBase
+            self._clear_caches_()              
+ 
+        if NumPy and self.Driver != 'NUMPY':
+            
+            from .create import CreateDataSetBase
+            
+            NumPyArray = self._get_numpy_array_()
+            
+            GmaDataSetBase = CreateDataSetBase(NumPyArray, 
+                                               Projection = self.Projection, 
+                                               Transform = self.GeoTransform,
+                                               NoData = self.NoData, 
+                                               DataType = self.DataType, 
+                                               ComputeStatistics = False,
+                                               Metadata = self.Metadata)
+
+            if Inplace:
+                _clear_()
+                self._numpy_data = NumPyArray
+                return self
+            else:
+                return DataSet(GmaDataSetBase)
+                
+        elif self.Driver != 'GTiff':
+            GmaDataSetBase = Warp(self._dataset, _MEMTempPath())
+            if Inplace:
+                _clear_() 
+                return self 
+            else: 
+                return DataSet(GmaDataSetBase)
+        else:
+            return self
+ 
+    @cached_property        
+    def _shape(self):
+        '''Shape of DataSet!'''
+        
+        return (self.Bands, self.Rows, self.Columns)
+        
     def _norm_mdataset_(self, MDataSet):
         '''Normalize the MDataSet array by referencing the self.'''
-        MDataSet = DataSet(MDataSet)
-
-        if self.SpatRef != MDataSet.SpatRef:
-            MDataSet = MDataSet.Reproject(self.SpatRef)
+        
+        if isinstance(MDataSet, DataSet) is False:
+            raise RuntimeError(f'{MDataSet} is not a gma DataSet!')
+    
+        #############################################################
+        # NUMPY 驱动 Warp 函数异常！！
+        if self.Driver in ['NUMPY', 'MEM']:
+            GmaDataSetNew = self.Reproject(self.Projection)
+        else:
+            GmaDataSetNew = self
             
+        if MDataSet.Driver in ['NUMPY', 'MEM']:
+            MDataSetNew = MDataSet.Reproject(self.Projection)
+        else:
+            MDataSetNew = MDataSet
+               
+        MNoData = MDataSet.NoData
+        if MNoData is None:
+            MNoData = dtype.GetDefaultNoDataValue(MDataSet.DataType)
+            
+        NoData = GmaDataSetNew.NoData
+        if NoData is None:
+            NoData = dtype.GetDefaultNoDataValue(GmaDataSetNew.DataType) 
+            
+        #############################################################
+        if (GmaDataSetNew.SpatRef != MDataSetNew.SpatRef):
+            MDataSetNew_Temp = MDataSetNew.Reproject(self.Projection)
+            if id(MDataSetNew_Temp) != id(MDataSet):
+                del MDataSetNew            
+            MDataSetNew = MDataSetNew_Temp
+
+        GmaWarpOpts = {}   
+        MWarpOpts = {}       
+        Resolution = GmaDataSetNew.Resolution
+        if (GmaDataSetNew.SpatRef != MDataSetNew.SpatRef) or \
+            (MDataSetNew.Resolution != GmaDataSetNew.Resolution):  
+            MWarpOpts['xRes'] = Resolution[0]
+            MWarpOpts['yRes'] = Resolution[1]
+
         ### 用两组栅格的最大范围重建数据   
-        MBoundary = MDataSet.Boundary
-        Boundary = self.Boundary
+        MBoundary = MDataSetNew.Boundary
+        Boundary = GmaDataSetNew.Boundary
         
         if MBoundary != Boundary:
-            outputBounds = [min(MBoundary[0], Boundary[0]),
-                            min(MBoundary[1], Boundary[1]),
-                            max(MBoundary[2], Boundary[2]),
-                            max(MBoundary[3], Boundary[3])]
-            
-            # 处理MDataSet
-            Resolution = self.Resolution
-            MNoData = MDataSet.NoData
-            if MNoData is None:
-                MNoData = dtype.GetDefaultNoDataValue(MDataSet.DataType)
-                
-            MDataSetBase = Warp(MDataSet._dataset, _MEMTempPath(), 
-                                xRes = Resolution[0], yRes = Resolution[1],
-                                dstNodata = MNoData, 
-                                outputBounds = outputBounds)
-            
-            # 处理 self
-            NoData = self.NoData
-            if NoData is None:
-                NoData = dtype.GetDefaultNoDataValue(self.DataType)            
-            
-            GmaDataSetBase = Warp(self._dataset, _MEMTempPath(), dstNodata = NoData, 
-                                  outputBounds = outputBounds) 
-            
-            MDataSet, GmaDataSet = DataSet(MDataSetBase), DataSet(GmaDataSetBase)    
+            outputBounds = [max(MBoundary[0], Boundary[0]),
+                            max(MBoundary[1], Boundary[1]),
+                            min(MBoundary[2], Boundary[2]),
+                            min(MBoundary[3], Boundary[3])]
+            # 处理MDataSet 
+            if outputBounds != list(MBoundary):
+                MWarpOpts['outputBounds'] = outputBounds
+            # 处理 self    
+            if outputBounds != list(Boundary):
+                GmaWarpOpts['outputBounds'] = outputBounds
+        
+        if GmaWarpOpts:
+            GmaWarpOpts['dstNodata'] = NoData
+            GmaDataSetBase = Warp(GmaDataSetNew._dataset, _MEMTempPath(), **GmaWarpOpts)
+            GmaDataSet = DataSet(GmaDataSetBase)
         else:
-            GmaDataSet = self   
- 
+            GmaDataSet = GmaDataSetNew
+            
+        if MWarpOpts:
+            MWarpOpts['dstNodata'] = MNoData
+            MDataSetBase = Warp(MDataSetNew._dataset, _MEMTempPath(), **MWarpOpts)
+            MDataSet = DataSet(MDataSetBase)
+        else:
+            MDataSet = MDataSetNew                
+
+        if id(GmaDataSet) != id(GmaDataSetNew):
+            del GmaDataSetNew
+        if id(MDataSet) != id(MDataSetNew):
+            del MDataSetNew
+
         return (GmaDataSet, MDataSet)
     
     def _math_(self, MDataSet, Method = '+'):
-        
+        '''math exp.'''
         from .create import CreateDataSet
         
         if isinstance(MDataSet, (int, float, np.ndarray)):
             m_np_array = MDataSet
             if self._numpy_data is not None:
-                self_np_array = self._numpy_data.copy()
+                self_np_array = self._numpy_data
             else:
                 self_np_array = self.ToArray()
-                self._numpy_data = self_np_array
+                
             MNoData = None
             NoData = self.NoData
             GeoTransform = self.GeoTransform
+            DataType = self.DataType
         else:
+            id0 = id(MDataSet)
             GmaDataSet, MDataSet = self._norm_mdataset_(MDataSet)
-            GeoTransform = GmaDataSet.GeoTransform
-            
+
             m_np_array = MDataSet.ToArray()
             if GmaDataSet._numpy_data is not None:
-                self_np_array = GmaDataSet._numpy_data.copy()
+                self_np_array = GmaDataSet._numpy_data
             else:
                 self_np_array = GmaDataSet.ToArray()
             
@@ -610,8 +721,16 @@ class DataSet:
 
             MNoData = MDataSet.NoData
             NoData = GmaDataSet.NoData
+            DataType = GmaDataSet.DataType
+            GeoTransform = GmaDataSet.GeoTransform
+            
+            ## 销毁中间数据
+            if id(self) != id(GmaDataSet):
+                del GmaDataSet
+            if id(MDataSet) != id0:
+                del MDataSet
 
-        if Method == '**' and GmaDataSet.DataType in ['UInt16', 'Int16', 'UInt32', 'Int32']:
+        if Method == '**' and DataType in ['UInt16', 'Int16', 'UInt32', 'Int32']:
             self_np_array = self_np_array.astype(np.float32)
             
         result = eval(f'self_np_array {Method} m_np_array')
@@ -621,16 +740,18 @@ class DataSet:
             NoData = 0 
 
         # 处理 NoData
-        if NoData is not None:
+        OutNoData = NoData if NoData is not None else MNoData if MNoData is not None else None
+        if OutNoData is not None:
             nodata_loc = (self_np_array == NoData) | (m_np_array == MNoData)
-            result[nodata_loc] = NoData
+            result[nodata_loc] = OutNoData
 
         NewDataset = CreateDataSet(result, 
                                    Projection = self.Projection, 
                                    Transform = GeoTransform,
-                                   NoData = NoData, 
+                                   NoData = OutNoData, 
                                    Format = None,
                                    ComputeStatistics = False)
+
         return NewDataset
     
     def _expression_(self, AggFunOrExp = 'np.int(GDS)'):
@@ -642,7 +763,10 @@ class DataSet:
             AggFunPars = AggFunOrExp.__code__.co_varnames
             UsePars = {}
             if 'GDS' in AggFunPars:
-                UsePars['GDS'] = self.ToArray()
+                GDS = self.ToArray()
+                if GDS.ndim == 2:
+                    GDS = GDS[None, :, :]                    
+                UsePars['GDS'] = GDS
             for i in range(1, self.Bands + 1):
                 if f'GB{i}' in AggFunPars:
                     exec(f'UsePars["GB{i}"] = self.ToArray(BandList=[{i}])[None,:,:]')
@@ -650,7 +774,10 @@ class DataSet:
             
         else:
             if 'GDS' in AggFunOrExp:
-                exec('GDS = self.ToArray()')
+                GDS = self.ToArray()
+                if GDS.ndim == 2:
+                    GDS = GDS[None, :, :]                
+                
             for i in range(1, self.Bands + 1):
                 if f'GB{i}' in AggFunOrExp:
                     exec(f'GB{i} = self.ToArray(BandList=[{i}])[None,:,:]')
@@ -658,7 +785,7 @@ class DataSet:
         
         NoData = self.NoData
         if self.NoData is not None:
-            nodata_loc = self.ToArray(BandList=[1])[None,:,:] == self.NoData
+            nodata_loc = self._get_numpy_array_(BandList = [1]) == self.NoData
             result[nodata_loc] = NoData
 
         NewDataset = CreateDataSet(result, 
@@ -801,10 +928,29 @@ class DataSet:
             return DataSet(BaseResult)
         else:
             raise TypeError('The output is empty!')
+
+    def __str__(self):  
+        return f'<DataSet:{self.Name}>'
+    
+    def __repr__(self):
+        return f'<DataSet:{self.Name}>'  
       
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
         return self.Info._repr_html_()
+    
+    def __del__(self):
+        '''del dataset.'''
+
+        try:
+            _gdal.Unlink(self._dataset_link)
+        except:
+            pass
+        del self._numpy_data
+        
+        self._dataset.this = None
+        
+        del self._dataset
     
     @cached_property
     def _source_information(self):

@@ -225,6 +225,12 @@ class GeoDataBase:
                 SDDict[Name] = Path
     
         return SDDict
+    
+    def __str__(self):
+        return f'<GeoDataBase:{self.Driver}>'
+
+    def __repr__(self):
+        return f'<GeoDataBase:{self.Driver}>'
 
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''

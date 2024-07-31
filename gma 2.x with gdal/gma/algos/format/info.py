@@ -17,6 +17,11 @@ class RasterFormatInfo:
         
         self._CreationOption = self._GetCreationOption()
         
+    def __str__(self):
+        return f'<RasterFormatInfo:{self.Format}>'
+
+    def __repr__(self):
+        return f'<RasterFormatInfo:{self.Format}>'        
     @property
     def CreationOptionInfo(self):
         '''Gets creation information supported by a raster driver.--> DataFrame'''   
@@ -143,6 +148,12 @@ class VectorFormatInfo:
         self._Details['Short Name'] = self.Format
         
         self._CreationOption = self._GetCreationOption()
+        
+    def __str__(self):
+        return f'<VectorFormatInfo:{self.Format}>'
+
+    def __repr__(self):
+        return f'<VectorFormatInfo:{self.Format}>'   
         
     @property
     def CreationOptionInfo(self):

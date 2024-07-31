@@ -127,134 +127,52 @@ def FormatGridLabel(Value, Unit = 'D', Precision = 0):
 def StretchA(Data, Method = 'Percentage', StretchPROP = {}):
     '''拉伸数组！'''
     
-    Ms = ['Percentage', 'STD', 'HistEqualize', 'MaxMin']
-    if Method not in Ms:
-        raise ValueError(f'Please select one method from {", ".join(Ms)}')    
-        
-    # 类初始化参数
-    if 'MinLabel' in StretchPROP:
-        MinLabel = StretchPROP['MinLabel']
-    else:
-        MinLabel = None
-        
-    if 'MaxLabel' in StretchPROP:
-        MaxLabel = StretchPROP['MaxLabel']
-    else:
-        MaxLabel = None
-
-    if 'IgnoreValue' in StretchPROP:
-        IgnoreValue = StretchPROP['IgnoreValue']
-    else:
-        IgnoreValue = None
-
-    # 方法参数
-    if Method == 'Percentage':
-        if 'MinPER' in StretchPROP:
-            MinPER = StretchPROP['MinPER']
-        else:
-            MinPER = 5
-        if 'MaxPER' in StretchPROP:
-            MaxPER = StretchPROP['MaxPER']
-        else:
-            MaxPER = 95
-        PAR = dict(MinPER = MinPER,MaxPER = MaxPER)
-    elif Method == 'STD':
-        if 'NUMofSTD' in StretchPROP:
-            NUMofSTD = StretchPROP['NUMofSTD']
-        else:
-            NUMofSTD = 2
-        PAR = dict(NUMofSTD = NUMofSTD)
-    elif Method == 'MaxMin':   
-        if 'MinV' in StretchPROP:
-            MinV = StretchPROP['MinV']
-        else:
-            MinV = None
-        if 'MaxV' in StretchPROP:
-            MaxV = StretchPROP['MaxV']
-        else:
-            MaxV = None
-        PAR = dict(MinV = MinV, MaxV = MaxV)
-    else:
-        if 'Bins' in StretchPROP:
-            Bins = StretchPROP['Bins']
-        else:
-            Bins = 256
-        PAR = dict(Bins = Bins)
+    StrMethod = getattr(Stretch, Method, None)
     
-    PMethod = partial(Stretch, MinLabel = MinLabel, MaxLabel = MaxLabel,
-                      IgnoreValue = IgnoreValue)
+    if StrMethod is None:
+        Ms = [n for n in dir(Stretch) if '_' not in n]
+        raise ValueError(f'Please select one method from {Ms}.')
+            
+    InitParNames = Stretch.__init__.__code__.co_varnames[1:]
+    StrMethodParNames = StrMethod.__code__.co_varnames[1:]
+    
+    InitPar, FunPar = {}, {}
+    for k, v in StretchPROP.items():
+        if k in InitParNames:
+            InitPar[k] = v
+        elif k in StrMethodParNames:
+            FunPar[k] = v
+        else:
+            print(f'The "{Method}" method has ignored the non-existent parameter: {k}.')
 
-    if Data.ndim == 2:
-        Out = np.array([Data])
-    else:
-        Out = Data.copy()
+    Out = eval(f'Stretch(Data, **{InitPar}).{Method}(**{FunPar})')
 
-    for i in range(len(Out)):
-        SM = eval(f'PMethod(Out[i]).{Method}(**{PAR})')
-        Out[i] = SM
-
-    Out = Out.squeeze()
-
-    return Out
+    return Out        
         
 def CorrectionA(Data, Method = 'Gamma', CorrectionPROP = {}):
     '''数据矫正。'''
-    Ms = ['Gamma', 'Log', 'Sigmoid']
-    if Method not in Ms:
-        raise ValueError(f'Please select one method from {", ".join(Ms)}.')           
+
+    CorMethod = getattr(Correction, Method, None)
     
-    # 类初始化参数
-    if 'Constant' in CorrectionPROP:
-        Constant = CorrectionPROP['Constant']
-    else:
-        Constant = 1
-
-    if 'IgnoreValue' in CorrectionPROP:
-        IgnoreValue = CorrectionPROP['IgnoreValue']
-    else:
-        IgnoreValue = None
-    
-    # 方法参数
-    if Method == 'Gamma':
-        if 'GammaV' in CorrectionPROP:
-            GammaV = CorrectionPROP['GammaV']
-        else:
-            GammaV = 1
-        PAR = dict(GammaV = GammaV)
-    elif Method == 'Log':
-        if 'Inverse' in CorrectionPROP:
-            Inverse = CorrectionPROP['Inverse']
-        else:
-            Inverse = 1
-        PAR = dict(Inverse = Inverse)
-
-    else:
-        if 'Inverse' in CorrectionPROP:
-            Inverse = CorrectionPROP['Inverse']
-        else:
-            Inverse = 1
-        if 'Cutoff' in CorrectionPROP:
-            Cutoff = CorrectionPROP['Cutoff']
-        else:
-            Cutoff = 1
-        PAR = dict(Inverse = Inverse, Cutoff = Cutoff)
-
-    PMethod = partial(Correction, Constant = Constant, IgnoreValue = IgnoreValue)
-
-    if Data.ndim == 2:
-        Out = np.array([Data])
-    else:
-        Out = Data.copy()
+    if CorMethod is None:
+        Ms = [n for n in dir(Correction) if '_' not in n]
+        raise ValueError(f'Please select one method from {Ms}')
         
-    for i in range(len(Out)):
+    InitParNames = Correction.__init__.__code__.co_varnames[1:]
+    StrMethodParNames = CorMethod.__code__.co_varnames[1:]
 
-        SM = eval(f'PMethod(Out[i]).{Method}(**{PAR})')
-        Out[i] = SM
+    InitPar, FunPar = {}, {}
+    for k, v in CorrectionPROP.items():
+        if k in InitParNames:
+            InitPar[k] = v
+        elif k in StrMethodParNames:
+            FunPar[k] = v
+        else:
+            print(f'The "{Method}" method has ignored the non-existent parameter: {k}.')
 
-    Out = Out.squeeze()
+    Out = eval(f'Correction(Data, **{InitPar}).{Method}(**{FunPar})')
 
     return Out
-
 
 def RemapRange(Remap, NoData, Method):
     '''生成分段函数'''
@@ -282,7 +200,7 @@ def RemapRange(Remap, NoData, Method):
 
     CD = [f'Data=={NoData}'] + [f'Data{Symbol}{i}' if np.isfinite(i) else f'Data{Symbol}np.{str(i)}' 
           for i in Remap[:, 0]]
-    CondList = ', '.join(CD) 
+    CondList = ', '.join(CD)
 
     V = [str(NoData)] + [str(i) if np.isfinite(i) else f'np.{str(i)}' for i in Remap[:, 1]]
     Values = ', '.join(V)    

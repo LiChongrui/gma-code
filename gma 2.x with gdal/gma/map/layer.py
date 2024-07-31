@@ -14,6 +14,8 @@ class PlotLUtils:
             self.GMALayer = GMALayer
         else:
             raise TypeError('Please enter a gma layer.')
+            
+        self._plot_ly_name = self.GMALayer.Name
     
         # 绘图坐标系
         self.BaseMapProj = SpatRef(BaseMapProj)
@@ -28,7 +30,13 @@ class PlotLUtils:
    
         # 生成绘图 Layer    
         self._GenPlotLayer(AutoSimplify) 
- 
+        
+    def __str__(self):  
+        return f'<{self.__class__.__name__}:{self._plot_ly_name}>'
+    
+    def __repr__(self):
+        return f'<{self.__class__.__name__}:{self._plot_ly_name}>'           
+        
     def _GenPlotLayer(self, AutoSimplify):
         '''生成绘图图层'''
         ## 0.简化

@@ -16,6 +16,8 @@ class PlotDSUtils:
         else:
             raise TypeError('Please enter a gma DataSet.')
             
+        self._plot_gds_name = self.GMADataSet.Name
+            
         self.BaseMapProj = BaseMapProj
         self._INITProjInfo()
             
@@ -47,6 +49,12 @@ class PlotDSUtils:
         
         self.GeomOptInfo = pd.DataFrame(columns = cltbase.GeomOptInfoNames, 
                                         dtype = 'object')
+        
+    def __str__(self):  
+        return f'<{self.__class__.__name__}:{self._plot_gds_name}>'
+    
+    def __repr__(self):
+        return f'<{self.__class__.__name__}:{self._plot_gds_name}>' 
         
     def _AdjustDataSet(self, ForcedZoom = True):
         '''调整栅格数据集'''

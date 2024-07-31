@@ -30,7 +30,7 @@ class Utils:
         self.GridLines = [None, None]
         
         self.PlotX = []
-        
+   
     def _GetLegendAL(self, PlotLG, ALabels):
         '''获取图例项，并用 ALabels 更新原有的 Labels !'''
         # 合并所有所需 PlotX
@@ -146,6 +146,8 @@ class MapFrame(Utils):
         '''
 
         super().__init__(Axes, BaseMapProj, Extent, **kwargs)
+        
+
         
     def AddLayer(self, GMALayer, FaceColor = '#BED2FF', LineColor = '#B2B2B2', Hatch = None,
                  LineStyle = None, LineWidth = 0.1, PointSize = 0.5, PointMarker = None,
@@ -1033,5 +1035,11 @@ class MapFrame(Utils):
         cltbase.SetExtent(self.Axes)  
 
         return PlotF        
+    
+    def __str__(self):  
+        return f'<MapFrame:{self.BaseMapProj.Name}>'
+    
+    def __repr__(self):
+        return f'<MapFrame:{self.BaseMapProj.Name}>'   
         
  

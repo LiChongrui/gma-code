@@ -47,6 +47,12 @@ class FTOptInfo:
         
         self.GeomOptInfo = None
         self.TextOptInfo = None
+
+    def __str__(self):  
+        return f'<{self.__class__.__name__}:{self.PlotFeature.__str__()}>'
+    
+    def __repr__(self):
+        return f'<{self.__class__.__name__}:{self.PlotFeature.__str__()}>'   
     
     def TextOpt(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity',                  
                  Select = 0, Offset = (0, 0), FontColor = 'black', Font = None, FontSize = 9,
