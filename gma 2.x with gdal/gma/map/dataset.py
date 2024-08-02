@@ -210,9 +210,9 @@ class PlotDSUtils:
         
         DrawData = self.GMADataSet.ToArray()
         
-        if self.GMADataSet.Bands > 1:
+        if DrawData.ndim == 3:
             DrawData = np.transpose(DrawData, [1,2,0])
-
+            
         NoData = self.GMADataSet.NoData
 
         Extent = [BOU[0], BOU[2], BOU[1], BOU[3]]

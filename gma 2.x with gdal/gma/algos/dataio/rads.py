@@ -20,7 +20,11 @@ class DataSet:
             raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')
         
         self._numpy_data = None
-            
+        
+        ### 这两个驱动在转换时有问题！！
+        # if self.Driver in ['NUMPY', 'MEM']:
+        #     self._to_gtiff_dataset_(True)
+         
     def AlgebraicCalculus(self, AggFunOrExp = 'np.int32(GDS)'):
         '''
         Perform algebraic operations on DataSet.
@@ -82,6 +86,9 @@ class DataSet:
             NoData = check.ValueType(self.NoData, 'real')
         else:
             NoData = dtype.GetDefaultNoDataValue(self.DataType)
+            
+        if self.Driver in ['NUMPY', 'MEM']:
+            self._to_gtiff_dataset_(True)
 
         BaseResult = Warp(self._dataset, _MEMTempPath(), 
                           dstNodata = NoData,
@@ -328,11 +335,14 @@ class DataSet:
             TFO = ['SRC_METHOD=NO_GEOTRANSFORM']
         else:
             TFO = []
+            
+        if self.Driver in ['NUMPY', 'MEM']:
+            self._to_gtiff_dataset_(True)
 
         BaseResult = Warp(self._dataset, _MEMTempPath(), 
                           dstSRS = OutProj,
                           transformerOptions = TFO)
-
+            
         return DataSet(BaseResult)
     
     def Resample(self, Resolution, Method = 'Nearest'):       
@@ -361,6 +371,9 @@ class DataSet:
         ResolutionX, ResolutionY = GetResolution(Resolution)
   
         Method = dtype.ResampleMethod[Method]
+        
+        # if self.Driver in ['NUMPY', 'MEM']:
+        #     self._to_gtiff_dataset_(True)
 
         BaseResult = Translate(self._dataset, _MEMTempPath(), 
                               xRes = ResolutionX, yRes = ResolutionY,
@@ -443,9 +456,10 @@ class DataSet:
             BufArray = self._get_numpy_array_(TopRow, LeftColumn, RowSize, ColumnSize, BandList)
             if self._numpy_data is None:
                 self._numpy_data = BufArray
-            
-        if BufArray.ndim == 3 and BufArray.shape[0] == 1:
-            BufArray = BufArray[0]
+                
+        ## 为了使单波段时返回二维数组    
+        # if BufArray.ndim == 3 and BufArray.shape[0] == 1:
+        #     BufArray = BufArray[0]
 
         return BufArray
         
@@ -500,7 +514,7 @@ class DataSet:
             if isinstance(attr_value, cached_property):
                 if hasattr(self, attr_name):
                     delattr(self, attr_name)
-    
+
     @cached_property
     def _dataset_link(self):
         '''DataSet path link.--> str'''
@@ -557,48 +571,44 @@ class DataSet:
        
         return BufArray
     
-    def _to_default_dataset_(self, Inplace = False, NumPy = True):
+    def _to_numpy_dataset_(self, Inplace = False):
         '''Change DataSet to NUMPY driver!'''
+ 
+        from .create import CreateDataSetBase
         
-        def _clear_():
-            ## 清理内存
+        NumPyArray = self.ToArray()
+        
+        GmaDataSetBase = CreateDataSetBase(NumPyArray, 
+                                           Projection = self.Projection, 
+                                           Transform = self.GeoTransform,
+                                           NoData = self.NoData, 
+                                           DataType = self.DataType, 
+                                           ComputeStatistics = False,
+                                           Metadata = self.Metadata)
+        
+        if Inplace:
             self.__del__()
             
             ## 更新结果
             self._dataset = GmaDataSetBase
-            self._clear_caches_()              
- 
-        if NumPy and self.Driver != 'NUMPY':
-            
-            from .create import CreateDataSetBase
-            
-            NumPyArray = self._get_numpy_array_()
-            
-            GmaDataSetBase = CreateDataSetBase(NumPyArray, 
-                                               Projection = self.Projection, 
-                                               Transform = self.GeoTransform,
-                                               NoData = self.NoData, 
-                                               DataType = self.DataType, 
-                                               ComputeStatistics = False,
-                                               Metadata = self.Metadata)
-
-            if Inplace:
-                _clear_()
-                self._numpy_data = NumPyArray
-                return self
-            else:
-                return DataSet(GmaDataSetBase)
-                
-        elif self.Driver != 'GTiff':
-            GmaDataSetBase = Warp(self._dataset, _MEMTempPath())
-            if Inplace:
-                _clear_() 
-                return self 
-            else: 
-                return DataSet(GmaDataSetBase)
-        else:
+            self._clear_caches_()  
+            self._numpy_data = NumPyArray
             return self
- 
+        else:
+            return DataSet(GmaDataSetBase)        
+  
+    def _to_gtiff_dataset_(self, Inplace = False):        
+        '''Change DataSet to GTiff driver!'''
+        GmaDataSetBase = Translate(self._dataset, _MEMTempPath())
+        if Inplace:
+            self.__del__()
+            ## 更新结果
+            self._dataset = GmaDataSetBase
+            self._clear_caches_()  
+            return self 
+        else: 
+            return DataSet(GmaDataSetBase)
+
     @cached_property        
     def _shape(self):
         '''Shape of DataSet!'''
@@ -614,15 +624,15 @@ class DataSet:
         #############################################################
         # NUMPY 驱动 Warp 函数异常！！
         if self.Driver in ['NUMPY', 'MEM']:
-            GmaDataSetNew = self.Reproject(self.Projection)
+            GmaDataSetNew = self._to_gtiff_dataset_()
         else:
             GmaDataSetNew = self
             
         if MDataSet.Driver in ['NUMPY', 'MEM']:
-            MDataSetNew = MDataSet.Reproject(self.Projection)
+            MDataSetNew = MDataSet._to_gtiff_dataset_()
         else:
-            MDataSetNew = MDataSet
-               
+            MDataSetNew = MDataSet 
+        #############################################################       
         MNoData = MDataSet.NoData
         if MNoData is None:
             MNoData = dtype.GetDefaultNoDataValue(MDataSet.DataType)
@@ -630,8 +640,7 @@ class DataSet:
         NoData = GmaDataSetNew.NoData
         if NoData is None:
             NoData = dtype.GetDefaultNoDataValue(GmaDataSetNew.DataType) 
-            
-        #############################################################
+
         if (GmaDataSetNew.SpatRef != MDataSetNew.SpatRef):
             MDataSetNew_Temp = MDataSetNew.Reproject(self.Projection)
             if id(MDataSetNew_Temp) != id(MDataSet):
@@ -689,10 +698,7 @@ class DataSet:
         
         if isinstance(MDataSet, (int, float, np.ndarray)):
             m_np_array = MDataSet
-            if self._numpy_data is not None:
-                self_np_array = self._numpy_data
-            else:
-                self_np_array = self.ToArray()
+            self_np_array = self.ToArray()    
                 
             MNoData = None
             NoData = self.NoData
@@ -703,17 +709,8 @@ class DataSet:
             GmaDataSet, MDataSet = self._norm_mdataset_(MDataSet)
 
             m_np_array = MDataSet.ToArray()
-            if GmaDataSet._numpy_data is not None:
-                self_np_array = GmaDataSet._numpy_data
-            else:
-                self_np_array = GmaDataSet.ToArray()
-            
-            ## 避免出现误差，这里稍作处理
-            if m_np_array.ndim == 2:
-                m_np_array = m_np_array[None, :, :]
-            if self_np_array.ndim == 2:
-                self_np_array = self_np_array[None, :, :]
-                
+            self_np_array = GmaDataSet.ToArray()
+
             if m_np_array.shape != self_np_array.shape:
                 _, row_min, col_min = np.min([m_np_array.shape, self_np_array.shape], axis = 0)
                 m_np_array = m_np_array[:, :row_min, :col_min]
@@ -758,40 +755,43 @@ class DataSet:
         '''Calculate data using expressions. -> DataSet'''
         
         from .create import CreateDataSet
- 
+        
+        nodata_loc = None
         if isinstance(AggFunOrExp, str) is False:
             AggFunPars = AggFunOrExp.__code__.co_varnames
             UsePars = {}
             if 'GDS' in AggFunPars:
-                GDS = self.ToArray()
-                if GDS.ndim == 2:
-                    GDS = GDS[None, :, :]                    
+                GDS = self.ToArray()                  
                 UsePars['GDS'] = GDS
+                nodata_loc = GDS[[0]] == self.NoData
             for i in range(1, self.Bands + 1):
                 if f'GB{i}' in AggFunPars:
-                    exec(f'UsePars["GB{i}"] = self.ToArray(BandList=[{i}])[None,:,:]')
+                    exec(f'UsePars["GB{i}"] = self.ToArray(BandList=[{i}])')
+                    if nodata_loc is None:
+                        nodata_loc = eval(f'UsePars["GB{i}"] == self.NoData')
             result = AggFunOrExp(**UsePars)
             
         else:
+            
             if 'GDS' in AggFunOrExp:
-                GDS = self.ToArray()
-                if GDS.ndim == 2:
-                    GDS = GDS[None, :, :]                
+                GDS = self.ToArray()   
+                nodata_loc = GDS[[0]] == self.NoData
                 
             for i in range(1, self.Bands + 1):
                 if f'GB{i}' in AggFunOrExp:
-                    exec(f'GB{i} = self.ToArray(BandList=[{i}])[None,:,:]')
+                    exec(f'GB{i} = self.ToArray(BandList=[{i}])')
+                    if nodata_loc is None:
+                        nodata_loc = eval(f'GB{i} == self.NoData')
+                    
             result = eval(AggFunOrExp)
-        
-        NoData = self.NoData
-        if self.NoData is not None:
-            nodata_loc = self._get_numpy_array_(BandList = [1]) == self.NoData
-            result[nodata_loc] = NoData
+
+        if nodata_loc is not None:
+            result[nodata_loc] = self.NoData
 
         NewDataset = CreateDataSet(result, 
                                    Projection = self.Projection, 
                                    Transform = self.GeoTransform,
-                                   NoData = NoData, 
+                                   NoData = self.NoData, 
                                    Format = None,
                                    ComputeStatistics = False)
         return NewDataset        
@@ -946,7 +946,7 @@ class DataSet:
             _gdal.Unlink(self._dataset_link)
         except:
             pass
-        del self._numpy_data
+        self._numpy_data = None
         
         self._dataset.this = None
         
@@ -959,9 +959,23 @@ class DataSet:
         MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
         MeDict = LoadJson(MeStr)        
         return MeDict 
+    
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        del self
         
-        
-        
+#     @cached_property    
+#     def ar(self):
+#         return GmaArray(self.ToArray())
+
+# class GmaArray(np.ndarray):
+#     def __new__(cls, array, info = None):  
+#         obj = np.asarray(array).view(cls)  
+#         obj.info = info   
+#         return obj 
+            
         
         
         
