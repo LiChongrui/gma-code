@@ -230,7 +230,7 @@ class BasicProSingle(RasterTool):
         '''
         【添加色彩映射表】。为栅格数据添加色彩映射。
         '''
-        Band = 0 
+        Band = 1 
         BaseTable = self.GMADataSets[0].GetColorTable(Band)
 
         # 读取模板数据的色彩映射表
@@ -261,7 +261,7 @@ class BasicProSingle(RasterTool):
                 CTable.SetColorEntry(k, tuple(v))
             
             BandShaw = self._gdal.Dataset_GetRasterBand(self.GMADataSets[0]._dataset, 
-                                                        Band + 1)
+                                                        Band)
             
             self._gdal.Band_SetColorTable(BandShaw, CTable)
             self._gdal.Band_SetRasterColorInterpretation(BandShaw, 2)
