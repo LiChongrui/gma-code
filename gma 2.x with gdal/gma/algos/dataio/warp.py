@@ -239,6 +239,10 @@ def WarpOptions(options=None, format=None,
             else:
                 for opt in transformerOptions:
                     new_options += ['-to', opt]
+        else:
+            transformerOptions = env.Config.get("RaTranOptions", [])
+            for opt in transformerOptions:
+                new_options += ['-to', opt]                       
         if cutlineDSName is not None:
             new_options += ['-cutline', str(cutlineDSName)]
         if cutlineLayer is not None:

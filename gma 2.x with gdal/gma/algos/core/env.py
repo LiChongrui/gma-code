@@ -24,4 +24,5 @@ Config = {"VeFormat": 'GPKG',
           "RaFormat": 'GTiff',   
           "TempFile": None,
           "RCOptions": [],
+          "RaTranOptions": [],
           "VLCOptions": []}

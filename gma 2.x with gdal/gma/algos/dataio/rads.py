@@ -122,11 +122,9 @@ class DataSet:
             Band = _gdal.Dataset_GetRasterBand(self._dataset, b)
             Statistics = _gdal.Band_ComputeStatistics(Band, False)
             
-            # 尝试写入 统计量
-            try:
-                _gdal.Band_SetStatistics(Band, *Statistics)
-            except:
-                pass
+            # # 尝试写入 统计量
+            # if SetResult:
+            #     _gdal.Band_SetStatistics(Band, *Statistics)
 
             Stats.loc[f'Band_{b}', CName] = Statistics
 

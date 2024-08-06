@@ -157,13 +157,17 @@ class BasicProSingle(RasterTool):
         else:
             raise ValueError('RPC (Rational Polynomial Coefficients) metadata for the input raster not found!'+
                              'The input raster must have an internal RPC or an external .rpb or _RPC.txt file describing the RPC in the same path.') 
-
+        
+        InNoData, OutNoData = self._get_nodata_(None, None, Auto = True)
+        
         self.GMAWarp(self._base_dataset, self.Output,
                      format = self.Format,
                      rpc = True,
                      transformerOptions = TFO,
                      resampleAlg = ResampleMethod,
                      creationOptions = self.RCOptions,
+                     srcNodata = InNoData,
+                     dstNodata = OutNoData,
                      ) 
 
         

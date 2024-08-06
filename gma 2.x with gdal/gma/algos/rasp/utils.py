@@ -59,7 +59,17 @@ class BaseFuns:
         self.os = os
         self.np = np
         self.env = env
-    
+        self._set_transformerOptions_()
+        
+    def _set_transformerOptions_(self):
+        
+        for GMADataSet in self.GMADataSets:
+            if GMADataSet.Projection is None:
+                env.Config["RaTranOptions"].append('SRC_METHOD=NO_GEOTRANSFORM')
+                return
+        if 'SRC_METHOD=NO_GEOTRANSFORM' in env.Config["RaTranOptions"]:
+            env.Config["RaTranOptions"].remove('SRC_METHOD=NO_GEOTRANSFORM')
+
     def _make_output_dir_(self):
         
         if os.path.exists(self.Output) is False:
