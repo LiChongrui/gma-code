@@ -817,20 +817,20 @@ class Layer:
     def Info(self):
         '''Layer info. -> DataFrame'''
 
-        LayerInfo = pd.DataFrame(index = ['Metadata', 'Geom Type',
-                                          'Feature Count', 'Name',
+        LayerInfo = pd.DataFrame(index = ['Name', 'Geom Type',
+                                          'Feature Count', 'Metadata', 
                                           'Boundary', 'Spatial Reference'],
                                  columns = ['Value'], dtype = 'object')
         
         LayerInfo.columns.name = 'Item'
         
-        LayerInfo.iat[0, 0] = self.Metadata
-          
+        LayerInfo.iat[0, 0] = self.Name
+
         LayerInfo.iat[1, 0] = self.GeomType
 
         LayerInfo.iat[2, 0] = self.FeatureCount
 
-        LayerInfo.iat[3, 0] = self.Name
+        LayerInfo.iat[3, 0] = self.Metadata
                
         LayerInfo.iat[4, 0] = self.Boundary
             
@@ -1756,7 +1756,6 @@ class Layer:
             Dtypes = Values.dtypes
             for n in NewColumns:
                 ftype = dtype.PandasToFieldDTCode(Dtypes[n])
-                
                 FieldD = BaseFieldDefn(n, ftype) 
                 _ogr.Layer_CreateField(self._layer, FieldD)  
                 
@@ -1795,7 +1794,6 @@ class Layer:
     def __repr__(self):
         return f'<Layer:{self.Name}>'
         
-    
     def __iter__(self):
         _ogr.Layer_ResetReading(self._layer)
         while True:

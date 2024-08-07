@@ -753,38 +753,41 @@ class DataSet:
         '''Calculate data using expressions. -> DataSet'''
         
         from .create import CreateDataSet
-        
-        nodata_loc = None
+
+        UsePars = {}
         if isinstance(AggFunOrExp, str) is False:
             AggFunPars = AggFunOrExp.__code__.co_varnames
-            UsePars = {}
             if 'GDS' in AggFunPars:
                 GDS = self.ToArray()                  
                 UsePars['GDS'] = GDS
-                nodata_loc = GDS[[0]] == self.NoData
+                
             for i in range(1, self.Bands + 1):
                 if f'GB{i}' in AggFunPars:
                     exec(f'UsePars["GB{i}"] = self.ToArray(BandList=[{i}])')
-                    if nodata_loc is None:
-                        nodata_loc = eval(f'UsePars["GB{i}"] == self.NoData')
-            result = AggFunOrExp(**UsePars)
-            
+
+            result = AggFunOrExp(**UsePars)  
         else:
-            
             if 'GDS' in AggFunOrExp:
                 GDS = self.ToArray()   
-                nodata_loc = GDS[[0]] == self.NoData
-                
+                UsePars['GDS'] = GDS
+ 
             for i in range(1, self.Bands + 1):
                 if f'GB{i}' in AggFunOrExp:
                     exec(f'GB{i} = self.ToArray(BandList=[{i}])')
-                    if nodata_loc is None:
-                        nodata_loc = eval(f'GB{i} == self.NoData')
-                    
+                    exec(f"UsePars['GB{i}'] = 'GB{i}'")
+ 
             result = eval(AggFunOrExp)
-
-        if nodata_loc is not None:
-            result[nodata_loc] = self.NoData
+            
+        ## 掩膜 NoData   
+        if self.NoData is not None:         
+            if 'GDS' in UsePars:
+                result[UsePars['GDS'] == self.NoData] = self.NoData
+            else:    
+                for i in range(1, self.Bands + 1):
+                    GBi = UsePars.get(f'GB{i}')
+                    if isinstance(GBi, np.ndarray):
+                        result[GBi == self.NoData] = self.NoData
+                        break
 
         NewDataset = CreateDataSet(result, 
                                    Projection = self.Projection, 
@@ -792,6 +795,7 @@ class DataSet:
                                    NoData = self.NoData, 
                                    Format = None,
                                    ComputeStatistics = False)
+        
         return NewDataset        
         
     def __add__(self, MDataSet):
