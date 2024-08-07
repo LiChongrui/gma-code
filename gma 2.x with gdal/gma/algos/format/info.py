@@ -106,7 +106,7 @@ class RasterFormatInfo:
         PARLFile = f'{ConfigPath}/config/racreationopt.luo'
         
         try:
-            RACOption = pd.read_csv(PARLFile, encoding = 'utf-8')
+            RACOption = pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
             raise RuntimeError('The raster configuration file is abnormal, please reinstall gma!') from None
             
@@ -221,7 +221,7 @@ class VectorFormatInfo:
         
         PARLFile = f'{ConfigPath}/config/velycreationopt.luo'
         try:
-            RACOption = pd.read_csv(PARLFile, encoding = 'utf-8')
+            RACOption = pd.read_csv(PARLFile, encoding = 'utf-8', keep_default_na = False)
         except:
             raise RuntimeError('The vector configuration file is abnormal, please reinstall gma!') from None
             

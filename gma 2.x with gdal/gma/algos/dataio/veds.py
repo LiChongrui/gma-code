@@ -59,7 +59,8 @@ class Layer:
         
         # 使用 Pandas 读取二进制属性表数据
         try:
-            AT = pd.read_csv(io.StringIO(DataBytes), low_memory = False)
+            AT = pd.read_csv(io.StringIO(DataBytes), low_memory = False,
+                             keep_default_na = False)
             if len(self._field_names) == 1:
                 AT = AT.iloc[:, [0]]
         except:
@@ -138,10 +139,10 @@ class Layer:
         ----------
         Length = bool. Default True.
             Whether to calculate the length of a line or the perimeter of a polygon.
-            Unit: m.
+            GeoGCS: deg; ProjCS:m.
             
         Area = bool. Default True.
-            Whether to calculate the area of the polygon. Unit: m2.
+            Whether to calculate the area of the polygon. GeoGCS: deg2; ProjCS:m2.
             
         Circularity = bool. Default False.  
             Whether to computes the Circularity Index from the given Geometry.

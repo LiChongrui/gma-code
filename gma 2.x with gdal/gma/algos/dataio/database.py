@@ -18,7 +18,7 @@ class GeoDataBase:
         else:
             raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')    
    
-    def AddLayer(self, GMALayer):
+    def AddLayer(self, GMALayer, ReName = None):
         '''
         Add Layer to GeoDataBase.
         
@@ -26,14 +26,25 @@ class GeoDataBase:
         ----------
         GMALayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------
+        ReName = str or None. Default None.
+            Renaming the added GMALayer's name. Default is the GMALayer name.
 
         '''
         if isinstance(GMALayer, Layer) is False:
             raise RuntimeError(f'{GMALayer} is not a GMA Layer!') 
         try:
+            if ReName is None:
+                Name = GMALayer.Name
+            else:
+                Name = str(ReName)
+            
             VectorTranslate(GMALayer._dataset, self._dataset, 
                             accessMode = 'append', 
-                            layers = GMALayer.Name
+                            layers = GMALayer.Name,
+                            layerName = Name
                             )
         except Exception as E:
             Info = f'{type(E).__name__}("""{E.args[0]}""")'
