@@ -98,7 +98,7 @@ GRIB,PDS_TEMPLATE_ASSEMBLED_VALUES,string,Product definition template assembled 
 GRIB,INPUT_UNIT,string,Unit of input values. Only for temperatures. C or K,,,,,,
 GRIB,BAND_*,string,Override options at band level,,,,,,
 GTiff,COMPRESS,string-select,,DEFLATE,NONE LZW PACKBITS JPEG CCITTRLE CCITTFAX3 CCITTFAX4 DEFLATE LZMA ZSTD WEBP LERC LERC_DEFLATE LERC_ZSTD,,,,
-GTiff,PREDICTOR,int,"Predictor Type (1=default, 2=horizontal differencing, 3=floating point prediction)",2,,,,,
+GTiff,PREDICTOR,int,"Predictor Type (1=default, 2=horizontal differencing, 3=floating point prediction)",1,,,,,
 GTiff,DISCARD_LSB,string,Number of least-significant bits to set to clear as a single value or comma-separated list of values for per-band values,,,,,,
 GTiff,JPEG_QUALITY,int,JPEG quality 1-100,75,,,,,
 GTiff,JPEGTABLESMODE,int,"Content of JPEGTABLES tag. 0=no JPEGTABLES tag, 1=Quantization tables only, 2=Huffman tables only, 3=Both",1,,,,,

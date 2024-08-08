@@ -18,7 +18,7 @@ class GeoDataBase:
         else:
             raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')    
    
-    def AddLayer(self, GMALayer, ReName = None):
+    def AddLayer(self, GMALayer, NewName = None, OverWrite = False):
         '''
         Add Layer to GeoDataBase.
         
@@ -29,20 +29,30 @@ class GeoDataBase:
             
         **Optional
         ----------
-        ReName = str or None. Default None.
-            Renaming the added GMALayer's name. Default is the GMALayer name.
+        NewName = str or None. Default None.
+            The new name of the added Layer. Default is the added Layer's name.
+            
+        OverWrite = bool. Default False.
+            Whether to force overwrite the layer with the same name.         
 
         '''
         if isinstance(GMALayer, Layer) is False:
             raise RuntimeError(f'{GMALayer} is not a GMA Layer!') 
         try:
-            if ReName is None:
+            if NewName is None:
                 Name = GMALayer.Name
             else:
-                Name = str(ReName)
-            
+                Name = str(NewName)
+                
+            accessMode = 'append'
+            if Name in self.LayerNames:
+                if OverWrite:
+                    accessMode = 'overwrite'
+                else:
+                    raise Exception(f'Layer "{Name}" already exists.')
+
             VectorTranslate(GMALayer._dataset, self._dataset, 
-                            accessMode = 'append', 
+                            accessMode = accessMode, 
                             layers = GMALayer.Name,
                             layerName = Name
                             )
@@ -92,7 +102,7 @@ class GeoDataBase:
         return len(self.DataSetNames)  
     
     @property
-    def Info(self):    
+    def Info(self):
         '''DataBase info. -> DataFrame'''
         
         LDInfo = pd.DataFrame(index = self.DataSetNames)
@@ -108,6 +118,12 @@ class GeoDataBase:
         DBInfo.columns.name = 'Name'
 
         return DBInfo
+    
+    @cached_property
+    def Name(self):
+        '''Raster Name.--> str'''
+        Des = self._dataset_link.replace('"', '')
+        return os.path.basename(os.path.splitext(Des)[0])
     
     @property
     def DataSetNames(self):
@@ -141,7 +157,7 @@ class GeoDataBase:
         **Optional
         ----------
         DSIDOrName = int. Default 0.
-            DataSet ID or name of the DataBase to get.
+            DataSet ID or name in the GeoDataBase to get.
             
         Returns
         ----------
@@ -173,7 +189,7 @@ class GeoDataBase:
         **Optional
         ----------
         LYIDOrName = int or str. Default 0.
-            Layer ID or name of the file to get.
+            Layer ID or name in the GeoDataBase to get.
             
         Returns
         ----------
@@ -188,7 +204,24 @@ class GeoDataBase:
                 return ReadLayer.Copy()
         except:
             raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.') from None
+            
+    def RenameLayer(self, LYIDOrName, NewName):
+        '''
+        Rename the layer' name to the new name.
 
+        Parameters
+        ---------- 
+        LYIDOrName: int or str.
+            Layer ID or name in GeoDataBase.
+            
+        NewName: tr.
+            New Layer name.  
+            
+        '''        
+        ReadLayer = Layer(self._dataset, layer_id_or_name = LYIDOrName) 
+        
+        _ogr.Layer_Rename(ReadLayer._layer, str(NewName))
+        
     def SQLQuery(self, SQLExpr):
         '''
         Query the vector Layer with a SpatiaLite SQL expression.
@@ -214,6 +247,7 @@ class GeoDataBase:
             raise eval(f'{type(E).__name__}("""{E.args[0]}""")') from None
         
         return Layer(GMAResult)
+    
 
     @property
     def _dataset_info(self):
@@ -237,11 +271,16 @@ class GeoDataBase:
     
         return SDDict
     
+    @cached_property
+    def _dataset_link(self):
+        '''DataSet path link.--> str'''
+        return _gdal.MajorObject_GetDescription(self._dataset)
+
     def __str__(self):
-        return f'<GeoDataBase:{self.Driver}>'
+        return f'<GeoDataBase:{self.Name}>'
 
     def __repr__(self):
-        return f'<GeoDataBase:{self.Driver}>'
+        return f'<GeoDataBase:{self.Name}>'
 
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''

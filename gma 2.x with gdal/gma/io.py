@@ -54,7 +54,7 @@ def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
             
             Wkb: GeomStrOrPoints = bytearray(b"\x00\x00\x00\x00\x04\x00\x00\x00\x02\x00\x00\x00\x00\
                                              x01@`C33333@F\x99\x99\x99\x99\x99\x9a\x00\x00\x00\x00\
-                                             x01@`p\x00\x00\x00\x00\x00@D\x19\x99\x99\x99\x99\x9a'
+                                             x01@`p\x00\x00\x00\x00\x00@D\x19\x99\x99...")
                                              
     **Optional
     ----------

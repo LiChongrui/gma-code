@@ -40,13 +40,17 @@ class Layer:
         '''Get layer attribute table. -> DataFrame'''
 
         # 写入属性表信息到内存（二进制）
-        VirtualCSVPath = _MEMTempPath('.csv')
-        # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
-
-        ## 将属性表写入虚拟文件
-        VectorTranslate(self._dataset, VirtualCSVPath, format = "CSV", 
-                        layers = [self.Name])
-
+        Driver = _gdal.Driver_ShortName_get(_gdal.Dataset_GetDriver(self._dataset)).upper()
+        if Driver == 'CSV':
+            VirtualCSVPath = self._dataset_link
+        else:    
+            VirtualCSVPath = _MEMTempPath('.csv')
+            # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
+    
+            ## 将属性表写入虚拟文件
+            VectorTranslate(self._dataset, VirtualCSVPath, format = "CSV", 
+                            layers = [self.Name])
+            
         # 以读取的方式打开虚拟文件
         VirtualCSVFile = _gdal.VSIFOpenL(VirtualCSVPath, 'r')
         _gdal.VSIFSeekL(VirtualCSVFile, 0, 2)  # 将文件指针移动到文件末尾
@@ -66,8 +70,9 @@ class Layer:
         except:
             AT = pd.DataFrame(index = range(self.FeatureCount))
 
-        # 清理虚拟文件    
-        _gdal.Unlink(VirtualCSVPath)
+        # 清理虚拟文件   
+        if Driver != 'CSV':
+            _gdal.Unlink(VirtualCSVPath)
 
         return AT
 
@@ -1586,6 +1591,11 @@ class Layer:
                                  GeomType = self.GeomType)
 
         return Layer(BaseResult)
+    
+    @cached_property
+    def _dataset_link(self):
+        '''DataSet path link.--> str'''
+        return _gdal.MajorObject_GetDescription(self._dataset)
  
     def _dec_multi_geom_(self):
         '''Decompose the multigeom into geoms!'''
@@ -1672,7 +1682,7 @@ class Layer:
         '''Source information.'''
         opt = ['-json', '-mdd', 'all']
         MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
-        MeDict = LoadJson(MeStr)        
+        MeDict = LoadJson(MeStr)
         return MeDict    
 
     def __getitem__(self, Indices):

@@ -70,8 +70,7 @@ class RasterFormat(RasterFormatInfo):
         if len(CreationOptionInfo) == 0:
             CreationOption = {}
         else:
-            NAIndex = CreationOptionInfo.index[CreationOptionInfo['default'].isna()]
-            CreationOptionInfo = CreationOptionInfo.drop(index = NAIndex)
+            CreationOptionInfo = CreationOptionInfo.query("default != ''")
             
             CreationOption = dict(zip(CreationOptionInfo['name'], CreationOptionInfo['default']))
             
@@ -111,8 +110,7 @@ class VectorFormat(VectorFormatInfo):
         if len(CreationOptionInfo) == 0:
             CreationOption = {}
         else:
-            NAIndex = CreationOptionInfo.index[CreationOptionInfo['default'].isna()]
-            CreationOptionInfo = CreationOptionInfo.drop(index = NAIndex)
+            CreationOptionInfo = CreationOptionInfo.query("default != ''")
             
             CreationOption = dict(zip(CreationOptionInfo['name'], CreationOptionInfo['default']))
             

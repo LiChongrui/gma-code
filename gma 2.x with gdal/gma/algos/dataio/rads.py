@@ -93,7 +93,7 @@ class DataSet:
         BaseResult = Warp(self._dataset, _MEMTempPath(), 
                           dstNodata = NoData,
                           cropToCutline = True,
-                          cutlineDSName = _gdal.MajorObject_GetDescription(MLayer._dataset),
+                          cutlineDSName = MLayer._dataset_link,
                           **kwargs)     
         
         return DataSet(BaseResult)
