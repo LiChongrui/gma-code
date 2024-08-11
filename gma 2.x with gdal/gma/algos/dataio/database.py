@@ -196,11 +196,13 @@ class GeoDataBase:
         Type: Layer.  
 
         '''
+
         try:
             ReadLayer = Layer(self._dataset, layer_id_or_name = LYIDOrName) 
             if env.VectorReadMode != 1:
                 return ReadLayer
             else:
+                # return ReadLayer.SQLQuery(f'SELECT * FROM {ReadLayer.Name}')
                 return ReadLayer.Copy()
         except:
             raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.') from None

@@ -948,10 +948,9 @@ class DataSet:
             _gdal.Unlink(self._dataset_link)
         except:
             pass
-        self._numpy_data = None
+        del self._numpy_data # = None
         
-        self._dataset.this = None
-        
+        del self._dataset.this#  = None
         del self._dataset
     
     @cached_property

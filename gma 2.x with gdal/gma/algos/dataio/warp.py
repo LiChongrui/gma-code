@@ -771,10 +771,11 @@ def VectorTranslateOptions(options=None, format=None,
     else:
         new_options = options
         if format is not None:
-            new_options += ['-f', format]
+            newf = format
+            new_options += ['-f', newf]
         else:
             newf = env.Config.get("VeFormat", 'GPKG')
-            new_options += ['-f', newf]
+            new_options += ['-f', newf]        
             
         if srcSRS is not None:
             new_options += ['-s_srs', str(srcSRS)]
@@ -832,7 +833,7 @@ def VectorTranslateOptions(options=None, format=None,
                 for opt in layerCreationOptions:
                     new_options += ['-lco', opt]
         else:
-            layerCreationOptions = env.Config.get("VLCOptions", [])
+            layerCreationOptions = env.Config.get("VLCOptions", [])                
             for opt in layerCreationOptions:
                 new_options += ['-lco', opt]   
                 

@@ -64,6 +64,12 @@ def LoadJson(JsonText):
         
 def _MEMTempPath(EXT = ''):
     '''Temp layer file path in work space. -> str'''
+    if EXT is None:
+        TempFormat = env.Config.get("VeFormat", 'GPKG')
+        from ..format.get import GetVectorFormat
+        TempDriver = GetVectorFormat(TempFormat)
+        EXT = TempDriver.Extension
+
     OutputTempFile = env.Config.get("TempFile")
     if OutputTempFile:
         Ext = '.' + OutputTempFile.split(os.path.extsep)[-1]

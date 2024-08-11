@@ -6,7 +6,7 @@ CARTO,GEOMETRY_NULLABLE,boolean,Whether the values of the geometry column can be
 CARTO,CARTODBFY,boolean,"Whether the created layer should be ""Cartodbifi'ed"" (i.e. registered in dashboard)",YES,CARTODBIFY,,,,
 CSV,SEPARATOR,string-select,field separator,COMMA,,COMMA SEMICOLON TAB SPACE,,,
 CSV,LINEFORMAT,string-select,end-of-line sequence,CRLF,,CRLF LF,,,
-CSV,GEOMETRY,string-select,how to encode geometry fields,,,AS_WKT AS_XYZ AS_XY AS_YX,,,
+CSV,GEOMETRY,string-select,how to encode geometry fields,AS_WKT,,AS_WKT AS_XYZ AS_XY AS_YX,,,
 CSV,CREATE_CSVT,boolean,whether to create a .csvt file,NO,,,,,
 CSV,WRITE_BOM,boolean,whether to write a UTF-8 BOM prefix,NO,,,,,
 CSV,GEOMETRY_NAME,string,Name of geometry column. Only used if GEOMETRY=AS_WKT,WKT,,,,,

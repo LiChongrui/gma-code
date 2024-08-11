@@ -38,43 +38,72 @@ class Layer:
     @cached_property    
     def AttributeTable(self):
         '''Get layer attribute table. -> DataFrame'''
+        def _read_csv_(PathOrStrIO):
+            try:
+                AT = pd.read_csv(PathOrStrIO, low_memory = False,
+                                 keep_default_na = False, 
+                                 encoding = self._encoding)
+                
+                if len(self._field_names) == 1:
+                    AT = AT.iloc[:, [0]]
+            except:
+                def _get_all_fields_(ft):
+                    for i, FDR in ft._iter_field_defns_():
+                        TypeCode = _ogr.FieldDefn_GetType(FDR)
+                        FieldValue = ft._get_field_names_value_(i, TypeCode)
+                        yield FieldValue      
+                data = (_get_all_fields_(ft) for ft in self)
+                
+                AT = pd.DataFrame(data, columns = self._field_names)  
+            return AT
 
         # 写入属性表信息到内存（二进制）
         Driver = _gdal.Driver_ShortName_get(_gdal.Dataset_GetDriver(self._dataset)).upper()
-        if Driver == 'CSV':
+        VSI = self._dataset_link.lower().startswith('/vsimem/')
+
+        if Driver == 'CSV' and not VSI:
             VirtualCSVPath = self._dataset_link
-        else:    
+            return _read_csv_(VirtualCSVPath)
+  
+        elif Driver in ['GPKG', 'SQLITE'] and not VSI:
+            import sqlite3#, os, tempfile
+            
+            # fd, VirtualCSVPath = tempfile.mkstemp()
+            # _gdal.CopyFile(self._dataset_link, VirtualCSVPath)
+            VirtualCSVPath = self._dataset_link
+            
+            conn = sqlite3.connect(VirtualCSVPath)
+
+            AT = pd.read_sql_query(f"SELECT {', '.join(self._field_names)} FROM {self.Name}", conn)
+            
+            conn.close()
+            # os.close(fd)
+            # os.remove(VirtualCSVPath)
+            return AT
+        else:
+
             VirtualCSVPath = _MEMTempPath('.csv')
-            # VirtualCSVFile = gdal.VSIFOpenL(VirtualCSVPath, 'w')
-    
+
             ## 将属性表写入虚拟文件
             VectorTranslate(self._dataset, VirtualCSVPath, format = "CSV", 
                             layers = [self.Name])
-            
-        # 以读取的方式打开虚拟文件
-        VirtualCSVFile = _gdal.VSIFOpenL(VirtualCSVPath, 'r')
-        _gdal.VSIFSeekL(VirtualCSVFile, 0, 2)  # 将文件指针移动到文件末尾
-        FileSize = _gdal.VSIFTellL(VirtualCSVFile)  # 获取当前文件指针位置
-        _gdal.VSIFSeekL(VirtualCSVFile, 0, 0)  # 将文件指针移动到文件开头
-        
-        ATIO = _gdal.VSIFReadL(1, FileSize, VirtualCSVFile)
-        DataBytes = bytes(ATIO).decode(self._encoding, errors = 'replace')
-        _gdal.VSIFCloseL(VirtualCSVFile)
-        
-        # 使用 Pandas 读取二进制属性表数据
-        try:
-            AT = pd.read_csv(io.StringIO(DataBytes), low_memory = False,
-                             keep_default_na = False)
-            if len(self._field_names) == 1:
-                AT = AT.iloc[:, [0]]
-        except:
-            AT = pd.DataFrame(index = range(self.FeatureCount))
 
-        # 清理虚拟文件   
-        if Driver != 'CSV':
+            # 以读取的方式打开虚拟文件
+            VirtualCSVFile = _gdal.VSIFOpenL(VirtualCSVPath, 'r')
+            _gdal.VSIFSeekL(VirtualCSVFile, 0, 2)  # 将文件指针移动到文件末尾
+            FileSize = _gdal.VSIFTellL(VirtualCSVFile)  # 获取当前文件指针位置
+            _gdal.VSIFSeekL(VirtualCSVFile, 0, 0)  # 将文件指针移动到文件开头
+            
+            ATIO = _gdal.VSIFReadL(1, FileSize, VirtualCSVFile)
+            DataBytes = bytes(ATIO).decode(self._encoding, errors = 'replace')
+            _gdal.VSIFCloseL(VirtualCSVFile)
+        
+            # 使用 Pandas 读取二进制属性表数据
+            AT = _read_csv_(io.StringIO(DataBytes))
+    
             _gdal.Unlink(VirtualCSVPath)
 
-        return AT
+            return AT
 
     @cached_property
     def Boundary(self):
@@ -473,7 +502,11 @@ class Layer:
         
         MergeDataSet = self._merge_layers_to_one_dataset_(MLayer)
         
-        GeomCol1 = self._geom_col
+        # GeomCol1 = self._geom_col
+        
+        _layer1 = _gdal.Dataset_GetLayerByIndex(MergeDataSet._dataset, 0)
+        GeomCol1 = _ogr.Layer_GetGeometryColumn(_layer1)
+        
         _layer2 = _gdal.Dataset_GetLayerByIndex(MergeDataSet._dataset, 1)
         GeomCol2 = _ogr.Layer_GetGeometryColumn(_layer2)
         
@@ -1606,7 +1639,7 @@ class Layer:
         BaseResult = CreateLayer(*FTs, Proj = self.SpatRef, GeomType = self.GeomType)
         
         return Layer(BaseResult)
-
+    
     @cached_property
     def _field_names(self):
         '''Field names. -> list'''
@@ -1812,6 +1845,25 @@ class Layer:
             if not ft:
                 break
             yield Feature(ft)
+            
+    # def __del__(self):
+    #     '''del dataset.'''
+
+        # del self._layer.this
+        # pass
+        # del self._layer
+        # del self._dataset
+        # try:
+        #     _gdal.Unlink(self._dataset_link)
+        # except:
+        #     pass
+        # 
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        del self
      
 class Feature:
     
