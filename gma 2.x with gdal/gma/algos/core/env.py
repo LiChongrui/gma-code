@@ -5,7 +5,7 @@
 WorkSpace = '/vsimem/'
 
 ## 矢量数据读取方式
-VectorReadMode = 1 # 0:只读；1：创建副本读取
+VectorReadMode = 1 # 0:直读；1：创建副本读取
 
 ## Numpy 运算栅格像素位置
 PixOffset = 1 # 0：像素左上角，1：像素中心。

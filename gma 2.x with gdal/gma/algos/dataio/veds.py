@@ -15,17 +15,18 @@ class Layer:
         
         if isinstance(GMALayer, Layer):
             self._dataset = GMALayer._dataset
+            self._layer = GMALayer._layer
+
         elif isinstance(GMALayer, BaseDataSet): 
             self._dataset = GMALayer
+            layer_id_or_name = kwargs.get('layer_id_or_name', 0)
+            if isinstance(layer_id_or_name, int):
+                self._layer = _gdal.Dataset_GetLayerByIndex(self._dataset, layer_id_or_name)
+            else:
+                self._layer = _gdal.Dataset_GetLayerByName(self._dataset, layer_id_or_name)    
         else:
             raise RuntimeError(f'Does not support {GMALayer} to Layer!')
-            
-        layer_id_or_name = kwargs.get('layer_id_or_name', 0)
-        if isinstance(layer_id_or_name, int):
-            self._layer = _gdal.Dataset_GetLayerByIndex(self._dataset, layer_id_or_name)
-        else:
-            self._layer = _gdal.Dataset_GetLayerByName(self._dataset, layer_id_or_name)
-            
+ 
         self._geom_col = _ogr.Layer_GetGeometryColumn(self._layer)
         if self._geom_col == '':
             self._geom_col = 'geometry'
@@ -33,7 +34,12 @@ class Layer:
         self._feature_defn = _ogr.Layer_GetLayerDefn(self._layer)
         
         self._fid_col = _ogr.Layer_GetFIDColumn(self._layer)
+        if self._fid_col == '':
+            self._fid_col = 'ROWID'
+            
         self._encoding = 'UTF-8'
+        
+        self._geom_at_df = None
         
     @cached_property    
     def AttributeTable(self):
@@ -47,12 +53,7 @@ class Layer:
                 if len(self._field_names) == 1:
                     AT = AT.iloc[:, [0]]
             except:
-                def _get_all_fields_(ft):
-                    for i, FDR in ft._iter_field_defns_():
-                        TypeCode = _ogr.FieldDefn_GetType(FDR)
-                        FieldValue = ft._get_field_names_value_(i, TypeCode)
-                        yield FieldValue      
-                data = (_get_all_fields_(ft) for ft in self)
+                data = (ft._iter_field_value_() for ft in self)
                 
                 AT = pd.DataFrame(data, columns = self._field_names)  
             return AT
@@ -928,6 +929,7 @@ class Layer:
         MLayers = [self._norm_mlayer_(MLayer) for MLayer in MLayers]
 
         MLayersData = [MLayer.ToDataFrame(WKTGeometry = True) for MLayer in MLayers]
+
         LayerData = self.ToDataFrame(WKTGeometry = True)
         
         Data = pd.concat([LayerData] + MLayersData)
@@ -1344,6 +1346,14 @@ class Layer:
 
         '''
         
+        if self._geom_at_df is not None:
+            if AttributeTable == True and WKTGeometry == True:
+                return self._geom_at_df
+            elif AttributeTable == True:
+                return self._geom_at_df[self._field_names]
+            else:
+                return self._geom_at_df[self._geom_col]
+        
         RAList = [pd.DataFrame()]
         if AttributeTable == True:
             RAList.append(self.AttributeTable)
@@ -1351,7 +1361,10 @@ class Layer:
         if WKTGeometry == True:
             RAList.append(self.GetWKTGeometry())
             
-        ResultDataFrame = pd.concat(RAList, axis = 1)    
+        ResultDataFrame = pd.concat(RAList, axis = 1)
+        
+        if AttributeTable == True and WKTGeometry == True:
+            self._geom_at_df = ResultDataFrame
         
         return ResultDataFrame    
 
@@ -1706,10 +1719,46 @@ class Layer:
             MLayer = MLayer.Reproject(self.SpatRef)
         return MLayer    
     
-    def _repr_html_(self):
-        '''HTML style for Jupyter NoteBook.'''
-        return self.AttributeTable._repr_html_()
+    @lru_cache
+    def _repr_df_(self):
+        ''''''''
+        ft_count = len(self)
+        
+        max_repr_len = pd.get_option("display.max_rows")
+        # half_max_epr_len = max_repr_len // 2
+        half_max_epr_len = 5
+                    
+        if  ft_count > max_repr_len:
+            
+            idx0 = range(half_max_epr_len)
+            idx1 = ['...']
+            # idx1 = range(half_max_epr_len, ft_count-half_max_epr_len)
+            idx2 = range(ft_count-half_max_epr_len, ft_count)
+            
+            data0 = (self.GetFeature(i)._iter_field_value_() for i in idx0)
+            data1 = [['...'] * len(self._field_names)] # * (ft_count - half_max_epr_len * 2)
+            data2= (self.GetFeature(i)._iter_field_value_() for i in idx2)
+            
+            df0 = pd.DataFrame(data0, columns = self._field_names, index = idx0)  
+            df1 = pd.DataFrame(data1, columns = self._field_names, index = idx1) 
+            df2 = pd.DataFrame(data2, columns = self._field_names, index = idx2)  
+            
+            repr_df = pd.concat([df0, df1, df2]).to_html()
+
+        else:
+            repr_df = self.AttributeTable.to_html()
+               
+        repr_html = """<div>\n<style scoped>\n .dataframe tbody tr th:only-of-type {\nvertical-align: middle;\n    }\n\n
+        .dataframe tbody tr th {\n vertical-align: top;\n}\n\n .dataframe thead th 
+        {\n text-align: right;\n}\n</style>\n%s\n%s</p>\n</div>""" % (repr_df, 
+        f'<p>{ft_count} Features × {len(self._field_names)} Fields</p>')
+        
+        return repr_html            
     
+    def _repr_html_(self):
+        '''HTML style for Jupyter NoteBook.'''           
+        return self._repr_df_()
+
     @cached_property
     def _source_information(self):
         '''Source information.'''
@@ -1735,14 +1784,14 @@ class Layer:
                 SelColumns = self._get_slice_(Indices[1], Columns) 
         else:
             SelRows = self._get_slice_(Indices, Rows)
-            SelColumns = Columns 
-         
+            SelColumns = Columns
+            
         SelRows = [r + self._first_fid for r in SelRows]    
         SelRows = str(tuple(SelRows)).replace(',)',')') 
         SelColumns = '","'.join(SelColumns)
         
         SQLStatement = (f'''SELECT {self._geom_col},"{SelColumns}" FROM "{self.Name}" '''
-                        f'''WHERE ROWID IN {SelRows}''')
+                        f'''WHERE {self._fid_col} IN {SelRows}''')
 
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement) 
         
@@ -1845,6 +1894,12 @@ class Layer:
             if not ft:
                 break
             yield Feature(ft)
+            
+    def _iter_feature_data_(self):
+        for ft in self:
+            ft_str = list(ft._iter_field_value_())
+            ft_str.append(ft.ExportGeom())
+            yield ft_str
             
     # def __del__(self):
     #     '''del dataset.'''
@@ -2413,13 +2468,26 @@ class Feature:
             return _ogr.Feature_GetFieldAsBinary(self._feature, field_id)
 
     def _iter_field_(self):
-        '''Feature attribute table fields info. -> DataFrame'''
+        ''''''
 
         for i, FDR in self._iter_field_defns_():
             Name = _ogr.FieldDefn_GetName(FDR)
             TypeCode = _ogr.FieldDefn_GetType(FDR)
             FieldValue = self._get_field_names_value_(i, TypeCode)
             yield Name, FieldValue
+
+    def _iter_field_value_(self):
+        ''''''
+        for i, FDR in self._iter_field_defns_():
+            TypeCode = _ogr.FieldDefn_GetType(FDR)
+            FieldValue = self._get_field_names_value_(i, TypeCode)
+            yield FieldValue
+            
+    def _iter_field_name_(self):
+        ''''''
+        for _, FDR in self._iter_field_defns_():
+            Name = _ogr.FieldDefn_GetName(FDR)
+            yield Name
         
     def _iter_field_defns_(self):
         ''''''
