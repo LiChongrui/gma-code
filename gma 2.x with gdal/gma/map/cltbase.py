@@ -81,26 +81,25 @@ class FTOptInfo:
         Limit = list(set(Select) & set(range(GeometryCount)))
         
         # 5.几何中心计算方法
-        FUN = 'Centroid' if Position == 'Gravity' else 'PointOnSurface'
+        FUN = 'centroid' if Position == 'Gravity' else 'point_on_surface'
 
         # 6.生成 Path
         LOCs = []
         if Limit:
             if (GeometryCount <= 1):
-                LOCs = eval(f'self.PlotFeature._geom.{FUN}().GetPoints(2)')
+                LOCs = eval(f'self.PlotFeature._geom.{FUN}')
             else:
                 GeomAT = []
-                for _, geom in self.PlotFeature._iter_geoms_():
+                for _, geom in self.PlotFeature._iter_geom_():
                     if 'polygon' in self.LType:
-                        GeomAT.append(geom.GetArea())
+                        GeomAT.append(geom.area)
                     elif 'point' in self.LType:
                         GeomAT.append(0)
                     else:
-                        GeomAT.append(geom.GetLength())
+                        GeomAT.append(geom.length)
                 Limit = np.argsort(GeomAT)[::-1][Limit]
                 for i in Limit:
-                    LOCs += eval(f'self.PlotFeature._geom.GetGeometryRef({i}).'
-                                 f'{FUN}().GetPoints(2)') 
+                    LOCs += eval(f'self.PlotFeature._geom[{i}].{FUN}') 
             
         self.TextOptInfo = dict(Label = Label, LOCs = LOCs, FontColor = FontColor, 
                                 Offset = Offset, FontPROP = FontPROP)

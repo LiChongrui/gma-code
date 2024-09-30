@@ -67,6 +67,24 @@ def RMI(PRE, PET, Axis = None, Scale = 1):
 
     return MIResult
 
+#################################### SPI
+def SWAP(PRE, a = 0.9, N = 44, Axis = None, Scale = 1, Periodicity = 365, Distribution = 'Gamma', 
+        FitMethod = 'MLE', Calibration = None):   
+    
+    '''计算 标准化加权平均降水量 指数！'''
+    
+    CalIndices = Indices(PRE, Axis, Scale, Periodicity)
+
+    # 加权重建数据(WAP)
+    omega = (1 - a) * a ** np.arange(N + 1)/(1 - a ** (N + 1)) 
+    CalIndices.Data = CalIndices.Convolve(omega, 0)  
+
+    # 按照 SPI 方式计算结果
+    SWAPResult = CalIndices.AutoFit(Distribution, FitMethod, Calibration)
+
+    return SWAPResult
+
+
 class Indices(DataPreparation):
     
     def __init__(self, Data, Axis = None, Scale = 1, Periodicity = 12):
@@ -79,7 +97,7 @@ class Indices(DataPreparation):
         
         ## 1. 准备数据
         super().__init__(Data, Axis)
-        
+
         self.Data = self.SumScale(self.Scale)
         self.DataShape = list(self.Data.shape)
         
@@ -115,7 +133,8 @@ class Indices(DataPreparation):
 
         ScaleData = np.swapaxes(ScaleData, self.Axis, 0).reshape(self.DataShape)
         
-        return ScaleData
+        return ScaleData      
+         
     
     def Percentage(self):
         '''百分率指数'''
@@ -236,13 +255,13 @@ class Probabilities:
         ProOfZero = Zeros / self.Data.shape[self.Axis]
         self.Data[self.Data == 0] = np.nan
         
-        Alpha, Beta = self._FitPars()[:2]
+        Alpha, Beta, Loc = self._FitPars()#[:2]
 
         # 使用gamma CDF 查找 gamma 概率值
-        GammaPro = stats.gamma.cdf(self.Data, a = Alpha, scale = Beta)
+        GammaPro = stats.gamma.cdf(self.Data, a = Alpha, scale = Beta, loc = Loc)
         
         GammaPro = ProOfZero + (1 - ProOfZero) * GammaPro
-        
+
         return GammaPro
     
     def LogLogistic(self):
@@ -250,7 +269,7 @@ class Probabilities:
         Alpha, Beta, Gamma1 = self._FitPars(MakePositive = False)
 
         LogLogisticPro = 1 / (1 + (Alpha / (self.Data - Gamma1)) ** Beta)
-        # Probabilities = stats.fisk.cdf(PF.Data, Beta, loc = Gamma1, scale = Alpha)
+        # Probabilities = stats.fisk.cdf(self.Data, Beta, loc = Gamma1, scale = Alpha)
 
         return LogLogisticPro
 

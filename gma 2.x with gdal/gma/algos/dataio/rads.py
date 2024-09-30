@@ -2,9 +2,9 @@
 from . import dtype
 
 from .warp import Warp, Translate
-from .base import (_gdal, BaseDataSet,  DatasetIONumPy, cached_property, os, 
-                   Iterable, pd, np, check)
-from .utils import _MEMTempPath, LoadJson, GetResolution
+from .base import (_gdal, BaseDataSet,  DatasetIONumPy, cached_property, Iterable, 
+                   pd, np, check, LoadJson)
+from .utils import _MEMTempPath, GetResolution
 from .spatref import SpatialReference
 
 class DataSet: 
@@ -94,6 +94,7 @@ class DataSet:
                           dstNodata = NoData,
                           cropToCutline = True,
                           cutlineDSName = MLayer._dataset_link,
+                          cutlineLayer = MLayer.Name, 
                           **kwargs)     
         
         return DataSet(BaseResult)
@@ -121,10 +122,6 @@ class DataSet:
             
             Band = _gdal.Dataset_GetRasterBand(self._dataset, b)
             Statistics = _gdal.Band_ComputeStatistics(Band, False)
-            
-            # # 尝试写入 统计量
-            # if SetResult:
-            #     _gdal.Band_SetStatistics(Band, *Statistics)
 
             Stats.loc[f'Band_{b}', CName] = Statistics
 
@@ -135,9 +132,8 @@ class DataSet:
         '''Raster data type.--> str'''
         if self.Bands == 0:
             return 'Byte'
-        Band = _gdal.Dataset_GetRasterBand(self._dataset, 1)
-
-        return dtype.GDALCodeToGMA(_gdal.Band_DataType_get(Band))
+        Band = self._dataset.get_band(1)
+        return Band.datatype
     
     @cached_property
     def Driver(self):
@@ -158,14 +154,14 @@ class DataSet:
         Result[0] = np.atleast_2d(np.arange(Columns) * GeoT[1] + GeoT[0]).repeat(Rows, axis = 0)
         Result[1] = np.atleast_2d(np.arange(Rows) * GeoT[5] + GeoT[3]).T.repeat(Columns, axis = 1)
         
-        from .spatref import CreateCoordinateTransformation
+        from .spatref import CoordinateTransformation
         from .base import _gdal_array
         
         if self.SpatRef.Type == 'Geographic':
             pass
         else: # 进行坐标转换
             Result = Result.reshape(2, (Rows * Columns)).T
-            Tran = CreateCoordinateTransformation(self.SpatRef, 'WGS84')
+            Tran = CoordinateTransformation(self.SpatRef, 'WGS84')
             Result = np.array(Tran.TransformPoints(Result))[:, :2]
             Result = Result.T.reshape(2, Rows, Columns)
     
@@ -263,16 +259,12 @@ class DataSet:
     @cached_property
     def Metadata(self):
         '''Metadata.--> dict'''
-
-        MeDict = self._source_information
-        
-        return MeDict.get('metadata', {}) 
+        return self._dataset.metadata
 
     @cached_property
     def Name(self):
         '''Raster Name.--> str'''
-        Des = self._dataset_link.replace('"', '')
-        return os.path.basename(os.path.splitext(Des)[0])
+        return self._dataset.name
     
     @cached_property
     def NoData(self):
@@ -390,7 +382,7 @@ class DataSet:
         '''Raster rows (Y).--> int'''
         return _gdal.Dataset_RasterYSize_get(self._dataset)    
     
-    def SaveAs(self, Output, Format = 'GTiff'):
+    def SaveAs(self, Output, Format = 'GTiff', **kwargs):
         '''
         Save DataSet as a raster file.
 
@@ -408,9 +400,16 @@ class DataSet:
         from ..format.get import GetRasterFormat
         RaFormat = GetRasterFormat(Format)
         # Output = check.ParentPath(Output, RaFormat.Format)
+        
+        if 'format' in kwargs:
+            kwargs.pop('format')
+           
+        if 'creationOptions' in kwargs:
+            kwargs.pop('creationOptions')    
 
         Translate(self._dataset, Output, format = RaFormat.Format,
-                  creationOptions = RaFormat.RCOptions
+                  creationOptions = RaFormat.RCOptions,
+                  **kwargs
                   )
         
     @property
@@ -461,7 +460,7 @@ class DataSet:
 
         return BufArray
         
-    def ToLayer(self, FieldName = 'Value', TranBand = 0, GeomType = None):
+    def ToLayer(self, FieldName = 'Value', TranBand = 1, GeomType = None):
         '''
         Translate DataSet to Layer!
         
@@ -470,8 +469,8 @@ class DataSet:
         FieldName = str. Default 'Value'.
             The name of the output vector field.
     
-        TranBand = int. Default 0.
-            Number of the element calculation band. Start with 0.
+        TranBand = int. Default 1.
+            Number of the element calculation band. Start with 1.
             
         GeomType = str. Default None.
             Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
@@ -482,28 +481,28 @@ class DataSet:
         Type: Layer.          
 
         '''
-        from .veds import Layer
         from .create import CreateLayer
-        from .base import BaseFieldDefn, _ogr
+        from .base import BaseFieldDefn, FPolygonize
         
         FieldName = str(FieldName)
-        TranBand = check.ValueType(TranBand, 'uint')
-        if TranBand >= self.Bands:
-            raise ValueError(f'The maximum value of the conversion band is {self.Bands - 1}!')
+
+        if TranBand > self.Bands:
+            raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
         
         oDS = CreateLayer(Name = f"{self.Name}_{TranBand}", 
                           Proj = self.SpatRef,
                           GeomType = GeomType)
 
-        TranB = _gdal.Dataset_GetRasterBand(self._dataset, TranBand + 1)
-        MaskBand = _gdal.Band_GetMaskBand(TranB)
+        TranB = self._dataset.get_band(TranBand)
+        MaskBand = TranB.get_mask_band()
         
-        oFieldID = BaseFieldDefn(FieldName, 0) 
-        _ogr.Layer_CreateField(oDS._layer, oFieldID)
+        f_tc = dtype.GetFieldDataTypeCode(self.DataType)
+        oFieldID = BaseFieldDefn(FieldName, f_tc) 
+        oDS._layer.set_field(oFieldID)
 
-        _gdal.FPolygonize(TranB, MaskBand, oDS._layer, 0)
+        FPolygonize(TranB, MaskBand, oDS._layer, 0)
         
-        return Layer(oDS)
+        return oDS
     
     def _clear_caches_(self):
         '''Clear cache results.'''
@@ -557,11 +556,11 @@ class DataSet:
         if (len(BandListN) <= 0) or (RowSize <= 0) or (ColumnSize <= 0):
             raise RuntimeError('NumPy array size is 0!')
                         
-        NumPyDT = dtype.GMAToNumpyDT(self.DataType)
+        NumPyDT = dtype.RasterToNumpyDataType(self.DataType)
         BufArray = np.empty((len(BandListN), RowSize, ColumnSize), dtype = NumPyDT)
 
-        BufType = dtype.GMADTToGDALCode(self.DataType)
-    
+        BufType = dtype.GetRasterDataTypeCode(self.DataType)
+
         if DatasetIONumPy(self._dataset, 0, LeftColumn, TopRow, ColumnSize, 
                           RowSize, BufArray, BufType, 0, band_list = BandListN) != 0:
             
@@ -762,9 +761,9 @@ class DataSet:
                 UsePars['GDS'] = GDS
                 
             for i in range(1, self.Bands + 1):
-                if f'GB{i}' in AggFunPars:
-                    exec(f'UsePars["GB{i}"] = self.ToArray(BandList=[{i}])')
-
+                GBi = f'GB{i}'
+                if GBi in AggFunPars:
+                    UsePars[GBi] = self.ToArray(BandList = [i])
             result = AggFunOrExp(**UsePars)  
         else:
             if 'GDS' in AggFunOrExp:
@@ -772,10 +771,9 @@ class DataSet:
                 UsePars['GDS'] = GDS
  
             for i in range(1, self.Bands + 1):
-                if f'GB{i}' in AggFunOrExp:
-                    exec(f'GB{i} = self.ToArray(BandList=[{i}])')
-                    exec(f"UsePars['GB{i}'] = 'GB{i}'")
- 
+                GBi = f'GB{i}'
+                if GBi in AggFunOrExp:
+                    UsePars[GBi] = self.ToArray(BandList=[i])
             result = eval(AggFunOrExp)
             
         ## 掩膜 NoData   
@@ -948,7 +946,7 @@ class DataSet:
             _gdal.Unlink(self._dataset_link)
         except:
             pass
-        del self._numpy_data # = None
+        self._numpy_data = None
         
         del self._dataset.this#  = None
         del self._dataset

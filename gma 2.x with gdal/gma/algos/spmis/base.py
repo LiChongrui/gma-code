@@ -12,7 +12,7 @@ from ..core import env
 from ..dataio.rads import DataSet
 from ..dataio.create import CreateFeature
 from ..dataio.base import BaseGeometry
-from ..dataio.spatref import CreateCoordinateTransformation
+from ..dataio.spatref import CoordinateTransformation
 
 from ..spat.exspat import SpatRef
 

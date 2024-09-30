@@ -96,6 +96,18 @@ if platform.system() == 'Windows':
 
     shutil.copytree(GDALpyd, TargetOSGEO, dirs_exist_ok = True)
     
+## 为 __init__ 生成 pyc 文件
+# import compileall
+
+# py__init__s = glob.glob('gma-pyd/**/__init__.py', recursive=True)
+
+# for init in py__init__s:
+#     compileall.compile_file(init , legacy = True)
+    
+#     os.remove(init)
+    
+    
+    
     
     
     

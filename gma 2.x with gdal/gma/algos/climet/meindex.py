@@ -58,3 +58,25 @@ class PreET0Idx:
 
         return CWDIResult.swapaxes(0, self.BaseAxis)
     
+class PreIdx:
+    ''' 降水 指数 '''
+    def __init__(self, PRE, Axis = None):
+
+        ## 初始化计算数据
+        self.PRE = ToNumArraysWithSameShape(PRE)
+        if Axis is None:
+            self.PRE = self.PRE.flatten()
+            self.BaseAxis = 0
+        else:
+            self.BaseAxis = Axis
+            self.PRE = self.PRE.swapaxes(0, self.BaseAxis)
+        self.shape = self.PRE.shape
+        
+    
+    def SWAP(self, ):
+        ''''''
+        
+        
+    
+    
+    

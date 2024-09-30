@@ -131,6 +131,75 @@ def SPI(PRE, Axis = None, Scale = 1, Periodicity = 12, Distribution = 'Gamma',
 
     return _CI.SPI(PRE, Axis, Scale, Periodicity, Distribution, FitMethod, Calibration)
 
+def SWAP(PRE, a = 0.9, N = 44, Axis = None, Scale = 1, Periodicity = 365, Distribution = 'Gamma', 
+        FitMethod = 'MLE', Calibration = None):
+    '''
+    Calculate the Standardized Weighted Average of Precipitation.
+    
+    Parameters
+    ----------
+    PRE: array. 
+        Precipitation (mm).
+
+    **Optional
+    ----------
+    a = float. Default 0.9. 
+        The parameter of weight decay over time.
+        
+    N = int. Default 44. 
+        Days of Impact in the Early Stage.  
+    
+    Axis = int. Default None. 
+        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+
+    Scale = int. Default 1.
+        Time scale. For example: 1, 3 or others.
+    
+    Periodicity = int. Default 365. 
+        Periodicity of data. For example: the monthly scale can have a period of 12.
+        
+    Distribution = str. Default 'Gamma'.
+        Distribution type to be used for the internal fitting/transform computation. 
+        Supported distributions include: 
+ 
+            'Gamma', 'LogLogistic', 'Pearson3'.
+            
+    FitMethod = str. Default 'MLE'.
+        Fitting methods for distribution parameters. 
+        Supported method include: 
+ 
+            'MLE': Maximum Likelihood Estimation, 
+            
+            'LMoment': L-Moment Estimation(PWD),
+            
+            'LMoment2': L-Moment Estimation.
+
+    Calibration = list, slice or None. Default None.
+        Fit the calibration interval of distribution parameter data, Based on the Periodicity.
+        Default(None) using all data. For example: 
+            
+            Select the data from 1-5 Periodicity to fit parameters: 
+                
+                Calibration = [0, 5]
+            
+            Then apply the parameter fitting results to all data.
+    
+    *Note: Scale, Periodicity, Calibration are based on calculated axis!
+
+    Returns
+    ----------
+    Type: array.
+    
+    References
+    ----------
+    J2009-Determining the start, duration, and strength of flood and drought with daily precipitation: Rational
+    J2014-The day-to-day monitoring of the 2011 severe drought in China.
+    GB/T 20481—201× Grades of meteorological drought.
+    
+    '''
+
+    return _CI.SWAP(PRE, a, N, Axis, Scale, Periodicity, Distribution, FitMethod, Calibration)
+
 def PAP(PRE, Axis = None, Scale = 1, Periodicity = 12):
     '''
     Calculate fluctuation of precipitation to multi-year averages.

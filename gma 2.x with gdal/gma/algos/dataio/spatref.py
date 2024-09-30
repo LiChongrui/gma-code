@@ -305,9 +305,11 @@ class SpatialReference:
         '''
         Test whether the two spatial references are the same. -> bool
         '''    
-        OSpatRef = SpatialReference(OSpatRef)._spat_ref
+        OSpatRef = SpatialReference(OSpatRef)
                               
-        if _osr.SpatialReference_IsSame(self._spat_ref, OSpatRef) == 1:
+        if _osr.SpatialReference_IsSame(self._spat_ref, OSpatRef._spat_ref) == 1:
+            return True
+        elif self.Export() == OSpatRef.Export():
             return True
         else:
             return False
@@ -439,17 +441,42 @@ class SpatialReference:
 
         return self.Info._repr_html_()
     
+class CoordinateTransformation:
+    
+    def __init__(self, InProj, OutProj):
+        
+        InSpat = SpatialReference(InProj)._spat_ref
+        OutSpat = SpatialReference(OutProj)._spat_ref
+        
+        _osr.SpatialReference_SetAxisMappingStrategy(InSpat, 0)
+        _osr.SpatialReference_SetAxisMappingStrategy(OutSpat, 0)
+        
+        self.Tran = _osr.CreateCoordinateTransformation(InSpat, OutSpat) 
+        
+        self.out_spat = OutSpat
+        
+    def GeometryTransform(self, geom):
+        
+        tran_res = geom.transform(self.Tran)
+        geom.set_spat_ref(self.out_spat)
+        
+        return tran_res
+    
+    def TransformPoints(self, Points):
 
-def CreateCoordinateTransformation(InProj, OutProj):
+        return self.Tran.TransformPoints(Points)
     
-    InSpat = SpatialReference(InProj)
-    OutSpat = SpatialReference(OutProj)
     
-    _osr.SpatialReference_SetAxisMappingStrategy(InSpat._spat_ref, 0)
-    _osr.SpatialReference_SetAxisMappingStrategy(OutSpat._spat_ref, 0)
+# def CreateCoordinateTransformation(InProj, OutProj):
+    
+#     InSpat = SpatialReference(InProj)
+#     OutSpat = SpatialReference(OutProj)
+    
+#     _osr.SpatialReference_SetAxisMappingStrategy(InSpat._spat_ref, 0)
+#     _osr.SpatialReference_SetAxisMappingStrategy(OutSpat._spat_ref, 0)
 
-    Tran = _osr.CreateCoordinateTransformation(InSpat._spat_ref, 
-                                               OutSpat._spat_ref)  
+#     Tran = _osr.CreateCoordinateTransformation(InSpat._spat_ref, 
+#                                                OutSpat._spat_ref)  
     
-    return Tran
+#     return Tran
     

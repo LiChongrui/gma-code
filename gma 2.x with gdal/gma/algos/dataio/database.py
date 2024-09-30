@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from .warp import VectorTranslate
-from .base import (_gdal, _ogr, BaseDataSet, os, pd, env, cached_property)
-from .utils import _MEMTempPath, LoadJson
+from .base import (BaseDataSet, pd, env, cached_property)
+from .vrt import execute_sql
 
 from .veds import Layer
 from .rads import DataSet
@@ -16,8 +15,8 @@ class GeoDataBase:
         elif isinstance(GMADataSet, BaseDataSet):
             self._dataset = GMADataSet
         else:
-            raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')    
-   
+            raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')  
+            
     def AddLayer(self, GMALayer, NewName = None, OverWrite = False):
         '''
         Add Layer to GeoDataBase.
@@ -44,22 +43,30 @@ class GeoDataBase:
             else:
                 Name = str(NewName)
                 
-            accessMode = 'append'
-            if Name in self.LayerNames:
-                if OverWrite:
-                    accessMode = 'overwrite'
-                else:
-                    raise Exception(f'Layer "{Name}" already exists.')
+            if OverWrite:
+                try:
+                    self.DeleteLayer(Name)
+                except:
+                    pass
 
-            VectorTranslate(GMALayer._dataset, self._dataset, 
-                            accessMode = accessMode, 
-                            layers = GMALayer.Name,
-                            layerName = Name
-                            )
+            Format = self.Driver
+            from .base import get
+            VeFormat = get.GetVectorFormat(Format)  
+            opt = VeFormat.VLCOptions
+
+            self._dataset.add_layer(GMALayer._layer, Name, options = opt)
+            
         except Exception as E:
             Info = f'{type(E).__name__}("""{E.args[0]}""")'
             Info = Info.replace('datasource', 'GeoDataBase').replace('layer', 'Layer')
-            raise eval(Info) from None
+            
+            if 'already exists' in Info:
+                raise Exception(f'Layer "{Name}" already exists. '
+                                 'Use OverWrite = True to replace it.') from None
+            else:
+                raise eval(Info) from None
+        
+        self._clear_caches_()
             
     def DeleteLayer(self, LYIDOrName):
         '''
@@ -73,82 +80,75 @@ class GeoDataBase:
         '''
         if isinstance(LYIDOrName, str):
             for i, name in enumerate(self.LayerNames):
-                if name == LYIDOrName:
-                    _gdal.Dataset_DeleteLayer(self._dataset, i)
+                if name.lower() == LYIDOrName.lower():
+                    self._dataset.delete_layer(i)
                     return
             raise ValueError("Layer %s not found to delete" % LYIDOrName)
         elif isinstance(LYIDOrName, int):
-            _gdal.Dataset_DeleteLayer(self._dataset, LYIDOrName)
+            self._dataset.delete_layer(LYIDOrName)
         else:
             raise TypeError("Input %s is not of String or Int type" % type(LYIDOrName))
+            
+        self._clear_caches_()
  
     @property
     def Metadata(self):
         '''DataBase metadata. -> dict'''
-
-        MeDict = self._source_information
-        
-        return MeDict.get('metadata', {}) 
+        return self._dataset.metadata
             
     @property
     def Driver(self):
         '''DataBase format. -> str'''
-        Driver = _gdal.Dataset_GetDriver(self._dataset)
-        return _gdal.Driver_ShortName_get(Driver)
+        return self._dataset.driver
 
     @property
     def DataSetCount(self):
         '''The number of layer. -> int'''
         return len(self.DataSetNames)  
     
-    @property
+    @cached_property
     def Info(self):
         '''DataBase info. -> DataFrame'''
-        
-        LDInfo = pd.DataFrame(index = self.DataSetNames)
-        LDInfo['Type'] = 'DataSet'
-        LDInfo['ID'] = range(self.DataSetCount)
+        LDInfo = pd.DataFrame(self._dataset.sub_dataset_info).T
+        LDInfo.insert(0, 'Category', 'DataSet')
+        LDInfo.insert(1, 'ID', range(len(LDInfo)))
 
-        VDInfo = pd.DataFrame(index = self.LayerNames)
-        VDInfo['Type'] = 'Layer'
-        VDInfo['ID'] = range(self.LayerCount)
+        VDInfo = pd.DataFrame(self._dataset.layer_info).T
+        VDInfo.insert(0, 'Category', 'Layer')    
+        VDInfo.insert(1, 'ID', range(len(VDInfo)))
         
-        DBInfo = pd.concat([LDInfo, VDInfo])
+        DBInfo = pd.concat([LDInfo, VDInfo]).fillna('')
         
+        ColName = ['Category', 'ID', 'Type', 'Shape', 'SpatRef', 
+                   'Geometry', 'ObjectID']
+        if DBInfo.empty:
+            DBInfo = pd.DataFrame(columns = ColName)
+        else:
+            DBInfo.columns = ColName[:DBInfo.shape[1]]
+            
         DBInfo.columns.name = 'Name'
-
         return DBInfo
     
-    @cached_property
+    @property
     def Name(self):
         '''Raster Name.--> str'''
-        Des = self._dataset_link.replace('"', '')
-        return os.path.basename(os.path.splitext(Des)[0])
-    
+        return self._dataset.name
+
     @property
     def DataSetNames(self):
         '''Names of each DataSet.'''
-        
-        return list(self._dataset_info)
+        return list(self._dataset._dataset_info)
     
     @property
     def LayerCount(self):
         '''The number of layer.'''
-        return _gdal.Dataset_GetLayerCount(self._dataset)
+        return self._dataset._gdb_layer_count
     
     @property
     def LayerNames(self):
         '''Names of each layer.''' 
         
-        def _GetName(i):
-            
-            GDALLayer = _gdal.Dataset_GetLayerByIndex(self._dataset, i)
-            
-            return _ogr.Layer_GetName(GDALLayer)
-            
-        LayersName = [_GetName(i) for i in range(self.LayerCount)]
-        
-        return LayersName
+        return self._dataset._gdb_layer_names
     
     def GetDataSet(self, DSIDOrName = 0):
         '''
@@ -166,15 +166,7 @@ class GeoDataBase:
         '''
    
         try:
-            if isinstance(DSIDOrName, int):
-                if self.DataSetNames:
-                    FileInfo = self._dataset_info[self.DataSetNames[DSIDOrName]]
-                else:
-                    FileInfo = ''
-            else:
-                FileInfo = self._dataset_info[DSIDOrName]
-                
-            GMAReslut = _gdal.Open(FileInfo)
+            GMAReslut = self._dataset.get_sub_dataset(DSIDOrName)
         except:
             raise RuntimeError(f'Cannot get the DataSet({DSIDOrName}) from GeoDataBase.') from None   
             
@@ -196,14 +188,12 @@ class GeoDataBase:
         Type: Layer.  
 
         '''
-
         try:
-            ReadLayer = Layer(self._dataset, layer_id_or_name = LYIDOrName) 
+            NewLayer = Layer(self._dataset, layer_id_or_name = LYIDOrName) 
             if env.VectorReadMode != 1:
-                return ReadLayer
+                return NewLayer
             else:
-                # return ReadLayer.SQLQuery(f'SELECT * FROM {ReadLayer.Name}')
-                return ReadLayer.Copy()
+                return NewLayer.Copy()
         except:
             raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.') from None
             
@@ -219,12 +209,11 @@ class GeoDataBase:
         NewName: tr.
             New Layer name.  
             
-        '''        
-        ReadLayer = Layer(self._dataset, layer_id_or_name = LYIDOrName) 
+        '''
+        ReadLayer = self._dataset.get_layer(LYIDOrName)
+        ReadLayer.rename(str(NewName))
         
-        _ogr.Layer_Rename(ReadLayer._layer, str(NewName))
-        
-    def SQLQuery(self, SQLExpr):
+    def SQLQuery(self, SQLExpr, *args, **kwargs):
         '''
         Query the vector Layer with a SpatiaLite SQL expression.
 
@@ -239,45 +228,15 @@ class GeoDataBase:
 
         '''
         
-        try:
-            GMAResult = VectorTranslate(self._dataset, _MEMTempPath(), 
-                                        SQLDialect = "SQLITE",
-                                        SQLStatement = SQLExpr
-                                        )
-             
-        except Exception as E:
-            raise eval(f'{type(E).__name__}("""{E.args[0]}""")') from None
+        NewLayer = Layer(execute_sql(self._dataset_link, SQLExpr, **kwargs))
         
-        return Layer(GMAResult)
-    
-
+        return NewLayer
+        
     @property
-    def _dataset_info(self):
-        '''Data Info.'''
-        SDMeta = self.Metadata.get('SUBDATASETS', {})
-
-        if SDMeta:
-            N, D = [], []
-            for k, v in SDMeta.items():
-                if k.endswith('_NAME'):
-                    N.append(v) 
-                if k.endswith('_DESC'):
-                    D.append(v.split()[1])  
-            SDDict = dict(zip(D, N))    
-        else: 
-            SDDict = {}
-            if (_gdal.Dataset_RasterCount_get(self._dataset) != 0):
-                Path = _gdal.MajorObject_GetDescription(self._dataset).replace('"', '')
-                Name = os.path.basename(Path).split('.')[0]
-                SDDict[Name] = Path
-    
-        return SDDict
-    
-    @cached_property
     def _dataset_link(self):
         '''DataSet path link.--> str'''
-        return _gdal.MajorObject_GetDescription(self._dataset)
-
+        return self._dataset.linked_path
+    
     def __str__(self):
         return f'<GeoDataBase:{self.Name}>'
 
@@ -286,12 +245,42 @@ class GeoDataBase:
 
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
-        return self.Info._repr_html_()
+        return self.Info.to_html()#_repr_html_()
     
-    @cached_property
-    def _source_information(self):
-        '''Source information.'''
-        opt = ['-json', '-mdd', 'all']
-        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
-        MeDict = LoadJson(MeStr)        
-        return MeDict         
+    def _clear_caches_(self):
+        '''Clear cache results.'''
+        for attr_name, attr_value in self.__class__.__dict__.items():
+            if isinstance(attr_value, cached_property):
+                if hasattr(self, attr_name):
+                    delattr(self, attr_name)
+                    
+    def iteritems(self, **kwargs):
+        '''Iterate vector layers and raster datasets.'''
+        if 'Name' in kwargs:
+            sel_result = self.Info.loc[self.Info.index == kwargs['Name']]
+            kwargs.pop('Name')
+        else:
+            sel_result = self.Info
+            
+        if kwargs: 
+            sql = ''
+            for k, sel_v in kwargs.items():
+                if isinstance(sel_v, (int, float, str)):
+                    sel_v = [sel_v]
+                sql_sel = ''
+                for v in sel_v:
+                    if isinstance(v, (int, float)):
+                        sql_sel += str(v) + ','
+                    elif isinstance(v, str):
+                        sql_sel += f'"{v}",' 
+                sql_sel = f'''`{k}` in ({sql_sel[:-1]})'''   
+                sql += (sql_sel + ' & ')
+                
+            sel_result = sel_result.query(sql[:-3])
+        
+        for n, D in sel_result.iterrows():
+            
+            if D['Category'] == 'Layer':
+                yield self.GetLayer(n)
+            elif D['Category'] == 'DataSet':
+                yield self.GetDataSet(n)

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from .base import _gdal, _ogr, get, check, json, np, io, env, Iterable, os
+from .base import GetDriverByName, get, check, np, env, Iterable
+from .dtype import GetRasterDataTypeCode
 
 def GetResolution(Resolution):
     
@@ -20,24 +21,30 @@ def GetResolution(Resolution):
         
     return ResolutionX, ResolutionY
     
-def CreateVectorEx(Output = None, Format = 'GPKG'):
+def CreateVectorEx(Output = None, Format = None):
     ''''''
     if Output is None:
         Path = _MEMTempPath()
     else:
         Path = check.ParentPath(Output, Format)
-        
-    VeFormat = get.GetVectorFormat(Format)    
+  
+    if Format is None:
+        Format = env.Config.get("VeFormat", 'GPKG')
 
-    Driver = _ogr.GetDriverByName(VeFormat.Format)
-    BaseDataSource = _ogr.Driver_CreateDataSource(Driver, Path, 
-                                                  options = VeFormat.VLCOptions)
+    VeFormat = get.GetVectorFormat(Format)
     
-    return BaseDataSource
+    Driver = GetDriverByName(VeFormat.Format)
+    BaseDataSet = Driver.create(Path, 0, 0, 0, 0,
+                                options = VeFormat.VLCOptions)
+    
+    return BaseDataSet
 
-def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = 'GTiff', 
+def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = None, 
                    DataType = 'Float32'):
     ''''''
+    if Format is None:
+        Format = env.Config.get("RaFormat", 'GTiff')
+        
     if Output is None:
         Path = _MEMTempPath()
     else:
@@ -45,23 +52,20 @@ def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = 'GTiff',
         
     RaFormat = get.GetRasterFormat(Format) 
 
-    Bands, Rows, Columns = Shape 
+    Bands, Rows, Columns = Shape
     # 创建数据集
-    Driver = _gdal.GetDriverByName(RaFormat.Format)
-    BaseDataSet = _gdal.Driver_Create(Driver, Path, Columns, Rows, Bands, 
-                                     _gdal.GetDataTypeByName(DataType),
-                                     options = RaFormat.RCOptions)
+    Driver = GetDriverByName(RaFormat.Format)
+    BaseDataSet = Driver.create(Path, Columns, Rows, Bands,
+                                GetRasterDataTypeCode(DataType),
+                                options = RaFormat.RCOptions)
 
     return BaseDataSet
 
-def LoadJson(JsonText):
-    ''''''
-    try:
-        JsonDict = eval(JsonText)
-    except:
-        JsonDict = json.load(io.StringIO(JsonText))
-    return JsonDict
-        
+def _RandintName(): 
+    return f'{np.random.randint(1e7, 1e8)}'
+
+_TempGDBPath = f'{env.WorkSpace}/GMA_Temp_GDB'
+
 def _MEMTempPath(EXT = ''):
     '''Temp layer file path in work space. -> str'''
     if EXT is None:
@@ -69,15 +73,5 @@ def _MEMTempPath(EXT = ''):
         from ..format.get import GetVectorFormat
         TempDriver = GetVectorFormat(TempFormat)
         EXT = TempDriver.Extension
-
-    OutputTempFile = env.Config.get("TempFile")
-    if OutputTempFile:
-        Ext = '.' + OutputTempFile.split(os.path.extsep)[-1]
-        while os.path.exists(OutputTempFile) is True:
-            try:
-                os.remove(OutputTempFile)
-            except:
-                OutputTempFile = OutputTempFile[:-len(Ext)] + '_1' + Ext
-        return OutputTempFile + EXT
 
     return f'{env.WorkSpace}/{np.random.randint(1e7, 1e8)}{EXT}'

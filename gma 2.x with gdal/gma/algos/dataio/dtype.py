@@ -1,259 +1,269 @@
 # -*- coding: utf-8 -*-
 
-from .base import const, np, _gdal
+from .base import const
+
+class GMADataType:
+    
+    def __init__(self, name, code, opt_dt = None, default = None, *args, **kwargs):
+        self.name = name
+        self.code = code
+        
+        if opt_dt:
+            self.opt_dt = opt_dt
+            
+        if default:
+            self.default = default
+            
+        for k, v in kwargs.items():
+            if v is None:
+                continue
+            self.__dict__[k] = v
+
+    def __str__(self):
+        return self.name
+
+    def __repr__(self):
+        return self.name
 
 @const
 class ResampleMethod:
     # Translate
-    Nearest = 'near'
-    Bilinear = 'bilinear'
-    Cubic = 'cubic'
-    CubicSpline = 'cubicspline'
-    Lanczos = 'lanczos'
-    Average = 'average'
-    RMS = 'rms'
-    Mode = 'mode'
-    Gauss = 'gauss'
+    Nearest = nearest = NEAREST = 'near'
+    Bilinear = bilinear = BILINEAR = 'bilinear'
+    Cubic = cubic = CUBIC = 'cubic'
+    CubicSpline = cubicspline = CUBICSPLINE = 'cubicspline'
+    Lanczos = lanczos = LANCZOS = 'lanczos'
+    Average = average = AVERAGE = 'average'
+    RMS = rms = RMS = 'rms'
+    Mode = mode = MODE = 'mode'
+    Gauss = gauss = GAUSS = 'gauss'
     
     ### warp 
-    Max = 'max'
-    Min = 'min'
-    Median = 'med'
-    Q1 = 'q1'
-    Q3 = 'q3'
-    Sum = 'sum'
+    Max = MAX = 'max'
+    Min = MIN = 'min'
+    Median = median = MEDIAN = 'med'
+    Q1 = q1 = Q1 = 'q1'
+    Q3 = q3 = Q3 = 'q3'
+    Sum = SUM = 'sum'
 
-@const
-class GeomType:
-    Point = 'Point'
-    Line = 'Line'
-    Polygon = 'Polygon'
-    MultiPoint = 'MultiPoint'
-    MultiLine = 'MultiLine'
-    MultiPolygon = 'MultiPolygon'
-    GeometryCollection = 'GeometryCollection'
-
+###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓栅格数据
 @const
 class RaterDataType:
-    Unknown = 'Unknown'
-    Byte = 'Byte'
-    UInt16 = 'UInt16'
-    Int16 = 'Int16'
-    UInt32 = 'UInt32'
-    Int32 = 'Int32'
-    Float32 = 'Float32'
-    Float64 = 'Float64'
-    CInt16 = 'CInt16'
-    CInt32 = 'CInt32'
-    CFloat32 = 'CFloat32'
-    CFloat64 = 'CFloat64'
-    UInt64 = 'UInt64'
-    Int8 = 'Int8'
-    Int64 = 'Int64'
+    UNKNOWN = GMADataType('Unknown', 6, 'float32', 3.402823466e+38)
+    BOOL = UINT8 = BYTE = GMADataType('Byte', 1, 'uint8', 255)
+
+    UINT16 = GMADataType('UInt16', 2, 'uint16', 65535)
+    INT16 = GMADataType('Int16', 3, 'int16', -32768)
     
-@const    
-class DefaultNoDataValue:
-    Byte = 255
-    UInt16 = 65535
-    Int16 = -32768
-    UInt32 = 4294967293
-    Int32 = -2147483647
-    Float32 = 3.402823466e+38
-    Float64 = 1.7976931348623157e+308
-    CInt16 = (-32768+0j)
-    CInt32 = (-2147483647+0j)
-    CFloat32 = (3.402823466e+38+0j)
-    CFloat64 = (1.7976931348623157e+308+0j)
-    UInt64 = 18446744073709551615
-    Int8 = 127
-    Int64 = 9223372036854775808
-    Unknown = 0   
+    UINT32 = GMADataType('UInt32', 4, 'uint32', 4294967293)
+    INT32 = GMADataType('Int32', 5, 'int32', -2147483647)
+    FLOAT16 = FLOAT32 = GMADataType('Float32', 6, 'float32', 3.402823466e+38)
+    FLOAT64 = GMADataType('Float64', 7, 'float64', 1.7976931348623157e+308)
 
-####### gma 和 numpy 数据类型互转
-def GMAToNumpyDT(GMADT):
-    '''返回 numpy 数据类型'''
-    GMADT = str(GMADT).upper()
-    if GMADT == 'BYTE':
-        return np.uint8
-    elif GMADT == 'UINT16':
-        return np.uint16
-    elif GMADT == 'INT16':
-        return np.int16
-    elif GMADT == 'UINT32':
-        return np.uint32
-    elif GMADT == 'INT32':
-        return np.int32
-    elif GMADT == 'FLOAT32':
-        return np.float32
-    elif GMADT in ['FLOAT64', 'UNKNOWN']:
-        return np.float64
-    elif GMADT in ['CINT16', 'CINT32', 'CFLOAT32', 'CFLOAT64']:
-        return np.complex64  
-    elif GMADT in ['INT8']:
-        return np.int8
-    elif GMADT in ['UINT64']:
-        return np.uint64
-    elif GMADT in ['INT64']:
-        return np.int64
-    else:    
-        raise ValueError(f'Undefined data type: {GMADT}!')  
-
-def NumpyToGMADT(NumPyDT):
-    '''返回 gma 数据类型'''
-    NumPyDT = str(NumPyDT).lower()
-    if NumPyDT == 'uint8':
-        return 'Byte'
-    elif NumPyDT == 'uint16':
-        return 'UInt16'
-    elif NumPyDT == 'int16':
-        return 'Int16'
-    elif NumPyDT == 'uint32':
-        return 'UInt32'
-    elif NumPyDT == 'int32':
-        return 'Int32'
-    elif NumPyDT == 'float32':
-        return 'Float32'
-    elif NumPyDT == 'float64':
-        return 'Float64'
-    elif NumPyDT == 'int8':
-        return 'Int8'    
-    elif NumPyDT == 'int64':
-        return 'Int64'  
-    elif NumPyDT == 'uint64':
-        return 'UInt64'
-    elif 'complex' in NumPyDT:
-        return 'CFloat32'
-    elif 'uint' in NumPyDT:
-        return 'UInt32'
-    elif 'int' in NumPyDT:
-        return 'Int32'
-    else:
-        return 'Float32'
-
-####### gma 和 gdal 数据类型互转
-def GMADTToGDALCode(GMADT):
-    '''gma 数据类型到 gdal 数据类型代码！'''
-    return _gdal.GetDataTypeByName(str(GMADT))
-
-def GDALCodeToGMA(GDALDTCode):
-    '''gdal 数据类型代码到 gma 数据类型！'''
-    try:
-        return _gdal.GetDataTypeName(GDALDTCode)
-    except:
-        raise ValueError('Invalid value for GMA!')
-
-#### 矢量属性表数据类型转换
-def OGRFieldToPandasDT(OGRFDT):
-    '''ogr 字段数据类型 到 pandas 数据类型！'''
-    OGRFDT = str(OGRFDT).upper()
-    if OGRFDT in ['INT', 'INTEGER', '0']:
-        return 'Int32'
-    elif OGRFDT in ['INT64', 'INTEGER64', '12']:
-        return 'Int64'
-    elif OGRFDT in ['DATETIME', '11']: 
-        return 'datetime64[ns]'
-    elif OGRFDT in ['REAL', '2']: 
-        return 'float64'
-    elif OGRFDT in ['3', '7', '13']:
-        return 'category'
-    else:
-        return 'object'
-
-def OGRFieldDTToGDALCode(OGRFDT):
-    '''ogr 字段数据类型 到 gdal 数据类型！'''
-    OGRFDT = str(OGRFDT).upper()
-    if OGRFDT in  ['INT', 'INTEGER', '0']:
-        return 5
-    elif OGRFDT in ['INT64', 'INTEGER64', '12']:
-        return 7
-    elif OGRFDT in ['DATETIME', '11']: 
-        return 0
-    elif OGRFDT in ['REAL', '2']: 
-        return 7
-    elif OGRFDT in ['3', '7', '13']:
-        return 6
-    else:
-        return 0
-
-def PandasToFieldDTCode(PDT):
-    '''pandas 数据类型 到 ogr 字段数据类型！'''
-    PDT = str(PDT).lower()
-    if PDT in ['int32', 'int16', 'int8', 'bool',
-               'uint32', 'uint16', 'uint8','int64', 'uint64']:
-        return 0
-    # elif PDT in ['int64', 'uint64']:
-    #     return 12
-    elif PDT.split('[')[0] in ['datetime64', 'timedelta']: 
-        return 11
-    elif PDT in ['object', 'string']: 
-        return 4
-    else:
-        return 2
-
-#### 几何数据类型转换
-def GMAToOGRCode(GMADT):
-    ''' gma 几何数据类型 到 ogr 几何数据类型代码！'''
-    GMADT = str(GMADT).upper()
-    if GMADT == 'POINT':
-        return 1
-    elif GMADT == 'LINE':
-        return 2
-    elif GMADT == 'POLYGON':
-        return 3
-    elif GMADT == 'MULTIPOINT':
-        return 4
-    elif GMADT == 'MULTILINE':
-        return 5
-    elif GMADT == 'MULTIPOLYGON':
-        return 6
-    elif GMADT in ['GEOMETRYCOLLECTION', 'UNKNOWN']:
-        return 0
-    else:
-        raise ValueError(f'Undefined data type: {GMADT}!')  
+    CINT16 = GMADataType('CInt16', 8, 'complex64', -32768+0j)
+    CINT32 = GMADataType('CInt32', 9, 'complex64', -2147483647+0j)
+    CFLOAT32 = GMADataType('CFloat32', 10, 'complex64', 3.402823466e+38+0j)
+    COMPLEX64 = COMPLEX128 = CFLOAT64 = GMADataType('CFloat64', 11, 'complex64', 1.7976931348623157e+308+0j)
     
-def GMAToOGRDT(GMADT):
-    ''' gma 几何数据类型 到 ogr 几何数据类型！'''
-    GMADT = str(GMADT).upper()
-    if GMADT == 'POINT':
-        return 'POINT'
-    elif GMADT == 'LINE':
-        return 'LINESTRING'
-    elif GMADT == 'POLYGON':
-        return 'POLYGON'
-    elif GMADT == 'MULTIPOINT':
-        return 'MULTIPOINT'
-    elif GMADT == 'MULTILINE':
-        return 'MULTILINESTRING'
-    elif GMADT == 'MULTIPOLYGON':
-        return 'MULTIPOLYGON'
-    elif GMADT == 'GEOMETRYCOLLECTION':
-        return 'GEOMETRYCOLLECTION'
-    else:
-        raise ValueError(f'Undefined data type: {GMADT}!')  
+    UINT64 = GMADataType('UInt64', 12, 'uint64', 18446744073709551615)
+    INT64 = GMADataType('Int64', 13, 'int64', 9223372036854775808)
+    INT8 = GMADataType('Int8', 14, 'int8', 127)
     
-def OGRToGMADT(OGRDT):
-    '''ogr 几何数据类型 到 gma 几何数据类型！'''
-    OGRDT = str(OGRDT).upper()
-    if OGRDT in ['POINT', '1']:
-        return 'Point'
-    elif OGRDT in ['LINESTRING', '2']:
-        return 'Line'
-    elif OGRDT in ['POLYGON','3']:
-        return 'Polygon'
-    elif OGRDT in ['MULTIPOINT', '4']:
-        return 'MultiPoint'
-    elif OGRDT in ['MULTILINE', '5']:
-        return 'MultiLine'
-    elif OGRDT in ['MULTIPOLYGON', '6']:
-        return 'MultiPolygon'
-    elif 'MULTIPOLYGON' in OGRDT:
-        return 'MultiPolygon'
-    elif 'MULTILINE' in OGRDT:
-        return 'MultiLine'
+def _get_raster_datatype_(name_or_code):
+    if isinstance(name_or_code, int):
+        from .base import RasterDataTypeName
+        name = RasterDataTypeName(name_or_code)
+    elif name_or_code is None:
+        return RaterDataType.UNKNOWN
+    elif isinstance(name_or_code, str) is False:
+        name = str(name_or_code)
     else:
-        return 'GeometryCollection'
-     
-def GetDefaultNoDataValue(DT):
-    '''返回数据默认对应的无效值'''
-    return DefaultNoDataValue[DT]
+        name = name_or_code
+        
+    GMA_GT = getattr(RaterDataType, name.upper(), RaterDataType.UNKNOWN) 
+    return GMA_GT
+
+def GetRasterDataTypeName(name_or_code):
+    '''dtype name/code => gma dtype name'''
+    name = _get_raster_datatype_(name_or_code).name
+    return name
+
+def GetRasterDataTypeCode(name_or_code):
+    '''dtype name/code => gma dtype code'''
+    code = _get_raster_datatype_(name_or_code).code
+    return code
+
+def RasterToNumpyDataType(name_or_code):
+    '''gma raster dtype name/code => numpy.dtype'''
+    np_dt = _get_raster_datatype_(name_or_code).opt_dt
+    
+    return np_dt
+
+def NumpyToRasterDataType(np_dt): 
+    '''numpy.dtype => gma raster dtype'''
+    name_or_code = str(np_dt)
+    name = _get_raster_datatype_(name_or_code).name
+    return name
+
+def GetDefaultNoDataValue(name_or_code):
+    ''''gma raster dtype name/code => default nodata'''
+    default = _get_raster_datatype_(name_or_code).default
+    return default
+
+###↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑栅格数据
+
+###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓属性表字段
+@const
+class FieldDataType:
+    UNKNOWN = GMADataType('String', 4, 'object', '', ra_dt = 'Unknown')
+    INTEGER = INT8 = INT32 = GMADataType('Integer', 0, 'Int32', -2147483647, ra_dt = 'Int32')
+
+    INTEGERLIST = GMADataType('IntegerList', 1, 'object', '', ra_dt = 'Unknown')
+    FLOAT32 = FLOAT64 = FLOAT16 = REAL = GMADataType('Real', 2, 
+                                                     'float64', 1.7976931348623157e+308,
+                                                     ra_dt = 'float32')
+ 
+    REALLIST = GMADataType('RealList', 3, 'category', '', ra_dt = 'Unknown')
+    STR = STRING = GMADataType('String', 4, 'object', '', ra_dt = 'Unknown')
+    STRLIST = STRINGLIST = GMADataType('StringList', 5, 'object', '', ra_dt = 'Unknown')
+    
+    BINARY = GMADataType('Binary', 8, 'object', '', ra_dt = 'Unknown')
+    DATE = GMADataType('Date', 9, 'object', '', ra_dt = 'Unknown')
+    TIME = GMADataType('Time', 10, 'object', '', ra_dt = 'Unknown')
+    DATETIME = GMADataType('DateTime', 11, 'datetime64[ns]', '', ra_dt = 'Unknown')
+    INT64 = INTEGER64 = GMADataType('Integer64', 12, 'Int64', 9223372036854775808,
+                                    ra_dt = 'Int64')
+
+    INT64LIST = INTEGER64LIST = GMADataType('Integer64List', 13, 'category', '',
+                                            ra_dt = 'Unknown')
+    
+def _get_field_datatype_(name_or_code):
+    if isinstance(name_or_code, int):
+        from .base import GetFieldTypeName
+        name = GetFieldTypeName(name_or_code)
+        if 'UNKNOWN' in name.upper():
+            return FieldDataType.UNKNOWN
+    elif name_or_code is None:
+        return FieldDataType.UNKNOWN
+    elif isinstance(name_or_code, str) is False:
+        name = str(name_or_code)
+    else:
+        name = name_or_code
+
+    GMA_GT = getattr(FieldDataType, name.upper(), FieldDataType.UNKNOWN)
+    
+    return GMA_GT
+
+def GetFieldDataTypeName(name_or_code):
+    '''gma dtype name/code => gma dtype name'''
+    name = _get_field_datatype_(name_or_code).name
+    return name
+
+def GetFieldDataTypeCode(name_or_code):
+    '''gma dtype name/code => gma dtype code'''
+    code = _get_field_datatype_(name_or_code).code
+    return code
+
+def FieldToPandasDataType(name_or_code):
+    '''gma field dtype => pandas.dtype'''
+    pd_dt = _get_field_datatype_(name_or_code).opt_dt
+    return pd_dt
+
+def PandasToFieldDataType(pd_dt): 
+    '''pandas.dtype => gma field dtype'''
+    name_or_code = str(pd_dt)
+    name = _get_field_datatype_(name_or_code).name
+    return name
+
+def FieldToRasterDataType(name_or_code):
+    '''gma field dtype => gma raster dtype'''
+    ra_dt = _get_field_datatype_(name_or_code).ra_dt
+    return ra_dt
+
+def FieldToRasterDataTypeCode(name_or_code):
+    '''gma field dtype => gma raster dtype code'''
+    ra_dt = _get_field_datatype_(name_or_code).ra_dt
+    ra_dt_code = _get_raster_datatype_(ra_dt).code
+    return ra_dt_code
+
+###↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑属性表字段
+
+###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓几何体
+@const
+class GeomType:
+    UNKNOWN = GMADataType('Unknown', 0)
+    
+    POINT = GMADataType('Point', 1)
+    LINE = LINESTRING = GMADataType('LineString', 2)
+    POLYGON = GMADataType('Polygon', 3)
+    
+    MULTIPOINT = GMADataType('MultiPoint', 4)
+    MULTILINE = MULTILINESTRING = GMADataType('MultiLineString', 5)
+    MULTIPOLYGON = GMADataType('MultiPolygon', 6)
+    
+    GEOMETRYCOLLECTION = GMADataType('GeometryCollection', 7)
+    
+    CIRCULARSTRING = GMADataType('CircularString', 8)
+    COMPOUNDCURVE = GMADataType('CompoundCurve', 9)
+    CURVEPOLYGON = GMADataType('CurvePolygon', 10)
+    MULTICURVE = GMADataType('MultiCurve', 11)
+    MULTISURFACE = GMADataType('MultiSurface', 12)
+    CURVE = GMADataType('Curve', 13)
+    SURFACE = GMADataType('Surface', 14)
+    POLYHEDRALSURFACE = GMADataType('PolyhedralSurface', 15)
+    TIN = GMADataType('TIN', 16)
+    TRIANGLE = GMADataType('Triangle', 17)
+    UNKNOWN3D = GMADataType('3DUnknown', -2147483648)
+    POINT3D = GMADataType('3DPoint', -2147483647)
+    LINESTRING3D = GMADataType('3DLineString', -2147483646)
+    POLYGON3D = GMADataType('3DPolygon', -2147483645)
+    MULTIPOINT3D = GMADataType('3DMultiPoint', -2147483644)
+    MULTILINESTRING3D = GMADataType('3DMultiLineString', -2147483643)
+    MULTIPOLYGON3D = GMADataType('3DMultiPolygon', -2147483642)
+    GEOMETRYCOLLECTION3D = GMADataType('3DGeometryCollection', -2147483641)
+    CIRCULARSTRING3D = GMADataType('3DCircularString', -2147483640)
+    COMPOUNDCURVE3D = GMADataType('3DCompoundCurve', -2147483639)
+    CURVEPOLYGON3D = GMADataType('3DCurvePolygon', -2147483638)
+    MULTICURVE3D = GMADataType('3DMultiCurve', -2147483637)
+    MULTISURFACE3D = GMADataType('3DMultiSurface', -2147483636)
+    CURVE3D = GMADataType('3DCurve', -2147483635)
+    SURFACE3D = GMADataType('3DSurface', -2147483634)
+    POLYHEDRALSURFACE3D = GMADataType('3DPolyhedralSurface', -2147483633)
+    TIN3D = GMADataType('3DTIN', -2147483632)
+    TRIANGLE3D = GMADataType('3DTriangle', -2147483631)
+
+def _get_geom_datatype_(name_or_code):
+    if isinstance(name_or_code, int):
+        from .base import GeometryTypeToName
+        name = GeometryTypeToName(name_or_code)
+        if 'UNRECOGNIZED' in name.upper():
+            return GeomType.UNKNOWN
+        else:
+            name = name.split('(')[0].replace(' ', '')
+    elif name_or_code is None:
+        return GeomType.UNKNOWN
+    elif isinstance(name_or_code, str) is False:
+        name = str(name_or_code)
+    else:
+        name = name_or_code
+
+    if name[:2] in ['3D', '3d']:
+        name = name[2:] + '3D'
+
+    GMA_GT = getattr(GeomType, name.upper(), GeomType.UNKNOWN)
+    
+    return GMA_GT
+    
+def GetGeomTypeName(name_or_code):
+    ''' 获取  gma/ogr 几何体名称'''   
+    name = _get_geom_datatype_(name_or_code).name    
+    return name
+    
+def GetGeomTypeCode(name_or_code):
+    ''' 获取  gma/ogr 几何体代码'''
+    code = _get_geom_datatype_(name_or_code).code    
+    return code
+
+###↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑几何体
+
 

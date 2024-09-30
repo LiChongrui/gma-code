@@ -16,7 +16,7 @@ def Open(InFile, *args, **kwargs):
     ----------
     *args, **kwargs:
         Keyword args to be passed to the engine. For more information on possible keywords,
-        see _gdal.OpenEx.
+        see gdal.OpenEx.
     
     Returns
     ----------
@@ -53,22 +53,21 @@ def ReadVector(InFile, LYIDOrName = 0, Encoding = None, *args, **kwargs):
     ----------
     Type: Layer.
     
-    '''   
+    '''
+    
+    if Encoding is not None:
+        if 'open_options' in kwargs:
+            kwargs['open_options'].append(f"ENCODING={Encoding}")
+        else:
+            kwargs['open_options'] = [f"ENCODING={Encoding}"]
 
     try:
-       
         GMAResult = Open(InFile, nOpenFlags = 4, *args, **kwargs) 
     except:
         raise RuntimeError(f'Unable to open {InFile}! Unsupported vector file!') from None
 
     GMALayer = GMAResult.GetLayer(LYIDOrName)
-
-    if Encoding is not None:
-        ## 重新解码属性表
-        from .create import ReadDataFrameAsLayer
-        
-        GMALayer._Encoding = Encoding
-        GMALayer = ReadDataFrameAsLayer(GMALayer.ToDataFrame(WKTGeometry = True))
+    GMALayer._encoding = Encoding if Encoding else 'UTF-8'
 
     return GMALayer
 

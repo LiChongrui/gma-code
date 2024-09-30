@@ -21,7 +21,8 @@ finally:
     del version
     
 try:
-    __gdalversion__ = io._GCT._gdal.VersionInfo("RELEASE_NAME")
+    from . import algos
+    __gdalversion__ = algos.dataio.base._gdal.VersionInfo("RELEASE_NAME")
 except:
     __gdalversion__ = "0.0.0"
       

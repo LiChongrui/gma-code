@@ -221,6 +221,7 @@ class MapFrame(Utils):
 
 
         '''
+     
  
         PlotL = PlotLayer(GMALayer, self.Axes, self.BaseMapProj, self.WorldFeature, AutoSimplify)
         
@@ -1019,7 +1020,7 @@ class MapFrame(Utils):
         # 重投影
         GMAFeature = GMAFeature.Reproject(self.BaseMapProj)
 
-        if GMAFeature is None:
+        if GMAFeature._geom.is_empty():
             return
         
         PlotF = PlotFeature(GMAFeature, self.Axes)

@@ -4,7 +4,7 @@
 """
 
 from .base import (np, spatial, ToNumericArray, ValueType, 
-                   CreateCoordinateTransformation, partial)
+                   CoordinateTransformation, partial)
 from .utils import INITCoordinatePoint
 from .base import SpatRef
 from ..unit.utils import INITUint
@@ -172,7 +172,7 @@ class Miscellaneous:
         if self.InSpat == OutSpat:
             return self.Points.copy()
         
-        Tran = CreateCoordinateTransformation(self.InSpat, OutSpat)
+        Tran = CoordinateTransformation(self.InSpat, OutSpat)
         
         XYs = np.array(Tran.TransformPoints(self.Points))[:, :self.Points.shape[1]]
 

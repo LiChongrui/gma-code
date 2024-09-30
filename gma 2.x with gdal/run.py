@@ -24,7 +24,7 @@ ENVInfo = subprocess.Popen(APP + [f"conda activate {AnacondaPath};", "conda env 
 
 ENVs = [env.split()[0] for env in str(ENVInfo).split('\n')[2:-2]]
 
-Tenv = tqdm.tqdm(ENVs)
+Tenv = tqdm.tqdm(ENVs[:1])
 for env in Tenv:
     
     CondaACT = f"conda activate {env};"

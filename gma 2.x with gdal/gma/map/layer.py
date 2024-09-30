@@ -29,7 +29,7 @@ class PlotLUtils:
         self.Axes = utils.INITAxes(Axes, **kwargs)
    
         # 生成绘图 Layer    
-        self._GenPlotLayer(AutoSimplify) 
+        self._gen_plot_Layer_(AutoSimplify) 
         
     def __str__(self):  
         return f'<{self.__class__.__name__}:{self._plot_ly_name}>'
@@ -37,10 +37,14 @@ class PlotLUtils:
     def __repr__(self):
         return f'<{self.__class__.__name__}:{self._plot_ly_name}>'           
         
-    def _GenPlotLayer(self, AutoSimplify):
+    def _gen_plot_Layer_(self, AutoSimplify):
         '''生成绘图图层'''
+    
         ## 0.简化
-        if AutoSimplify != False:
+        GeomType = self.GMALayer.GeomType.lower()
+        
+        if AutoSimplify != False and 'point' in GeomType:
+    
             B0 = self.GMALayer.Boundary
             B1 = self.BaseMapProj.AeraOfUse
             
@@ -66,7 +70,7 @@ class PlotLUtils:
             
         if self.GMALayer.Projection == '':
             return
-
+        
         ## 中央子午线相同         
         if self.BaseMapProj._central_longitude == self.GMALayer.SpatRef._central_longitude:
             self.GMALayer = self.GMALayer.Clip(self.WorldFeature.ToLayer())
@@ -76,7 +80,7 @@ class PlotLUtils:
             DataBOULY = self.WorldFeature.ToLayer().Clip(GMALayerBOU)
             
             self.GMALayer = self.GMALayer.Clip(DataBOULY)
-            self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)         
+            self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
                    
 class PlotLayer(PlotLUtils):
     
@@ -97,7 +101,8 @@ class PlotLayer(PlotLUtils):
         '''绘制矢量图层'''
         Zorder = utils.GetZorder(Zorder)
         
-        self.FTOptInfos = [cltbase.FTOptInfo(FT, i) for i, FT in enumerate(self.GMALayer)]
+        self.FTOptInfos = [cltbase.FTOptInfo(FT, i) for i, FT in enumerate(self.GMALayer)
+                           if not FT.IsEmpty()]
         
         PlotOpt = [FTOptI.GeomOpt(
                       FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,

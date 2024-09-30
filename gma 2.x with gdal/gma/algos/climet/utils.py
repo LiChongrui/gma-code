@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import np, special, signal, UAxisInit
+from .base import np, special, signal, UAxisInit, stats
 from .static import *
 
 class DataPreparation:
@@ -32,10 +32,29 @@ class DataPreparation:
         # 离散卷积求和
         SlidingSums = signal.convolve(self.Data, np.ones(Shape), mode = "valid")
 
-        PWidth = self.Data.ndim * [(0,0)] 
+        PWidth = self.Data.ndim * [(0,0)]
         PWidth[self.Axis] = (Scale - 1, 0)
         
         return np.pad(SlidingSums, PWidth, mode = "constant", constant_values = np.nan)
+    
+    def Convolve(self, con, FitConstant = np.nan):
+        '''对水分平衡进行尺度累积'''
+        
+        ### 可优化
+        if con.ndim < self.Data.ndim:
+            con = np.expand_dims(con, list(range(1, self.Data.ndim - con.ndim + 1)))
+            con = con.swapaxes(0, self.Axis)
+            
+        elif con.ndim > self.Data.ndim:
+            con = eval(f'con[{",".join(["0"] * (con.ndim - self.Data.ndim))}]')
+
+        # 离散卷积求和
+        SlidingSums = signal.convolve(self.Data, con, mode = "valid")
+
+        PWidth = self.Data.ndim * [(0,0)]
+        PWidth[self.Axis] = (con.shape[self.Axis] - 1, 0)
+        
+        return np.pad(SlidingSums, PWidth, mode = "constant", constant_values = FitConstant)
     
 class ParameterFitting:
     
@@ -80,8 +99,53 @@ class ParameterFitting:
         a = LogMean - MeanLogs
         Alphas = (1 + np.sqrt(1 + 4 * a / 3)) / (4 * a)
         Betas = Mean / Alphas
-        return Alphas, Betas
+
+        return Alphas, Betas#, Mean
     
+    def Moment_scipy(self):
+        '''scipy 的 Moment 算法扩展！'''
+        # Use explicit formulas for mm (gh-19884)
+        Mean = np.nanmean(self.Data, axis = self.Axis, keepdims = True)
+
+        Var = np.nanvar(self.Data, axis = self.Axis, keepdims = True)
+        
+        Mean3 = np.nanmean((self.Data - Mean) ** 3, axis = self.Axis, keepdims = True)
+        
+        scale = Mean3 / (2 * Var)
+        a = Var / (scale ** 2)
+        
+        loc = Mean - a * scale
+
+        return a, scale, loc
+
+    def gamma_MLE_scipy(self):
+        '''scipy 的 MLE 算法扩展！'''
+        # Use explicit formulas for mm (gh-19884)
+        itershape = list(self.Data.shape)
+        itershape[self.Axis] = 1
+        
+        ## scipy 无法向量化，只能用循环了
+        a = np.zeros(itershape)
+        loc = np.zeros(itershape)
+        scale = np.zeros(itershape)
+        
+        for idx in np.ndindex(*itershape):
+            idxn = list(idx)
+            idxn[self.Axis] = ...
+
+            temp_data = self.Data[idxn]
+            
+            ## 清理 nan/inf/0 数据
+            temp_data = temp_data[np.isfinite(temp_data)]
+            temp_data = temp_data[temp_data != 0]
+
+            parm = stats.gamma.fit(temp_data)
+            
+            a[idx], loc[idx], scale[idx] = parm[0], parm[1], parm[2]
+        
+        return a, scale, loc
+    
+
     def _LM2(self):
         '''L-矩估计法（2）的前三组样本！'''
         Values = np.sort(self.Data, axis = self.Axis)

@@ -25,7 +25,7 @@ def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     Type: Layer.        
     '''
 
-    Layer = _GCT.CreateLayer(*GMAFeature, Name = 'GMALayer',
+    Layer = _GCT.CreateLayer(*GMAFeature, Name = None,
                              Proj = Projection,
                              GeomType = GeomType)
     
@@ -169,7 +169,7 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
     return DataSet
 
 def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, 
-                      Format = 'GTiff', ComputeStatistics = True, Metadata = {}):
+                      Format = 'GTiff', ComputeStatistics = False, Metadata = {}):
     '''
     Save NumPy array to a raster file.
 
@@ -201,7 +201,7 @@ def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataTy
     Format = str. Default 'GTiff'.
         Output file format. For other formats, see rasp.ToOtherFormat.
         
-    ComputeStatistics = bool. Default True.
+    ComputeStatistics = bool. Default False.
         Whether to calculate statistics.
         
     Metadata = dict. Default {}.

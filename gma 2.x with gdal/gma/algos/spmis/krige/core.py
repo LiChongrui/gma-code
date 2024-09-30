@@ -71,7 +71,7 @@ def GetVariogramParameters(VariogramModel, VariogramParameters):
         if set(ParNames) & set(SetNames) != set(ParNames):
             raise KeyError(f"{VariogramModel} model requires {len(ParNames)} parameters of {', '.join(ParNames)}!")
         else:
-            Parameters = [ValueType(VariogramParameters[P], 'rnumber') for P in ParNames]
+            Parameters = [ValueType(VariogramParameters[P], 'real') for P in ParNames]
     else:
 
         raise TypeError("Variogram parameters must be None or a dictionary!")

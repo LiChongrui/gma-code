@@ -80,10 +80,10 @@ def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
         TargetProj = SpatRef(TargetProj)
         TargetWorld = TargetProj.GetUseFeatureInWGS84()  
         TargetFrame = TargetProj.GetUseFeature()
-        
+
         ####### 
         FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
-        
+
         FrameBOU = np.concatenate(CreatExtextBOU(*FrameFT.Boundary))#.tolist()
         Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Proj = TargetProj)   
         

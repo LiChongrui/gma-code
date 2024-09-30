@@ -4,7 +4,7 @@ from ..format.get import GetRasterFormat, GetVectorFormat
 from ..core.check import ParentPath, ValueType
 from ..dataio.open import Open
 from ..dataio.rads import DataSet
-from ..dataio.dtype import GetDefaultNoDataValue, GMADTToGDALCode
+from ..dataio.dtype import GetDefaultNoDataValue, GetGeomTypeCode
 from ..dataio.warp import Translate, Warp, BuildVRT, VectorTranslate, DEMProcessing
 from ..dataio.spatref import SpatialReference
 from ..dataio.utils import GetResolution, _MEMTempPath
@@ -49,7 +49,7 @@ class BaseFuns:
         self.GMACreateLayer = CreateLayer
         self.GMABaseFieldDefn = BaseFieldDefn
         self.GMAOpen = Open
-        self.GMADTToGDALCode = GMADTToGDALCode
+        self.GMADTToGDALCode = GetGeomTypeCode
         self.GMABaseColorTable = BaseColorTable
         
         self.ValueType = ValueType

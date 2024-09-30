@@ -6,7 +6,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 name = 'gma'
-version = '2.0.12'
+version = '2.0.13.4'
 
 if platform.system() == 'Linux':
     platforms = 'manylinux1_' + platform.machine().lower()
@@ -19,10 +19,10 @@ else:
 license = 'MIT'
 author = 'Li Chongrui'
 author_email = '858998723@qq.com'
-python_requires = ">=3.9"
+python_requires = ">=3.10"
 url = 'http://gma.luosgeo.com/'
 install_requires = ["pandas >= 2.0.0, <3", "numpy >= 1.24.0, <2", 
-                    "scipy >= 1.9.0", "matplotlib >= 3.8.0"]
+                    "scipy >= 1.14.0", "matplotlib >= 3.8.0"]
 description = 'Geographic and Meteorological Analysis.'
 with open('README.rst', 'r', encoding = 'utf-8') as long_des:
     long_description = long_des.read()

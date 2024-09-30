@@ -22,9 +22,9 @@ def CreatePolygon(Points):
     
     LR = BaseGeometry(101)
     for XY in Points: 
-        LR.AddPoint(*XY)
-    LR.CloseRings()
-    Polygon.AddGeometry(LR)
+        LR.add_point(*XY)
+    LR.close_rings()
+    Polygon.add_geometry(LR)
 
     return Polygon
 

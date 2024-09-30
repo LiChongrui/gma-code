@@ -147,7 +147,8 @@ class IPolate(SPINT):
             NewPolygon = CreatePolygon(OrderPoly(New))
             
             # 计算权重
-            WeightsArea = np.array([NewPolygon.Intersection(VPM).GetArea() for VPM in VertexPolyMap])
+            WeightsArea = np.array([NewPolygon.goverlay(VPM, method = 'Intersection').area 
+                                    for VPM in VertexPolyMap])
        
             NNResult[i] = (self.Values[NumLOC] * WeightsArea).sum() / WeightsArea.sum()
             

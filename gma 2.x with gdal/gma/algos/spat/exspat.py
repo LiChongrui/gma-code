@@ -70,7 +70,7 @@ class SpatRef(SpatialReference):
                 NoUseFT = CreateFeature(NoUseFTPoints, GeomType = 'Polygon', Proj = 'WGS84')   
     
                 WorldFeature = WorldFeature.Difference(NoUseFT)
-
+                
         return WorldFeature.Reproject(self).Reproject('WGS84')
     
     def ShowInWorld(self):
