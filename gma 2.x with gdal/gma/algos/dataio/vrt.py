@@ -122,8 +122,8 @@ class VRTDataSource:
         if SrcRegion is None:
             spatial_filter = GMALayer._layer.get_spatial_filter()
             if spatial_filter:
-                SrcRegion = spatial_filter.export_to_wkt()
-        if SrcRegion:    
+                SrcRegion = spatial_filter.export()
+        if SrcRegion:
             VRTPars.set_SrcRegion(SrcRegion)
 
         ## 1.6 图层数据边界
@@ -226,15 +226,4 @@ def execute_sql(vrt_file, SQLStatement, SrcRegion = None, **kwargs):
     
     return BaseDS
 
-# def add_layers_to_vrt_ele(*GMALayers):
-#     vrt_ds = VRTDataSource()
-    
-#     for GMALayer in GMALayers:
-#         vrt_ds.add_layer(GMALayer, NewName = GMALayer.Name)
-
-#     return vrt_ds
-    
-
-
-
-        
+ 

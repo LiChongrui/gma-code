@@ -510,9 +510,6 @@ class BaseLayer:
 
     def __repr__(self):
         return self.name
-    
-
-    
            
 class BaseFeature: 
     '''Base Feature.'''
@@ -541,8 +538,7 @@ class BaseFeature:
     @property    
     def geom(self):
         return _ogr.Feature_GetGeometryRef(self)    
-    
-    
+
     def set_fid(self, fid):
         _ogr.Feature_SetFID(self, fid)
         
@@ -553,7 +549,6 @@ class BaseFeature:
         _ogr.Feature_SetFrom(self, new_ft)
         
     def set_geom(self, geom):
-
         _ogr.Feature_SetGeometry(self, geom)
         
     def _get_field_value_(self, fdn, i):
@@ -641,6 +636,10 @@ class BaseGeometry:
             return [[]]
 
         return _ogr.Geometry_GetPoints(self, 2)
+    
+    def get_sub_geom(self, i):
+    
+        return _ogr.Geometry_GetGeometryRef(self, i)
 
     def goverlay(self, MGeom, method = 'Difference', **kwargs):
         ''' '''

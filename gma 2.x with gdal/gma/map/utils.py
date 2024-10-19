@@ -1,7 +1,167 @@
 # -*- coding: utf-8 -*-
 
-from .base import (ValueType, np, Iterable, re, mtransforms, cbook, axes,
-                   lines, clt, fmg, mk, plt, cor)
+from .base import (ValueType, np, Iterable, mtransforms, cbook, axes,
+                   lines, clt, fmg, mk, plt, cor, pd)
+
+#######################
+def GetColorsInHex(Color, SelNum = None):
+    '''获取 16 进制颜色'''
+    if Color is None:
+        if SelNum is None:
+            SelNum = 256
+        Colors = [cor.to_hex(c, keep_alpha = True) 
+                  for c in np.random.uniform(size = (SelNum, 4))]
+        return Colors
+
+    if isinstance(Color, str):
+        if Color in cor.CSS4_COLORS:
+            cmap = cor.ListedColormap(Color)
+        elif Color in plt.colormaps():
+            cmap = plt.get_cmap(Color)
+        elif Color == 'none':   
+            cmap = cor.ListedColormap([0,0,0,0])   
+        else:
+            cmap = cor.ListedColormap(Color)
+    elif isinstance(Color, cor.Colormap):
+        cmap = Color      
+    else:
+        cmap = cor.ListedColormap(Color)
+    if SelNum is None:
+        SelNum = cmap.N
+    l = np.linspace(0, 1, SelNum) 
+    Colors = [cor.to_hex(c, keep_alpha = True) for c in cmap(l)]
+    
+    return Colors
+
+def _re_item_(Items, SelNum):
+    
+    if len(Items) > SelNum:
+        Items = Items[:SelNum]
+    elif len(Items) < SelNum:
+        Items = Items + [Items[-1]] * (SelNum - len(Items)) 
+    return Items
+
+def _keep_iterable_(Item):
+    
+    if isinstance(Item, str):
+        Items = [Item]
+    elif isinstance(Item, Iterable):
+        Items = Item
+    else:
+        Items = [Item]  
+    return Items
+    
+def GetPointMarkers(Marker, SelNum = 256):
+    
+    Items = [GetMarker(it) for it in _keep_iterable_(Marker)] 
+    Items = _re_item_(Items, SelNum)
+ 
+    return Items
+
+def GetHatchs(Hatch, SelNum = 256):
+    
+    Items = [GetHatch(it) for it in _keep_iterable_(Hatch)] 
+    Items = _re_item_(Items, SelNum)
+    return Items
+
+def GetLineStyles(LineStyle, SelNum = 256):
+    
+    if isinstance(LineStyle, Iterable):
+        if len(LineStyle) == 2:
+            if isinstance(LineStyle[1], Iterable) and not isinstance(LineStyle[0], Iterable): 
+                LineStyle = [LineStyle]
+                
+    Items = [GetLineStyle(it) for it in _keep_iterable_(LineStyle)] 
+    Items = _re_item_(Items, SelNum)
+    return Items
+
+def GetLineWidths(LineWidth, SelNum = 256):
+    
+    Items = [GetLineWidth(it) for it in _keep_iterable_(LineWidth)] 
+    Items = _re_item_(Items, SelNum)
+    return Items
+
+def GetPointSizes(PointSize, SelNum = 256):
+    
+    Items = [GetPointSize(it) for it in _keep_iterable_(PointSize)] 
+    Items = _re_item_(Items, SelNum)
+    return Items
+
+def GetZorders(Zorder, SelNum = 256):
+    
+    Items = [GetZorder(it) for it in _keep_iterable_(Zorder)] 
+    Items = _re_item_(Items, SelNum)
+    return Items
+
+def GetItems(Item, SelNum = 256):
+    Items = list(_keep_iterable_(Item))
+    Items = _re_item_(Items, SelNum)
+    return Items
+
+def GetGeomPROPs(FaceColor = '#BED2FF', LineColor = '#B2B2B2', Hatch = None,
+                 LineStyle = None, LineWidth = 0.5, PointSize = 0.5, 
+                 PointMarker = None, SelNum = 256):
+
+    FaceColors = GetColorsInHex(FaceColor, SelNum)
+    Hatchs = GetHatchs(Hatch, SelNum)
+    LineColors = GetColorsInHex(LineColor, SelNum)
+    LineStyles = GetLineStyles(LineStyle, SelNum)
+    LineWidths = GetLineWidths(LineWidth, SelNum)
+    PointSizes = GetPointSizes(PointSize, SelNum)
+    PointMarkers = GetPointMarkers(PointMarker, SelNum)
+
+    return FaceColors, LineColors, Hatchs, LineStyles, LineWidths, PointSizes, PointMarkers
+
+def GetFontPROPs(Font = None, FontSize = None, FontPROP = {}, SelNum = 256, **kwargs):
+    
+    Font = _re_item_(_keep_iterable_(Font), SelNum)
+    FontSize = _re_item_(_keep_iterable_(FontSize), SelNum)
+    if isinstance(FontPROP, dict):
+        FontPROP = [FontPROP]
+    FontPROP = _re_item_(_keep_iterable_(FontPROP), SelNum)
+    
+    FontPROPs = [GetFontPROP(f, fs, prop, **kwargs) for f, fs, prop in zip(Font, FontSize, FontPROP)]
+    
+    return FontPROPs 
+
+def GetOffsets(Offset, SelNum = 256):
+        
+    Items = [GetOffset(it) for it in _keep_iterable_(Offset)] 
+    Items = _re_item_(Items, SelNum)
+
+    return Items
+
+def GetSelects(Select, SelNum = 256):
+        
+    Items = [np.atleast_1d(pd.to_numeric(it, errors = 'coerce')).flatten().astype(int).tolist()
+             for it in _keep_iterable_(Select)] 
+    Items = _re_item_(Items, SelNum)
+
+    return Items
+
+def GetPositionFuns(Position, SelNum = 256):
+
+    Items = ['centroid' if it == 'Gravity' else 'point_on_surface'
+             for it in _keep_iterable_(Position) ] 
+    Items = _re_item_(Items, SelNum)
+
+    return Items
+    
+
+def ResetGeomType(GeomType):
+    GeomType = GeomType.lower()
+    if 'polygon' in GeomType:
+        GeomType = 'Polygon'
+    elif 'point' in GeomType:
+        GeomType = 'Point'
+    elif 'surface' in GeomType:
+        GeomType = 'Polygon'     
+    else:
+        GeomType = 'Line' 
+        
+    return GeomType
+
+#######################        
 
 def GetZorder(Zorder):
     '''获取图层序号'''
@@ -12,7 +172,7 @@ def GetZorder(Zorder):
     
     return Zorder
 
-#######################
+
 def GetColor(Color):
     '''获取颜色'''
     try:
@@ -47,35 +207,46 @@ def GetLineStyle(LineStyle):
     if LineStyle is None:
         return '-'
     
-    LineStyle = str(LineStyle)
     if LineStyle in lines.lineStyles:
         LineStyle = LineStyle
+    elif isinstance(LineStyle, (str, Iterable)):
+        pass
     else:
-        Pattern = r'\((\d+\.\d+|\d+), \((\d+\.\d+|\d+), (\d+\.\d+|\d+)\)\)'
-        Result = re.match(Pattern, LineStyle)
-        if Result:
-            LineStyle = (float(Result.group(1)), 
-                         (float(Result.group(2)), float(Result.group(3))))
-        else:    
-            LineStyle = '-'
+        LineStyle = str(LineStyle)
+        
+        # LineStyle = LineStyle
+        # LineStyle = str(LineStyle)
+        
+        # Pattern = r'\((\d+\.\d+|\d+), \((\d+\.\d+|\d+), (\d+\.\d+|\d+)\)\)'
+        # Result = re.match(Pattern, LineStyle)
+        # if Result:
+        #     LineStyle = (float(Result.group(1)), 
+        #                  (float(Result.group(2)), float(Result.group(3))))
+        # else:    
+        #     LineStyle = '-'
  
     return LineStyle
 
 def GetLineWidth(LineWidth):
     '''获取线宽'''
-    try:
-        LineWidth = float(LineWidth)
-    except:
-        LineWidth = 0
-    
+    if isinstance(LineWidth, (int, float)):
+        pass
+    else:
+        try:
+            LineWidth = float(LineWidth)
+        except:
+            LineWidth = 0 
     return LineWidth
 
 def GetPointSize(PointSize):
     '''获取点大小'''
-    try:
-        PointSize = float(PointSize)
-    except:
-        PointSize = 0
+    if isinstance(PointSize, (int, float)):
+        pass
+    else:    
+        try:
+            PointSize = float(PointSize)
+        except:
+            PointSize = 0
     
     return PointSize
 
@@ -110,28 +281,23 @@ def GetColorFromCMap(Name = "Spectral", Min = 0.0, Max = 1.0, N = 100, Alpha = 1
     Color = CMap(np.linspace(Min, Max, N), alpha = Alpha).tolist()
     return Color
 
-
 def GetOffset(Offset):
     '''获取文本像素偏移量'''
-    if isinstance(Offset, Iterable):
-        Len = len(Offset)
-        if Len == 0:
-            Offset = (0, 0) 
-        elif Len == 1:
-            Offset = (Offset[0], Offset[0]) 
-        else:
-            Offset = Offset[:2]
-    else:
-        Offset = (Offset, Offset)
     
-
-    if isinstance(Offset[0], (int, float)) is False:
-        Offset[0] = 0
-        
-    if isinstance(Offset[1], (int, float)) is False:
-        Offset[1] = 0
-            
+    Offset = np.atleast_1d(pd.to_numeric(Offset, errors = 'coerce')).flatten()[:2]
+    
+    Offset[np.isnan(Offset)] = 0
+    Size = np.size(Offset)
+    if Size == 0:
+        Offset = (0, 0) 
+    elif Size == 1:
+        Offset = (Offset[0], Offset[0]) 
+    else:
+        Offset = (Offset[0], Offset[1])
     return Offset
+
+
+
 
 #### 获取第 i 个参数 ######################
 def iGetOffset(i, Offset):
@@ -203,7 +369,7 @@ def iGetLineStyle(i, LineStyle):
         i = 0
     elif i < 0:
         i = 0
-    
+
     if isinstance(LineStyle, str):
         LS = LineStyle
     elif isinstance(LineStyle, tuple):
@@ -255,7 +421,6 @@ def iGetLinePROP(i, LineColor = None, LineStyle = None, LineWidth = None, **kwar
 
 def iGetPointPROP(i, Color = None, Size = None, Marker = None, **kwargs):
     '''获取第 i 个点参数'''
-  
     C = GetColor(iGetColor(i, Color))
     
     S = GetPointSize(iGetElement(i, Size))
@@ -388,16 +553,17 @@ def INITAxes(Axes = None, **kwargs):
         plt.figure(figsize = (6.4, 6.4), dpi = 300)
         Axes = plt.subplot(**kwargs)
 
-    elif 'Axes' not in str(Axes) and isinstance(Axes, str) is False:
+    elif isinstance(Axes, axes._axes.Axes) is False:
         raise TypeError('Please enter the matplotlib subplot.')
-        
+    
     Axes.tick_params(top = True, right = True, labeltop = True, labelright = True)
     Axes.set_aspect('equal')
     # Axes.ticklabel_format(style = 'plain')
     Axes.set_axis_off()        
  
     return Axes
-    
+
+## 用以绘制点的多边形集合  
 def PointCollection(ELECollection, ax = None, s=None, c=None, marker=None, cmap=None, 
                     norm=None, vmin=None, vmax=None, alpha=None, linewidths=None, *,
                     edgecolors=None, plotnonfinite=False, **kwargs):

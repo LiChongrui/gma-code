@@ -34,12 +34,19 @@ class IPolate(SPINT):
         MaxPT = env.MaxPT
         Nums = int(MaxPT / len(Points)) + 1
         
-        for s in np.arange(0, len(self.XYs), Nums):
+        num_s = range(0, len(self.XYs), Nums)
+        
+        ### 回调函数使用
+        l = len(num_s)
+        
+        for i, s in enumerate(num_s, 1):
             
             LDs = DistanceMethod(self.XYs[s:s + Nums], Points)
             
             ### 0 值计算负指数有问题，这里对 0 重新赋值
             LDs[LDs == 0] = 1e-7
+            if env.CallBack:
+                env.CallBack(i / l)
 
             yield LDs
     

@@ -759,7 +759,6 @@ def VectorTranslateOptions(options=None, format=None,
         user data for callback
     """
 
-
     return_option_list = options == '__RETURN_OPTION_LIST__'
     if return_option_list:
         options = []
@@ -941,6 +940,8 @@ def VectorTranslateOptions(options=None, format=None,
     new_options += ['-progress']        
     if callback is None:
         callback = env.CallBack
+    elif callback == '':
+        callback = None
 
     if return_option_list:
         return new_options

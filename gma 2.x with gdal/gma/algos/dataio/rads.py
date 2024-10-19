@@ -141,6 +141,23 @@ class DataSet:
         Driver = _gdal.Dataset_GetDriver(self._dataset)
         return _gdal.Driver_ShortName_get(Driver)
     
+    @property
+    def Extent(self):
+        '''Extent Layer.--> Layer'''
+        Left, Bottom, Right, Top = self.Boundary
+        PNumber = 500
+        Bou = np.linspace([[Left, Top], [Left, Bottom], [Right, Bottom], [Right, Top]], 
+                          [[Left, Bottom], [Right, Bottom], [Right, Top], [Left, Top]], 
+                          PNumber, 
+                          endpoint = False, axis = 1)
+        
+        from .create import CreateFeature
+        ExtentFT = CreateFeature(np.concatenate(Bou).tolist(),
+                                 GeomType = 'Polygon',
+                                 Proj = self.SpatRef)
+        
+        return ExtentFT.ToLayer()
+    
     @cached_property
     def GeoTransform(self):
         '''Affine transformation.--> tuple'''
@@ -155,7 +172,7 @@ class DataSet:
         Result[1] = np.atleast_2d(np.arange(Rows) * GeoT[5] + GeoT[3]).T.repeat(Columns, axis = 1)
         
         from .spatref import CoordinateTransformation
-        from .base import _gdal_array
+        from .base import OpenNumPyArray
         
         if self.SpatRef.Type == 'Geographic':
             pass
@@ -165,10 +182,11 @@ class DataSet:
             Result = np.array(Tran.TransformPoints(Result))[:, :2]
             Result = Result.T.reshape(2, Rows, Columns)
     
-        BaseDataSet = _gdal_array.OpenNumPyArray(Result, True) 
-        _gdal.Dataset_SetSpatialRef(BaseDataSet, self.SpatRef._spat_ref) 
-        _gdal.Dataset_SetGeoTransform(BaseDataSet, GeoT)  
-       
+        BaseDataSet = OpenNumPyArray(Result, True) 
+        
+        BaseDataSet.set_spat_ref(self.SpatRef._spat_ref)
+        BaseDataSet.set_geo_transform(GeoT)
+
         return DataSet(BaseDataSet)
     
     def GetColorTable(self, Band = 1):

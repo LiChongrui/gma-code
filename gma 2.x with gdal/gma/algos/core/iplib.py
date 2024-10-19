@@ -22,11 +22,11 @@ def read_csv(inp, **kwargs):
         from pyarrow import csv
         kwargs['engine'] = 'pyarrow'
         kwargs['low_memory'] = True
+        return pd.read_csv(inp, **kwargs)
     except:
         kwargs['engine'] = 'c'
         kwargs['low_memory'] = False
-    
-    return pd.read_csv(inp, **kwargs)
+        return pd.read_csv(inp, **kwargs)
 
 
 

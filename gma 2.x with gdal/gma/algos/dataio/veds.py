@@ -41,7 +41,8 @@ class Layer:
             AT = read_csv(PathOrStrIO, 
                           keep_default_na = False,
                           usecols = self._field_names,
-                          encoding = self._encoding)
+                          encoding = self._encoding,
+                          dtype = 'O')
    
             return AT
         
@@ -73,6 +74,7 @@ class Layer:
                 ## 将属性表写入虚拟文件
                 self._vector_translate_(VirtualCSVPath, 
                                         format = "CSV",
+                                        callback = '',
                                         layers = [self.Name])
 
             # 以读取的方式打开虚拟文件
@@ -1150,7 +1152,7 @@ class Layer:
 
         MapF = plot.MapFrame(BaseMapProj = self.SpatRef)
 
-        PL = MapF.AddLayer(self, **kwargs)
+        PL = MapF.AddLayer(self, OnlyForPreview = True, **kwargs)
 
         return PL
 
@@ -1224,7 +1226,8 @@ class Layer:
  
         return NewLayer
 
-    def SaveAs(self, Output, Format = 'ESRI Shapefile', **kwargs):
+    def SaveAs(self, Output, Format = 'ESRI Shapefile', LayerName = None, 
+               Mode = None, **kwargs):
         '''
         Save Layer as a vector file.
 
@@ -1237,26 +1240,49 @@ class Layer:
         ----------
         Format = str. Default 'ESRI Shapefile'.
             Output file format. For other formats, see vesp.ToOtherFormat.
+            
+        LayerName = str or None. Default None.
+            Output layer name. Default(None) is the self name.
+            
+        Mode = str or None. Default None.
+            Access mode. Default(None) is 'creation'. Other supported mode include:
+
+            'update', 'append', 'upsert' and 'overwrite'.
 
         '''
         from ..format.get import GetVectorFormat
         VeFormat = GetVectorFormat(Format)
-        # Output = check.ParentPath(Output, VeFormat.Format)
-        
+
+        ### 清理重复参数
         if 'format' in kwargs:
             kwargs.pop('format')
-        
+
+        if 'layerCreationOptions' in kwargs:
+            kwargs.pop('layerCreationOptions')
+
+        if 'accessMode' in kwargs:
+            kwargs.pop('accessMode')
+            
         if 'layers' in kwargs:
             kwargs.pop('layers')
-            
-        if 'layerCreationOptions' in kwargs:
-            kwargs.pop('layerCreationOptions')            
-            
+
+        if 'layerName' in kwargs:
+            kwargs.pop('layerName') 
+        ###
+        
+        ## 新图层名
+        if LayerName is not None:
+            kwargs['layerName'] = LayerName
+        
+        ## 保存模式
+        if Mode is not None:
+            kwargs['accessMode'] = Mode      
+
         VectorTranslate(self._dataset, Output,
                         format = VeFormat.Format,
-                        layers = self.Name,
-                        skipFailures = True,
                         layerCreationOptions = VeFormat.VLCOptions,
+                        layers = self.Name,
+                        skipFailures = True,        
                         **kwargs
                         )
         
@@ -1882,6 +1908,9 @@ class Layer:
 
     def _norm_mlayer_(self, MLayer):
         '''Normalize the MLayer by referencing the self.'''
+        
+        if isinstance(MLayer, Feature):
+            MLayer = MLayer.ToLayer()
 
         if self.SpatRef != MLayer.SpatRef:
             MLayer = MLayer.Reproject(self.SpatRef)
@@ -2622,8 +2651,9 @@ class Feature:
             yield i, fdn        
         
     def _norm_mfeature_(self, MFeature):
-        
-        MFeature = Feature(MFeature)
+
+        if not isinstance(MFeature, Feature):
+            MFeature = Feature(MFeature)
 
         if self.SpatRef != MFeature.SpatRef:
             MFeature = MFeature.Reproject(self.SpatRef)
@@ -2643,7 +2673,7 @@ class Feature:
     def _reset_geom_(self, new_geom):
         '''Reset geometry. -> Feature'''
 
-        FTNew = self._feature.empty()
+        FTNew = self._feature.copy()
         
         if new_geom.spat_ref is None:
             new_geom.set_spat_ref(self.SpatRef._spat_ref)

@@ -59,21 +59,23 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     
     return XLineFeatrue, YLineFeatrue   
 
-def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
+def CreateFrameExtent(Extent = DefaultMaxBOU, ExtentProj = 'WGS84', TargetProj = None):
     '''获取地图框四边界线(优先方形)'''
-
-    try:
+    UsedProj = SpatRef(4326)
+    ExtentProj = SpatRef(ExtentProj)
+    
+    if UsedProj != ExtentProj:
+        Pt = [[Extent[0], Extent[1]], [Extent[2], Extent[3]]]
+        ExtPt = CreateFeature(Pt, GeomType = 'MultiPoint', Proj = ExtentProj)  
+        ExtPt = ExtPt.Reproject(UsedProj)
+        (Left, Bottom), (Right, Top) = ExtPt.Points2D
+    else:
         Left, Right = np.sort(np.clip([Extent[0], Extent[2]], DefaultMaxBOU[0], DefaultMaxBOU[2]))
         Bottom, Top = np.sort(np.clip([Extent[1], Extent[3]], DefaultMaxBOU[1], DefaultMaxBOU[3]))
-    except:
-        Left, Bottom, Right, Top = DefaultMaxBOU
-           
-    UsedProj = SpatRef(4326) 
-    
-    UsedProj._metadata['USAGE'] = [Left, Bottom, Right, Top]
 
-    Frame = UsedProj.GetUseFeature()    
+    UsedProj._metadata['USAGE'] = [Left, Bottom, Right, Top]
     
+    Frame = UsedProj.GetUseFeature()
     if UsedProj is None:
         World = UsedProj.GetUseFeatureInWGS84()    
     else:
@@ -82,15 +84,48 @@ def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
         TargetFrame = TargetProj.GetUseFeature()
 
         ####### 
-        FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
+        FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)
+        FrameBOU = CreatExtextBOU(*FrameFT.Boundary)
 
-        FrameBOU = np.concatenate(CreatExtextBOU(*FrameFT.Boundary))#.tolist()
         Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Proj = TargetProj)   
         
         Frame = TargetFrame.Intersection(Frame)
         World = Frame.Intersection(TargetWorld).Reproject('WGS84')
         
     return Frame, World
+
+# def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
+#     '''获取地图框四边界线(优先方形)'''
+
+#     try:
+#         Left, Right = np.sort(np.clip([Extent[0], Extent[2]], DefaultMaxBOU[0], DefaultMaxBOU[2]))
+#         Bottom, Top = np.sort(np.clip([Extent[1], Extent[3]], DefaultMaxBOU[1], DefaultMaxBOU[3]))
+#     except:
+#         Left, Bottom, Right, Top = DefaultMaxBOU
+           
+#     UsedProj = SpatRef(4326) 
+    
+#     UsedProj._metadata['USAGE'] = [Left, Bottom, Right, Top]
+
+#     Frame = UsedProj.GetUseFeature()    
+    
+#     if UsedProj is None:
+#         World = UsedProj.GetUseFeatureInWGS84()    
+#     else:
+#         TargetProj = SpatRef(TargetProj)
+#         TargetWorld = TargetProj.GetUseFeatureInWGS84()  
+#         TargetFrame = TargetProj.GetUseFeature()
+
+#         ####### 
+#         FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
+
+#         FrameBOU = np.concatenate(CreatExtextBOU(*FrameFT.Boundary))#.tolist()
+#         Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Proj = TargetProj)   
+        
+#         Frame = TargetFrame.Intersection(Frame)
+#         World = Frame.Intersection(TargetWorld).Reproject('WGS84')
+        
+#     return Frame, World
 
 def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
     '''

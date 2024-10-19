@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import Feature, pd
+from .base import Feature, np, pd, Iterable
 from . import utils, cltbase
 
 class PlotFUtils:
@@ -11,16 +11,80 @@ class PlotFUtils:
             self.PlotFeature = GMAFeature
         else:
             raise TypeError('Please enter the gma Feature.')
-            
-        self._plot_ft_type = self.PlotFeature.GeomType
 
         self.Axes = utils.INITAxes(Axes, **kwargs)
         
+        self._plot_item_type = utils.ResetGeomType(self.PlotFeature.GeomType)
+        
+        self.OptInfo = pd.DataFrame(columns = cltbase.OptInfoNames, dtype = 'object')
+        self._set_features_()
+        self.SelNum = len(self.OptInfo)
+        
+    def _set_features_(self):
+        
+        if self.OptInfo.empty is False:
+            self.OptInfo = pd.DataFrame(columns = self.OptInfo.columns, dtype = 'object')
+            
+        if not self.PlotFeature.IsEmpty():
+            self.OptInfo.loc[0, ['Features', 'SelID', 'GeomTypes']] = (self.PlotFeature, 
+                                                                       0, 
+                                                                       self._plot_item_type) 
+
     def __str__(self):  
-        return f'<{self.__class__.__name__}:{self._plot_ft_type}>'
+        return f'<{self.__class__.__name__}:{self._plot_item_type}>'
     
     def __repr__(self):
-        return f'<{self.__class__.__name__}:{self._plot_ft_type}>'   
+        return f'<{self.__class__.__name__}:{self._plot_item_type}>'  
+    
+    def _get_labels_(self, Label = None, FieldName = None, Connector = ''):
+        
+        if Label is not None:
+            Labels = utils.GetItems(Label, self.SelNum)
+        elif FieldName is None:
+            Labels = ''
+        else:
+            Fields = self.PlotFeature.Fields
+            if isinstance(FieldName, str):
+                if FieldName in Fields:
+                    FieldName = [FieldName]
+                else:
+                    raise ValueError(f'Fields "{FieldName}" is not exist!')
+            elif isinstance(FieldName, Iterable):
+                for fn in FieldName:
+                    if fn not in Fields:
+                       raise ValueError(f'Fields "{fn}" is not exist!')
+                FieldName = list(Fields)
+            else:
+                raise ValueError(f'Fields "{FieldName}" are not all exist!')
+            
+            Connector = str(Connector)
+            Labels = Connector.join([str(Fields[fn]) for fn in FieldName])
+
+        return Labels
+    
+    def _get_locs_(self, Position = 'Gravity', Select = 0):
+        
+        Selects = utils.GetSelects(Select, self.SelNum)
+        Positions = utils.GetPositionFuns(Position, self.SelNum)
+
+        LOCs = []
+        for (i, ft), sel, pos in zip(self.OptInfo['Features'].items(),
+                                     Selects, Positions):
+
+            GeomCount = ft.GeometryCount
+            if GeomCount > 1:
+                cal_fun = 'area' if 'polygon' in ft.GeomType.lower() else 'length'
+                cal_res = np.argsort([getattr(geom, cal_fun) for geom in ft._geom])[::-1]
+                cal_res = cal_res[sel].tolist()
+
+                loci = [getattr(ft._geom.get_sub_geom(si), pos)[0]
+                        for si in cal_res]
+            else:
+                loci = [getattr(ft._geom, pos)[0]]
+
+            LOCs.append(loci)
+                
+        return LOCs
           
 class PlotFeature(PlotFUtils):
     '''绘制多边形'''
@@ -28,38 +92,26 @@ class PlotFeature(PlotFUtils):
         
         super().__init__(GMAFeature, Axes, **kwargs)
         
-        self.GeomOptInfo = pd.DataFrame(columns = cltbase.GeomOptInfoNames, 
-                                        dtype = 'object')
-        self.TextOptInfo = pd.DataFrame(columns = cltbase.TextOptInfoNames, 
-                                        dtype = 'object')
-        self.FTOptInfos = []
-        
     def Plot(self, FaceColor = '#BED2FF', Hatch = None, LineColor = '#B2B2B2',
              LineStyle = None, LineWidth = 0.5, PointSize = 0.5, PointMarker = None, 
              Label = None, FieldName = None, Connector = '', Zorder = None, **kwargs):
-
-        '''绘制矢量图层'''
+        
+        '''绘制矢量要素'''
         Zorder = utils.GetZorder(Zorder)
-        
-        self.FTOptInfos = [cltbase.FTOptInfo(self.PlotFeature, 0)]
-        
-        PlotOpt = [FTOptI.GeomOpt(
-                      FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
-                      LineStyle = LineStyle, LineWidth = LineWidth,
-                      PointSize = PointSize, PointMarker = PointMarker, Label = Label,
-                      FieldName = FieldName, Connector = Connector, **kwargs
-                      ) for FTOptI in self.FTOptInfos]
+ 
+        self.OptInfo['Labels'] = self._get_labels_(Label, FieldName, Connector)  
 
-        self.GeomOptInfo = pd.DataFrame(PlotOpt, 
-                                        columns = cltbase.GeomOptInfoNames,
-                                        dtype = 'object'
-                                        )
+        GeomPROPs = utils.GetGeomPROPs(FaceColor, LineColor, Hatch, LineStyle,
+                                       LineWidth, PointSize, PointMarker, self.SelNum)
         
-        PlotOI = cltbase.PlotGeom(self.GeomOptInfo, self.Axes)
+        for i, n in enumerate(cltbase.GeomStyleNames):
+            self.OptInfo[n] = GeomPROPs[i]
+        
+        PlotOI = cltbase.PlotGeom(self.OptInfo, self.Axes)
         PlotOI._Plot(zorder = Zorder, **kwargs)
 
         return PlotOI
-    
+
     def AddLabel(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity',                  
                  Select = 0, Offset = (0, 10), FontColor = 'black', Font = None, FontSize = 9,
                  FontPROP = {}, Zorder = None, **kwargs):
@@ -116,30 +168,25 @@ class PlotFeature(PlotFUtils):
         A list of matplotlib.text.Text.
 
         '''
-
+        
         Zorder = utils.GetZorder(Zorder)
 
-        if self.FTOptInfos == []:
-            self.FTOptInfos = [cltbase.FTOptInfo(self.PlotFeature, 0)]
- 
-        TextOpt = [FTOptI.TextOpt(
-                      Label = Label, FieldName = FieldName, Connector = Connector, 
-                      Position = Position, Select = Select, Offset = Offset, 
-                      FontColor = FontColor, Font = Font, FontSize = FontSize,
-                      FontPROP = FontPROP, **kwargs
-                      ) for FTOptI in self.FTOptInfos]
+        if Label is not None or FieldName is not None:
+            self.OptInfo['Labels'] = self._get_labels_(Label, FieldName, Connector)
+  
+        ### 参数
+        FontPROPs = utils.GetFontPROPs(Font, FontSize, FontPROP, SelNum = self.SelNum)
+        FontColors = utils.GetColorsInHex(FontColor, SelNum = self.SelNum)
+        Offsets = utils.GetOffsets(Offset, SelNum = self.SelNum)
+        LOCs = self._get_locs_(Position, Select)
         
-        self.TextOptInfo = pd.DataFrame(TextOpt, 
-                                        columns = cltbase.TextOptInfoNames,
-                                        dtype = 'object'
-                                        )
-        
-        self.GeomOptInfo['Labels'] = self.TextOptInfo['Labels']
-        
+        self.OptInfo['FontPROPs'] = FontPROPs
+        self.OptInfo['FontColors'] = FontColors
+        self.OptInfo['Offsets'] = Offsets
+        self.OptInfo['LOCs'] = LOCs
+
         # 添加标注
-        PlotOI = cltbase.PlotText(self.TextOptInfo, self.Axes)
-        PlotOI._Label(zorder = Zorder)
+        PlotOI = cltbase.PlotText(self.OptInfo, self.Axes)
+        PlotOI._Label(zorder = Zorder, **kwargs)
         
         return PlotOI
-    
- 

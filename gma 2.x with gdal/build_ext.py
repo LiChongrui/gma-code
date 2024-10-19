@@ -13,6 +13,9 @@ import shutil
 
 for pyd in glob.glob('gma/**/*.pyd', recursive=True):
     os.remove(pyd)
+    
+for tem in glob.glob('gma/**/__pycache__', recursive=True):
+    shutil.rmtree(tem) 
 
 if os.path.exists('gma/algos/dataio/extlib'):
     shutil.rmtree('gma/algos/dataio/extlib') 

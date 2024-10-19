@@ -13,6 +13,7 @@ from ..dataio.rads import DataSet
 from ..dataio.create import CreateFeature
 from ..dataio.base import BaseGeometry
 from ..dataio.spatref import CoordinateTransformation
+from ..dataio.utils import GetResolution
 
 from ..spat.exspat import SpatRef
 

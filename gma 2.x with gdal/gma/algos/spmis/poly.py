@@ -5,7 +5,8 @@
 
 from .utils import INITCoordinatePoint, INITInput
 from .static import Letters
-from .base import ValueType, env, INITBoundary, np, combinations, spatial, BaseGeometry
+from .base import (ValueType, env, INITBoundary, np, combinations, spatial, 
+                   BaseGeometry, GetResolution)
 
 def OrderPoly(Points):
     """有序多边形。按顺时针方向排列 Points 多边形的顶点!"""
@@ -33,52 +34,47 @@ class SPINT:
     def __init__(self, Points, Values, Boundary = None, Resolution = None):
         
         self.Points, self.Values = INITInput(Points, Values)
-        self.Resolution = self._GetResolution(Resolution)
         
-        self.Left, self.Bottom, self.Right, self.Top = self._GetBoundary(Boundary) 
-
-        self.Transform = (self.Left, self.Resolution, 0, self.Top, 0, -self.Resolution)
-  
-        self._GetRangeArray()
-    
-    def _GetBoundary(self, Boundary):
-        '''获取边界！'''
-
+        ############# 边界
         if Boundary is None:
-            Left, Bottom = self.Points.min(axis = 0)
-            Right, Top = self.Points.max(axis = 0)
+            self.Left, self.Bottom = self.Points.min(axis = 0)
+            self.Right, self.Top = self.Points.max(axis = 0)
         else:
-            Left, Bottom, Right, Top = INITBoundary(Boundary)
-        
-        HR = self._PixOffset()
-        
-        return Left - HR, Bottom + HR, Right - HR, Top + HR
-            
-    def _GetResolution(self, Resolution):
-        '''获取分辨率！'''
+            self.Left, self.Bottom, self.Right, self.Top = INITBoundary(Boundary)
+  
+        ## 分辨率
         if Resolution is None:
             Resolution = np.min([self.Right - self.Left, self.Top - self.Bottom]) * 0.1
+            self.Resolution = [Resolution, Resolution]
         else:
-            Resolution = ValueType(Resolution, 'preal')
-        
-        return Resolution
+            self.Resolution = GetResolution(Resolution)     
             
-    def _PixOffset(self):
-        '''获取像素偏移量'''
+        ## 调整分辨率
+        self._adj_bou_()
+        
+        ## 创建仿射变换
+        self.Transform = (self.Left, self.Resolution[0], 0, self.Top, 0, -self.Resolution[1])
+        
+        ## 创建插值数组
+        self._GetRangeArray()
+       
+    def _adj_bou_(self):
+        '''调整四至范围'''
         if env.PixOffset == 1:
-            HR = self.Resolution * 0.5
-        else:
-            HR = 0
-        return HR
-                  
+            HRx, HRy = self.Resolution[0] * 0.5, self.Resolution[1] * 0.5
+            self.Left -= HRx
+            self.Bottom += HRy
+            self.Right -= HRx
+            self.Top += HRy
+          
     def _GetRangeArray(self):
         '''生成目标经纬度数组及长宽！'''
 
-        self.XLON = int(np.ceil((self.Right - self.Left) / self.Resolution))
-        self.YLAT = int(np.ceil((self.Top - self.Bottom) / self.Resolution)) 
+        self.XLON = int(np.ceil((self.Right - self.Left) / self.Resolution[0]))
+        self.YLAT = int(np.ceil((self.Top - self.Bottom) / self.Resolution[1])) 
         
-        LON = np.arange(self.XLON) * self.Resolution + self.Left
-        LAT = self.Top - np.arange(self.YLAT) * self.Resolution
+        LON = np.arange(self.XLON) * self.Resolution[0] + self.Left
+        LAT = self.Top - np.arange(self.YLAT) * self.Resolution[1]
 
         self.XYs = np.reshape(np.meshgrid(LON, LAT), (2, self.XLON * self.YLAT)).T
 

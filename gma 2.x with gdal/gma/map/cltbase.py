@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 
 from . import utils
-from .base import Feature, np, ValueType, Iterable, clt, ptc
+from .base import np, clt, ptc
 
-GeomOptInfoNames = ['Labels', 'Features', 'Artists', 'GeomTypes', 'FaceColors', 
-                    'EdgeColors', 'Hatchs', 'LineStyles', 'LineWidths', 'PointSizes', 
-                    'PointMarkers']
+GeomStyleNames = ['FaceColors', 'EdgeColors', 'Hatchs', 'LineStyles', 
+                  'LineWidths', 'PointSizes', 'PointMarkers']
 
-TextOptInfoNames = ['Labels', 'LOCs', 'Offsets', 'FontPROPs', 'FontColors']
-     
+OptInfoNames = ['Labels', 'Features', 'SelID', 'GeomTypes'] +  GeomStyleNames + \
+                ['LOCs', 'Offsets', 'FontPROPs', 'FontColors']
+
 def GetVertsAndCodes(ELECollection, GeomType = 'Polygon'):
     '''生成顶点和标记'''
     Verts = np.concatenate(ELECollection)
@@ -33,147 +33,6 @@ def SetExtent(Axes, **kwargs):
     '''设置视图范围'''
     Axes.autoscale(**kwargs)
 
-class FTOptInfo:
-    '''要素参数'''
-    def __init__(self, GMAFeature, FID = 0):
-  
-        if isinstance(GMAFeature, Feature):
-            self.PlotFeature = GMAFeature
-        else:
-            raise TypeError('Please enter the gma Feature.')
-            
-        self.FID = ValueType(FID, 'int')
-        self.LType = self.PlotFeature.GeomType.lower()
-        
-        self.GeomOptInfo = None
-        self.TextOptInfo = None
-
-    def __str__(self):  
-        return f'<{self.__class__.__name__}:{self.PlotFeature.__str__()}>'
-    
-    def __repr__(self):
-        return f'<{self.__class__.__name__}:{self.PlotFeature.__str__()}>'   
-    
-    def TextOpt(self, Label = None, FieldName = None, Connector = '', Position = 'Gravity',                  
-                 Select = 0, Offset = (0, 0), FontColor = 'black', Font = None, FontSize = 9,
-                 FontPROP = {}, **kwargs):
-        
-        '''文本参数'''
-        # 1.生成字体参数
-        FontPROP = utils.iGetFontPROP(self.FID, Font, FontSize, FontPROP)
-        FontColor = utils.GetColor(FontColor)
-        
-        # 2.确定偏移量
-        Offset = utils.iGetOffset(self.FID, Offset)
-
-        # 3.生成标注
-        if (self.GeomOptInfo is not None) & (Label is None) & (FieldName is None):
-            Label = self.GeomOptInfo['Label']
-        else:
-            Label = self._GetLabel(Label, FieldName, Connector)
-        
-        # 4.标记几何体限制
-        Select = utils.iGetElement(self.FID, Select)
-        Select = Select if isinstance(Select, Iterable) else [Select]
-        
-        GeometryCount = self.PlotFeature.GeometryCount
-        GeometryCount = 1 if GeometryCount <= 1 else GeometryCount
-        Limit = list(set(Select) & set(range(GeometryCount)))
-        
-        # 5.几何中心计算方法
-        FUN = 'centroid' if Position == 'Gravity' else 'point_on_surface'
-
-        # 6.生成 Path
-        LOCs = []
-        if Limit:
-            if (GeometryCount <= 1):
-                LOCs = eval(f'self.PlotFeature._geom.{FUN}')
-            else:
-                GeomAT = []
-                for _, geom in self.PlotFeature._iter_geom_():
-                    if 'polygon' in self.LType:
-                        GeomAT.append(geom.area)
-                    elif 'point' in self.LType:
-                        GeomAT.append(0)
-                    else:
-                        GeomAT.append(geom.length)
-                Limit = np.argsort(GeomAT)[::-1][Limit]
-                for i in Limit:
-                    LOCs += eval(f'self.PlotFeature._geom[{i}].{FUN}') 
-            
-        self.TextOptInfo = dict(Label = Label, LOCs = LOCs, FontColor = FontColor, 
-                                Offset = Offset, FontPROP = FontPROP)
-
-        TextOptInfoList = [Label, LOCs, Offset, FontPROP, FontColor]
- 
-        return TextOptInfoList
-
-    def GeomOpt(self, FaceColor = None, LineColor = None, Hatch = None, LineStyle = None, 
-                LineWidth = None, Label = None, FieldName = None, PointSize = None,
-                PointMarker = None, Connector = '', **kwargs):
-        '''几何体参数'''
-        # 1.生成参数表、绘制点 和 Artists
-        FC, EC, H, LS, LW, PS, MK = utils.iGetGeomPROP(self.FID, FaceColor, LineColor, Hatch, LineStyle, 
-                                                 LineWidth, PointSize, PointMarker)
-        
-        if 'polygon' in self.LType:
-            GeomType = 'Polygon'
-            Artist = clt.PolyCollection([[[0,0]]], facecolor = FC, edgecolor = EC,
-                                        hatch = H, linestyle = LS, linewidth = LW, 
-                                        **kwargs)
-        elif 'point' in self.LType:
-            GeomType = 'Point'
-            Artist = utils.PointCollection([[[0,0]]], facecolors = FC, edgecolors = EC,
-                                      hatch = H, linestyles = LS, linewidths = LW,
-                                      s = PS, marker = MK, **kwargs)   
-        else:
-            GeomType = 'Line' 
-            Artist = clt.LineCollection([[[0,0]]], edgecolor = EC, linestyle = LS, 
-                                        linewidth = LW, **kwargs)
-            
-        # 2.生成标签
-        Label = self._GetLabel(Label, FieldName, Connector)
-        
-        self.GeomOptInfo = dict(FaceColor = FC, LineColor = EC, Hatch = H, 
-                                LineStyle = LS, LineWidth = LW, Label = Label, 
-                                PointSize = PS, PointMarker = MK)
-        
-        GeomOptInfoList = [Label, self.PlotFeature, Artist, GeomType, 
-                           FC, EC, H, LS, LW, PS, MK]
-        
-        return GeomOptInfoList
-
-    def _COMBLabel(self, FieldName, Connector = ''):
-        '''组合标注'''
-        Fields = self.PlotFeature.Fields
-        
-        if isinstance(FieldName, str):
-            FieldName = [FieldName] 
-        elif isinstance(FieldName, Iterable):
-            pass
-        else:
-            FieldName = [str(FieldName)]
-        
-        for F in FieldName:
-            if F not in Fields:
-                raise ValueError(f'Field name "{F}" does not exist!')
-        Connector = str(Connector)        
-        Label = Connector.join([str(Fields[F]) for F in FieldName])
-        
-        return Label
-            
-    def _GetLabel(self, Label, FieldName, Connector = ''):
-        '''获取标注'''
-        Label = utils.iGetElement(self.FID, Label)
-        if Label is None and FieldName is None:
-            Label = ''
-        elif Label is not None:
-            Label = str(Label)
-        else:
-            Label = self._COMBLabel(FieldName, Connector)
-            
-        return Label
-    
 class PlotGeom:
     '''绘制图形'''
     def __init__(self, OptInfo, Axes = None, **kwargs):
@@ -183,6 +42,7 @@ class PlotGeom:
         
     def _PolyCollection(self, Hatch, Data, **kwargs):
         '''添加多边形'''
+      
         Col = clt.PolyCollection([], 
                                  facecolors = Data['FaceColors'].to_list(),
                                  edgecolors = Data['EdgeColors'].to_list(),
@@ -191,10 +51,8 @@ class PlotGeom:
                                  linewidths = Data['LineWidths'].to_list(),
                                  **kwargs
                                  )
-        
         Paths = [ptc.Path(*GetVertsAndCodes(D._ele_geom_points, GeomType = 'Polygon'))
                      for D in Data['Features']]
-        
         Col._paths = Paths
         
         self.Collection.append(Col)
@@ -256,8 +114,7 @@ class PlotGeom:
                 self._LineCollection(GData, **kwargs)
             else:
                 for (Marker, Hatch), MData in GData.groupby(['PointMarkers', 'Hatchs']):
-                    self._PointCollection(Marker, Hatch, MData, **kwargs)
-                    
+                    self._PointCollection(Marker, Hatch, MData, **kwargs)    
         SetExtent(self.Axes)
         
 class PlotText:
@@ -272,6 +129,9 @@ class PlotText:
 
         for i, D in self.OptInfo.iterrows():
             VT = D['LOCs']
+            if VT == [[]]:
+                continue
+            
             Label = D['Labels']
             PROP = D['FontPROPs']
             Color = D['FontColors']
@@ -285,10 +145,52 @@ class PlotText:
                                      ha = 'center',
                                      va = 'center',
                                      **kwargs
-                                     ) for X, Y in VT]
+                                     ) for (X, Y) in VT]
 
             self.Collection += Ts
 
         SetExtent(self.Axes)
-
         
+class PlotArtist:
+    
+    def __init__(self, OptInfo):
+
+        self.OptInfo = OptInfo
+        self.Artists = []
+   
+    def _Artist(self, **kwargs):
+        '''获取图例项，并用 ALabels 更新原有的 Labels !'''
+
+        for i, D in self.OptInfo.iterrows():
+            LType = D['GeomTypes']
+            
+            ## 面
+            FC = D['FaceColors']
+            H = D['Hatchs']
+            
+            ## 面/线
+            EC = D['EdgeColors']
+            LS = D['LineStyles']
+            LW = D['LineWidths']
+            
+            ## 点
+            PS = D['PointSizes']
+            MK = D['PointMarkers']
+
+            if 'Polygon' in LType:
+                Artist = clt.PolyCollection([[[0,0]]], facecolor = FC, edgecolor = EC,
+                                            hatch = H, linestyle = LS, linewidth = LW,
+                                            **kwargs)
+            elif 'ConRaster' in LType:
+                Artist = clt.PolyCollection([[[0,0]]], facecolor = FC, **kwargs) 
+            elif 'Point' in LType:
+                Artist = utils.PointCollection([[[0,0]]], facecolors = FC, edgecolors = EC,
+                                          hatch = H, linestyles = LS, linewidths = LW,
+                                          s = PS, marker = MK, **kwargs)   
+            else:
+                Artist = clt.LineCollection([[[0,0]]], edgecolor = EC, linestyle = LS, 
+                                            linewidth = LW, **kwargs)
+        
+            self.Artists.append(Artist)
+            
+        return self.Artists

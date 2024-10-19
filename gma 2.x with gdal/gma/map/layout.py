@@ -4,13 +4,14 @@ from . import utils, cltbase, tools, adjust
 from .layer import PlotLayer
 from .feature import PlotFeature
 from .dataset import PlotDataSet
-from .base import (SpatRef, Feature, pd, Iterable, inset_axes, ValueType, 
+from .base import (SpatRef, Feature, Iterable, pd, inset_axes, ValueType, 
                    Miscellaneous)
 from .appearance import CreateCompass, CreateScaleBar
 
 class Utils:
     
-    def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
+    def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, 
+                 ExtextProj = None, **kwargs):
         '''初始化子图'''
 
         # 绘图坐标系
@@ -20,42 +21,41 @@ class Utils:
         self.Axes = utils.INITAxes(Axes, **kwargs)
         
         # 为边界参数指定的坐标系
-        if Extent is not None:
-            self.FrameFeature, self.WorldFeature = tools.CreateFrameExtent(Extent = Extent,
-                                                                     TargetProj = self.BaseMapProj)
-        else:
+        if Extent is None:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
-            self.FrameFeature = self.BaseMapProj.GetUseFeature()
-            
-        self.GridLines = [None, None]
-        
+            self.FrameFeature = self.BaseMapProj.GetUseFeature()    
+        else:
+            if ExtextProj is None:
+                ExtextProj = SpatRef(4326) # self.BaseMapProj
+            else:
+                ExtextProj = SpatRef(ExtextProj)
+                
+            PlotFt = tools.CreateFrameExtent(Extent = Extent, ExtentProj = ExtextProj,
+                                             TargetProj = self.BaseMapProj)
+            self.FrameFeature, self.WorldFeature = PlotFt
+
+        # 绘图项信息
         self.PlotX = []
-   
-    def _GetLegendAL(self, PlotLG, ALabels):
+        self.GridLines = [None, None]
+
+    def _GetLegendAL(self, PlotLG, Labels):
         '''获取图例项，并用 ALabels 更新原有的 Labels !'''
         # 合并所有所需 PlotX
-        LengendDF = pd.concat([LG.GeomOptInfo for LG in PlotLG], ignore_index = True)
-        LengendDF.drop_duplicates(LengendDF.columns[-8:], inplace = True)
-        
-        Artists = LengendDF['Artists'].to_list()
-        Labels = LengendDF['Labels'].to_list()
+        LengendDF = pd.concat([LG.OptInfo for LG in PlotLG], ignore_index = True).astype('O')
+        LengendDF.loc[LengendDF['GeomTypes'] == "Line",
+                      ['FaceColors', 'Hatchs', 'PointSizes', 'PointMarkers']] = ''
 
-        # 更新 Labels
-        if ALabels is None:
-            pass
+        from . import cltbase
+        LengendDF.drop_duplicates(cltbase.GeomStyleNames, inplace = True)
+        
+        PlotArt = cltbase.PlotArtist(LengendDF)
+        Artists = PlotArt._Artist()
+        
+        if Labels is not None:
+            Labels = utils.GetItems(Labels, len(LengendDF))
         else:
-            NUM = len(LengendDF)
-            if isinstance(ALabels, str):
-                Labels = [ALabels] * NUM
-            elif isinstance(ALabels, Iterable):
-                ALabels = list(ALabels)
-                if len(ALabels) < NUM:
-                    Labels = ALabels + [''] * (NUM - len(ALabels))
-                else:
-                    Labels = ALabels[:NUM]  
-            else:
-                Labels = [str(ALabels)] * NUM  
-                
+            Labels = LengendDF['Labels']
+       
         return Artists, Labels    
     
     def _CreateGridLines(self, LONRange = (-180, 180, 15), LATRange = (-90, 90, 15)):
@@ -117,7 +117,7 @@ class Utils:
             i += 1
 
         return TickLOCP
-        
+
 class MapFrame(Utils):
     '''
     Like ArcGIS, create a layout to draw a map.
@@ -139,19 +139,19 @@ class MapFrame(Utils):
 
     '''
     
-    def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, **kwargs):
+    def __init__(self, Axes = None, BaseMapProj = 'WGS84', Extent = None, ExtextProj = 'WGS84',
+                 **kwargs):
         '''
         Initialize a map frame for plotting a map!
 
         '''
 
-        super().__init__(Axes, BaseMapProj, Extent, **kwargs)
+        super().__init__(Axes, BaseMapProj, Extent, ExtextProj, **kwargs)
         
 
-        
     def AddLayer(self, GMALayer, FaceColor = '#BED2FF', LineColor = '#B2B2B2', Hatch = None,
                  LineStyle = None, LineWidth = 0.1, PointSize = 0.5, PointMarker = None,
-                 Labels = None, FieldName = None, Connector = '', AutoSimplify = True, 
+                 Labels = None, FieldName = None, Connector = '', AutoSimplify = False, 
                  Zorder = None, **kwargs):
        
         '''
@@ -208,7 +208,7 @@ class MapFrame(Utils):
         Connector = str. Default ''.
             If 'FieldName' configures more than one field, the fields are connected with this symbol.
             
-        AutoSimplify = bool. Default True.
+        AutoSimplify = bool. Default False.
             Whether to automatically simplify geometry. Simplifying geometry can accelerate plotting speed.         
             
         Zorder = int or None. Default None.
@@ -219,17 +219,21 @@ class MapFrame(Utils):
         ----------
         gma.map.layer.PlotLayer.
 
-
         '''
-     
- 
-        PlotL = PlotLayer(GMALayer, self.Axes, self.BaseMapProj, self.WorldFeature, AutoSimplify)
-        
+        if 'OnlyForPreview' in kwargs:
+            kwargs.pop('OnlyForPreview')
+            kw = {'OnlyForPreview':True}
+        else:
+            kw = {}
+
+        PlotL = PlotLayer(GMALayer, self.Axes, self.BaseMapProj, self.WorldFeature, AutoSimplify,
+                          **kw)
+
         PlotL.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
                    LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
                    PointMarker = PointMarker, Label = Labels, FieldName = FieldName, 
                    Connector = Connector, Zorder = Zorder, **kwargs)
-        
+
         self.PlotX.append(PlotL)
         
         cltbase.SetExtent(self.Axes)  
@@ -369,10 +373,10 @@ class MapFrame(Utils):
         LegendAX.axis('off')
 
         Legend = LegendAX.legend(Artist, Labels,
-                                  loc = utils.GetLOC(LOC),
-                                  title = LegendName,
-                                  frameon = False,
-                                  **LGP)
+                                 loc = utils.GetLOC(LOC),
+                                 title = LegendName,
+                                 frameon = False,
+                                 **LGP)
 
         Legend.get_title().set(fontproperties = TFP, color = TitleColor)
         Legend._legend_box.align = TitleAlignment
@@ -841,9 +845,14 @@ class MapFrame(Utils):
 
 
         '''
-        
+        if 'OnlyForPreview' in kwargs:
+            kwargs.pop('OnlyForPreview')
+            kw = {'OnlyForPreview':True}
+        else:
+            kw = {}
+            
         PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.BaseMapProj, self.WorldFeature,
-                            ForcedZoom)
+                            ForcedZoom, **kw)
 
         IM = PlotD.Discrete(CMap, Stretch, StretchPROP, Correction, CorrectionPROP,
                             UseDataRange, Zorder, **kwargs)
@@ -935,8 +944,14 @@ class MapFrame(Utils):
 
         '''
         
+        if 'OnlyForPreview' in kwargs:
+            kwargs.pop('OnlyForPreview')
+            kw = {'OnlyForPreview':True}
+        else:
+            kw = {}
+
         PlotD = PlotDataSet(GMADataSet, self.Axes, Bands, self.BaseMapProj, self.WorldFeature,
-                            ForcedZoom)
+                            ForcedZoom, **kw)
 
         IM = PlotD.Classify(CMap, Remap, Method, Labels, Zorder, **kwargs)
         
@@ -1009,28 +1024,26 @@ class MapFrame(Utils):
         
         '''
         
-        if isinstance(GMAFeature, Feature):
-            pass
-        else:
+        if not isinstance(GMAFeature, Feature):
             raise TypeError('Please enter the gma feature.')
+            
+        if 'OnlyForPreview' in kwargs:
+            kwargs.pop('OnlyForPreview')
+        else:
+            # 裁剪
+            GMAFeature = GMAFeature.Intersection(self.WorldFeature)        
+            
+            # 重投影
+            if self.BaseMapProj != GMAFeature.SpatRef:
+                GMAFeature = GMAFeature.Reproject(self.BaseMapProj)
 
-        # 裁剪
-        GMAFeature = GMAFeature.Intersection(self.WorldFeature)        
-        
-        # 重投影
-        GMAFeature = GMAFeature.Reproject(self.BaseMapProj)
-
-        if GMAFeature._geom.is_empty():
-            return
-        
         PlotF = PlotFeature(GMAFeature, self.Axes)
         
         PlotF.Plot(FaceColor = FaceColor, Hatch = Hatch, LineColor = LineColor,
                    LineStyle = LineStyle, LineWidth = LineWidth, PointSize = PointSize, 
                    PointMarker = PointMarker, Label = Label, FieldName = FieldName, 
                    Connector = Connector, Zorder = Zorder, **kwargs)
-        
-  
+
         self.PlotX.append(PlotF)
         
         cltbase.SetExtent(self.Axes)  

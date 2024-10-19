@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
 
-from .base import (DataSet, Feature, np, Iterable, pd, SpatRef, CreatExtextBOU, 
-                   CreateFeature, cor, plt)
+from .base import (DataSet, Feature, np, Iterable, pd, SpatRef, cor, plt)
 
 from . import adjust, utils, cltbase
 
 class PlotDSUtils:
     '''通用数据集绘制'''
     
-    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = None, ExtentFeature = None, 
+    def __init__(self, GMADataSet, Axes = None, Bands = None, BaseMapProj = 'WGS84', ExtentFeature = None, 
                  ForcedZoom = True, **kwargs):
         
         if isinstance(GMADataSet, DataSet):
@@ -18,9 +17,8 @@ class PlotDSUtils:
             
         self._plot_gds_name = self.GMADataSet.Name
             
-        self.BaseMapProj = BaseMapProj
-        self._INITProjInfo()
-            
+        self.BaseMapProj = SpatRef(BaseMapProj)
+
         # 记录需要波段, 超过4个波段则仅取前4个波段
         DSBands = np.arange(1, self.GMADataSet.Bands + 1)
         if Bands is None:
@@ -37,18 +35,26 @@ class PlotDSUtils:
         elif self.BandsID.size == 2:
             self.BandsID = self.BandsID[:1]
 
+
         # 范围框（与矢量数据不同，这里不需要用变更线切）    
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature.Reproject(self.BaseMapProj)
         else:
             self.WorldFeature = self.BaseMapProj.GetUseFeatureInWGS84()
-            
+        
+        # 坐标轴    
         self.Axes = utils.INITAxes(Axes)  
         
-        self._AdjustDataSet(ForcedZoom)
-        
-        self.GeomOptInfo = pd.DataFrame(columns = cltbase.GeomOptInfoNames, 
-                                        dtype = 'object')
+        # 重建栅格数据集
+        if 'OnlyForPreview' in kwargs:
+            OnlyForPreview = kwargs['OnlyForPreview']
+        else:
+            OnlyForPreview = False
+        self._AdjustDataSet(ForcedZoom, OnlyForPreview)
+
+        ## 用来记录绘制信息
+        self.OptInfo = pd.DataFrame(columns = cltbase.OptInfoNames, 
+                                    dtype = 'object')
         
     def __str__(self):  
         return f'<{self.__class__.__name__}:{self._plot_gds_name}>'
@@ -56,55 +62,30 @@ class PlotDSUtils:
     def __repr__(self):
         return f'<{self.__class__.__name__}:{self._plot_gds_name}>' 
         
-    def _AdjustDataSet(self, ForcedZoom = True):
+    def _AdjustDataSet(self, ForcedZoom = True, OnlyForPreview = False):
         '''调整栅格数据集'''
-            
         # 1.提取栅格
-        self.GMADataSet = self.GMADataSet[self.BandsID - 1]
-        
+        self.GMADataSet = self.GMADataSet[self.BandsID - 1]            
+
         if self.GMADataSet.Projection == '':
             return
         
         # 2.缩放数据
         if ForcedZoom:
             self.GMADataSet = self._ForcedZoom()
+            
+        if OnlyForPreview:
+            return
  
         # 3.重投影并控制范围
-        self.GMADataSet = self.GMADataSet.Reproject(self.BaseMapProj)
+        if self.GMADataSet.SpatRef != self.BaseMapProj:
+            self.GMADataSet = self.GMADataSet.Reproject(self.BaseMapProj)
 
         # 4.裁剪栅格
-        DSBOUPoints = np.concatenate(CreatExtextBOU(*self.GMADataSet.Boundary))
-        DSBOUFT = CreateFeature(DSBOUPoints, GeomType = 'Polygon', 
-                                Proj = self.GMADataSet.SpatRef)
-        
-        ClipFT = self.WorldFeature.ToLayer().Clip(DSBOUFT.ToLayer())
+        DSBOUFT = self.GMADataSet.Extent
+        ClipFT = self.WorldFeature.ToLayer().Clip(DSBOUFT)
 
         self.GMADataSet = self.GMADataSet.Clip(ClipFT)  
-        
-    def _INITProjInfo(self):  
-        '''统一 Axis 和数据的坐标系'''
-        if isinstance(self.BaseMapProj, SpatRef):
-            pass
-        else:
-            try:
-                self.BaseMapProj = SpatRef(self.BaseMapProj)
-            except:
-                self.BaseMapProj = None 
-
-        try:
-            self.DataSetProj = SpatRef(self.GMADataSet.Projection)
-        except:
-            self.DataSetProj = None 
-            
-        if self.DataSetProj is None:
-            if self.BaseMapProj is None:
-                self.DataSetProj = SpatRef('WGS84')
-                self.BaseMapProj = SpatRef('WGS84')
-            else:
-                self.DataSetProj = self.BaseMapProj      
-        else:
-            if self.BaseMapProj is None:
-                self.BaseMapProj = self.DataSetProj
 
     def _GetPaletteFromColorTable(self):
         '''从色彩映射表生成调色板！'''
@@ -166,7 +147,7 @@ class PlotDSUtils:
         if CMap is None:      
             Palette = None                
         elif isinstance(CMap, str):
-            Palette = cor.Colormap(CMap).name
+            Palette = plt.get_cmap(CMap) # cor.Colormap(CMap).name
         elif isinstance(CMap, Iterable):
             Palette = cor.ListedColormap(list(CMap))
         elif isinstance(CMap, cor.Colormap):
@@ -326,7 +307,7 @@ class PlotDataSet(PlotDSUtils):
             pass
         else:
             Colors = Palette(np.linspace(0, 1, VNew[~VNew.mask].size))
-            Artists = utils.CreateArtists(Colors)
+            
             FaceColors = [cor.to_hex(C, keep_alpha = True) for C in Colors]
             
             if Labels is not None:
@@ -335,12 +316,14 @@ class PlotDataSet(PlotDSUtils):
                 Labels = [''] * len(VNew)
             Labels = [Labels[i] for i in VNew.argsort() if VNew[i] != NoData]
         
-            self.GeomOptInfo['FaceColors'] = FaceColors
-            self.GeomOptInfo['Labels'] = Labels
-            self.GeomOptInfo['Artists'] = Artists
-            self.GeomOptInfo['GeomTypes'] = 'ConRaster'
+            self.OptInfo['FaceColors'] = FaceColors
+            self.OptInfo['Labels'] = Labels
             
-            self.GeomOptInfo.fillna('', inplace = True)
+            # Artists = utils.CreateArtists(Colors)
+            # self.OptInfo['Artists'] = Artists
+            self.OptInfo['GeomTypes'] = 'ConRaster'
+            
+            self.OptInfo.fillna('', inplace = True)
 
         return self.IM
         
