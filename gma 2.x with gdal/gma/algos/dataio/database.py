@@ -5,6 +5,7 @@ from .vrt import execute_sql
 
 from .veds import Layer
 from .rads import DataSet
+from .warp import VectorTranslate
 
 class GeoDataBase:
     '''GMA DataBase.'''
@@ -16,7 +17,7 @@ class GeoDataBase:
             self._dataset = GMADataSet
         else:
             raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')  
-            
+
     def AddLayer(self, GMALayer, NewName = None, OverWrite = False):
         '''
         Add Layer to GeoDataBase.
@@ -42,20 +43,23 @@ class GeoDataBase:
                 Name = GMALayer.Name
             else:
                 Name = str(NewName)
-                
-            if OverWrite:
-                try:
-                    self.DeleteLayer(Name)
-                except:
-                    pass
-
-            Format = self.Driver
-            from .base import get
-            VeFormat = get.GetVectorFormat(Format)  
-            opt = VeFormat.VLCOptions
-
-            self._dataset.add_layer(GMALayer._layer, Name, options = opt)
             
+            try:
+                SelLayer = Layer(self._dataset, layer_id_or_name = Name)
+            except:
+                SelLayer = None
+                
+            if SelLayer:
+                if OverWrite: # 图层存在，但是覆盖模式，则删除原图层 
+                    self.DeleteLayer(Name)
+                else: # 图层存在，但不是覆盖模式，则报错
+                    raise ValueError('already exists')
+                    
+            VectorTranslate(GMALayer._dataset, 
+                            self._dataset, layers = [GMALayer.Name], 
+                            layerName = Name,
+                            skipFailures = True)
+                
         except Exception as E:
             Info = f'{type(E).__name__}("""{E.args[0]}""")'
             Info = Info.replace('datasource', 'GeoDataBase').replace('layer', 'Layer')
@@ -104,51 +108,45 @@ class GeoDataBase:
     @property
     def DataSetCount(self):
         '''The number of layer. -> int'''
-        return len(self.DataSetNames)  
+        return self._dataset.raster_count
     
-    @cached_property
+    @property
+    def DataSetNames(self):
+        '''Names of each DataSet.'''
+        return self._dataset.raster_names
+
+    @property
     def Info(self):
         '''DataBase info. -> DataFrame'''
-        LDInfo = pd.DataFrame(self._dataset.sub_dataset_info).T
-        LDInfo.insert(0, 'Category', 'DataSet')
-        LDInfo.insert(1, 'ID', range(len(LDInfo)))
 
-        VDInfo = pd.DataFrame(self._dataset.layer_info).T
-        VDInfo.insert(0, 'Category', 'Layer')    
-        VDInfo.insert(1, 'ID', range(len(VDInfo)))
+        GDBInfo = pd.DataFrame(index = ['Source', 'Driver',
+                                        'Vector Layers', 'Raster DataSets',
+                                        'Metadata'],
+                                 columns = ['Value'], dtype = 'object')
+
+        GDBInfo.columns.name = 'Item'
         
-        DBInfo = pd.concat([LDInfo, VDInfo]).fillna('')
-        
-        ColName = ['Category', 'ID', 'Type', 'Shape', 'SpatRef', 
-                   'Geometry', 'ObjectID']
-        if DBInfo.empty:
-            DBInfo = pd.DataFrame(columns = ColName)
-        else:
-            DBInfo.columns = ColName[:DBInfo.shape[1]]
-            
-        DBInfo.columns.name = 'Name'
-        return DBInfo
+        GDBInfo.iat[0, 0] = self._linked_path
+        GDBInfo.iat[1, 0] = self.Driver
+        GDBInfo.iat[2, 0] = self.LayerCount
+        GDBInfo.iat[3, 0] = self.DataSetCount
+        GDBInfo.iat[4, 0] = self.Metadata
+
+        return GDBInfo
     
     @property
     def Name(self):
         '''Raster Name.--> str'''
         return self._dataset.name
-
-    @property
-    def DataSetNames(self):
-        '''Names of each DataSet.'''
-        return list(self._dataset._dataset_info)
-    
     @property
     def LayerCount(self):
         '''The number of layer.'''
-        return self._dataset._gdb_layer_count
+        return self._dataset.layer_count
     
     @property
     def LayerNames(self):
         '''Names of each layer.''' 
-        
-        return self._dataset._gdb_layer_names
+        return self._dataset.layer_names
     
     def GetDataSet(self, DSIDOrName = 0):
         '''
@@ -199,7 +197,7 @@ class GeoDataBase:
             
     def RenameLayer(self, LYIDOrName, NewName):
         '''
-        Rename the layer' name to the new name.
+        Rename the layer name.
 
         Parameters
         ---------- 
@@ -212,7 +210,7 @@ class GeoDataBase:
         '''
         ReadLayer = self._dataset.get_layer(LYIDOrName)
         ReadLayer.rename(str(NewName))
-        
+ 
     def SQLQuery(self, SQLExpr, *args, **kwargs):
         '''
         Query the vector Layer with a SpatiaLite SQL expression.
@@ -227,25 +225,9 @@ class GeoDataBase:
         Type: Layer.        
 
         '''
-        
-        NewLayer = Layer(execute_sql(self._dataset_link, SQLExpr, **kwargs))
+        NewLayer = Layer(execute_sql(self._linked_path, SQLExpr, **kwargs))
         
         return NewLayer
-        
-    @property
-    def _dataset_link(self):
-        '''DataSet path link.--> str'''
-        return self._dataset.linked_path
-    
-    def __str__(self):
-        return f'<GeoDataBase:{self.Name}>'
-
-    def __repr__(self):
-        return f'<GeoDataBase:{self.Name}>'
-
-    def _repr_html_(self):
-        '''HTML style for Jupyter NoteBook.'''
-        return self.Info.to_html()#_repr_html_()
     
     def _clear_caches_(self):
         '''Clear cache results.'''
@@ -253,14 +235,80 @@ class GeoDataBase:
             if isinstance(attr_value, cached_property):
                 if hasattr(self, attr_name):
                     delattr(self, attr_name)
-                    
+    @property
+    def _linked_path(self):
+        '''DataSet path link.--> str'''
+        return self._dataset.linked_path
+
+    def _repr_html_(self):
+        '''HTML style for Jupyter NoteBook.'''
+        fmt = pd.io.formats.format
+        
+        max_rows = pd.get_option("display.max_rows")
+        min_rows = pd.get_option("display.min_rows")
+        max_cols = pd.get_option("display.max_columns")
+
+        df = self._sub_items_info
+        formatter = fmt.DataFrameFormatter(df,
+                                           bold_rows = True,
+                                           max_rows=max_rows,
+                                           min_rows=min_rows,
+                                           max_cols=max_cols,
+                                           show_dimensions = False,
+                                           )
+        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)
+        
+        summary = (f'<p>{self.LayerCount} Vector Layers + '
+                   f'{self.DataSetCount} Raster DataSets</p>')
+        repr_html = ("<div>\n%s\n%s\n</div>") % (repr_html, summary)
+   
+        return repr_html
+
+    @property
+    def _sub_items_info(self):
+        '''DataSet path link.--> str'''
+        LDInfo = pd.DataFrame(self._dataset.sub_dataset_info).T
+        LDInfo.insert(0, 'Category', 'DataSet')
+        LDInfo.insert(1, 'ID', range(len(LDInfo)))
+
+        VDInfo = pd.DataFrame(self._dataset.layer_info).T
+        VDInfo.insert(0, 'Category', 'Layer')    
+        VDInfo.insert(1, 'ID', range(len(VDInfo)))
+        
+        DBInfo = pd.concat([LDInfo, VDInfo]).fillna('')
+        
+        ColName = ['Category', 'ID', 'Type', 'Shape', 'SpatRef', 
+                   'Geometry', 'ObjectID']
+        if DBInfo.empty:
+            DBInfo = pd.DataFrame(columns = ColName)
+        else:
+            DBInfo.columns = ColName[:DBInfo.shape[1]]
+            
+        DBInfo.columns.name = 'Name'
+        return DBInfo
+    
+    def __iter__(self):
+        for item in self.iteritems():
+            yield item
+    
+    def __len__(self):
+        '''Len of Layer. -> int'''
+        return self.LayerCount + self.DataSetCount
+            
+    def __repr__(self):
+        return f'<GeoDataBase:{self.Name}>'
+    
+    def __str__(self):
+        return f'<GeoDataBase:{self.Name}>'
+             
     def iteritems(self, **kwargs):
         '''Iterate vector layers and raster datasets.'''
+        df = self._sub_items_info
         if 'Name' in kwargs:
-            sel_result = self.Info.loc[self.Info.index == kwargs['Name']]
+            sel_result = df.loc[df.index == kwargs['Name']]
             kwargs.pop('Name')
         else:
-            sel_result = self.Info
+            sel_result = df
             
         if kwargs: 
             sql = ''

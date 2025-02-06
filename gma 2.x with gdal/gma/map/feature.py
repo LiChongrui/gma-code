@@ -101,8 +101,8 @@ class PlotFeature(PlotFUtils):
  
         self.OptInfo['Labels'] = self._get_labels_(Label, FieldName, Connector)  
 
-        GeomPROPs = utils.GetGeomPROPs(FaceColor, LineColor, Hatch, LineStyle,
-                                       LineWidth, PointSize, PointMarker, self.SelNum)
+        GeomPROPs = utils.GetGeomPROPs(FaceColor, LineColor, Hatch, LineStyle, LineWidth, PointSize, 
+                                       PointMarker, self.SelNum, **kwargs)
         
         for i, n in enumerate(cltbase.GeomStyleNames):
             self.OptInfo[n] = GeomPROPs[i]
@@ -176,7 +176,7 @@ class PlotFeature(PlotFUtils):
   
         ### 参数
         FontPROPs = utils.GetFontPROPs(Font, FontSize, FontPROP, SelNum = self.SelNum)
-        FontColors = utils.GetColorsInHex(FontColor, SelNum = self.SelNum)
+        FontColors = utils.GetColorsInHex(FontColor, SelNum = self.SelNum, **kwargs)
         Offsets = utils.GetOffsets(Offset, SelNum = self.SelNum)
         LOCs = self._get_locs_(Position, Select)
         

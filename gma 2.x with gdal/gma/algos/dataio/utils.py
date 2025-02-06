@@ -23,34 +23,47 @@ def GetResolution(Resolution):
     
 def CreateVectorEx(Output = None, Format = None):
     ''''''
-    if Output is None:
-        Path = _MEMTempPath()
-    else:
-        Path = check.ParentPath(Output, Format)
-  
-    if Format is None:
-        Format = env.Config.get("VeFormat", 'GPKG')
 
+    TempPars = env.VectorTempPars
+    if Format is None:
+        if 'Format' in TempPars:
+            Format = TempPars['Format']
+        else:
+            Format = env.GeoConfig.get("VeFormat", 'GPKG')    
     VeFormat = get.GetVectorFormat(Format)
-    
+    if Output is None:
+        if 'Output' in TempPars:
+            Path = TempPars['Output']
+        else:
+            Path = _MEMTempPath()
+    else:
+        Path = check.ParentPath(Output, Format)    
+
     Driver = GetDriverByName(VeFormat.Format)
     BaseDataSet = Driver.create(Path, 0, 0, 0, 0,
                                 options = VeFormat.VLCOptions)
+    
+    env.VectorTempPars = {}
     
     return BaseDataSet
 
 def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = None, 
                    DataType = 'Float32'):
     ''''''
+    TempPars = env.RasterTempPars 
     if Format is None:
-        Format = env.Config.get("RaFormat", 'GTiff')
-        
+        if 'Format' in TempPars:
+            Format = TempPars['Format']
+        else:
+            Format = env.GeoConfig.get("RaFormat", 'GTiff')   
+    RaFormat = get.GetRasterFormat(Format)     
     if Output is None:
-        Path = _MEMTempPath()
+        if 'Output' in TempPars:
+            Path = TempPars['Output']
+        else:
+            Path = _MEMTempPath()
     else:
         Path = check.ParentPath(Output, Format)
-        
-    RaFormat = get.GetRasterFormat(Format) 
 
     Bands, Rows, Columns = Shape
     # 创建数据集
@@ -58,18 +71,18 @@ def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = None,
     BaseDataSet = Driver.create(Path, Columns, Rows, Bands,
                                 GetRasterDataTypeCode(DataType),
                                 options = RaFormat.RCOptions)
+    
+    env.RasterTempPars = {}
 
     return BaseDataSet
 
 def _RandintName(): 
     return f'{np.random.randint(1e7, 1e8)}'
 
-_TempGDBPath = f'{env.WorkSpace}/GMA_Temp_GDB'
-
 def _MEMTempPath(EXT = ''):
     '''Temp layer file path in work space. -> str'''
     if EXT is None:
-        TempFormat = env.Config.get("VeFormat", 'GPKG')
+        TempFormat = env.GeoConfig.get("VeFormat", 'GPKG')
         from ..format.get import GetVectorFormat
         TempDriver = GetVectorFormat(TempFormat)
         EXT = TempDriver.Extension

@@ -23,10 +23,13 @@ CallBack = None
 MaxPT = 1e+7
 
 ## 地理处理参数配置
-Config = {"VeFormat": 'GPKG',  ## 矢量数据交换格式
-          "RaFormat": 'GTiff',   ## 栅格数据交换格式
-          "VeOpenOpts": ['BULK_LOAD=YES', 'LAZY_LOADING=YES', 
-                         'SKIP_FAILURES=YES', 'SPATIAL_INDEX=YES'], ## 矢量打开选项
-          "TempFile": None,
-          "RaTranOptions": []
+GeoConfig = {"VeFormat": 'GPKG',  ## 矢量数据交换格式
+             "RaFormat": 'GTiff',   ## 栅格数据交换格式
+             "VeOpenOpts": [], ## 矢量打开选项
+             "RaTranOptions": []
           }
+
+## 临时参数
+VectorTempPars = {}
+RasterTempPars = {}
+

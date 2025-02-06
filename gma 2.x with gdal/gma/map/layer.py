@@ -33,7 +33,6 @@ class PlotLUtils:
             
         # 生成绘图 Layer
         self._gen_plot_Layer_(AutoSimplify, OnlyForPreview) 
-        
         # 设置 Feature
         self.OptInfo = pd.DataFrame(columns = cltbase.OptInfoNames, dtype = 'object')
         self._set_features_()
@@ -59,7 +58,7 @@ class PlotLUtils:
 
     def _gen_plot_Layer_(self, AutoSimplify = False, OnlyForPreview = False):
         '''生成绘图图层'''
-    
+
         ## 0.简化
         if AutoSimplify and 'polygon' in self._plot_item_type.lower():
     
@@ -92,7 +91,7 @@ class PlotLUtils:
         
         if OnlyForPreview:
             return
-
+        
         ## 裁剪和投影
         if self.BaseMapProj == self.GMALayer.SpatRef:
             LayerBou = self.GMALayer.Boundary
@@ -106,10 +105,9 @@ class PlotLUtils:
         else:
             GMALayerBOU = self.GMALayer.Extent()
             DataBOULY = self.WorldFeature.ToLayer().Clip(GMALayerBOU)
-
             self.GMALayer = self.GMALayer.Clip(DataBOULY)
             self.GMALayer = self.GMALayer.Reproject(self.BaseMapProj)
-            
+     
     def _get_labels_(self, Label = None, FieldName = None, Connector = ''):
         
         if Label is not None:
@@ -117,7 +115,7 @@ class PlotLUtils:
         elif FieldName is None:
             Labels = ''
         else:
-            LayerFieldNames = self.GMALayer._field_names
+            LayerFieldNames = self.GMALayer.FieldNames
             if isinstance(FieldName, str):
                 if FieldName in LayerFieldNames:
                     FieldName = [FieldName]
@@ -180,10 +178,10 @@ class PlotLayer(PlotLUtils):
         '''绘制矢量图层'''
         Zorder = utils.GetZorder(Zorder)
  
-        self.OptInfo['Labels'] = self._get_labels_(Label, FieldName, Connector)  
-
-        GeomPROPs = utils.GetGeomPROPs(FaceColor, LineColor, Hatch, LineStyle,
-                                       LineWidth, PointSize, PointMarker, self.SelNum)
+        self.OptInfo['Labels'] = self._get_labels_(Label, FieldName, Connector)
+        
+        GeomPROPs = utils.GetGeomPROPs(FaceColor, LineColor, Hatch, LineStyle, LineWidth, PointSize, PointMarker, 
+                                       self.SelNum, **kwargs)
         
         for i, n in enumerate(cltbase.GeomStyleNames):
             self.OptInfo[n] = GeomPROPs[i]
@@ -257,7 +255,7 @@ class PlotLayer(PlotLUtils):
   
         ### 参数
         FontPROPs = utils.GetFontPROPs(Font, FontSize, FontPROP, SelNum = self.SelNum)
-        FontColors = utils.GetColorsInHex(FontColor, SelNum = self.SelNum)
+        FontColors = utils.GetColorsInHex(FontColor, SelNum = self.SelNum, **kwargs)
         Offsets = utils.GetOffsets(Offset, SelNum = self.SelNum)
         LOCs = self._get_locs_(Position, Select)
         

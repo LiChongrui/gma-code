@@ -16,6 +16,7 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from ..algos.core.check import ValueType
 from ..algos.core.iplib import np, Iterable, pd, re, partial, os, cached_property
 from ..algos.core.arrpro import ToNumericArray
+from ..algos.core import tools
 
 from ..algos.dataio.create import CreateFeature
 from ..algos.dataio.veds import Feature, Layer

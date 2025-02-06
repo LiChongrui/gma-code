@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import const
+from .base import const, np
 
 class GMADataType:
     
@@ -49,25 +49,27 @@ class ResampleMethod:
 ###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓栅格数据
 @const
 class RaterDataType:
-    UNKNOWN = GMADataType('Unknown', 6, 'float32', 3.402823466e+38)
-    BOOL = UINT8 = BYTE = GMADataType('Byte', 1, 'uint8', 255)
+    UNKNOWN = GMADataType('Unknown', 6, np.float32, 3.402823466e+38)
+    BOOL = UINT8 = BYTE = GMADataType('Byte', 1, np.uint8, 255)
 
-    UINT16 = GMADataType('UInt16', 2, 'uint16', 65535)
-    INT16 = GMADataType('Int16', 3, 'int16', -32768)
+    UINT16 = GMADataType('UInt16', 2, np.uint16, 65535)
+    INT16 = GMADataType('Int16', 3, np.int16, -32768)
     
-    UINT32 = GMADataType('UInt32', 4, 'uint32', 4294967293)
-    INT32 = GMADataType('Int32', 5, 'int32', -2147483647)
-    FLOAT16 = FLOAT32 = GMADataType('Float32', 6, 'float32', 3.402823466e+38)
-    FLOAT64 = GMADataType('Float64', 7, 'float64', 1.7976931348623157e+308)
+    UINT32 = GMADataType('UInt32', 4, np.uint32, 4294967293)
+    INT32 = GMADataType('Int32', 5, np.int32, -2147483647)
+    FLOAT16 = FLOAT32 = GMADataType('Float32', 6, np.float32, 3.402823466e+38)
+    FLOAT64 = GMADataType('Float64', 7, np.float64, 1.7976931348623157e+308)
 
-    CINT16 = GMADataType('CInt16', 8, 'complex64', -32768+0j)
-    CINT32 = GMADataType('CInt32', 9, 'complex64', -2147483647+0j)
-    CFLOAT32 = GMADataType('CFloat32', 10, 'complex64', 3.402823466e+38+0j)
-    COMPLEX64 = COMPLEX128 = CFLOAT64 = GMADataType('CFloat64', 11, 'complex64', 1.7976931348623157e+308+0j)
+    CINT16 = GMADataType('CInt16', 8, np.complex64, -32768+0j)
+    CINT32 = GMADataType('CInt32', 9, np.complex64, -2147483647+0j)
+    CFLOAT32 = GMADataType('CFloat32', 10, np.complex64, 3.402823466e+38+0j)
+    COMPLEX64 = COMPLEX128 = CFLOAT64 = GMADataType('CFloat64', 11,
+                                                    np.complex64, 
+                                                    1.7976931348623157e+308+0j)
     
-    UINT64 = GMADataType('UInt64', 12, 'uint64', 18446744073709551615)
-    INT64 = GMADataType('Int64', 13, 'int64', 9223372036854775808)
-    INT8 = GMADataType('Int8', 14, 'int8', 127)
+    UINT64 = GMADataType('UInt64', 12, np.uint64, 18446744073709551615)
+    INT64 = GMADataType('Int64', 13, np.int64, 9223372036854775808)
+    INT8 = GMADataType('Int8', 14, np.int8, 127)
     
 def _get_raster_datatype_(name_or_code):
     if isinstance(name_or_code, int):
@@ -266,4 +268,23 @@ def GetGeomTypeCode(name_or_code):
 
 ###↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑几何体
 
+def GetNumPyDataTypeRange(NumPyDT):
+    '''根据 数据类型生成 imshow 中 vmin、vmax 范围！'''
+    if np.issubsctype(NumPyDT, np.integer):
+        IInfo = np.iinfo(NumPyDT)
+        VMin = IInfo.min
+        VMax = IInfo.max
+    elif np.issubsctype(NumPyDT, np.floating):
+        FInfo = np.finfo(NumPyDT)
+        VMin = FInfo.min
+        VMax = FInfo.max
+    elif np.issubsctype(NumPyDT, np.complex_):
+        FInfo = np.finfo(NumPyDT)
+        VMin = FInfo.min
+        VMax = FInfo.max
+    else:
+        VMin = -np.inf
+        VMax = np.inf
+
+    return VMin, VMax
 

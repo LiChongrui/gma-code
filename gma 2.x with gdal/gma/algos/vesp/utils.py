@@ -18,23 +18,24 @@ class BaseFuns:
     def __init__(self, *Inputs):
 
         self.GMALayers = []
-
+        
+        mode = env.VectorReadMode
         env.VectorReadMode = 0
         def _ext_ly_(Inputs):
             '''解包所有数据集'''
-            for f in Inputs:
-                
-                if isinstance(f, Iterable) and (not isinstance(f, str)):
-                    _ext_ly_(f)
-                elif isinstance(f, Layer):
-                    self.GMALayers.append(f) 
-                else:
+            for f in Inputs: 
+                if isinstance(f, Layer):
+                    self.GMALayers.append(f)          
+                elif isinstance(f, str):
                     GDB = Open(f)
                     for i in range(GDB.LayerCount):
                         LY = GDB.GetLayer(i)
                         self.GMALayers.append(LY)
+                elif isinstance(f, Iterable):
+                    _ext_ly_(f)
+                    
         _ext_ly_(Inputs)
-        env.VectorReadMode = 1
+        env.VectorReadMode = mode
         
         self.GMASpatRef = SpatialReference
         self.GMAGetXYRes = GetResolution
@@ -110,9 +111,7 @@ class RasterTool(BaseFuns):
 class VectorTool(BaseFuns):
 
     def __init__(self, *Inputs, Output = None, Format = 'ESRI Shapefile'):
-        
         super().__init__(*Inputs)
-        
         self.Driver = self.GMAGetVEFormat(Format)     
         self.Format = self.Driver.Format
         self.VLCOptions = self.Driver.VLCOptions

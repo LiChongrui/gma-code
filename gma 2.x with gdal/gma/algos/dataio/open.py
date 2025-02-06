@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import OpenEx
+from .base import OpenEx, os
 from .database import GeoDataBase
 
 def Open(InFile, *args, **kwargs):
@@ -23,6 +23,12 @@ def Open(InFile, *args, **kwargs):
     Type: GeoDataBase.
     
     '''
+    
+    if isinstance(InFile, str):
+        if not os.path.isabs(InFile):
+            base_dir = os.getcwd()
+            InFile = os.path.normpath(f'{base_dir}/{InFile}')
+        
     DataBaseTran = OpenEx(InFile, *args, **kwargs) 
         
     return GeoDataBase(DataBaseTran)

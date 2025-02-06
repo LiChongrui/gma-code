@@ -1,14 +1,5 @@
 # -*- coding: utf-8 -*-
 
-# try:
-#     from . import climet, gft, io, crs, rsvi, math, osf, smc, rasp, vesp
-#     from .algos.core import env
- 
-# except ModuleNotFoundError as F:
-#     raise ModuleNotFoundError(str(F)) from None
-# except ImportError as I:
-#     raise ImportError(str(I)) from None
-
 from . import climet, gft, io, crs, rsvi, math, osf, smc, rasp, vesp
 from .algos.core import env
 
@@ -26,9 +17,9 @@ try:
 except:
     __gdalversion__ = "0.0.0"
       
-if __gdalversion__ < '3.4.1':
+if __gdalversion__ < '3.10.0':
     raise ImportError(f'The GDAL version is too low, the current version {__gdalversion__}, '
-                      'the minimum version is 3.4.1, please update GDAL!')
+                      'the minimum version is 3.10.0, please update GDAL!')
 
 
 

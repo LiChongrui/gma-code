@@ -1,17 +1,21 @@
 # -*- coding: utf-8 -*-
 
 from .base import (ValueType, np, Iterable, mtransforms, cbook, axes,
-                   lines, clt, fmg, mk, plt, cor, pd)
+                   lines, clt, fmg, mk, plt, cor, pd, tools)
+
 
 #######################
-def GetColorsInHex(Color, SelNum = None):
+def GetColorsInHex(Color, SelNum = None, **kwargs):
     '''获取 16 进制颜色'''
     if Color is None:
-        if SelNum is None:
-            SelNum = 256
-        Colors = [cor.to_hex(c, keep_alpha = True) 
-                  for c in np.random.uniform(size = (SelNum, 4))]
-        return Colors
+        if 'alpha' in kwargs:
+            Color = np.random.uniform(size = (SelNum, 3))
+        else: 
+            if SelNum is None:
+                SelNum = 256     
+            ColorsInMTL = np.random.uniform(size = (SelNum, 4))
+            Colors = [cor.to_hex(c, keep_alpha = True) for c in ColorsInMTL]
+            return Colors
 
     if isinstance(Color, str):
         if Color in cor.CSS4_COLORS:
@@ -26,42 +30,33 @@ def GetColorsInHex(Color, SelNum = None):
         cmap = Color      
     else:
         cmap = cor.ListedColormap(Color)
+        
     if SelNum is None:
         SelNum = cmap.N
     l = np.linspace(0, 1, SelNum) 
-    Colors = [cor.to_hex(c, keep_alpha = True) for c in cmap(l)]
+    
+    if 'alpha' in kwargs:
+        alphas = tools.keep_iterable(kwargs['alpha'])
+        alphas = tools.resize_items(alphas, SelNum)
+        ColorsInMTL = cmap(l, alpha = alphas)
+    else:
+        ColorsInMTL = cmap(l)
+    
+    Colors = [cor.to_hex(c, keep_alpha = True) for c in ColorsInMTL]
     
     return Colors
 
-def _re_item_(Items, SelNum):
-    
-    if len(Items) > SelNum:
-        Items = Items[:SelNum]
-    elif len(Items) < SelNum:
-        Items = Items + [Items[-1]] * (SelNum - len(Items)) 
-    return Items
-
-def _keep_iterable_(Item):
-    
-    if isinstance(Item, str):
-        Items = [Item]
-    elif isinstance(Item, Iterable):
-        Items = Item
-    else:
-        Items = [Item]  
-    return Items
-    
 def GetPointMarkers(Marker, SelNum = 256):
     
-    Items = [GetMarker(it) for it in _keep_iterable_(Marker)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetMarker(it) for it in tools.keep_iterable(Marker)] 
+    Items = tools.resize_items(Items, SelNum)
  
     return Items
 
 def GetHatchs(Hatch, SelNum = 256):
     
-    Items = [GetHatch(it) for it in _keep_iterable_(Hatch)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetHatch(it) for it in tools.keep_iterable(Hatch)] 
+    Items = tools.resize_items(Items, SelNum)
     return Items
 
 def GetLineStyles(LineStyle, SelNum = 256):
@@ -71,40 +66,40 @@ def GetLineStyles(LineStyle, SelNum = 256):
             if isinstance(LineStyle[1], Iterable) and not isinstance(LineStyle[0], Iterable): 
                 LineStyle = [LineStyle]
                 
-    Items = [GetLineStyle(it) for it in _keep_iterable_(LineStyle)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetLineStyle(it) for it in tools.keep_iterable(LineStyle)] 
+    Items = tools.resize_items(Items, SelNum)
     return Items
 
 def GetLineWidths(LineWidth, SelNum = 256):
     
-    Items = [GetLineWidth(it) for it in _keep_iterable_(LineWidth)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetLineWidth(it) for it in tools.keep_iterable(LineWidth)] 
+    Items = tools.resize_items(Items, SelNum)
     return Items
 
 def GetPointSizes(PointSize, SelNum = 256):
     
-    Items = [GetPointSize(it) for it in _keep_iterable_(PointSize)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetPointSize(it) for it in tools.keep_iterable(PointSize)] 
+    Items = tools.resize_items(Items, SelNum)
     return Items
 
 def GetZorders(Zorder, SelNum = 256):
     
-    Items = [GetZorder(it) for it in _keep_iterable_(Zorder)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetZorder(it) for it in tools.keep_iterable(Zorder)] 
+    Items = tools.resize_items(Items, SelNum)
     return Items
 
 def GetItems(Item, SelNum = 256):
-    Items = list(_keep_iterable_(Item))
-    Items = _re_item_(Items, SelNum)
+    Items = list(tools.keep_iterable(Item))
+    Items = tools.resize_items(Items, SelNum)
     return Items
 
 def GetGeomPROPs(FaceColor = '#BED2FF', LineColor = '#B2B2B2', Hatch = None,
                  LineStyle = None, LineWidth = 0.5, PointSize = 0.5, 
-                 PointMarker = None, SelNum = 256):
-
-    FaceColors = GetColorsInHex(FaceColor, SelNum)
+                 PointMarker = None, SelNum = 256, **kwargs):
+    
+    FaceColors = GetColorsInHex(FaceColor, SelNum, **kwargs)
     Hatchs = GetHatchs(Hatch, SelNum)
-    LineColors = GetColorsInHex(LineColor, SelNum)
+    LineColors = GetColorsInHex(LineColor, SelNum, **kwargs)
     LineStyles = GetLineStyles(LineStyle, SelNum)
     LineWidths = GetLineWidths(LineWidth, SelNum)
     PointSizes = GetPointSizes(PointSize, SelNum)
@@ -114,11 +109,11 @@ def GetGeomPROPs(FaceColor = '#BED2FF', LineColor = '#B2B2B2', Hatch = None,
 
 def GetFontPROPs(Font = None, FontSize = None, FontPROP = {}, SelNum = 256, **kwargs):
     
-    Font = _re_item_(_keep_iterable_(Font), SelNum)
-    FontSize = _re_item_(_keep_iterable_(FontSize), SelNum)
+    Font = tools.resize_items(tools.keep_iterable(Font), SelNum)
+    FontSize = tools.resize_items(tools.keep_iterable(FontSize), SelNum)
     if isinstance(FontPROP, dict):
         FontPROP = [FontPROP]
-    FontPROP = _re_item_(_keep_iterable_(FontPROP), SelNum)
+    FontPROP = tools.resize_items(tools.keep_iterable(FontPROP), SelNum)
     
     FontPROPs = [GetFontPROP(f, fs, prop, **kwargs) for f, fs, prop in zip(Font, FontSize, FontPROP)]
     
@@ -126,24 +121,24 @@ def GetFontPROPs(Font = None, FontSize = None, FontPROP = {}, SelNum = 256, **kw
 
 def GetOffsets(Offset, SelNum = 256):
         
-    Items = [GetOffset(it) for it in _keep_iterable_(Offset)] 
-    Items = _re_item_(Items, SelNum)
+    Items = [GetOffset(it) for it in tools.keep_iterable(Offset)] 
+    Items = tools.resize_items(Items, SelNum)
 
     return Items
 
 def GetSelects(Select, SelNum = 256):
         
     Items = [np.atleast_1d(pd.to_numeric(it, errors = 'coerce')).flatten().astype(int).tolist()
-             for it in _keep_iterable_(Select)] 
-    Items = _re_item_(Items, SelNum)
+             for it in tools.keep_iterable(Select)] 
+    Items = tools.resize_items(Items, SelNum)
 
     return Items
 
 def GetPositionFuns(Position, SelNum = 256):
 
     Items = ['centroid' if it == 'Gravity' else 'point_on_surface'
-             for it in _keep_iterable_(Position) ] 
-    Items = _re_item_(Items, SelNum)
+             for it in tools.keep_iterable(Position) ] 
+    Items = tools.resize_items(Items, SelNum)
 
     return Items
     
@@ -295,9 +290,6 @@ def GetOffset(Offset):
     else:
         Offset = (Offset[0], Offset[1])
     return Offset
-
-
-
 
 #### 获取第 i 个参数 ######################
 def iGetOffset(i, Offset):

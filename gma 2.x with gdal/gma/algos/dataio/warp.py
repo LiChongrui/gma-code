@@ -158,7 +158,7 @@ def WarpOptions(options=None, format=None,
         if format is not None:
             new_options += ['-of', format]
         else:
-            newf = env.Config.get("RaFormat", 'GTiff')
+            newf = env.GeoConfig.get("RaFormat", 'GTiff')
             new_options += ['-of', newf]
             
         if outputType != 0:
@@ -214,7 +214,7 @@ def WarpOptions(options=None, format=None,
                 for opt in creationOptions:
                     new_options += ['-co', opt]
         else:
-            creationOptions = env.Config.get("RCOptions", [])
+            creationOptions = env.GeoConfig.get("RCOptions", [])
             for opt in creationOptions:
                 new_options += ['-co', opt]                        
           
@@ -240,7 +240,7 @@ def WarpOptions(options=None, format=None,
                 for opt in transformerOptions:
                     new_options += ['-to', opt]
         else:
-            transformerOptions = env.Config.get("RaTranOptions", [])
+            transformerOptions = env.GeoConfig.get("RaTranOptions", [])
             for opt in transformerOptions:
                 new_options += ['-to', opt]                       
         if cutlineDSName is not None:
@@ -436,7 +436,7 @@ def TranslateOptions(options=None, format=None,
         if format is not None:
             new_options += ['-of', format]
         else:
-            newf = env.Config.get("RaFormat", 'GTiff')
+            newf = env.GeoConfig.get("RaFormat", 'GTiff')
             new_options += ['-of', newf]
         if outputType != 0:
             new_options += ['-ot', GetDataTypeName(outputType)]
@@ -460,7 +460,7 @@ def TranslateOptions(options=None, format=None,
                     new_options += ['-co', opt]
                     
         else:
-            creationOptions = env.Config.get("RCOptions", [])
+            creationOptions = env.GeoConfig.get("RCOptions", [])
             for opt in creationOptions:
                 new_options += ['-co', opt]            
                     
@@ -773,7 +773,7 @@ def VectorTranslateOptions(options=None, format=None,
             newf = format
             new_options += ['-f', newf]
         else:
-            newf = env.Config.get("VeFormat", 'GPKG')
+            newf = env.GeoConfig.get("VeFormat", 'GPKG')
             new_options += ['-f', newf]        
             
         if srcSRS is not None:
@@ -832,7 +832,7 @@ def VectorTranslateOptions(options=None, format=None,
                 for opt in layerCreationOptions:
                     new_options += ['-lco', opt]
         else:
-            layerCreationOptions = env.Config.get("VLCOptions", [])                
+            layerCreationOptions = env.GeoConfig.get("VLCOptions", [])                
             for opt in layerCreationOptions:
                 new_options += ['-lco', opt]   
                 
@@ -1225,7 +1225,7 @@ def DEMProcessingOptions(options=None, colorFilename=None, format=None,
         if format is not None:
             new_options += ['-of', format]
         else:
-            newf = env.Config.get("RaFormat", 'GTiff')
+            newf = env.GeoConfig.get("RaFormat", 'GTiff')
             new_options += ['-of', newf]
             
         if creationOptions is not None:
@@ -1236,7 +1236,7 @@ def DEMProcessingOptions(options=None, colorFilename=None, format=None,
                 for opt in creationOptions:
                     new_options += ['-co', opt]
         else:
-            creationOptions = env.Config.get("RCOptions", [])
+            creationOptions = env.GeoConfig.get("RCOptions", [])
             for opt in creationOptions:
                 new_options += ['-co', opt]
        

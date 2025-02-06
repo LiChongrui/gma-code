@@ -29,9 +29,19 @@ def ValueType(Value, Type = 'str'):
             
     # 实数类（所有数字，非负实数，正实数，实数）
     elif Type in ['unfinite', 'ureal', 'preal', 'real']:
-        
-        if isinstance(Value, (int, float)) is False:
-            raise TypeError(ErrorInfo)
+
+        if isinstance(Value, (int, float)):        
+            pass
+        else:
+            if np.size(Value) != 1:
+                raise TypeError(ErrorInfo)            
+            elif isinstance(Value, np.integer):
+                Value = int(Value.flatten()[0])
+            elif isinstance(Value, np.floating):
+                Value = float(Value.flatten()[0])
+            else:
+                raise TypeError(ErrorInfo)
+
         if np.isfinite(Value):
             if Type == 'preal': # 正数
                 if Value <= 0:

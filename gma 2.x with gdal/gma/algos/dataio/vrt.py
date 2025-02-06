@@ -83,11 +83,9 @@ class VRTDataSource:
 
         return VRTPars
     
-   
     def add_layer(self, GMALayer, NewName = None, SrcSQL = None, LayerSRS = None, Fields = {}, 
-                  SrcRegion = None, Extent = None, OpenOptions = {'SKIP_FAILURES':'YES', 
-                                                                  'PROMOTE_TO_MULTI':'YES'}, 
-                  BaseElement = None):
+                  SrcRegion = None, Extent = None, OpenOptions = {}, BaseElement = None, **kwargs
+                  ):
         
         ## 0. OGRVRTLayer
         OGRVRTLayer = self._get_VRTLayer_element_(NewName, BaseElement)
@@ -114,8 +112,6 @@ class VRTDataSource:
             VRTPars.set_LayerSRS(LayerSRS)
 
         ## 1.4 数据图层字段筛选
-        # if Fields == {}:
-        #     Fields = GMALayer._field_names
         VRTPars.set_Fields(Fields)
         
         ## 1.5 图层数据裁剪
@@ -131,7 +127,10 @@ class VRTDataSource:
             VRTPars.set_Extent(Extent)
             
         ## 1.7 其他打开选项
-        VRTPars.set_OpenOptions(OpenOptions)            
+        VRTPars.set_OpenOptions(OpenOptions)   
+
+        for k, v in kwargs.items():  
+             VRTPars.set_item(k, text = v)         
         
         return VRTPars
 
@@ -185,15 +184,20 @@ class VRTDataSource:
     def loat_vrt(self, **kwargs):
         vrt_file = self.to_file()
         BaseDS = OpenEx(vrt_file, **kwargs)     
+     
         return BaseDS
 
     def open_vrt(self, **kwargs):
 
         BaseDS = self.loat_vrt()
-        
-        if env.VectorAllowVRT is False:
-            BaseDS = BaseDS.save_layer()
-
+        if env.VectorAllowVRT is False:      
+            NewBaseDS = BaseDS.save_layer(**kwargs)
+            BaseDS.un_link()
+            BaseDS = NewBaseDS
+            
+        if BaseDS.layer_count == 0:
+            BaseDS.create_layer(BaseDS.name)
+            
         return BaseDS
     
     def __str__(self):
@@ -208,21 +212,20 @@ def build_vrt_ds(*GMALayers, **kwargs):
     for i, ly in enumerate(GMALayers):
         vrt_ds.add_layer(ly, NewName = f'layer{i + 1}', **kwargs)
 
-    return vrt_ds.loat_vrt()
+    return vrt_ds.to_str()
 
-def execute_sql(vrt_file, SQLStatement, SrcRegion = None, **kwargs):
-    
+def execute_sql(vrt_file, SQLStatement, SrcRegion = None, tranOpts = {}, **kwargs):
+
     vrt_ds_sql = VRTDataSource()
     VRTPars = vrt_ds_sql.use_sql(vrt_file, SQLStatement)
-    
+
     ## 1.5 图层数据裁剪
     if SrcRegion:
          VRTPars.set_SrcRegion(SrcRegion)
    
     for k, v in kwargs.items():  
          VRTPars.set_item(k, text = v)
-
-    BaseDS = vrt_ds_sql.open_vrt()
+    BaseDS = vrt_ds_sql.open_vrt(**tranOpts)
     
     return BaseDS
 

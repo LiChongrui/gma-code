@@ -9,6 +9,7 @@ except:
     
 from ..core import env, check, arrpro
 from ..format import get
+from ..core import tools
 from ..core.tools import const
 from ..core.iplib import (os, np, json, io, cached_property, os, 
                           Iterable, pd, lru_cache, ET)
@@ -27,6 +28,8 @@ FileFromMemBuffer = _gdal.FileFromMemBuffer
 GetFieldTypeName = _ogr.GetFieldTypeName
 FPolygonize = _gdal.FPolygonize
 GetDriverByName = _gdal.GetDriverByName
+
+GetLastErrorMsg = _gdal.GetLastErrorMsg
 
 def VSIFRead(VirtualCSVPath):
     # 以读取的方式打开虚拟文件
@@ -70,10 +73,10 @@ def CreateBaseFeature(feature_defn = None):
 
 def OpenEx(in_put, *args, **kwargs):
     
-    opt = env.Config.get("VeOpenOpt", [])
+    opt = env.GeoConfig.get("VeOpenOpt", [])
     if 'open_options' in kwargs:
         opt = opt + kwargs['open_options'] 
-        kwargs['open_options'] =opt
+        kwargs['open_options'] = opt
 
     return _gdal.OpenEx(in_put, *args, **kwargs)
 
@@ -101,16 +104,30 @@ _gdal.SetConfigOption('GDAL_ARRAY_OPEN_BY_FILENAME', 'TRUE')
 
 class BaseDataSet: 
     '''Base DataSet.'''
+
     def __init__(self, *args, **kwargs):
         raise AttributeError("No constructor defined!")
-        
+
     def add_layer(self, BaseLayer, NewName = None, **kwargs):
-        
+
         if NewName is None:
             NewName = BaseLayer.name
 
-        _gdal.Dataset_CopyLayer(self, BaseLayer, NewName, **kwargs)
-        
+        NewLayer = _gdal.Dataset_CopyLayer(self, BaseLayer, NewName, **kwargs)
+        _ogr.Layer_SyncToDisk(NewLayer)
+
+    @property
+    def bands(self):
+        return _gdal.Dataset_RasterCount_get(self)
+
+    @property
+    def columns(self):
+        return _gdal.Dataset_RasterXSize_get(self)
+    
+    @property
+    def rows(self):
+        return _gdal.Dataset_RasterYSize_get(self)   
+ 
     def create_layer(self, name, **kwargs):
 
         new_layer = _gdal.Dataset_CreateLayer(self, name, **kwargs)
@@ -120,14 +137,21 @@ class BaseDataSet:
     def delete_layer(self, layer_id = 0):
         _gdal.Dataset_DeleteLayer(self, layer_id)
 
-    @property    
+    @cached_property
     def driver(self):
-        '''driver. -> str'''
         Driver = _gdal.Dataset_GetDriver(self)
         return _gdal.Driver_ShortName_get(Driver)
     
     def flush_cache(self):
         _gdal.Dataset_FlushCache(self)    
+        
+    @property    
+    def file_list(self):
+        return _gdal.Dataset_GetFileList(self)
+        
+    @property
+    def geo_transform(self):
+        return _gdal.Dataset_GetGeoTransform(self)
     
     def get_band(self, bid):   
         return _gdal.Dataset_GetRasterBand(self, bid)
@@ -193,10 +217,14 @@ class BaseDataSet:
             
         return ly_info
 
-    @property
+    @cached_property
     def linked_path(self):
         '''DataSet path link.--> str'''
         path = _gdal.MajorObject_GetDescription(self)
+        # if not os.path.isabs(path):
+        #     path = f'{self.base_dir}/{path}'
+
+        # return os.path.normpath(path).replace('\\', '/')
         return path.replace('\\', '/')
     
     @property
@@ -229,35 +257,32 @@ class BaseDataSet:
     @property
     def ra_shape(self):
         '''The number of raster bands.--> int'''
-        bands = _gdal.Dataset_RasterCount_get(self)
-        
-        cloumns = _gdal.Dataset_RasterXSize_get(self)
-        
-        rows = _gdal.Dataset_RasterYSize_get(self)    
-        
-        return (bands, rows, cloumns)
 
-    def save_layer(self, Output = None, Format = None):
+        return (self.bands, self.rows, self.columns)
+
+    def save_layer(self, Output = None, Format = None, **kwargs):
         
         from .utils import CreateVectorEx
+        from .warp import VectorTranslate
+
         NewBaseDataSet = CreateVectorEx(Output, Format)
         
-        for ly in self:
-            NewBaseDataSet.add_layer(ly, ly.name)
-            
-            if ly.feature_count == 0:
-                print(f'The output layer("{ly.name}") is empty!')
-        
+        kwargs.update(dict(skipFailures = True))
+        VectorTranslate(self, NewBaseDataSet, **kwargs)
+ 
         return NewBaseDataSet
    
     def set_geo_transform(self, transform):
-        _gdal.Dataset_SetGeoTransform(self, transform)   
+        _gdal.Dataset_SetGeoTransform(self, transform)  
+        self.flush_cache()
 
     def set_metadata(self, metadata):
         _gdal.MajorObject_SetMetadata(self, metadata)
+        self.flush_cache()
         
     def set_spat_ref(self, spat_ref):
-        _gdal.Dataset_SetSpatialRef(self, spat_ref)     
+        _gdal.Dataset_SetSpatialRef(self, spat_ref)   
+        self.flush_cache()
         
     @property
     def spat_ref(self):
@@ -285,7 +310,14 @@ class BaseDataSet:
     
     def un_link(self):
         '''DataSet path link.--> str'''
-        _gdal.Unlink(self.linked_path)
+        
+        base_name = os.path.basename(self.linked_path)
+        temp_files = _gdal.ReadDir(env.WorkSpace)
+        
+        for f in temp_files:
+            if base_name in f:
+                f_path = f'{env.WorkSpace}/{f}'
+                Unlink(f_path)
 
     @property
     def _dataset_info(self):
@@ -302,7 +334,7 @@ class BaseDataSet:
             SDDict = dict(zip(D, N))    
         else: 
             SDDict = {}
-            if (self._gdb_raster_count != 0):
+            if (_gdal.Dataset_RasterCount_get(self) != 0):
                 Path = self.linked_path.replace('"', '')
                 Name = os.path.basename(Path).split('.')[0]
                 SDDict[Name] = Path
@@ -310,19 +342,24 @@ class BaseDataSet:
         return SDDict
     
     @property
-    def _gdb_layer_count(self):
+    def layer_count(self):
         '''The number of layer.'''
         return _gdal.Dataset_GetLayerCount(self)
 
     @property
-    def _gdb_layer_names(self):
+    def layer_names(self):
         LayersName = [_ogr.Layer_GetName(lybase) for lybase in self]
         return LayersName
     
     @property
-    def _gdb_raster_count(self):
+    def raster_count(self):
         '''The number of layer.'''
-        return _gdal.Dataset_RasterCount_get(self)
+        return len(self._dataset_info)
+    
+    @property
+    def raster_names(self):
+        '''The number of layer.'''
+        return list(self._dataset_info)
     
     @property
     def _geom_rec(self):
@@ -335,7 +372,7 @@ class BaseDataSet:
         return geom_cols, geom_fids    
     
     def __iter__(self):
-        for i in range(self._gdb_layer_count): 
+        for i in range(self.layer_count): 
             yield _gdal.Dataset_GetLayerByIndex(self, i)
             
     def __iter_sub_dataset__(self):
@@ -353,7 +390,7 @@ class BaseDataSet:
 
     def __repr__(self):
         return self.linked_path
-    
+
     __swig_destroy__ = _gdal.delete_Dataset
     
 class BaseLayer: 
@@ -472,7 +509,7 @@ class BaseLayer:
     def rename(self, new_name):  
         _ogr.Layer_Rename(self, new_name)
         
-    def save(self, Output = None, Format = None):
+    def save(self, Output = None, Format = None, **kwargs):
 
         from .utils import CreateVectorEx
         NewBaseDataSet = CreateVectorEx(Output, Format)
@@ -656,7 +693,7 @@ class BaseGeometry:
     
     @property
     def length(self, *args):
-        return _ogr.Geometry_GetLength(self, *args)
+        return _ogr.Geometry_Length(self, *args)
     
     @property
     def point_on_surface(self, *args):
@@ -704,12 +741,12 @@ class BaseDriver:
     def create(self, path, xsize, ysize, bands = 1, dtype = 0, options = []):
         return _gdal.Driver_Create(self, path, xsize, ysize, bands, dtype, options)
         
-class BaseDataSource:
-    '''Base DataSource.'''
-    def __init__(self, *args, **kwargs):
-        raise AttributeError("No constructor defined")
+# class BaseDataSource:
+#     '''Base DataSource.'''
+#     def __init__(self, *args, **kwargs):
+#         raise AttributeError("No constructor defined")
 
-    __swig_destroy__ = _ogr.delete_DataSource
+#     __swig_destroy__ = _ogr.delete_DataSource
     
 class BaseFeatureDefn:
     '''Base Feature Defn.'''
@@ -866,6 +903,18 @@ class BaseBand:
     
     def get_mask_band(self, *args):           
         return _gdal.Band_GetMaskBand(self, *args)  
+    
+    def get_color_table(self, *args):
+    
+        CTable = _gdal.Band_GetColorTable(self)
+        if CTable is None:
+            return {}
+        
+        Count = _gdal.ColorTable_GetCount(CTable)
+        
+        ColorTable = {i:tuple(_gdal.ColorTable_GetColorEntry(CTable, i)) for i in range(Count)}
+
+        return ColorTable
         
     def set_nodata(self, nodata):   
         _gdal.Band_SetNoDataValue(self, nodata)    
@@ -893,7 +942,7 @@ _osr.CoordinateTransformation_swigregister(BaseCoordinateTransformation)
 _ogr.Layer_swigregister(BaseLayer)
 _ogr.Feature_swigregister(BaseFeature)
 _ogr.Geometry_swigregister(BaseGeometry)
-_ogr.Driver_swigregister(BaseDriver)
-_ogr.DataSource_swigregister(BaseDataSource)
+# _ogr.Driver_swigregister(BaseDriver)
+# _ogr.DataSource_swigregister(BaseDataSource)
 _ogr.FeatureDefn_swigregister(BaseFeatureDefn)
 _ogr.FieldDefn_swigregister(BaseFieldDefn)

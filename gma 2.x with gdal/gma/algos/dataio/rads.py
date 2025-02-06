@@ -2,8 +2,8 @@
 from . import dtype
 
 from .warp import Warp, Translate
-from .base import (_gdal, BaseDataSet,  DatasetIONumPy, cached_property, Iterable, 
-                   pd, np, check, LoadJson)
+from .base import (BaseDataSet,  DatasetIONumPy, cached_property, Iterable, 
+                   pd, np, check, LoadJson, env, GetLastErrorMsg, tools)
 from .utils import _MEMTempPath, GetResolution
 from .spatref import SpatialReference
 
@@ -46,12 +46,12 @@ class DataSet:
         '''
         return self._expression_(AggFunOrExp)  
     
-    @cached_property
+    @property
     def Bands(self):
         '''The number of raster bands.--> int'''
-        return _gdal.Dataset_RasterCount_get(self._dataset)
+        return self._dataset.bands
     
-    @cached_property
+    @property
     def Boundary(self):
         '''Boundary.--> tuple'''
         
@@ -77,10 +77,17 @@ class DataSet:
         Type: DataSet.  
 
         '''
-        from .veds import Layer
-
-        if isinstance(MLayer, Layer) is False:
-            raise RuntimeError(f'{MLayer} is not a GMA Layer!')
+        from .veds import Layer, Feature
+        if isinstance(MLayer, Layer):
+            pass
+        elif isinstance(MLayer, Feature):
+            MLayer = MLayer.ToLayer()
+        else:    
+            try:
+                from .create import CreateFeature
+                MLayer = CreateFeature(MLayer, Proj = self.SpatRef).ToLayer()
+            except:
+                raise RuntimeError(f'{MLayer} is not a GMA Layer!')# from None
         
         if self.NoData is not None:
             NoData = check.ValueType(self.NoData, 'real')
@@ -99,10 +106,10 @@ class DataSet:
         
         return DataSet(BaseResult)
 
-    @cached_property
+    @property
     def Columns(self):
         '''Raster columns (X).--> int'''
-        return _gdal.Dataset_RasterXSize_get(self._dataset)
+        return self._dataset.columns
     
     def ComputeStatistics(self):
         '''
@@ -120,14 +127,14 @@ class DataSet:
 
         for b in range(1, self.Bands + 1):
             
-            Band = _gdal.Dataset_GetRasterBand(self._dataset, b)
-            Statistics = _gdal.Band_ComputeStatistics(Band, False)
+            Band = self._dataset.get_band(b)
+            Statistics = Band.get_statistics(False)
 
             Stats.loc[f'Band_{b}', CName] = Statistics
 
         return Stats     
     
-    @cached_property
+    @property
     def DataType(self):
         '''Raster data type.--> str'''
         if self.Bands == 0:
@@ -135,38 +142,30 @@ class DataSet:
         Band = self._dataset.get_band(1)
         return Band.datatype
     
-    @cached_property
+    @property
     def Driver(self):
         '''Raster format.--> str'''
-        Driver = _gdal.Dataset_GetDriver(self._dataset)
-        return _gdal.Driver_ShortName_get(Driver)
-    
+        return self._dataset.driver
+
     @property
-    def Extent(self):
-        '''Extent Layer.--> Layer'''
-        Left, Bottom, Right, Top = self.Boundary
-        PNumber = 500
-        Bou = np.linspace([[Left, Top], [Left, Bottom], [Right, Bottom], [Right, Top]], 
-                          [[Left, Bottom], [Right, Bottom], [Right, Top], [Left, Top]], 
-                          PNumber, 
-                          endpoint = False, axis = 1)
-        
-        from .create import CreateFeature
-        ExtentFT = CreateFeature(np.concatenate(Bou).tolist(),
-                                 GeomType = 'Polygon',
-                                 Proj = self.SpatRef)
-        
-        return ExtentFT.ToLayer()
-    
-    @cached_property
     def GeoTransform(self):
         '''Affine transformation.--> tuple'''
-        return _gdal.Dataset_GetGeoTransform(self._dataset)
+        return self._dataset.geo_transform
     
     def GenLonLat(self):
+        '''
+        Generate latitude and longitude raster. 
+        
+        *Band 1 is longitude, Band 2 is latitude.
+        
+        Returns
+        ----------
+        Type: DataFrame. 
+        '''
+
         GeoT = self.GeoTransform
         Rows, Columns = self.Rows, self.Columns
-    
+
         Result = np.zeros((2, Rows, Columns), dtype = np.float32)
         Result[0] = np.atleast_2d(np.arange(Columns) * GeoT[1] + GeoT[0]).repeat(Rows, axis = 0)
         Result[1] = np.atleast_2d(np.arange(Rows) * GeoT[5] + GeoT[3]).T.repeat(Columns, axis = 1)
@@ -189,6 +188,58 @@ class DataSet:
 
         return DataSet(BaseDataSet)
     
+    def GenMaskLayer(self, IgnoreNoData = True, Band = 1):
+        '''
+        Generate raster mask layer. 
+        
+        **Optional
+        ----------
+        IgnoreNoData = bool. Default True.
+            Whether to ignore NoData values.
+            
+        Band = int. Default 1.
+            Number of the element calculation band. Start with 1.
+            
+        Returns
+        ----------
+        Type: Layer. 
+        
+        '''
+        if IgnoreNoData or self.NoData is None:
+
+            Left, Bottom, Right, Top = self.Boundary
+            PNumber = 500
+            Bou = np.linspace([[Left, Top], [Left, Bottom], [Right, Bottom], [Right, Top]], 
+                              [[Left, Bottom], [Right, Bottom], [Right, Top], [Left, Top]], 
+                              PNumber, 
+                              endpoint = False, axis = 1)
+            
+            from .create import CreateFeature
+            ExtentFT = CreateFeature(np.concatenate(Bou).tolist(),
+                                     GeomType = 'Polygon',
+                                     Proj = self.SpatRef)
+            
+            MaskLayer = ExtentFT.ToLayer()
+        else:
+            
+            Result = self.ToArray(BandList = Band) 
+            if np.isfinite(self.NoData):
+                Result = np.where(Result == self.NoData, 0, 1)
+            else:
+                Result = np.where(np.isfinite(Result), 1, 0)
+            Result = Result.astype(np.int8)
+            from .base import OpenNumPyArray
+        
+            BaseDataSet = OpenNumPyArray(Result, True) 
+            BaseDataSet.set_spat_ref(self.SpatRef._spat_ref)
+            BaseDataSet.set_geo_transform(self.GeoTransform)
+            BaseBand = BaseDataSet.get_band(1)
+            BaseBand.set_nodata(0) 
+            MaskDataSet = DataSet(BaseDataSet)
+            MaskLayer = MaskDataSet.ToLayer()
+
+        return MaskLayer
+    
     def GetColorTable(self, Band = 1):
         '''
         Get color table of the band.
@@ -210,25 +261,13 @@ class DataSet:
             if Band.size == 1:
                 Band = int(Band)
     
-        # Band = check.ValueType(Band, 'int')
+        BandShaw = self._dataset.get_band(Band)
         
-        # if Band < 1 or Band > self.Bands:
-        #     BandLimit = f'1 ~ {self.Bands}'
-        #     raise ValueError(f'Accepted band serial number: {BandLimit}! Set value: {Band}!')   
-
-        BandShaw = _gdal.Dataset_GetRasterBand(self._dataset, Band)
-        
-        CTable = _gdal.Band_GetColorTable(BandShaw)
-        if CTable is None:
-            return {}
-        
-        Count = _gdal.ColorTable_GetCount(CTable)
-        
-        ColorTable = {i:tuple(_gdal.ColorTable_GetColorEntry(CTable, i)) for i in range(Count)}
+        ColorTable = BandShaw.get_color_table()
 
         return ColorTable
     
-    @cached_property
+    @property
     def Info(self):
         '''Raster information.--> DataFrame'''
         Info = pd.DataFrame()
@@ -274,25 +313,25 @@ class DataSet:
         
         return Info
     
-    @cached_property
+    @property
     def Metadata(self):
         '''Metadata.--> dict'''
         return self._dataset.metadata
 
-    @cached_property
+    @property
     def Name(self):
         '''Raster Name.--> str'''
         return self._dataset.name
     
-    @cached_property
+    @property
     def NoData(self):
         '''Raster nodata values.--> float'''
         if self.Bands == 0:
             return dtype.GetDefaultNoDataValue(self.DataType)
         
-        Band = _gdal.Dataset_GetRasterBand(self._dataset, 1)
+        Band = self._dataset.get_band(1)
 
-        return _gdal.Band_GetNoDataValue(Band)
+        return Band.nodata
     
     def Preview(self, **kwargs):
         '''
@@ -313,14 +352,14 @@ class DataSet:
 
         MapF = plot.MapFrame(BaseMapProj = self.SpatRef)
 
-        PD = MapF.AddDataSetDiscrete(self, **kwargs)
+        PD = MapF.AddDataSetDiscrete(self, OnlyForPreview = True, **kwargs)
         
         return PD    
     
-    @cached_property
+    @property
     def Projection(self):
         '''Raster coordinate system/projection.--> str'''
-        return _gdal.Dataset_GetProjection(self._dataset) 
+        return self.SpatRef.Export() 
     
     def Reproject(self, NewProj):   
         '''
@@ -389,17 +428,64 @@ class DataSet:
         
         return DataSet(BaseResult)
     
-    @cached_property
+    @property
     def Resolution(self):  
         '''X, Y resolution.--> tuple'''
         GTF = self.GeoTransform
         return GTF[1], abs(GTF[-1])
+
+    # def Rotate(self, Angle = 90):
+    #     '''
+    #     Rotate an angle of the dataset.
+        
+    #     **Warining: This method will modify the original data.
+        
+    #     Parameters
+    #     ----------
+    #     Angle = float. Default 90.
+    #         Rotation angle (In Degrees)  With the point [0, 0] as the origin.
+
+    #     Returns
+    #     ----------
+    #     Type: Layer.
+
+    #     '''
+        
+    #     Angle_Rad = np.radians(Angle)
+    #     GeoT = list(self.GeoTransform)
+
+    #     # 获取图像的中心坐标
+    #    #  Rows, Columns = self.Rows, self.Columns
+    #     PixelWidth = GeoT[1]  # 像素宽度
+    #     PixelHeight = GeoT[5]  # 像素高度
+        
+    #     CosAngle = np.cos(Angle_Rad)
+    #     SinAngle = np.sin(Angle_Rad)
+        
+    #     # 计算旋转后的仿射变换参数
+        
+    #     NewGeoT = (
+    #         GeoT[0],                      # 新的 X 坐标
+    #         CosAngle * PixelWidth - SinAngle * PixelHeight,  # 水平像素尺寸
+    #         SinAngle * PixelWidth + CosAngle * PixelHeight,  # 倾斜系数
+    #         GeoT[3],                      # 新的 Y 坐标
+    #         -SinAngle * PixelWidth - CosAngle * PixelHeight,  # 倾斜系数
+    #         CosAngle * PixelHeight - SinAngle * PixelWidth   # 垂直像素尺寸
+    #         )
+        
+    #     NewGeoT = GeoT[:]
+    #     NewGeoT[2] = SinAngle * PixelWidth + CosAngle * PixelHeight 
+    #     NewGeoT[4] = -SinAngle * PixelWidth - CosAngle * PixelHeight
+
+    #     self._dataset.set_geo_transform(NewGeoT)
+
+    #     return self
     
-    @cached_property
+    @property
     def Rows(self):
         '''Raster rows (Y).--> int'''
-        return _gdal.Dataset_RasterYSize_get(self._dataset)    
-    
+        return self._dataset.rows
+
     def SaveAs(self, Output, Format = 'GTiff', **kwargs):
         '''
         Save DataSet as a raster file.
@@ -430,16 +516,42 @@ class DataSet:
                   **kwargs
                   )
         
+    def Shift(self, Distance = 1):
+        '''
+        Shift a distance of the dataset.
+        
+        **Warining: This method will modify the original data.
+        
+        Parameters
+        ----------
+        Distance = float or list. Default 1.
+            X, Y shift distance. If a single value is provided, it is assumed that X = Y.
+            
+        Returns
+        ----------
+        Type: DataSet.
+        '''
+        
+        DistanceX, DistanceY = tools.resize_items(Distance, 2)
+
+        GeoT = list(self.GeoTransform)
+        GeoT[0] = GeoT[0] + DistanceX
+        GeoT[3] = GeoT[3] + DistanceY
+        
+        self._dataset.set_geo_transform(tuple(GeoT))
+
+        return self      
+ 
     @property
     def SpatRef(self):
         '''Spatial Reference. -> SpatialReference'''
 
-        return SpatialReference(_gdal.Dataset_GetSpatialRef(self._dataset))
+        return SpatialReference(self._dataset.spat_ref)
     
 
     def ToArray(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
         '''
-        Reads the raster dataset as a Numpy array.
+        Reads the raster dataset as a 3-ndim Numpy array.
         
         **Optional
         ----------
@@ -506,8 +618,8 @@ class DataSet:
 
         if TranBand > self.Bands:
             raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
-        
-        oDS = CreateLayer(Name = f"{self.Name}_{TranBand}", 
+
+        oDS = CreateLayer(#Name = f"{self.Name}_{TranBand}", 
                           Proj = self.SpatRef,
                           GeomType = GeomType)
 
@@ -524,17 +636,18 @@ class DataSet:
     
     def _clear_caches_(self):
         '''Clear cache results.'''
-        
         for attr_name, attr_value in self.__class__.__dict__.items():
             if isinstance(attr_value, cached_property):
                 if hasattr(self, attr_name):
                     delattr(self, attr_name)
 
-    @cached_property
+    @property
     def _dataset_link(self):
         '''DataSet path link.--> str'''
-
-        return _gdal.MajorObject_GetDescription(self._dataset)
+        return self._dataset.linked_path
+    
+    def _unlink_(self):
+        self._dataset.un_link()
     
     def _get_numpy_array_(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
         '''Get NumPy array.'''
@@ -582,7 +695,7 @@ class DataSet:
         if DatasetIONumPy(self._dataset, 0, LeftColumn, TopRow, ColumnSize, 
                           RowSize, BufArray, BufType, 0, band_list = BandListN) != 0:
             
-            raise RuntimeError(_gdal.GetLastErrorMsg())
+            raise RuntimeError(GetLastErrorMsg())
        
         return BufArray
     
@@ -624,7 +737,7 @@ class DataSet:
         else: 
             return DataSet(GmaDataSetBase)
 
-    @cached_property        
+    @property        
     def _shape(self):
         '''Shape of DataSet!'''
         
@@ -658,8 +771,8 @@ class DataSet:
 
         if (GmaDataSetNew.SpatRef != MDataSetNew.SpatRef):
             MDataSetNew_Temp = MDataSetNew.Reproject(self.Projection)
-            if id(MDataSetNew_Temp) != id(MDataSet):
-                del MDataSetNew            
+            # if id(MDataSetNew_Temp) != id(MDataSet):
+            #     del MDataSetNew            
             MDataSetNew = MDataSetNew_Temp
 
         GmaWarpOpts = {}   
@@ -700,17 +813,15 @@ class DataSet:
         else:
             MDataSet = MDataSetNew                
 
-        if id(GmaDataSet) != id(GmaDataSetNew):
-            del GmaDataSetNew
-        if id(MDataSet) != id(MDataSetNew):
-            del MDataSetNew
+        # if id(GmaDataSet) != id(GmaDataSetNew):
+        #     del GmaDataSetNew
+        # if id(MDataSet) != id(MDataSetNew):
+        #     del MDataSetNew
 
         return (GmaDataSet, MDataSet)
     
     def _math_(self, MDataSet, Method = '+'):
         '''math exp.'''
-        from .create import CreateDataSet
-        
         if isinstance(MDataSet, (int, float, np.ndarray)):
             m_np_array = MDataSet
             self_np_array = self.ToArray()    
@@ -720,7 +831,7 @@ class DataSet:
             GeoTransform = self.GeoTransform
             DataType = self.DataType
         else:
-            id0 = id(MDataSet)
+            # id0 = id(MDataSet)
             GmaDataSet, MDataSet = self._norm_mdataset_(MDataSet)
 
             m_np_array = MDataSet.ToArray()
@@ -737,10 +848,10 @@ class DataSet:
             GeoTransform = GmaDataSet.GeoTransform
             
             ## 销毁中间数据
-            if id(self) != id(GmaDataSet):
-                del GmaDataSet
-            if id(MDataSet) != id0:
-                del MDataSet
+            # if id(self) != id(GmaDataSet):
+            #     del GmaDataSet
+            # if id(MDataSet) != id0:
+            #     del MDataSet
 
         if Method == '**' and DataType in ['UInt16', 'Int16', 'UInt32', 'Int32']:
             self_np_array = self_np_array.astype(np.float32)
@@ -756,7 +867,9 @@ class DataSet:
         if OutNoData is not None:
             nodata_loc = (self_np_array == NoData) | (m_np_array == MNoData)
             result[nodata_loc] = OutNoData
-
+        
+        from .create import CreateDataSet
+        
         NewDataset = CreateDataSet(result, 
                                    Projection = self.Projection, 
                                    Transform = GeoTransform,
@@ -766,49 +879,72 @@ class DataSet:
 
         return NewDataset
     
-    def _expression_(self, AggFunOrExp = 'np.int(GDS)'):
+    def _expression_(self, AggFunOrExp = 'np.int32(GDS)'):
         '''Calculate data using expressions. -> DataSet'''
         
         from .create import CreateDataSet
 
         UsePars = {}
         if isinstance(AggFunOrExp, str) is False:
-            AggFunPars = AggFunOrExp.__code__.co_varnames
-            if 'GDS' in AggFunPars:
+            if not getattr(AggFunOrExp, '__code__', None):
                 GDS = self.ToArray()                  
                 UsePars['GDS'] = GDS
-                
-            for i in range(1, self.Bands + 1):
-                GBi = f'GB{i}'
-                if GBi in AggFunPars:
-                    UsePars[GBi] = self.ToArray(BandList = [i])
-            result = AggFunOrExp(**UsePars)  
+                result = AggFunOrExp(GDS) 
+            else:
+                AggFunPars = AggFunOrExp.__code__.co_varnames
+                if 'GDS' in AggFunPars:
+                    GDS = self.ToArray()                  
+                    UsePars['GDS'] = GDS
+                    
+                for i in range(1, self.Bands + 1):
+                    GBi = f'GB{i}'
+                    if GBi in AggFunPars:
+                        UsePars[GBi] = self.ToArray(BandList = [i])
+                        
+                if UsePars:    
+                    result = AggFunOrExp(**UsePars)  
+                else:
+                    GDS = self.ToArray()                  
+                    UsePars['GDS'] = GDS
+                    result = AggFunOrExp(GDS) 
+                    
         else:
             if 'GDS' in AggFunOrExp:
                 GDS = self.ToArray()   
                 UsePars['GDS'] = GDS
- 
+
             for i in range(1, self.Bands + 1):
-                GBi = f'GB{i}'
-                if GBi in AggFunOrExp:
-                    UsePars[GBi] = self.ToArray(BandList=[i])
+                GBiPar = f'GB{i}'
+                if GBiPar in AggFunOrExp:
+                    GBi = self.ToArray(BandList=[i])
+                    exec(f'{GBiPar} = GBi')
+                    UsePars[GBiPar] = GBi
+
             result = eval(AggFunOrExp)
             
         ## 掩膜 NoData   
-        if self.NoData is not None:         
+        NewNoData = self.NoData
+        if self.NoData is not None: 
+            NoDataRange = dtype.GetNumPyDataTypeRange(result.dtype)
+            
+            if NoDataRange[0] > self.NoData:
+                NewNoData = NoDataRange[0]
+            elif NoDataRange[1] < self.NoData:
+                NewNoData = NoDataRange[1]
+                
             if 'GDS' in UsePars:
-                result[UsePars['GDS'] == self.NoData] = self.NoData
-            else:    
+                result[UsePars['GDS'] == self.NoData] = NewNoData
+            else:
                 for i in range(1, self.Bands + 1):
                     GBi = UsePars.get(f'GB{i}')
                     if isinstance(GBi, np.ndarray):
-                        result[GBi == self.NoData] = self.NoData
+                        result[GBi == self.NoData] = NewNoData
                         break
 
         NewDataset = CreateDataSet(result, 
                                    Projection = self.Projection, 
                                    Transform = self.GeoTransform,
-                                   NoData = self.NoData, 
+                                   NoData = NewNoData, 
                                    Format = None,
                                    ComputeStatistics = False)
         
@@ -959,23 +1095,18 @@ class DataSet:
     
     def __del__(self):
         '''del dataset.'''
-
-        try:
-            _gdal.Unlink(self._dataset_link)
-        except:
-            pass
+        if env.WorkSpace.lower() in self._dataset_link.lower():
+            self._unlink_()
         self._numpy_data = None
         
         del self._dataset.this#  = None
         del self._dataset
     
-    @cached_property
+    @property
     def _source_information(self):
         '''Source information.'''
-        opt = ['-json', '-mdd', 'all']
-        MeStr = _gdal.InfoInternal(self._dataset, _gdal.new_GDALInfoOptions(opt))
-        MeDict = LoadJson(MeStr)        
-        return MeDict 
+        MeDict = LoadJson(self._dataset.info)        
+        return MeDict
     
     def __enter__(self):
         return self
@@ -983,15 +1114,18 @@ class DataSet:
     def __exit__(self, exc_type, exc_value, traceback):
         del self
         
-#     @cached_property    
+#     @property    
 #     def ar(self):
 #         return GmaArray(self.ToArray())
 
 # class GmaArray(np.ndarray):
-#     def __new__(cls, array, info = None):  
-#         obj = np.asarray(array).view(cls)  
+#     def __new__(cls, array, info = None):
+#         if isinstance(array, np.ndarray):
+#             obj = array.view(cls)  
+#         else:
+#             obj = np.asarray(array).view(cls)
 #         obj.info = info   
-#         return obj 
+#         return obj
             
         
         

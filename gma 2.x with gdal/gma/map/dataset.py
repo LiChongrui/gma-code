@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import (DataSet, Feature, np, Iterable, pd, SpatRef, cor, plt)
+from .base import (DataSet, Feature, np, Iterable, pd, SpatRef, cor, plt, tools)
 
 from . import adjust, utils, cltbase
 
@@ -82,7 +82,7 @@ class PlotDSUtils:
             self.GMADataSet = self.GMADataSet.Reproject(self.BaseMapProj)
 
         # 4.裁剪栅格
-        DSBOUFT = self.GMADataSet.Extent
+        DSBOUFT = self.GMADataSet.GenMaskLayer() 
         ClipFT = self.WorldFeature.ToLayer().Clip(DSBOUFT)
 
         self.GMADataSet = self.GMADataSet.Clip(ClipFT)  
@@ -130,6 +130,10 @@ class PlotDSUtils:
             VMin = IInfo.min
             VMax = IInfo.max
         elif np.issubsctype(NumPyDT, np.floating):
+            FInfo = np.finfo(NumPyDT)
+            VMin = FInfo.min
+            VMax = FInfo.max
+        elif np.issubsctype(NumPyDT, np.complex_):
             FInfo = np.finfo(NumPyDT)
             VMin = FInfo.min
             VMax = FInfo.max
@@ -233,8 +237,11 @@ class PlotDataSet(PlotDSUtils):
             DrawData = adjust.CorrectionA(DrawData, Correction, CorrectionPROP)
         
         # 再次掩膜数组
-        DrawData = np.ma.masked_values(DrawData, NoData)
-        DrawData = np.ma.masked_invalid(DrawData)
+        if NoData: 
+            if np.isfinite(NoData):
+                DrawData = np.ma.masked_values(DrawData, NoData)
+            else:
+                DrawData = np.ma.masked_invalid(DrawData)
         
         if self.CT:
             UseDataRange = False
@@ -242,8 +249,10 @@ class PlotDataSet(PlotDSUtils):
         if UseDataRange is False:
             DT = DrawData.dtype
             VMin, VMax = self._GetShowRange(DT)
-        else:
+        elif UseDataRange is True:
             VMin, VMax = np.nanmin(DrawData), np.nanmax(DrawData)
+        else:
+            VMin, VMax = tools.resize_items(UseDataRange, 2)
 
         self.IM = self.Axes.imshow(DrawData,
                                    cmap = Palette,
@@ -252,6 +261,7 @@ class PlotDataSet(PlotDSUtils):
                                    vmax = VMax, 
                                    zorder = Zorder,
                                    interpolation = 'none', 
+                                   resample = False,
                                    **kwargs)
   
         return self.IM
@@ -278,8 +288,11 @@ class PlotDataSet(PlotDSUtils):
             VNew = np.ma.masked_values([eval(V) for V in Values.split(',')[1:]], NoData)
 
         # 再次掩膜数组
-        DrawData = np.ma.masked_values(DrawData, NoData)     
-        DrawData = np.ma.masked_invalid(DrawData)
+        if NoData: 
+            if np.isfinite(NoData):
+                DrawData = np.ma.masked_values(DrawData, NoData)
+            else:
+                DrawData = np.ma.masked_invalid(DrawData)
         
         if self.CT:
             DT = DrawData.dtype
@@ -298,6 +311,7 @@ class PlotDataSet(PlotDSUtils):
                                    vmax = VMax, 
                                    zorder = Zorder,
                                    interpolation = 'none',
+                                   resample = False,
                                    **kwargs)
             
         ### 生成图例参数以供绘制
@@ -306,9 +320,8 @@ class PlotDataSet(PlotDSUtils):
         elif isinstance(Palette, cor.LinearSegmentedColormap):
             pass
         else:
-            Colors = Palette(np.linspace(0, 1, VNew[~VNew.mask].size))
-            
-            FaceColors = [cor.to_hex(C, keep_alpha = True) for C in Colors]
+
+            FaceColors = utils.GetColorsInHex(Palette, VNew[~VNew.mask].size, **kwargs)
             
             if Labels is not None:
                 Labels = self._GetLabelList(Labels, len(VNew))
@@ -318,15 +331,10 @@ class PlotDataSet(PlotDSUtils):
         
             self.OptInfo['FaceColors'] = FaceColors
             self.OptInfo['Labels'] = Labels
-            
-            # Artists = utils.CreateArtists(Colors)
-            # self.OptInfo['Artists'] = Artists
+
             self.OptInfo['GeomTypes'] = 'ConRaster'
             
             self.OptInfo.fillna('', inplace = True)
 
         return self.IM
         
-
-            
-
