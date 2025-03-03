@@ -44,16 +44,16 @@ class RasterFormat(RasterFormatInfo):
 
     def __init__(self, Format = 'GTiff'):
         super().__init__(Format)
-        self.CreationOptions = self._RCOptions()
+        self.CreationOptions = self._get_creation_opts_()
         
     def SetCreationOptions(self, **kwargs):
         '''Set create options! For more, see .CreationOptionInfo['name']!''' 
-        OptionsName = list(self.CreationOptionInfo['name'])
+        OptionsName = list(self.CreationOptionsInfo['name'])
         SetKeys = list(set(OptionsName) & set(kwargs.keys())) 
 
         ErrorKeys = list(set(kwargs.keys()) - set(SetKeys))
         if ErrorKeys:
-            print(f'Format "{self.Format}" does not support {ErrorKeys}, these will be ignored.\nPlease select options from: {OptionsName}.')
+            print(f'Format "{self.Name}" does not support {ErrorKeys}, these will be ignored.\nPlease select options from: {OptionsName}.')
 
         for k in SetKeys:
             self.CreationOptions[k] = kwargs[k]
@@ -63,18 +63,18 @@ class RasterFormat(RasterFormatInfo):
        '''Generate create options list!--> list''' 
        return [f"{k}={v}" for k,v in self.CreationOptions.items()]
 
-    def _RCOptions(self):
+    def _get_creation_opts_(self):
         '''根据栅格格式生成创建选项。--> list''' 
-        CreationOptionInfo = self.CreationOptionInfo
+        CreationOptionsInfo = self.CreationOptionsInfo
         
-        if len(CreationOptionInfo) == 0:
-            CreationOption = {}
+        if len(CreationOptionsInfo) == 0:
+            CreationOptions = {}
         else:
-            CreationOptionInfo = CreationOptionInfo.query("default != ''")
+            CreationOptionsInfo = CreationOptionsInfo.query("default != ''")
             
-            CreationOption = dict(zip(CreationOptionInfo['name'], CreationOptionInfo['default']))
+            CreationOptions = dict(zip(CreationOptionsInfo['name'], CreationOptionsInfo['default']))
             
-        return CreationOption
+        return CreationOptions
 
 class VectorFormat(VectorFormatInfo):
 
@@ -82,17 +82,18 @@ class VectorFormat(VectorFormatInfo):
 
         super().__init__(Format)
         
-        self.CreationOptions = self._VLCOptions()
+        self.CreationOptions = self._get_creation_opts_()
         
     def SetCreationOptions(self, **kwargs):
         '''Set create options!''' 
-        OptionsName = list(self.CreationOptionInfo['name'])
+        OptionsName = list(self.CreationOptionsInfo['name'])
         SetKeys = list(set(OptionsName) & set(kwargs.keys()))   
         
         ErrorKeys = list(set(kwargs.keys()) - set(SetKeys))
         
         if ErrorKeys:
-            print(f'Format "{self.Format}" does not support {ErrorKeys}, these will be ignored.\nPlease select options from: {OptionsName}.')
+            print(f'Format "{self.Name}" does not support {ErrorKeys}, '
+                  f'these will be ignored.\nPlease select options from: {OptionsName}.')
 
         for k in SetKeys:
             self.CreationOptions[k] = kwargs[k]
@@ -102,16 +103,15 @@ class VectorFormat(VectorFormatInfo):
        '''Generate create options list!--> list''' 
        return [f"{k}={v}" for k,v in self.CreationOptions.items()]
 
-
-    def _VLCOptions(self):
+    def _get_creation_opts_(self):
         '''根据矢量格式生成创建选项。--> list''' 
-        CreationOptionInfo = self.CreationOptionInfo
+        CreationOptionsInfo = self.CreationOptionsInfo
         
-        if len(CreationOptionInfo) == 0:
-            CreationOption = {}
+        if len(CreationOptionsInfo) == 0:
+            CreationOptions = {}
         else:
-            CreationOptionInfo = CreationOptionInfo.query("default != ''")
+            CreationOptionsInfo = CreationOptionsInfo.query("default != ''")
             
-            CreationOption = dict(zip(CreationOptionInfo['name'], CreationOptionInfo['default']))
+            CreationOptions = dict(zip(CreationOptionsInfo['name'], CreationOptionsInfo['default']))
             
-        return CreationOption  
+        return CreationOptions  

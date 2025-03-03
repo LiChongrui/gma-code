@@ -1,14 +1,70 @@
 # -*- coding: utf-8 -*-
 
 from . import dtype
-from .warp import VectorTranslate
-from .base import (BaseDataSet, BaseFeature, pd, np, io, cached_property,
-                   lru_cache, check, env, LoadJson, tools)
+from .base import (BaseDataSet, BaseFeature, pd, np, io, cached_property, 
+                   lru_cache, check, env, LoadJson, tools, get, error)
 
 from .utils import _MEMTempPath, GetResolution
-
 from .spatref import SpatialReference
 from . import vrt, sql
+
+def GMAVectorTranslate(Input, Output = None, Format = None, Optional = {}, **kwargs):
+    
+    from .warp import VectorTranslate
+
+    crsParNames = ['srcSRS', 'dstSRS']
+    for crsName in crsParNames:
+        if crsName in kwargs:
+            crs = kwargs[crsName]
+            if crs != None:
+                spat = SpatialReference(crs)
+                kwargs[crsName] = spat.Export()
+                
+    if isinstance(Input, Layer):
+        thisDS = Input._dataset
+        kwargs['layers'] = Input.Name
+    else:         
+        thisDS =Input
+
+    if isinstance(Output, Layer):
+        outDS = Output._dataset
+        kwargs['format'] = None
+        kwargs['layerCreationOptions'] = None
+    else:
+        if Output is None:
+            outDS = _MEMTempPath()
+        else:
+            outDS = Output
+        if Format is None:
+            Format = env.GeoConfig.get("VeFormat", 'GPKG')
+        VeFormat = get.GetVectorFormat(Format)
+        kwargs['format'] = VeFormat.Name
+        kwargs['layerCreationOptions'] = VeFormat.VLCOptions
+
+    if 'skipFailures' not in kwargs:
+        kwargs['skipFailures'] = True
+            
+    if 'SQLDialect' not in kwargs:
+        kwargs['SQLDialect'] = 'SQLite'     
+            
+    if 'makeValid' not in kwargs:
+        kwargs['makeValid'] = True
+
+    BaseResult = VectorTranslate(thisDS, outDS, **kwargs)
+    ReturnResult = Optional.get('ReturnResult', True)
+    if not ReturnResult:
+        return
+
+    if 'layerName' in kwargs:
+        id_or_name = kwargs['layerName']
+    elif 'layers' in kwargs:
+        id_or_name = kwargs['layers']
+    else:
+        id_or_name = 0
+    
+    NewLayer = Layer(BaseResult, layer_id_or_name = id_or_name)
+
+    return NewLayer
 
 class Layer:
 
@@ -31,10 +87,13 @@ class Layer:
         else:
             self._encoding = 'UTF-8'
 
-    @cached_property
+    @property
     def AttributeTable(self):
         '''Get layer attribute table. -> DataFrame'''
-        return self._to_pandas_()
+        print('This method has been deprecated and will be removed in version 2.1.5. '
+              'Please use .ToDataFrame() instead.')
+        
+        return self.ToDataFrame()
     
     @property
     def Boundary(self):
@@ -138,6 +197,10 @@ class Layer:
         ----------
         Type: Layer.
         '''
+        
+        if not self._geom_col:
+            raise error.GeomError()
+
         Select = ''
         if GeomType is True:
             Select += f'''ST_GeometryType({self._geom_col}) AS GeomType,'''
@@ -186,8 +249,12 @@ class Layer:
         if GeomCenter is True:
             Select += f'''ST_X(ST_PointOnSurface({self._geom_col})) AS GeomCenterX,
                          ST_Y(ST_PointOnSurface({self._geom_col})) AS GeomCenterY,'''
-        
-        SQLStatement = f'''SELECT *, {Select[:-1]} FROM "{self.Name}"'''
+               
+        sqlAll = tools.concat_items([self._geom_col, self._sql_field_col], ',')
+        if sqlAll:
+            sqlAll += ','
+
+        SQLStatement = f'''SELECT {sqlAll}{Select[:-1]} FROM "{self.Name}"'''
 
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
         
@@ -224,22 +291,18 @@ class Layer:
         Type: Layer.
 
         '''
+        Statistics = tools.keep_iterable(Statistics)
+        StatisticsTypes = tools.keep_iterable(StatisticsTypes)
         
-        if isinstance(Statistics, str):
-            Statistics = [Statistics]
-
-        if isinstance(StatisticsTypes, str):
-            StatisticsTypes = [StatisticsTypes]
-            
-        if isinstance(Case, str):
-            Case = [Case]
+        if Case is None:
+            Group = ''
+            GroupBy = ''
+        else:
+            Case = tools.keep_iterable(Case)
             Group =  '","'.join(Case)
             GroupBy = f'GROUP BY "{Group}"'
             Group = f'"{Group}",'
-        else:
-            Group = ''
-            GroupBy = ''
-            
+             
         SelectFun = []
         for st in StatisticsTypes:
             for s in Statistics:
@@ -262,6 +325,7 @@ class Layer:
         '''
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_Centroid')
         NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPoint', tranOpts = kwargs)
+        
         return NewLayer
         
     def Clip(self, MLayer, **kwargs):
@@ -280,53 +344,6 @@ class Layer:
         '''
         MLayer = self._norm_mlayer_(MLayer) 
         Ext = MLayer.Extent()
-
-        if (len(self) > len(MLayer) > 100):
-            UseSQL = kwargs.get('UseSQL', True)
-        else:
-            UseSQL = kwargs.get('UseSQL', False)
-  
-        if UseSQL:
-            
-            if len(Ext) == 0:
-                SrcRegion = None
-            else:
-                SpFilter = Ext.GetFeature()
-                SrcRegion = SpFilter.ExportGeom()
-            
-            vrt_ds = vrt.build_vrt_ds(self, MLayer, SrcRegion = SrcRegion)
-            l1, l2 = vrt_ds.get_layer(0), vrt_ds.get_layer(1)
-            
-            SQLStatement =  f'''
-                                SELECT                                     
-                                    ST_Intersection(a1.{l1.geom_col}, a2.{l2.geom_col}) AS geom, 
-                                    a1.*%s
-                              FROM
-                                    "layer1" AS a1,
-                                    "layer2" AS a2
-                                WHERE
-                                    ST_Intersects(a1.{l1.geom_col}, a2.{l2.geom_col})
-                                '''              
-            if l2.feature_count > 1:
-                fid = f',a1.{l1.fid_col}'
-                field_names = l1.field_names
-                SQLStatement = f'''
-                                SELECT
-                                    ST_Union(geom) AS geom{',"%s"' * len(field_names) % tuple(field_names)}
-                              FROM 
-                                    ({SQLStatement})                           
-                                GROUP BY 
-                                    {l1.fid_col}
-                                '''
-            else:
-                fid = ''
-                
-            SQLStatement = SQLStatement % fid
-            BaseDataSet = vrt.execute_sql(vrt_ds, SQLStatement, tranOpts = kwargs)
-            
-            NewLayer = Layer(BaseDataSet)  
-    
-            return NewLayer
 
         if len(Ext) > 0:
             SpFilter = Ext.GetFeature()
@@ -377,7 +394,6 @@ class Layer:
         '''
         if FieldName is None:
             Group = None
-            # KeepFields = False
         else:
             FieldName = tools.keep_iterable(FieldName)
             for fn in FieldName:
@@ -437,6 +453,7 @@ class Layer:
         Type: Layer.
 
         '''
+        
         Name = self.Name if Name is None else str(Name)
         NewLayer = self.SQLQuery(f'SELECT * FROM "{self.Name}"', NewName = Name, 
                                  tranOpts = kwargs)
@@ -485,7 +502,6 @@ class Layer:
         
         if FieldName is None:
             Group = None
-            # KeepFields = False
         else:
             FieldName = tools.keep_iterable(FieldName)
             for fn in FieldName:
@@ -531,50 +547,44 @@ class Layer:
         '''
 
         MLayer = self._norm_mlayer_(MLayer)
-             
+        
+        if not self._geom_col or not MLayer._geom_col:
+            raise error.GeomError()
+ 
         if DMethod is None:
-
             UseEllipsoid = check.ValueType(UseEllipsoid, 'bool')
-
-            PType = self.SpatRef.Type
-
-            if PType == 'Geographic':
-                UE = ', True' if UseEllipsoid else ''
-            else:
-                UE = ''
-                self._geom_col
-
-            DM = f'ST_Distance(a1.{self._geom_col}, a2.{MLayer._geom_col}{UE}) AS Dis'
+            sqlMethod = 'ST_Distance'
+            sqlPars = [f'a1.{self._geom_col}', f'a2.{MLayer._geom_col}', 
+                       'True' if self.SpatRef.Type == 'Geographic' else '']
 
         elif DMethod in ['Hausdorff', 'Frechet']:
 
-            DensifyFract  = check.ValueType(DensifyFract, 'preal')
-            DensifyFract  = DensifyFract if DensifyFract  <= 1 else 0.99999
+            DensifyFract = check.ValueType(DensifyFract, 'ureal')
+            if not (0 < DensifyFract < 1):
+                raise error.NumberError('DensifyFract must be between 0 and 1.')
 
-            DM = f'ST_{DMethod}Distance(a1.{self._geom_col}, a2.{MLayer._geom_col}, {DensifyFract}) AS Dis'
+            sqlMethod = f'ST_{DMethod}Distance'
+            sqlPars = [f'a1.{self._geom_col}', f'a2.{MLayer._geom_col}', DensifyFract]
 
         else:
-            raise ValueError(f'''Unsupported methods: {DMethod}]. Please select one from [None, 'Hausdorff', 'Frechet'].''')
-
+            raise error.MethodError(errors = DMethod, allSels = ['Hausdorff', 'Frechet'])
+            
         Len1 = len(str(self.FeatureCount))
         Len2 = len(str(MLayer.FeatureCount))
-
+        
+        DM = f'{sqlMethod}({tools.concat_items(sqlPars, ", ")}) AS Dis'
+        
         SQLStatement = f'''
                         SELECT {DM},
                             printf("L1Geom%0{Len1}d", a1.{self._fid_col}) AS A1,
                             printf("L2Geom%0{Len2}d", a2.{MLayer._fid_col}) AS A2
                         FROM
-                            "layer1" AS a1,
-                            "layer2" AS a2
+                            "layer1" AS a1, "layer2" AS a2
                         '''
-
         vrt_file = vrt.build_vrt_ds(self, MLayer)
-
-        BaseDataSet = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs)
-
-        GMALayer = Layer(BaseDataSet)
-
-        Out = pd.pivot_table(GMALayer.AttributeTable, values = 'Dis', 
+        GMALayer = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs)
+        
+        Out = pd.pivot_table(GMALayer.ToDataFrame(), values = 'Dis', 
                              index = 'A1', columns = 'A2')
         Out.index.name = None
         Out.columns.name = None
@@ -595,13 +605,15 @@ class Layer:
         Type: Layer.
 
         '''
+        if not self._geom_col:
+            raise error.GeomError()
 
         if check.ValueType(Union, 'bool') == True:
             MDSQL = f'ST_Union(ST_Envelope({self._geom_col}))'
         else:
             MDSQL = f'ST_Envelope({self._geom_col})'
 
-        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._field_col} FROM "{self.Name}"'''
+        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._sql_field_col} FROM "{self.Name}"'''
 
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
 
@@ -641,11 +653,11 @@ class Layer:
         Type: Layer.
 
         '''
-        GMALayer = self._vector_translate_(explodeCollections = True, **kwargs)
+        kwargs['explodeCollections'] = True
+        GMALayer = GMAVectorTranslate(self, **kwargs)
         
         return GMALayer
 
-    
     def Extent(self, **kwargs):
         '''
         The extent of a geometry is the bounding rectangle.
@@ -688,6 +700,8 @@ class Layer:
         Type: Layer.
 
         '''
+        if not self._geom_col:
+            raise error.GeomError()
 
         SQLStatement = f'''
                 SELECT
@@ -723,13 +737,12 @@ class Layer:
     def FixGeometry(self, **kwargs):
         '''
         Fix invalid geometric features in Layer.
-
+        
         Returns
         ----------
         Type: Layer.
 
         '''
-
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_MakeValid')
         NewLayer = SplSQL.Execute(tranOpts = kwargs)
         
@@ -781,6 +794,10 @@ class Layer:
         ----------
         Type: DataFrame.
         '''
+        
+        if not self._geom_col:
+            raise error.GeomError()
+            
         SQLStatement = f'''SELECT
                                 ST_IsEmpty({self._geom_col}) AS IsEmpty,
                                 ST_IsSimple({self._geom_col}) AS IsSimple,
@@ -800,7 +817,7 @@ class Layer:
             pd.set_option('future.no_silent_downcasting', True)
         except:
             pass
-        GeomTestRe = GMALayer.AttributeTable
+        GeomTestRe = GMALayer.ToDataFrame()
         GeomTestRe = GeomTestRe.replace([-1, 0, 1], [False, False, True])
 
         return GeomTestRe
@@ -839,11 +856,14 @@ class Layer:
             
     @lru_cache
     def GetWKTGeometry(self):
-        '''Convert geometric objects to WKT (Well-Known Text) format. -> DataFrame'''        
+        '''Convert geometric objects to WKT (Well-Known Text) format. -> DataFrame'''  
+        
+        print('This method has been deprecated and will be removed in version 2.1.5. '
+              'Please use .ToDataFrame() instead.')
         try:
             SQLStatement = f'SELECT ST_AsText({self._geom_col}) AS WKT FROM "{self.Name}"'
             WKTResult = self.SQLQuery(SQLExpr = SQLStatement)
-            WKTGeometryDF = WKTResult.AttributeTable[['WKT']]  
+            WKTGeometryDF = WKTResult.ToDataFrame()  
         except:
             WKTGeometryDF = pd.DataFrame(index = range(self.FeatureCount))
 
@@ -924,42 +944,7 @@ class Layer:
         MLayer = self._norm_mlayer_(MLayer)
         
         Ext = MLayer.Extent()
-        
-        UseSQL = kwargs.get('UseSQL', False)
-        if UseSQL:
-            
-            if len(Ext) == 0:
-                SrcRegion = None
-            else:
-                SpFilter = Ext.GetFeature()
-                SrcRegion = SpFilter.ExportGeom()
-    
-            vrt_ds = vrt.build_vrt_ds(self, MLayer, SrcRegion = SrcRegion)
-            l1, l2 = list(vrt_ds)
-            
-            l2_field_names = l2.field_names
-            if l2_field_names:
-                new_a2_fields = ','.join([f'a2.{rg} AS {MPREFIX}{rg}'
-                                   for rg in l2.field_names])
-            else:
-                new_a2_fields = 'a2.*'
-    
-            SQLStatement = f'''
-                            SELECT
-                                ST_Intersection(a1.{l1.geom_col}, a2.{l2.geom_col}) AS geom, 
-                                a1.*,
-                                {new_a2_fields}
-                            FROM
-                                "layer1" AS a1,
-                                "layer2" AS a2
-                            WHERE
-                                ST_Intersects(a1.{l1.geom_col}, a2.{l2.geom_col})
-                            '''
-            BaseDataSet = vrt.execute_sql(vrt_ds, SQLStatement, tranOpts = kwargs)
-            NewLayer = Layer(BaseDataSet)  
-    
-            return NewLayer            
-            
+          
         if len(Ext) > 0:
             SpFilter = Ext.GetFeature()
             self._layer.set_spatial_filter(SpFilter._geom)
@@ -1001,34 +986,35 @@ class Layer:
         Type: Layer.
 
         '''
+            
         vrt_file = vrt.build_vrt_ds(self, RLayer)
-        
+
         if LeftOn is None and RightOn is None:
             On = f'"layer1".{self._fid_col} = "layer2".{RLayer._fid_col}'
         else:
-            if LeftOn is None:
-                LeftOn = self.FieldNames
-            if isinstance(LeftOn, (list, tuple)) is False:
-                LeftOn = [LeftOn]
-    
-            if RightOn is None:
+            if LeftOn is None and RightOn is not None:
+                LeftOn = RightOn
+            elif LeftOn is not None and RightOn is None:
                 RightOn = LeftOn
-            if isinstance(RightOn, (list, tuple)) is False:
-                RightOn = [RightOn]
                 
+            RightOn = tools.keep_iterable(RightOn)
+            LeftOn = tools.keep_iterable(LeftOn)
+            
             On = ' and '.join([f'"layer1".{lf} = "layer2".{rg}'
                                for lf, rg in zip(LeftOn, RightOn)])
         
-        Right = ','.join([f'"layer2".{rg} AS {rg}{Suffixes}'
-                           for rg in RLayer.FieldNames])
-        SQLStatement = f'''
-                        SELECT "layer1".*, {Right}
-                           FROM "layer1" 
-                        LEFT JOIN "layer2" ON {On}
-                        '''
-        BaseDataSet = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs)
+        ############# 输出字段
+        LeftFields = ','.join([f'"layer1".{lg}' for lg in self.FieldNames])
+        RightFields = ','.join([f'"layer2".{rg} AS {Suffixes}{rg}'
+                                for rg in RLayer.FieldNames])
+        LeftGeom = f'"layer1".{self._geom_col}' if self._geom_col else ''
 
-        NewLayer = Layer(BaseDataSet)
+        SelectAll = tools.concat_items([LeftGeom, LeftFields, RightFields], ',')
+        ############# 输出字段
+        
+        SQLStatement = f'''SELECT {SelectAll} FROM "layer1" LEFT JOIN "layer2" ON {On}'''
+
+        NewLayer = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs)
 
         return NewLayer
 
@@ -1052,9 +1038,9 @@ class Layer:
         vrt_ds = vrt.VRTDataSource()
         vrt_ds.union_layer(self, *MLayers)
         
-        BaseDataSet = vrt_ds.open_vrt(**kwargs)
+        NewLayer = vrt_ds.open_vrt(**kwargs)
         
-        return Layer(BaseDataSet)
+        return NewLayer
 
     @property
     def Metadata(self):
@@ -1173,9 +1159,11 @@ class Layer:
         Type: Layer.
 
         '''
+        if not self._geom_col:
+            raise error.GeomError()
 
         SQLStatement = (f'SELECT RemoveRepeatedPoints({self._geom_col}) AS geom,'
-                        '{self._field_col} FROM "{self.Name}"')
+                        '{self._sql_field_col} FROM "{self.Name}"')
 
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
 
@@ -1217,8 +1205,9 @@ class Layer:
         else:
             vrt_ds = vrt.VRTDataSource()
             vrt_ds.warp_layer(self, TargetSRS = NewSpat.Export())
-            BaseDataSet = vrt_ds.open_vrt(**kwargs)
-            return Layer(BaseDataSet)
+            NewLayer = vrt_ds.open_vrt(**kwargs)
+            
+            return NewLayer
     
     def Rotate(self, Angle = 90, **kwargs):
         '''
@@ -1248,6 +1237,11 @@ class Layer:
         ----------
         SQLExpr: str.
             The query string to evaluate.
+            
+        **Optional
+        ----------
+        tranOpts = dict. Default {}.
+            Vector translate options. For more, see algos.dataio.warp.VectorTranslateOptions.
 
         Returns
         ----------
@@ -1257,12 +1251,11 @@ class Layer:
         
         vrt_ds = vrt.VRTDataSource()
         vrt_ds.add_layer(self, SrcSQL = SQLExpr, **kwargs)
-
-        NewLayer = Layer(vrt_ds.open_vrt(**tranOpts))
+        NewLayer = vrt_ds.open_vrt(**tranOpts)
 
         return NewLayer
 
-    def SaveAs(self, Output, Format = 'ESRI Shapefile', LayerName = None,  Mode = None, 
+    def SaveAs(self, Output, Format = 'ESRI Shapefile', LayerName = None, Mode = None, 
                **kwargs):
         '''
         Save Layer as a vector file.
@@ -1275,7 +1268,7 @@ class Layer:
         **Optional
         ----------
         Format = str. Default 'ESRI Shapefile'.
-            Output file format. For other formats, see gft.RasterSummary().CreatableFormats.
+            Output file format. For other formats, see gft.VectorSummary().CreatableFormats.
             
         LayerName = str or None. Default None.
             Output layer name. Default(None) is the self name.
@@ -1286,41 +1279,17 @@ class Layer:
             'update', 'append', 'upsert' and 'overwrite'.
 
         '''
-        from ..format.get import GetVectorFormat
-        VeFormat = GetVectorFormat(Format)
 
-        ### 清理重复参数
-        if 'format' in kwargs:
-            kwargs.pop('format')
-
-        if 'layerCreationOptions' in kwargs:
-            kwargs.pop('layerCreationOptions')
-
-        if 'accessMode' in kwargs:
-            kwargs.pop('accessMode')
-            
-        if 'layers' in kwargs:
-            kwargs.pop('layers')
-
-        if 'layerName' in kwargs:
-            kwargs.pop('layerName') 
-        ###
-        
         ## 新图层名
         if LayerName is not None:
             kwargs['layerName'] = LayerName
-        
+
         ## 保存模式
         if Mode is not None:
-            kwargs['accessMode'] = Mode      
+            kwargs['accessMode'] = Mode  
 
-        VectorTranslate(self._dataset, Output,
-                        format = VeFormat.Format,
-                        layerCreationOptions = VeFormat.VLCOptions,
-                        layers = self.Name,
-                        skipFailures = True,        
-                        **kwargs
-                        )
+        GMAVectorTranslate(self, Output, Format, Optional = {'ReturnResult': False},
+                           **kwargs)
         
     def Scale(self, Factor = 1, **kwargs):
         '''
@@ -1583,17 +1552,13 @@ class Layer:
 
         return NewLayer
 
-    @lru_cache
-    def ToDataFrame(self, AttributeTable = True, WKTGeometry = False):
+    def ToDataFrame(self, WKTGeomStr = False):
         '''
-        Read vector information into a DataFrame.
+        Read vector information into a pandas DataFrame.
 
         **Optional
         ----------
-        AttributeTable = bool. Default True.
-            Whether to export the attribute table!
-
-        WKTGeometry = bool. Default True.
+        WKTGeomStr = bool. Default True.
             Whether to export the geometry in WKT format!
 
         Returns
@@ -1602,26 +1567,49 @@ class Layer:
 
         '''
 
-        if self._geom_at_df is not None:
-            if AttributeTable == True and WKTGeometry == True:
-                return self._geom_at_df
-            elif AttributeTable == True:
-                return self._geom_at_df[self.FieldNames]
+        def _read_csv_(PathOrStrIO, **kwargs):
+            from ..core.iplib import read_csv
+            return read_csv(PathOrStrIO, 
+                            keep_default_na = False,
+                            encoding = self._encoding,
+                            dtype = 'O', **kwargs)
+        
+        if len(self.FieldNames) == 0:
+            return pd.DataFrame(index = range(len(self)), columns = self.FieldNames)
+
+        # 写入属性表信息到内存（二进制）
+        Driver = self._dataset.driver.upper()
+        VSI = self._dataset_link.lower().startswith('/vsimem/')
+
+        if Driver == 'CSV' and not VSI:
+            VirtualCSVPath = self._dataset_link
+            ResultDataFrame = _read_csv_(VirtualCSVPath)
+        else:
+            if Driver == 'CSV':
+                VirtualCSVPath = self._dataset_link
             else:
-                return self._geom_at_df[[self._geom_col]]
+                VirtualCSVPath = _MEMTempPath('.csv')
+                ## 将属性表写入虚拟文件
+                from ..format.get import GetVectorFormat
+                VeFormat = GetVectorFormat('CSV')
 
-        RAList = []
-        if AttributeTable == True:
-            RAList.append(self.AttributeTable)
+                if WKTGeomStr == True:
+                    VeFormat.SetCreationOptions(GEOMETRY = 'AS_WKT')
+                else:
+                    VeFormat.CreationOptions.pop('GEOMETRY', None)
 
-        if WKTGeometry == True:
-            RAList.append(self.GetWKTGeometry())
-
-        ResultDataFrame = pd.concat(RAList, axis = 1)
-
-        if AttributeTable == True and WKTGeometry == True:
-            self._geom_at_df = ResultDataFrame
-
+                self.SaveAs(VirtualCSVPath, Format = VeFormat)
+                
+            # 以读取的方式打开虚拟文件
+            from .base import VSIFRead, Unlink
+            ATIO = VSIFRead(VirtualCSVPath)
+            DataBytes = bytes(ATIO).decode(self._encoding, errors = 'replace')
+           
+            # 使用 Pandas 读取二进制属性表数据
+            ResultDataFrame = _read_csv_(io.StringIO(DataBytes))
+            if Driver != 'CSV':
+                Unlink(VirtualCSVPath)
+                
         return ResultDataFrame
 
     def ToDataSet(self, Resolution = 1, Field = None, Boundary = None, NoData = None, **kwargs):
@@ -1726,7 +1714,11 @@ class Layer:
 
         '''
         GType = dtype.GetGeomTypeName(NewGeomType)
-        GMALayer = self._vector_translate_(makeValid = True, geometryType = GType, **kwargs)
+
+        if 'geometryType' in kwargs:
+            kwargs.pop('geometryType')
+              
+        GMALayer = GMAVectorTranslate(self, geometryType = GType, **kwargs)
 
         return GMALayer
 
@@ -1797,8 +1789,15 @@ class Layer:
         Type: Layer.
 
         '''
+        
+        if not self._geom_col:
+            raise error.GeomError()
 
-        SQLStatement = f'''SELECT ST_DissolvePoints({self._geom_col}) AS geom, * FROM "{self.Name}"'''
+        GeomCol = f'ST_DissolvePoints({self._geom_col}) AS {self._geom_col}' if self._geom_col else ''
+        FieldCol = self._sql_field_col
+        SelectAll = tools.concat_items([GeomCol, FieldCol], ',')
+            
+        SQLStatement = f'''SELECT {SelectAll} FROM "{self.Name}"'''
 
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
 
@@ -1857,10 +1856,14 @@ class Layer:
             pass
         else:
             raise ValueError(f'Please select X, Y feild from {self.FieldNames}.')
-
+            
+        sqlFields = self._sql_field_col
+        if sqlFields:
+            sqlFields = ', ' + sqlFields
+        
         SQLStatement = f'''
                           SELECT
-                                ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom, *
+                                ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom {sqlFields}
                           FROM
                                 "{self.Name}"
                         '''
@@ -1894,9 +1897,9 @@ class Layer:
         return self._layer.geom_col
     
     @property    
-    def _field_col(self):
+    def _sql_field_col(self):
         return ','.join(self.FieldNames)
-
+    
     @property    
     def _fid_col(self):
         return self._layer.fid_col
@@ -1948,7 +1951,7 @@ class Layer:
             df = pd.concat([df0, df1, df2])
 
         else:
-            df = self.AttributeTable
+            df = self.ToDataFrame()
         
         fmt = pd.io.formats.format
         formatter = fmt.DataFrameFormatter(df,
@@ -1958,17 +1961,16 @@ class Layer:
                                            max_cols=max_cols,
                                            show_dimensions = False,
                                            )
-        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)
-
-        repr_df = df.to_html()
+        
         summary = f'<p>{ft_count} %s × {len(self.FieldNames)} %s</p>'
         if self.GeomType:
             summary = summary % ('Geometries', 'Fields')
         else:
             summary = summary % ('Rows', 'Fields')
-            
-        repr_html = ("<div>\n%s\n%s\n</div>") % (repr_df, summary)
-
+    
+        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)
+        repr_html += summary
+        
         return repr_html
 
     @property
@@ -1976,48 +1978,7 @@ class Layer:
         '''Source information.'''
         MeDict = LoadJson(self._dataset.info)        
         return MeDict
-    
-    def _to_pandas_(self):
-        '''Get layer attribute table to Pandas DataFrame. -> DataFrame'''
-        def _read_csv_(PathOrStrIO):
-            from ..core.iplib import read_csv
-            return read_csv(PathOrStrIO, 
-                          keep_default_na = False,
-                          usecols = self.FieldNames,
-                          encoding = self._encoding,
-                          dtype = 'O')
-        
-        if len(self.FieldNames) == 0:
-            return pd.DataFrame(index = range(len(self)), columns = self.FieldNames)
 
-        # 写入属性表信息到内存（二进制）
-        Driver = self._dataset.driver.upper()
-        VSI = self._dataset_link.lower().startswith('/vsimem/')
-
-        if Driver == 'CSV' and not VSI:
-            VirtualCSVPath = self._dataset_link
-            AT = _read_csv_(VirtualCSVPath)
-        else:
-            if Driver == 'CSV':
-                VirtualCSVPath = self._dataset_link
-            else:
-                VirtualCSVPath = _MEMTempPath('.csv')
-                ## 将属性表写入虚拟文件
-                VectorTranslate(self._dataset, VirtualCSVPath, 
-                                skipFailures = True,
-                                format = "CSV", layers = [self.Name])
-
-            # 以读取的方式打开虚拟文件
-            from .base import VSIFRead, Unlink
-            ATIO = VSIFRead(VirtualCSVPath)
-            DataBytes = bytes(ATIO).decode(self._encoding, errors = 'replace')
-           
-            # 使用 Pandas 读取二进制属性表数据
-            AT = _read_csv_(io.StringIO(DataBytes))
-            Unlink(VirtualCSVPath)
-
-        return AT
-    
     def _get_slice_(self, indice, axis = 'row'):
         if axis == 'row':
             first_fid = self._first_fid
@@ -2086,9 +2047,10 @@ class Layer:
                     UnSelRows = ','.join(un_sel_rows)
                     where = f'''WHERE {self._fid_col} NOT IN ({UnSelRows})'''  
 
-        SelColumns = ',"%s"' * len(sel_cols) % tuple(sel_cols)
-        SQLStatement = (f'''SELECT {self._geom_col}{SelColumns} FROM "{self.Name}" '''
-                        f'''{where}''')
+        SelColumns = [f'"{col}"' for col in sel_cols]
+        SelAll = tools.concat_items([self._geom_col] + SelColumns, ', ')
+        
+        SQLStatement = (f'''SELECT {SelAll} FROM "{self.Name}" {where}''')
 
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement) 
         
@@ -2177,27 +2139,6 @@ class Layer:
             
     def _unlink_(self):
         self._dataset.un_link()
-        
-    def _vector_translate_(self, Output = None, **kwargs):
-        
-        if Output is None:
-            Output = _MEMTempPath()
-        
-        if 'layers' not in kwargs:
-            kwargs['layers'] = [self.Name]
-              
-        if 'skipFailures' not in kwargs:
-            kwargs['skipFailures'] = True
-            
-        if 'SQLDialect' not in kwargs:
-            kwargs['SQLDialect'] = 'SQLite'     
-            
-        if 'makeValid' not in kwargs:
-            kwargs['makeValid'] = True
-
-        BaseDataSet = VectorTranslate(self._dataset, Output, **kwargs)
-        
-        return Layer(BaseDataSet)
 
     def __enter__(self):
         return self
@@ -2620,7 +2561,7 @@ class Feature:
 
         return NewFeature
 
-    def ToLayer(self, Name = None):
+    def ToLayer(self, Name = None, **kwargs):
         '''
         To GMA Layer!
 
@@ -2636,7 +2577,7 @@ class Feature:
         '''
         from .create import CreateLayer
         NewLayer = CreateLayer(self, Name = Name, Proj = self.SpatRef,
-                               GeomType = self.GeomType)
+                               GeomType = self.GeomType, **kwargs)
         return NewLayer
 
     def Union(self, MFeature):

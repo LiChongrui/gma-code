@@ -211,7 +211,7 @@ class GeoDataBase:
         ReadLayer = self._dataset.get_layer(LYIDOrName)
         ReadLayer.rename(str(NewName))
  
-    def SQLQuery(self, SQLExpr, *args, **kwargs):
+    def SQLQuery(self, SQLExpr, tranOpts = {}, *args, **kwargs):
         '''
         Query the vector Layer with a SpatiaLite SQL expression.
 
@@ -219,13 +219,19 @@ class GeoDataBase:
         ---------- 
         SQLExpr: str.
             The query string to evaluate.
+            
+        **Optional
+        ----------
+        tranOpts = dict. Default {}.
+            Vector translate options. For more, see algos.dataio.warp.VectorTranslateOptions.
  
         Returns
         ----------
         Type: Layer.        
 
         '''
-        NewLayer = Layer(execute_sql(self._linked_path, SQLExpr, **kwargs))
+
+        NewLayer = execute_sql(self._linked_path, SQLExpr, tranOpts = tranOpts, **kwargs)
         
         return NewLayer
     
@@ -260,7 +266,7 @@ class GeoDataBase:
         
         summary = (f'<p>{self.LayerCount} Vector Layers + '
                    f'{self.DataSetCount} Raster DataSets</p>')
-        repr_html = ("<div>\n%s\n%s\n</div>") % (repr_html, summary)
+        repr_html += summary
    
         return repr_html
 

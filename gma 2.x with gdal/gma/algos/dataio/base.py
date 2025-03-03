@@ -9,7 +9,7 @@ except:
     
 from ..core import env, check, arrpro
 from ..format import get
-from ..core import tools
+from ..core import tools, error
 from ..core.tools import const
 from ..core.iplib import (os, np, json, io, cached_property, os, 
                           Iterable, pd, lru_cache, ET)
@@ -223,7 +223,6 @@ class BaseDataSet:
         path = _gdal.MajorObject_GetDescription(self)
         # if not os.path.isabs(path):
         #     path = f'{self.base_dir}/{path}'
-
         # return os.path.normpath(path).replace('\\', '/')
         return path.replace('\\', '/')
     
@@ -266,11 +265,15 @@ class BaseDataSet:
         from .warp import VectorTranslate
 
         NewBaseDataSet = CreateVectorEx(Output, Format)
-        
         kwargs.update(dict(skipFailures = True))
-        VectorTranslate(self, NewBaseDataSet, **kwargs)
+        
+        # VectorTranslate(self, NewBaseDataSet, **kwargs)
+        # return NewBaseDataSet
+
+        Output = NewBaseDataSet.linked_path
+        VectorTranslate(self, Output, **kwargs)
  
-        return NewBaseDataSet
+        return OpenEx(Output)
    
     def set_geo_transform(self, transform):
         _gdal.Dataset_SetGeoTransform(self, transform)  
@@ -360,7 +363,7 @@ class BaseDataSet:
     def raster_names(self):
         '''The number of layer.'''
         return list(self._dataset_info)
-    
+
     @property
     def _geom_rec(self):
         
@@ -533,7 +536,10 @@ class BaseLayer:
     def spat_ref(self):
         '''Spatial Reference. -> SpatialReference'''
         return _ogr.Layer_GetSpatialRef(self)
-         
+    
+    def to_dataset(self):
+        return _ogr.Layer_GetDataset(self)
+  
     def __iter__(self):
         _ogr.Layer_ResetReading(self)
         while True:
@@ -922,8 +928,6 @@ class BaseBand:
     def set_statistics(self, *args):           
         _gdal.Band_SetStatistics(self, *args)
         
-
-
 
 ## 注册 GDAL 功能
 #### gdal

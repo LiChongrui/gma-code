@@ -45,4 +45,14 @@ def resize_items(Items, SelNum):
         Items = Items + [Items[-1]] * (SelNum - len(Items)) 
     return Items
 
+def concat_items(Items, Connector = '', Ignores = ['']):
+    
+    Items = keep_iterable(Items)
+    
+    NewItems = [item if isinstance(item, str) else str(item) 
+                for item in Items if item not in Ignores]
+    res = Connector.join(NewItems)
+    
+    return res
+    
 

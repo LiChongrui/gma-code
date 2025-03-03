@@ -38,11 +38,9 @@ class IPolate(SPINT):
         
         ### 回调函数使用
         l = len(num_s)
-        
         for i, s in enumerate(num_s, 1):
             
-            LDs = DistanceMethod(self.XYs[s:s + Nums], Points)
-            
+            LDs = DistanceMethod(self.XYs[s:s + Nums], Points)  
             ### 0 值计算负指数有问题，这里对 0 重新赋值
             LDs[LDs == 0] = 1e-7
             if env.CallBack:
@@ -51,7 +49,7 @@ class IPolate(SPINT):
             yield LDs
     
     def _init_distance_method_(self):
-        '''初始化计算数据及类型'''
+        '''初始化距离计算方法'''
         if self.GType == 'PROJCS' :
             return Euclidean
         else:
@@ -78,7 +76,8 @@ class IPolate(SPINT):
             IDWResult = np.sum(SumLD * Values, axis = 1) / SumINF  
             
             return IDWResult
-
+        
+        ### 分块插值，避免数据过大时爆内存
         IDWResult = np.concatenate([_CALIDW(SearthRES) for SearthRES 
                                     in self._GetSearchID(DistanceMethod)])
 

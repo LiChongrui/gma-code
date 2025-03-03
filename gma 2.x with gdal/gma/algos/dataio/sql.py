@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from . import vrt
+from .base import (error)
 
 class NormalizeSQL:
     
@@ -8,8 +9,13 @@ class NormalizeSQL:
                  KeepFieldsLayerID = []):
 
         self.GMALayers = GMALayers
-        
+
         self.SQLGeomFun = SQLGeomFun
+        if self.SQLGeomFun: # 如果定义了 SQLite 方法，则必须具有几何列
+            for ly in GMALayers:
+                if not ly._geom_col:
+                    raise error.GeomError()
+
         self.pars = self.get_pars(SQLGeomFunPars)
         
         self._sql_items_(KeepFieldsLayerID)
@@ -23,14 +29,16 @@ class NormalizeSQL:
         
         self.vrt_ds = vrt.VRTDataSource()
         for i, ly in enumerate(self.GMALayers, 1):
+            
             self.vrt_ds.add_layer(ly, NewName = f'layer{i}')
             geom_cols.append(f'a{i}.{ly._geom_col}')
             layer_names.append( f'"layer{i}" AS a{i}')    
             if (i - 1) in KeepFieldsLayerID:
-                fields.append(f'a{i}.*')
-                
+                # fields.append(f'a{i}.*') # 避免使用 *
+                sqlAiFields = ', '.join([f'a{i}.{n}' for n in ly.FieldNames])
+                fields.append(sqlAiFields)
+       
         ### 原始几何列，输出几何列，图层类，原始 ID 列
-        self.layer_class = self.GMALayers[0].__class__
         self.out_geom_name = self.GMALayers[0]._geom_col
         self.geom_col = ', '.join(geom_cols)
         self.layers = ', '.join(layer_names)
@@ -97,10 +105,10 @@ class NormalizeSQL:
         SQLStatement = self.build_sql()
         vrt_file = self.vrt_ds.to_file()
           
-        BaseDataSet = vrt.execute_sql(vrt_file, SQLStatement,
-                                      tranOpts = tranOpts,
-                                      **kwargs)
-        return self.layer_class(BaseDataSet)
+        NewLayer = vrt.execute_sql(vrt_file, SQLStatement,
+                                   tranOpts = tranOpts,
+                                   **kwargs)
+        return NewLayer
         
     def __str__(self):
         return self.build_sql()
@@ -116,6 +124,11 @@ class SimpleSQL(NormalizeSQL):
         self.GMALayer = GMALayer
         
         self.SQLGeomFun = SQLGeomFun
+        
+        if self.SQLGeomFun: # 如果定义了 SQLite 方法，则必须具有几何列
+            if not self.GMALayer._geom_col:
+                raise error.GeomError()
+
         self.pars = self.get_pars(SQLGeomFunPars)
         
         self._sql_items_(KeepFields, GroupBy) 
@@ -124,7 +137,6 @@ class SimpleSQL(NormalizeSQL):
         
         ### 原始几何列，输出几何列，图层类，原始 ID 列
         self.geom_col = self.out_geom_name = self.GMALayer._geom_col
-        self.layer_class = self.GMALayer.__class__
         self.fid = self.GMALayer._fid_col
         
         self.layer = f'"{self.GMALayer.Name}"'
@@ -132,7 +144,7 @@ class SimpleSQL(NormalizeSQL):
         
         ### SQL 字段
         if KeepFields is True:
-            self.fields = self.GMALayer._field_col
+            self.fields = self.GMALayer._sql_field_col
             if self.fields:
                 self.fields = f',{self.fields}'
         elif isinstance(KeepFields, (list, tuple)):
@@ -175,7 +187,7 @@ class SimpleSQL(NormalizeSQL):
         SQLStatement = self.build_sql()
         
         self.vrt_ds.add_layer(self.GMALayer, SrcSQL = SQLStatement, **kwargs)
-        NewLayer = self.layer_class(self.vrt_ds.open_vrt(**tranOpts))
+        NewLayer = self.vrt_ds.open_vrt(**tranOpts)
 
         return NewLayer
 

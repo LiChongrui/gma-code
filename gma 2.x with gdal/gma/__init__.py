@@ -19,7 +19,7 @@ except:
       
 if __gdalversion__ < '3.10.0':
     raise ImportError(f'The GDAL version is too low, the current version {__gdalversion__}, '
-                      'the minimum version is 3.10.0, please update GDAL!')
+                      'the minimum version is 3.4.1, please update GDAL!')
 
 
 

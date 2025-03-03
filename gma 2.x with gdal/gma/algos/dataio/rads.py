@@ -1,11 +1,64 @@
 # -*- coding: utf-8 -*-
 from . import dtype
 
-from .warp import Warp, Translate
 from .base import (BaseDataSet,  DatasetIONumPy, cached_property, Iterable, 
-                   pd, np, check, LoadJson, env, GetLastErrorMsg, tools)
+                   pd, np, check, LoadJson, env, GetLastErrorMsg, tools, get)
 from .utils import _MEMTempPath, GetResolution
 from .spatref import SpatialReference
+
+def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
+                       TranType = 'Translate', **kwargs):
+    
+    from .warp import Warp, Translate
+
+    crsParNames = ['srcSRS', 'dstSRS', 'outputBoundsSRS', 'projWinSRS', 'outputSRS']
+    for crsName in crsParNames:
+        if crsName in kwargs:
+            crs = kwargs[crsName]
+            if crs != None:
+                spat = SpatialReference(crs)
+                kwargs[crsName] = spat.Export()
+
+    thisDS = [ds._dataset if isinstance(ds, DataSet) else ds for ds in GMADataSet]
+    
+    if Format is None:
+        Format = env.GeoConfig.get('RaFormat', 'GTiff')
+        
+    RaFormat = get.GetRasterFormat(Format)
+    kwargs['format'] = RaFormat.Name
+    
+    if 'creationOptions' not in kwargs:
+        kwargs['creationOptions'] = RaFormat.RCOptions
+         
+    if TranType == 'Warp':
+        if RaFormat.Name.upper() in ['MEM', 'NUMPY']:
+            Output = ''
+        elif Output is None:
+            Output = _MEMTempPath()
+        BaseResults = [Warp(thisDS, Output, **kwargs)]
+    else:
+        if RaFormat.Name.upper() in ['MEM', 'NUMPY']:
+            Output = [''] * len(thisDS)
+        elif Output is None:
+            Output = [_MEMTempPath() for i in range(len(thisDS))]
+        else:
+            Output = tools.keep_iterable(Output)
+            
+        if len(thisDS) != len(Output):
+            raise ValueError('In methoded "Translate", the number of inputs and outputs '
+                             'must be the same.')
+            
+        BaseResults = [Translate(this, out_put, **kwargs) for this, out_put in zip(thisDS, Output)]
+        
+    ReturnResult = Optional.get('ReturnResult', True)
+    if not ReturnResult:
+        return
+    
+    NewResults = [DataSet(BaseResult) for BaseResult in BaseResults]
+    if len(NewResults) == 1:
+        NewResults = NewResults[0]
+        
+    return NewResults
 
 class DataSet: 
     '''Raster data set.'''
@@ -19,12 +72,6 @@ class DataSet:
         else:
             raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')
         
-        self._numpy_data = None
-        
-        ### 这两个驱动在转换时有问题！！
-        # if self.Driver in ['NUMPY', 'MEM']:
-        #     self._to_gtiff_dataset_(True)
-         
     def AlgebraicCalculus(self, AggFunOrExp = 'np.int32(GDS)'):
         '''
         Perform algebraic operations on DataSet.
@@ -94,17 +141,15 @@ class DataSet:
         else:
             NoData = dtype.GetDefaultNoDataValue(self.DataType)
             
-        if self.Driver in ['NUMPY', 'MEM']:
-            self._to_gtiff_dataset_(True)
-
-        BaseResult = Warp(self._dataset, _MEMTempPath(), 
-                          dstNodata = NoData,
-                          cropToCutline = True,
-                          cutlineDSName = MLayer._dataset_link,
-                          cutlineLayer = MLayer.Name, 
-                          **kwargs)     
+        outFormat = 'MEM' if self.Driver in ['NUMPY', 'MEM'] else None
+        NewResult = GMARasterTranslate(self, Format = outFormat, TranType = 'Warp', 
+                                       dstNodata = NoData,
+                                       cropToCutline = True,
+                                       cutlineDSName = MLayer._dataset_link,
+                                       cutlineLayer = MLayer.Name, 
+                                       **kwargs)
         
-        return DataSet(BaseResult)
+        return NewResult
 
     @property
     def Columns(self):
@@ -123,14 +168,14 @@ class DataSet:
 
         '''
         CName = ['Min', 'Max', 'Mean', 'Std']
-        Stats = pd.DataFrame(columns = CName)
 
-        for b in range(1, self.Bands + 1):
-            
+        index, Statistics = [], []
+        for b in range(1, self.Bands + 1): 
             Band = self._dataset.get_band(b)
-            Statistics = Band.get_statistics(False)
-
-            Stats.loc[f'Band_{b}', CName] = Statistics
+            Statistics.append(Band.get_statistics(False))
+            index.append(f'Band_{b}')
+            
+        Stats = pd.DataFrame(Statistics, index = index, columns = CName)
 
         return Stats     
     
@@ -160,7 +205,7 @@ class DataSet:
         
         Returns
         ----------
-        Type: DataFrame. 
+        Type: DataSet. 
         '''
 
         GeoT = self.GeoTransform
@@ -188,7 +233,7 @@ class DataSet:
 
         return DataSet(BaseDataSet)
     
-    def GenMaskLayer(self, IgnoreNoData = True, Band = 1):
+    def GenMaskLayer(self, IgnoreNoData = True, Band = 1, **kwargs):
         '''
         Generate raster mask layer. 
         
@@ -219,7 +264,7 @@ class DataSet:
                                      GeomType = 'Polygon',
                                      Proj = self.SpatRef)
             
-            MaskLayer = ExtentFT.ToLayer()
+            MaskLayer = ExtentFT.ToLayer(**kwargs)
         else:
             
             Result = self.ToArray(BandList = Band) 
@@ -236,7 +281,7 @@ class DataSet:
             BaseBand = BaseDataSet.get_band(1)
             BaseBand.set_nodata(0) 
             MaskDataSet = DataSet(BaseDataSet)
-            MaskLayer = MaskDataSet.ToLayer()
+            MaskLayer = MaskDataSet.ToLayer(**kwargs)
 
         return MaskLayer
     
@@ -376,21 +421,18 @@ class DataSet:
         Type: DataSet.
         
         '''     
-        OutProj = SpatialReference(NewProj).Export()   
-        
+
         if self.Projection == '':
             TFO = ['SRC_METHOD=NO_GEOTRANSFORM']
         else:
             TFO = []
             
-        if self.Driver in ['NUMPY', 'MEM']:
-            self._to_gtiff_dataset_(True)
-
-        BaseResult = Warp(self._dataset, _MEMTempPath(), 
-                          dstSRS = OutProj,
-                          transformerOptions = TFO)
+        outFormat = 'MEM' if self.Driver in ['NUMPY', 'MEM'] else None
+        NewResult = GMARasterTranslate(self, Format = outFormat, TranType = 'Warp', 
+                                       dstSRS = NewProj,
+                                       transformerOptions = TFO)
             
-        return DataSet(BaseResult)
+        return NewResult
     
     def Resample(self, Resolution, Method = 'Nearest'):       
         '''
@@ -411,75 +453,22 @@ class DataSet:
         
         Returns
         ----------
-        Type: Layer.        
+        Type: DataSet.        
 
         '''
 
         ResolutionX, ResolutionY = GetResolution(Resolution)
-  
         Method = dtype.ResampleMethod[Method]
+        NewResult = GMARasterTranslate(self, xRes = ResolutionX, yRes = ResolutionY,
+                                       resampleAlg = Method)
         
-        # if self.Driver in ['NUMPY', 'MEM']:
-        #     self._to_gtiff_dataset_(True)
-
-        BaseResult = Translate(self._dataset, _MEMTempPath(), 
-                              xRes = ResolutionX, yRes = ResolutionY,
-                              resampleAlg = Method)
-        
-        return DataSet(BaseResult)
+        return NewResult
     
     @property
     def Resolution(self):  
         '''X, Y resolution.--> tuple'''
         GTF = self.GeoTransform
         return GTF[1], abs(GTF[-1])
-
-    # def Rotate(self, Angle = 90):
-    #     '''
-    #     Rotate an angle of the dataset.
-        
-    #     **Warining: This method will modify the original data.
-        
-    #     Parameters
-    #     ----------
-    #     Angle = float. Default 90.
-    #         Rotation angle (In Degrees)  With the point [0, 0] as the origin.
-
-    #     Returns
-    #     ----------
-    #     Type: Layer.
-
-    #     '''
-        
-    #     Angle_Rad = np.radians(Angle)
-    #     GeoT = list(self.GeoTransform)
-
-    #     # 获取图像的中心坐标
-    #    #  Rows, Columns = self.Rows, self.Columns
-    #     PixelWidth = GeoT[1]  # 像素宽度
-    #     PixelHeight = GeoT[5]  # 像素高度
-        
-    #     CosAngle = np.cos(Angle_Rad)
-    #     SinAngle = np.sin(Angle_Rad)
-        
-    #     # 计算旋转后的仿射变换参数
-        
-    #     NewGeoT = (
-    #         GeoT[0],                      # 新的 X 坐标
-    #         CosAngle * PixelWidth - SinAngle * PixelHeight,  # 水平像素尺寸
-    #         SinAngle * PixelWidth + CosAngle * PixelHeight,  # 倾斜系数
-    #         GeoT[3],                      # 新的 Y 坐标
-    #         -SinAngle * PixelWidth - CosAngle * PixelHeight,  # 倾斜系数
-    #         CosAngle * PixelHeight - SinAngle * PixelWidth   # 垂直像素尺寸
-    #         )
-        
-    #     NewGeoT = GeoT[:]
-    #     NewGeoT[2] = SinAngle * PixelWidth + CosAngle * PixelHeight 
-    #     NewGeoT[4] = -SinAngle * PixelWidth - CosAngle * PixelHeight
-
-    #     self._dataset.set_geo_transform(NewGeoT)
-
-    #     return self
     
     @property
     def Rows(self):
@@ -498,23 +487,12 @@ class DataSet:
         **Optional
         ----------
         Format = str. Default 'GTiff'.
-            Output file format. For other formats, see rasp.ToOtherFormat.    
+            Output file format. For other formats, see gft.RasterSummary().CreatableFormats.    
 
         '''
-        from ..format.get import GetRasterFormat
-        RaFormat = GetRasterFormat(Format)
-        # Output = check.ParentPath(Output, RaFormat.Format)
         
-        if 'format' in kwargs:
-            kwargs.pop('format')
-           
-        if 'creationOptions' in kwargs:
-            kwargs.pop('creationOptions')    
-
-        Translate(self._dataset, Output, format = RaFormat.Format,
-                  creationOptions = RaFormat.RCOptions,
-                  **kwargs
-                  )
+        GMARasterTranslate(self, Output, Format = Format, Optional = {'ReturnResult': False}, 
+                           **kwargs)
         
     def Shift(self, Distance = 1):
         '''
@@ -576,82 +554,6 @@ class DataSet:
         
         '''
         
-        if (TopRow == LeftColumn == 0) and (RowSize == ColumnSize == BandList == None) and \
-            (self._numpy_data is not None): 
-                BufArray = self._numpy_data
-        else:
-            BufArray = self._get_numpy_array_(TopRow, LeftColumn, RowSize, ColumnSize, BandList)
-            if self._numpy_data is None:
-                self._numpy_data = BufArray
-                
-        ## 为了使单波段时返回二维数组    
-        # if BufArray.ndim == 3 and BufArray.shape[0] == 1:
-        #     BufArray = BufArray[0]
-
-        return BufArray
-        
-    def ToLayer(self, FieldName = 'Value', TranBand = 1, GeomType = None):
-        '''
-        Translate DataSet to Layer!
-        
-        **Optional
-        ----------
-        FieldName = str. Default 'Value'.
-            The name of the output vector field.
-    
-        TranBand = int. Default 1.
-            Number of the element calculation band. Start with 1.
-            
-        GeomType = str. Default None.
-            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
-            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
-        
-        Returns
-        ----------
-        Type: Layer.          
-
-        '''
-        from .create import CreateLayer
-        from .base import BaseFieldDefn, FPolygonize
-        
-        FieldName = str(FieldName)
-
-        if TranBand > self.Bands:
-            raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
-
-        oDS = CreateLayer(#Name = f"{self.Name}_{TranBand}", 
-                          Proj = self.SpatRef,
-                          GeomType = GeomType)
-
-        TranB = self._dataset.get_band(TranBand)
-        MaskBand = TranB.get_mask_band()
-        
-        f_tc = dtype.GetFieldDataTypeCode(self.DataType)
-        oFieldID = BaseFieldDefn(FieldName, f_tc) 
-        oDS._layer.set_field(oFieldID)
-
-        FPolygonize(TranB, MaskBand, oDS._layer, 0)
-        
-        return oDS
-    
-    def _clear_caches_(self):
-        '''Clear cache results.'''
-        for attr_name, attr_value in self.__class__.__dict__.items():
-            if isinstance(attr_value, cached_property):
-                if hasattr(self, attr_name):
-                    delattr(self, attr_name)
-
-    @property
-    def _dataset_link(self):
-        '''DataSet path link.--> str'''
-        return self._dataset.linked_path
-    
-    def _unlink_(self):
-        self._dataset.un_link()
-    
-    def _get_numpy_array_(self, TopRow = 0, LeftColumn = 0, RowSize = None, ColumnSize = None, BandList = None):
-        '''Get NumPy array.'''
-        
         Rows = self.Rows
         Columns = self.Columns
         
@@ -698,44 +600,65 @@ class DataSet:
             raise RuntimeError(GetLastErrorMsg())
        
         return BufArray
+                
+    def ToLayer(self, FieldName = 'Value', TranBand = 1, GeomType = None, **kwargs):
+        '''
+        Translate DataSet to Layer!
+        
+        **Optional
+        ----------
+        FieldName = str. Default 'Value'.
+            The name of the output vector field.
     
-    def _to_numpy_dataset_(self, Inplace = False):
-        '''Change DataSet to NUMPY driver!'''
- 
-        from .create import CreateDataSetBase
-        
-        NumPyArray = self.ToArray()
-        
-        GmaDataSetBase = CreateDataSetBase(NumPyArray, 
-                                           Projection = self.Projection, 
-                                           Transform = self.GeoTransform,
-                                           NoData = self.NoData, 
-                                           DataType = self.DataType, 
-                                           ComputeStatistics = False,
-                                           Metadata = self.Metadata)
-        
-        if Inplace:
-            self.__del__()
+        TranBand = int. Default 1.
+            Number of the element calculation band. Start with 1.
             
-            ## 更新结果
-            self._dataset = GmaDataSetBase
-            self._clear_caches_()  
-            self._numpy_data = NumPyArray
-            return self
-        else:
-            return DataSet(GmaDataSetBase)        
-  
-    def _to_gtiff_dataset_(self, Inplace = False):        
-        '''Change DataSet to GTiff driver!'''
-        GmaDataSetBase = Translate(self._dataset, _MEMTempPath())
-        if Inplace:
-            self.__del__()
-            ## 更新结果
-            self._dataset = GmaDataSetBase
-            self._clear_caches_()  
-            return self 
-        else: 
-            return DataSet(GmaDataSetBase)
+        GeomType = str. Default None.
+            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
+            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
+        
+        Returns
+        ----------
+        Type: Layer.          
+
+        '''
+        from .create import CreateLayer
+        from .base import BaseFieldDefn, FPolygonize
+        
+        FieldName = str(FieldName)
+
+        if TranBand > self.Bands:
+            raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
+
+        oDS = CreateLayer(#Name = f"{self.Name}_{TranBand}", 
+                          Proj = self.SpatRef,
+                          GeomType = GeomType, **kwargs)
+
+        TranB = self._dataset.get_band(TranBand)
+        MaskBand = TranB.get_mask_band()
+        
+        f_tc = dtype.GetFieldDataTypeCode(self.DataType)
+        oFieldID = BaseFieldDefn(FieldName, f_tc) 
+        oDS._layer.set_field(oFieldID)
+
+        FPolygonize(TranB, MaskBand, oDS._layer, 0)
+        
+        return oDS
+    
+    def _clear_caches_(self):
+        '''Clear cache results.'''
+        for attr_name, attr_value in self.__class__.__dict__.items():
+            if isinstance(attr_value, cached_property):
+                if hasattr(self, attr_name):
+                    delattr(self, attr_name)
+
+    @property
+    def _dataset_link(self):
+        '''DataSet path link.--> str'''
+        return self._dataset.linked_path
+    
+    def _unlink_(self):
+        self._dataset.un_link()
 
     @property        
     def _shape(self):
@@ -751,15 +674,7 @@ class DataSet:
     
         #############################################################
         # NUMPY 驱动 Warp 函数异常！！
-        if self.Driver in ['NUMPY', 'MEM']:
-            GmaDataSetNew = self._to_gtiff_dataset_()
-        else:
-            GmaDataSetNew = self
-            
-        if MDataSet.Driver in ['NUMPY', 'MEM']:
-            MDataSetNew = MDataSet._to_gtiff_dataset_()
-        else:
-            MDataSetNew = MDataSet 
+        GmaDataSetNew, MDataSetNew = self, MDataSet
         #############################################################       
         MNoData = MDataSet.NoData
         if MNoData is None:
@@ -770,9 +685,7 @@ class DataSet:
             NoData = dtype.GetDefaultNoDataValue(GmaDataSetNew.DataType) 
 
         if (GmaDataSetNew.SpatRef != MDataSetNew.SpatRef):
-            MDataSetNew_Temp = MDataSetNew.Reproject(self.Projection)
-            # if id(MDataSetNew_Temp) != id(MDataSet):
-            #     del MDataSetNew            
+            MDataSetNew_Temp = MDataSetNew.Reproject(self.Projection)         
             MDataSetNew = MDataSetNew_Temp
 
         GmaWarpOpts = {}   
@@ -801,22 +714,15 @@ class DataSet:
         
         if GmaWarpOpts:
             GmaWarpOpts['dstNodata'] = NoData
-            GmaDataSetBase = Warp(GmaDataSetNew._dataset, _MEMTempPath(), **GmaWarpOpts)
-            GmaDataSet = DataSet(GmaDataSetBase)
+            GmaDataSet = GMARasterTranslate(GmaDataSetNew, TranType = 'Warp', **GmaWarpOpts)
         else:
             GmaDataSet = GmaDataSetNew
             
         if MWarpOpts:
             MWarpOpts['dstNodata'] = MNoData
-            MDataSetBase = Warp(MDataSetNew._dataset, _MEMTempPath(), **MWarpOpts)
-            MDataSet = DataSet(MDataSetBase)
+            MDataSet = GMARasterTranslate(MDataSetNew, TranType = 'Warp', **MWarpOpts)
         else:
-            MDataSet = MDataSetNew                
-
-        # if id(GmaDataSet) != id(GmaDataSetNew):
-        #     del GmaDataSetNew
-        # if id(MDataSet) != id(MDataSetNew):
-        #     del MDataSetNew
+            MDataSet = MDataSetNew
 
         return (GmaDataSet, MDataSet)
     
@@ -847,12 +753,6 @@ class DataSet:
             DataType = GmaDataSet.DataType
             GeoTransform = GmaDataSet.GeoTransform
             
-            ## 销毁中间数据
-            # if id(self) != id(GmaDataSet):
-            #     del GmaDataSet
-            # if id(MDataSet) != id0:
-            #     del MDataSet
-
         if Method == '**' and DataType in ['UInt16', 'Int16', 'UInt32', 'Int32']:
             self_np_array = self_np_array.astype(np.float32)
             
@@ -1075,11 +975,9 @@ class DataSet:
             srcWin = [left_x, top_y, width, height]
 
         if Bands:
-            BaseResult = Translate(self._dataset, _MEMTempPath(), 
-                                   bandList = Bands,
-                                   srcWin = srcWin)
+            NewDataSet = GMARasterTranslate(self, bandList = Bands, srcWin = srcWin)
             
-            return DataSet(BaseResult)
+            return NewDataSet
         else:
             raise TypeError('The output is empty!')
 
@@ -1097,8 +995,7 @@ class DataSet:
         '''del dataset.'''
         if env.WorkSpace.lower() in self._dataset_link.lower():
             self._unlink_()
-        self._numpy_data = None
-        
+
         del self._dataset.this#  = None
         del self._dataset
     

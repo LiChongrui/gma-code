@@ -125,15 +125,15 @@ class PlotDSUtils:
 
     def _GetShowRange(self, NumPyDT):
         '''根据 数据类型生成 imshow 中 vmin、vmax 范围！'''
-        if np.issubsctype(NumPyDT, np.integer):
+        if np.issubdtype(NumPyDT, np.integer):
             IInfo = np.iinfo(NumPyDT)
             VMin = IInfo.min
             VMax = IInfo.max
-        elif np.issubsctype(NumPyDT, np.floating):
+        elif np.issubdtype(NumPyDT, np.floating):
             FInfo = np.finfo(NumPyDT)
             VMin = FInfo.min
             VMax = FInfo.max
-        elif np.issubsctype(NumPyDT, np.complex_):
+        elif np.issubdtype(NumPyDT, np.complex_):
             FInfo = np.finfo(NumPyDT)
             VMin = FInfo.min
             VMax = FInfo.max

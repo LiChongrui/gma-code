@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
 
 from .base import (CreateBaseFeature, OpenNumPyArray, FileFromMemBuffer, 
-                   np, pd, arrpro, check, env, Iterable)
+                   np, pd, arrpro, check, Iterable, env)
 
-from .utils import _MEMTempPath, CreateVectorEx, _RandintName
+from .utils import CreateVectorEx, _RandintName
 from . import dtype
 
-from .rads import DataSet
-from .database import GeoDataBase
 from .spatref import SpatialReference
 
 def CreateGeoDataBase(DBPath, Format = 'GPKG', **kwargs):
@@ -17,7 +15,8 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG', **kwargs):
         raise TypeError(f'Unsupported GeoDataBase Format! Please select one from {DBFormat}!')
         
     NewDS = CreateVectorEx(Output = DBPath, Format = Format)
-
+    
+    from .database import GeoDataBase
     return GeoDataBase(NewDS)
 
 def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwargs):
@@ -60,7 +59,6 @@ def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwarg
     OGRFeature.set_geom(OGRGeom)
     
     from .veds import Feature
-    
     return Feature(OGRFeature)
 
 def CreateLayer(*Features, Name = None, Proj = 'WGS84', GeomType = None, 
@@ -70,15 +68,6 @@ def CreateLayer(*Features, Name = None, Proj = 'WGS84', GeomType = None,
     SpatRef = SpatialReference(Proj)
     GeomType = 0 if GeomType is None else dtype.GetGeomTypeCode(GeomType)
     Name = _RandintName() if Name is None else str(Name)
-     
-    # from .base import get
-    # VeFormat = get.GetVectorFormat(Format)
-    
-    # ENCODING = VeFormat.CreationOptions.get('ENCODING') 
-    # if ENCODING is None:
-    #     opts = []
-    # else:
-    #     opts = [f"ENCODING={ENCODING}"]
 
     BaseDataS = CreateVectorEx(Output, Format)
     BaseLayer = BaseDataS.create_layer(Name, srs = SpatRef._spat_ref,
@@ -171,7 +160,6 @@ def CreateDataSetBase(Array, Projection = None, Transform = None, DataType = Non
     
     return BaseDataSet
     
-
 def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
                   DataType = None, NoData = None, Format = 'GTiff', 
                   ComputeStatistics = False, Metadata = None, **kwargs):
@@ -180,16 +168,12 @@ def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
     BaseDataSet = CreateDataSetBase(Array, Projection, Transform, DataType, NoData, 
                                     ComputeStatistics, Metadata)
     
+    from .rads import DataSet
     GMAResule = DataSet(BaseDataSet) 
-    GMAResule._numpy_data = Array
-    
+
     if Format is None:
         return GMAResule   
     else:     
-        if Output is None:
-            Output = _MEMTempPath()
-        else:
-            Output = check.ParentPath(Output, Format)
         GMAResule.SaveAs(Output, Format)
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwargs):
@@ -197,38 +181,61 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwa
     
     if isinstance(DataFrame, pd.DataFrame) is False:
         raise ValueError(f'{DataFrame} is not a pandas DataFrame!')
-
-    ColNames = list(DataFrame.columns)
-    if set(ColNames) == set(['WKT']):
-        DataFrame = DataFrame.reset_index()
-        DataFrame.rename(columns = {'index':'GmaID'}, inplace = True)
-        ColNames = list(DataFrame.columns)
         
-    if 'WKT' in ColNames:
-        if KeepWKT is False:
-            ColNames.remove('WKT')   
-        GeomC = 'geometry AS geom,'
-    else:
-        GeomC = ''
-        
-    KeepField = '","'.join(map(str, ColNames))
-    
-    BufCSV = DataFrame.to_csv(index = True)
+    BufCSV = DataFrame.to_csv(index = False)
     
     name = _RandintName()
     VirtualCSVPath = f"{env.WorkSpace}/{name}.csv"
     FileFromMemBuffer(VirtualCSVPath, BufCSV)
     Proj = SpatialReference(Projection).Export()
 
-    SQLStatement = f'''SELECT {GeomC}"{KeepField}" FROM "{name}"'''
-
-    from .open import Open
-
-    GDB = Open(VirtualCSVPath)
-    NewLayer = GDB.SQLQuery(SQLStatement, LayerSRS = Proj)
+    from . import vrt
+    vrt_ds_sql = vrt.VRTDataSource()
+    VRTPars = vrt_ds_sql.add_file(VirtualCSVPath, NewName = name)
+    VRTPars.set_item('LayerSRS', text = Proj)
     
-    if env.VectorReadMode == 1:
-        # ## 移除临时文件
-        GDB._dataset.un_link()
+    if not KeepWKT:
+        VRTPars.set_OpenOptions(OpenOptions = {'KEEP_GEOM_COLUMNS':'No'})
+    vrt_file = vrt_ds_sql.to_file()
+
+    from .open import ReadVector
+    NewLayer = ReadVector(vrt_file)
+ 
+    return NewLayer
     
-    return NewLayer# Layer(BaseDataSet)    
+    ###########################################################################
+
+    # ColNames = list(DataFrame.columns)
+    # if set(ColNames) == set(['WKT']):
+    #     DataFrame = DataFrame.reset_index()
+    #     DataFrame.rename(columns = {'index':'GmaID'}, inplace = True)
+    #     ColNames = list(DataFrame.columns)
+        
+    # if 'WKT' in ColNames:
+    #     if KeepWKT is False:
+    #         ColNames.remove('WKT')   
+    #     GeomC = 'geometry AS geom,'
+    # else:
+    #     GeomC = ''
+        
+    # KeepField = '","'.join(map(str, ColNames))
+    
+    # BufCSV = DataFrame.to_csv(index = True)
+
+    # name = _RandintName()
+    # VirtualCSVPath = f"{env.WorkSpace}/{name}.csv"
+    # FileFromMemBuffer(VirtualCSVPath, BufCSV)
+    # Proj = SpatialReference(Projection).Export()
+
+    # SQLStatement = f'''SELECT {GeomC}"{KeepField}" FROM "{name}"'''
+
+    # from .open import Open
+
+    # GDB = Open(VirtualCSVPath)
+    # NewLayer = GDB.SQLQuery(SQLStatement, LayerSRS = Proj)
+    
+    # if env.VectorReadMode == 1:
+    #     # ## 移除临时文件
+    #     GDB._dataset.un_link()
+    
+    # return NewLayer# Layer(BaseDataSet)    

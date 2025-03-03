@@ -92,10 +92,10 @@ def ParentPath(Path, Format = None):
             raise ValueError(f'Drive format {Format} does not support Chinese path: {Path}!' )
 
     DirPath = os.path.dirname(Path)
-    
-    if os.path.isdir(DirPath) is False:
-        raise ValueError(f'The folder path "{DirPath}" does not exist!')
-        
+    if DirPath[:7].lower() != '/vsimem':
+        if os.path.isdir(DirPath) is False:
+            raise ValueError(f'The folder path "{DirPath}" does not exist!')
+            
     return Path
                 
 def DirPath(Path, Format = None):
