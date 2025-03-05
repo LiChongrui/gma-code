@@ -65,11 +65,11 @@ class BaseFuns:
         
         for GMADataSet in self.GMADataSets:
             if GMADataSet.Projection in [None, '']:
-                env.Config["RaTranOptions"].append('SRC_METHOD=NO_GEOTRANSFORM')
-                env.Config["RaTranOptions"] = list(set(env.Config["RaTranOptions"]))
+                env.GeoConfig["RaTranOptions"].append('SRC_METHOD=NO_GEOTRANSFORM')
+                env.GeoConfig["RaTranOptions"] = list(set(env.GeoConfig["RaTranOptions"]))
                 return
-        while 'SRC_METHOD=NO_GEOTRANSFORM' in env.Config["RaTranOptions"]:
-            env.Config["RaTranOptions"].remove('SRC_METHOD=NO_GEOTRANSFORM')
+        while 'SRC_METHOD=NO_GEOTRANSFORM' in env.GeoConfig["RaTranOptions"]:
+            env.GeoConfig["RaTranOptions"].remove('SRC_METHOD=NO_GEOTRANSFORM')
 
 
     def _make_output_dir_(self):
@@ -101,7 +101,7 @@ class RasterTool(BaseFuns):
         super().__init__(*Inputs)
 
         self.Driver = self.GMAGetRAFormat(Format)
-        self.Format = self.Driver.Format
+        self.Format = self.Driver.Name
         self.RCOptions = self.Driver.RCOptions
         self.Output = self._check_output_(Output, self.Format)
 
@@ -127,7 +127,7 @@ class VectorTool(BaseFuns):
         super().__init__(*Inputs)
         
         self.Driver = self.GMAGetVEFormat(Format)     
-        self.Format = self.Driver.Format
+        self.Format = self.Driver.Name
         self.VLCOptions = self.Driver.VLCOptions
         self.Output = self._check_output_(Output, self.Format)
 

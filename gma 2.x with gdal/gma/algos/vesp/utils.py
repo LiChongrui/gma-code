@@ -89,7 +89,7 @@ class RasterTool(BaseFuns):
         super().__init__(*Inputs)
 
         self.Driver = self.GMAGetRAFormat(Format)
-        self.Format = self.Driver.Format
+        self.Format = self.Driver.Name
         self.RCOptions = self.Driver.RCOptions
         self.Output = self._check_output_(Output, self.Format)
 
@@ -113,7 +113,7 @@ class VectorTool(BaseFuns):
     def __init__(self, *Inputs, Output = None, Format = 'ESRI Shapefile'):
         super().__init__(*Inputs)
         self.Driver = self.GMAGetVEFormat(Format)     
-        self.Format = self.Driver.Format
+        self.Format = self.Driver.Name
         self.VLCOptions = self.Driver.VLCOptions
         self.Output = self._check_output_(Output, self.Format)
 
