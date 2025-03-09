@@ -189,16 +189,24 @@ class VRTDataSource:
     def open_vrt(self, **kwargs):
 
         BaseDS = self.load_vrt()
-        if env.VectorAllowVRT is False:      
-            NewBaseDS = BaseDS.save_layer(**kwargs)
-            BaseDS.un_link()
-            BaseDS = NewBaseDS
+        
+        if env.VectorAllowVRT is False: 
+            from .veds import GMAVectorTranslate
+            return GMAVectorTranslate(BaseDS, **kwargs)
+        else:
+            from .veds import Layer
+            return Layer(BaseDS)
+        
+        # if env.VectorAllowVRT is False:      
+        #     NewBaseDS = BaseDS.save_layer(**kwargs)
+        #     BaseDS.un_link()
+        #     BaseDS = NewBaseDS
             
-        if BaseDS.layer_count == 0:
-            BaseDS.create_layer(BaseDS.name)
+        # if BaseDS.layer_count == 0:
+        #     BaseDS.create_layer(BaseDS.name)
    
-        from .veds import Layer
-        return Layer(BaseDS)
+        # from .veds import Layer
+        # return Layer(BaseDS)
 
     def __str__(self):
         return self.to_file()

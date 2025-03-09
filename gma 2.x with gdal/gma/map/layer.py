@@ -33,6 +33,7 @@ class PlotLUtils:
             
         # 生成绘图 Layer
         self._gen_plot_Layer_(AutoSimplify, OnlyForPreview) 
+        
         # 设置 Feature
         self.OptInfo = pd.DataFrame(columns = cltbase.OptInfoNames, dtype = 'object')
         self._set_features_()

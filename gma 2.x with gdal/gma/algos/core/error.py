@@ -24,3 +24,9 @@ class MethodError(GMAError):
         default = f'Undefined method{errInfo}.{allInfo}'
         super().__init__(msg, default)
         
+class TranslateError(GMAError):
+    def __init__(self, msg = None, *args, **kwargs):
+        default = 'An error occurred during translating!'
+        super().__init__(msg, default)
+        
+        

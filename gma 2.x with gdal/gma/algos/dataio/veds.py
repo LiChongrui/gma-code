@@ -49,8 +49,12 @@ def GMAVectorTranslate(Input, Output = None, Format = None, Optional = {}, **kwa
             
     if 'makeValid' not in kwargs:
         kwargs['makeValid'] = True
-
-    BaseResult = VectorTranslate(thisDS, outDS, **kwargs)
+        
+    try:
+        BaseResult = VectorTranslate(thisDS, outDS, **kwargs)
+    except Exception as E:
+        raise error.TranslateError(str(E)) from None
+        
     ReturnResult = Optional.get('ReturnResult', True)
     if not ReturnResult:
         return
@@ -351,7 +355,7 @@ class Layer:
         
         NewLayer = self._copy_empty_layer_(**kwargs)
         self._layer.clip(MLayer._layer, NewLayer._layer,
-                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES'],
+                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=NO'],
                           callback = env.CallBack
                           )
         self._layer.set_spatial_filter(None)
@@ -638,7 +642,7 @@ class Layer:
 
         NewLayer = self._copy_empty_layer_(**kwargs)
         self._layer.erase(MLayer._layer, NewLayer._layer,
-                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES'],
+                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=NO'],
                           callback = env.CallBack
                           )
 
@@ -869,7 +873,7 @@ class Layer:
 
         return WKTGeometryDF
 
-    def Identity(self, MLayer, MPREFIX = 'L1_', **kwargs):
+    def Identity(self, MLayer, MPrefix = 'L1_', **kwargs):
         '''
         Identify the features of this layer with the ones from the identity layer.
 
@@ -880,7 +884,7 @@ class Layer:
 
         **Optional
         ----------
-        MPREFIX = str. Default 'L1_'.
+        MPrefix = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
 
@@ -895,8 +899,11 @@ class Layer:
         
         self._layer.identity(MLayer._layer, NewLayer._layer,
                              options = ['SKIP_FAILURES=YES',
-                                        'PROMOTE_TO_MULTI=YES',
-                                        f'METHOD_PREFIX={MPREFIX}'],
+                                        'PROMOTE_TO_MULTI=NO',
+                                        f'METHOD_PREFIX={MPrefix}'
+                                        # METHOD_PREFIX=,
+                                        # KEEP_LOWER_DIMENSION_GEOMETRIES=YES  
+                                        ],
                              callback = env.CallBack)
         
         return NewLayer
@@ -921,7 +928,7 @@ class Layer:
 
         return LayerInfo
 
-    def Intersection(self, MLayer, MPREFIX = 'L1_', **kwargs):
+    def Intersection(self, MLayer, MPrefix = 'L1_', **kwargs):
         '''
         Intersection of two layers.
 
@@ -932,7 +939,7 @@ class Layer:
 
         **Optional
         ----------
-        MPREFIX = str. Default 'L1_'.
+        MPrefix = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
 
@@ -951,8 +958,11 @@ class Layer:
         
         NewLayer = self._copy_empty_layer_(**kwargs)
         self._layer.intersection(MLayer._layer, NewLayer._layer,
-                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=YES',
-                                     f'METHOD_PREFIX={MPREFIX}'],
+                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=NO',
+                                     f'METHOD_PREFIX={MPrefix}'
+                                     # METHOD_PREFIX=,
+                                     ],
+                          
                           callback = env.CallBack
                           )
         self._layer.set_spatial_filter(None)
@@ -1141,7 +1151,8 @@ class Layer:
         from ...map import plot
 
         MapF = plot.MapFrame(BaseMapProj = self.SpatRef)
-        PL = MapF.AddLayer(self, OnlyForPreview = True, **kwargs)
+        kwargs['OnlyForPreview'] = True
+        PL = MapF.AddLayer(self, **kwargs)
 
         return PL
 
@@ -1520,7 +1531,7 @@ class Layer:
         '''Spatial Reference. -> SpatialReference'''
         return SpatialReference(self._layer.spat_ref)
 
-    def SymDifference(self, MLayer, MPREFIX = 'L1_', **kwargs):
+    def SymDifference(self, MLayer, MPrefix = 'L1_', **kwargs):
         '''
         Symmetrical difference of two layers.
 
@@ -1531,7 +1542,7 @@ class Layer:
 
         **Optional
         ----------
-        MPREFIX = str. Default 'L1_'.
+        MPrefix = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
 
@@ -1546,8 +1557,8 @@ class Layer:
 
         self._layer.sym_difference(MLayer._layer, NewLayer._layer,
                                    options = ['SKIP_FAILURES=YES',
-                                            'PROMOTE_TO_MULTI=YES',
-                                            f'METHOD_PREFIX={MPREFIX}'],
+                                              'PROMOTE_TO_MULTI=NO',
+                                              f'METHOD_PREFIX={MPrefix}'],
                                    callback = env.CallBack)
 
         return NewLayer
@@ -1722,7 +1733,7 @@ class Layer:
 
         return GMALayer
 
-    def Union(self, MLayer, MPREFIX = 'L1_', **kwargs):
+    def Union(self, MLayer, MPrefix = 'L1_', **kwargs):
         '''
         Union of two layers.
 
@@ -1733,7 +1744,7 @@ class Layer:
 
         **Optional
         ----------
-        MPREFIX = str. Default 'L1_'.
+        MPrefix = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
 
@@ -1748,8 +1759,8 @@ class Layer:
 
         self._layer.union(MLayer._layer, NewLayer._layer,
                           options = ['SKIP_FAILURES=YES',
-                                     'PROMOTE_TO_MULTI=YES',
-                                     f'METHOD_PREFIX={MPREFIX}'],
+                                     'PROMOTE_TO_MULTI=NO',
+                                     f'METHOD_PREFIX={MPrefix}'],
                           callback = env.CallBack)
 
         return NewLayer
@@ -1774,7 +1785,7 @@ class Layer:
         
         self._layer.update(MLayer._layer, NewLayer._layer,
                            options = ['SKIP_FAILURES=YES',
-                                    'PROMOTE_TO_MULTI=YES',
+                                    'PROMOTE_TO_MULTI=NO',
                                     'METHOD_PREFIX=""'],
                            callback = env.CallBack)
 
@@ -2468,6 +2479,8 @@ class Feature:
         from ...map import plot
 
         MapF = plot.MapFrame(BaseMapProj = self.SpatRef)
+        
+        kwargs['OnlyForPreview'] = True
 
         PF = MapF.AddFeature(self, **kwargs)
 

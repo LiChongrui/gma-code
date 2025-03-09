@@ -45,7 +45,8 @@ def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwar
     
     OGRGeom.set_spat_ref(Spat._spat_ref)
     OGRGeom = OGRGeom.self_tran(method = 'MakeValid')
-    
+    OGRGeom = OGRGeom.self_tran(method = 'Normalize')
+
     return OGRGeom
 
 def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwargs):

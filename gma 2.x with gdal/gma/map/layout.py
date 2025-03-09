@@ -1023,7 +1023,6 @@ class MapFrame(Utils):
         gma.map.feature.PlotFeature.
         
         '''
-        
         if not isinstance(GMAFeature, Feature):
             raise TypeError('Please enter the gma feature.')
             

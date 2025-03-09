@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from . import dtype
 
-from .base import (BaseDataSet,  DatasetIONumPy, cached_property, Iterable, 
+from .base import (BaseDataSet,  DatasetIONumPy, cached_property, Iterable, error,
                    pd, np, check, LoadJson, env, GetLastErrorMsg, tools, get)
 from .utils import _MEMTempPath, GetResolution
 from .spatref import SpatialReference
@@ -35,7 +35,12 @@ def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
             Output = ''
         elif Output is None:
             Output = _MEMTempPath()
-        BaseResults = [Warp(thisDS, Output, **kwargs)]
+    
+        try:
+            BaseResults = [Warp(thisDS, Output, **kwargs)]
+        except Exception as E:
+            raise error.TranslateError(str(E)) from None
+        
     else:
         if RaFormat.Name.upper() in ['MEM', 'NUMPY']:
             Output = [''] * len(thisDS)
@@ -47,9 +52,11 @@ def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
         if len(thisDS) != len(Output):
             raise ValueError('In methoded "Translate", the number of inputs and outputs '
                              'must be the same.')
-            
-        BaseResults = [Translate(this, out_put, **kwargs) for this, out_put in zip(thisDS, Output)]
-        
+        try:
+            BaseResults = [Translate(this, out_put, **kwargs) for this, out_put in zip(thisDS, Output)]
+        except Exception as E:
+            raise error.TranslateError(str(E)) from None
+
     ReturnResult = Optional.get('ReturnResult', True)
     if not ReturnResult:
         return

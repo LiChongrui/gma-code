@@ -12,7 +12,7 @@ OptInfoNames = ['Labels', 'Features', 'SelID', 'GeomTypes'] +  GeomStyleNames + 
 def GetVertsAndCodes(ELECollection, GeomType = 'Polygon'):
     '''生成顶点和标记'''
     Verts = np.concatenate(ELECollection)
-    
+
     PsLen = np.array([len(Ps) for Ps in ELECollection])
     GeomPLen = np.cumsum(PsLen)
     
@@ -51,10 +51,11 @@ class PlotGeom:
                                  linewidths = Data['LineWidths'].to_list(),
                                  **kwargs
                                  )
+
         Paths = [ptc.Path(*GetVertsAndCodes(D._ele_geom_points, GeomType = 'Polygon'))
                      for D in Data['Features']]
         Col._paths = Paths
-        
+
         self.Collection.append(Col)
         self.Axes.add_collection(Col)
         
@@ -106,6 +107,7 @@ class PlotGeom:
         
     def _Plot(self, **kwargs):
         '''绘制图形'''
+        
         for GeomType, GData in self.OptInfo.groupby('GeomTypes'):
             if GeomType == 'Polygon':
                 for Hatch, HData in GData.groupby('Hatchs'):
