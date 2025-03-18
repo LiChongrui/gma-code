@@ -100,7 +100,7 @@ _gdal.SetConfigOption('SQLITE_USE_OGR_VFS', 'YES')
 _gdal.SetConfigOption('GDAL_CONTINUE_ON_ERROR', 'YES')  # 尝试让GDAL在遇到错误时继续执行
 _gdal.SetConfigOption('GDAL_VRT_ENABLE_PYTHON', 'YES')
 _gdal.SetConfigOption('GDAL_ARRAY_OPEN_BY_FILENAME', 'TRUE')
-
+# _gdal.SetConfigOption('OGR_GPKG_NUM_THREADS', '4')
 
 class BaseDataSet: 
     '''Base DataSet.'''
@@ -129,9 +129,7 @@ class BaseDataSet:
         return _gdal.Dataset_RasterYSize_get(self)   
  
     def create_layer(self, name, **kwargs):
-
         new_layer = _gdal.Dataset_CreateLayer(self, name, **kwargs)
-        
         return new_layer
     
     def delete_layer(self, layer_id = 0):
@@ -145,7 +143,7 @@ class BaseDataSet:
     def flush_cache(self):
         _gdal.Dataset_FlushCache(self)    
         
-    @property    
+    @property
     def file_list(self):
         return _gdal.Dataset_GetFileList(self)
         
@@ -229,8 +227,7 @@ class BaseDataSet:
     @property
     def metadata(self):
         '''DataBase metadata. -> dict'''
-        MeDict = LoadJson(self.info)      
-        
+        MeDict = LoadJson(self.info)
         return MeDict.get('metadata', {})     
     
     @property
@@ -251,12 +248,11 @@ class BaseDataSet:
         band = _gdal.Dataset_GetRasterBand(self, 1)
         type_code = _gdal.Band_DataType_get(band)
         
-        return _gdal.GetDataTypeName(type_code)    
-        
+        return _gdal.GetDataTypeName(type_code)   
+ 
     @property
     def ra_shape(self):
         '''The number of raster bands.--> int'''
-
         return (self.bands, self.rows, self.columns)
 
     def save_layer(self, Output = None, Format = None, **kwargs):
@@ -266,9 +262,6 @@ class BaseDataSet:
 
         NewBaseDataSet = CreateVectorEx(Output, Format)
         kwargs.update(dict(skipFailures = True))
-        
-        # VectorTranslate(self, NewBaseDataSet, **kwargs)
-        # return NewBaseDataSet
 
         Output = NewBaseDataSet.linked_path
         VectorTranslate(self, Output, **kwargs)
@@ -401,7 +394,7 @@ class BaseLayer:
 
     def __init__(self, *args, **kwargs):
         raise AttributeError("No constructor defined!")
-        
+
     ######################################################
     
     def clip(self, MLayer, OutPutLayer, **kwargs):    
@@ -445,7 +438,7 @@ class BaseLayer:
     def feature_count(self):
         '''The number of feature. -> int'''
         return _ogr.Layer_GetFeatureCount(self)
-
+    
     @property    
     def feature_defn(self):
         return _ogr.Layer_GetLayerDefn(self) 
@@ -502,6 +495,9 @@ class BaseLayer:
     def get_spatial_filter(self):
         return _ogr.Layer_GetSpatialFilter(self)    
     
+    def get_BaseDataSet(self):
+        return _ogr.Layer_GetDataset(self)   
+
     @property
     def name(self):
         return _ogr.Layer_GetName(self)

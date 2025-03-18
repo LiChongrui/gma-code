@@ -35,7 +35,6 @@ def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
             Output = ''
         elif Output is None:
             Output = _MEMTempPath()
-    
         try:
             BaseResults = [Warp(thisDS, Output, **kwargs)]
         except Exception as E:
@@ -336,7 +335,7 @@ class DataSet:
         Info.loc['GeoTransform', 'Value'] = self.GeoTransform
         
         Info.loc['Driver', 'Value'] = self.Driver
-        Info.loc['Data Type', 'Value'] = self.DataType
+        Info.loc['DataType', 'Value'] = self.DataType
         
         Info.loc['NoData', 'Value'] = self.NoData
 
@@ -356,12 +355,12 @@ class DataSet:
 
         Info.loc['Boundary', 'Value'] = self.Boundary
 
-        Info.loc['Spatial Reference', 'Value'] = self.SpatRef.Name
+        Info.loc['SpatRef', 'Value'] = self.SpatRef.Name
         
         if self.GetColorTable():
-            Info.loc['Color Table', 'Value'] = True
+            Info.loc['ColorTable', 'Value'] = True
         else:
-            Info.loc['Color Table', 'Value'] = False
+            Info.loc['ColorTable', 'Value'] = False
         
         return Info
     
@@ -996,7 +995,19 @@ class DataSet:
       
     def _repr_html_(self):
         '''HTML style for Jupyter NoteBook.'''
-        return self.Info._repr_html_()
+        
+        max_rows = pd.get_option("display.max_rows")
+        min_rows = pd.get_option("display.min_rows")
+        max_cols = pd.get_option("display.max_columns")
+        
+        fmt = pd.io.formats.format
+        forpars = dict(bold_rows=True, max_rows=max_rows, min_rows=min_rows,
+                       max_cols=max_cols, show_dimensions=False)
+
+        formatter = fmt.DataFrameFormatter(self.Info, **forpars)
+        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)
+        
+        return repr_html 
     
     def __del__(self):
         '''del dataset.'''

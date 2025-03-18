@@ -5,7 +5,6 @@ from .dtype import ResampleMethod
 
 #########################################################################################################
 GetDataTypeName = _gdal.GetDataTypeName
-
 ParseCommandLine = _gdal.ParseCommandLine
 
 def _strHighPrec(x):
@@ -16,13 +15,9 @@ wrapper_GDALWarpDestName = _gdal.wrapper_GDALWarpDestName
 
 #########################################################################################################
 class GDALWarpAppOptions(object):
-    
-    def __init__(self, *args):
-        
+    def __init__(self, *args): 
         _gdal.GDALWarpAppOptions_swiginit(self, _gdal.new_GDALWarpAppOptions(*args))   
-        
     __swig_destroy__ = _gdal.delete_GDALWarpAppOptions
-    
 _gdal.GDALWarpAppOptions_swigregister(GDALWarpAppOptions)
     
 def WarpOptions(options=None, format=None,
@@ -458,7 +453,7 @@ def TranslateOptions(options=None, format=None,
             else:
                 for opt in creationOptions:
                     new_options += ['-co', opt]
-                    
+            
         else:
             creationOptions = env.GeoConfig.get("RCOptions", [])
             for opt in creationOptions:
@@ -484,7 +479,11 @@ def TranslateOptions(options=None, format=None,
             for exponent in exponents:
                 new_options += ['-exponent', _strHighPrec(exponent)]
         if outputBounds is not None:
-            new_options += ['-a_ullr', _strHighPrec(outputBounds[0]), _strHighPrec(outputBounds[1]), _strHighPrec(outputBounds[2]), _strHighPrec(outputBounds[3])]
+            new_options += ['-a_ullr', 
+                            _strHighPrec(outputBounds[0]), 
+                            _strHighPrec(outputBounds[1]), 
+                            _strHighPrec(outputBounds[2]),
+                            _strHighPrec(outputBounds[3])]
         if outputGeotransform:
             if outputBounds:
                 raise Exception("outputBounds and outputGeotransform are mutually exclusive")
@@ -982,17 +981,14 @@ def VectorTranslate(srcDS, destNameOrDestDS, **kwargs):
     
     
 #########################################################################################################
-
 BuildVRTInternalObjects = _gdal.BuildVRTInternalObjects
 BuildVRTInternalNames = _gdal.BuildVRTInternalNames
 
 class GDALBuildVRTOptions(object):
-
     def __init__(self, *args):
         r"""__init__(GDALBuildVRTOptions self, char ** options) -> GDALBuildVRTOptions"""
         _gdal.GDALBuildVRTOptions_swiginit(self, _gdal.new_GDALBuildVRTOptions(*args))
     __swig_destroy__ = _gdal.delete_GDALBuildVRTOptions
-
 _gdal.GDALBuildVRTOptions_swigregister(GDALBuildVRTOptions)
 
 def BuildVRTOptions(options=None,
@@ -1149,12 +1145,10 @@ def BuildVRT(srcDSOrSrcDSTab, destName, **kwargs):
     
 #########################################################################################################    
 DEMProcessingInternal = _gdal.DEMProcessingInternal
-
 class GDALDEMProcessingOptions:
     def __init__(self, *args):
         _gdal.GDALDEMProcessingOptions_swiginit(self, _gdal.new_GDALDEMProcessingOptions(*args))
     __swig_destroy__ = _gdal.delete_GDALDEMProcessingOptions
-    
 _gdal.GDALDEMProcessingOptions_swigregister(GDALDEMProcessingOptions)
 
 def DEMProcessingOptions(options=None, colorFilename=None, format=None,

@@ -35,7 +35,6 @@ class PlotDSUtils:
         elif self.BandsID.size == 2:
             self.BandsID = self.BandsID[:1]
 
-
         # 范围框（与矢量数据不同，这里不需要用变更线切）    
         if isinstance(ExtentFeature, Feature):
             self.WorldFeature = ExtentFeature.Reproject(self.BaseMapProj)
@@ -107,8 +106,6 @@ class PlotDSUtils:
 
     def _GetLabelList(self, Labels, Len):
         '''生成标签列表'''
-        # Len = len(self.Artist)
-
         if isinstance(Labels, str):
             Labels = [Labels]
         elif isinstance(Labels, Iterable):

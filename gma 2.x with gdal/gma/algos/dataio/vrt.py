@@ -1,7 +1,20 @@
 # -*- coding: utf-8 -*-
 
 from .utils import _RandintName, _MEMTempPath
-from .base import ET, env, OpenEx, FileFromMemBuffer
+from .base import ET, env, OpenEx, FileFromMemBuffer, error
+from . import dtype
+
+def _init_geom_par_(tranOpts, kwargs):
+    ### 格式化几何体
+    if 'GeometryType' in kwargs: 
+        GeomType = kwargs['GeometryType']
+        kwargs['GeometryType'] = dtype.GetWKBGeomTypeName(GeomType)
+
+        if 'dim' not in tranOpts:
+            _, SDim = dtype.GetTranGeomTypeName(GeomType, True)
+            tranOpts['dim'] = SDim
+    
+    return tranOpts, kwargs
 
 class VRTElements:
     def __init__(self, element):
@@ -66,19 +79,21 @@ class VRTDataSource:
         ### 0.1 设置新图层名
         if NewName is None:
             NewName = _RandintName()
-        OGRVRTLayer.set('name', NewName)
         
+        OGRVRTLayer.set('name', NewName)
+
         return OGRVRTLayer
           
-    def add_file(self, ds_path, SrcSQL = None, NewName = None, BaseElement = None):
+    def add_file(self, ds_path, NewName = None, BaseElement = None, **kwargs):
         
         ## 0. OGRVRTLayer
         OGRVRTLayer = self._get_VRTLayer_element_(NewName, BaseElement) 
+
         VRTPars = VRTElements(OGRVRTLayer)
         VRTPars.set_item('SrcDataSource', text = ds_path)
-        
-        if SrcSQL:
-            VRTPars.set_SrcSQL(SrcSQL)
+
+        for k, v in kwargs.items():
+             VRTPars.set_item(k, text = v)
 
         return VRTPars
     
@@ -101,7 +116,8 @@ class VRTDataSource:
         if SrcSQL is None:
             ### 1.2.1 使用 gma 图层定义
             SrcLayer = ET.SubElement(OGRVRTLayer, 'SrcLayer')
-            SrcLayer.text = GMALayer.Name
+            SrcLayer.text = GMALayer.Name 
+            kwargs['FeatureCount'] = len(GMALayer)
         else:
             ## 1.2.1 使用 SrcSQL 语法筛选
             VRTPars.set_SrcSQL(SrcSQL)
@@ -124,10 +140,11 @@ class VRTDataSource:
         ## 1.6 图层数据边界
         if Extent:
             VRTPars.set_Extent(Extent)
-            
+  
         ## 1.7 其他打开选项
-        VRTPars.set_OpenOptions(OpenOptions)   
+        VRTPars.set_OpenOptions(OpenOptions)  
 
+        ## n 其他参数
         for k, v in kwargs.items():  
              VRTPars.set_item(k, text = v)         
         
@@ -146,9 +163,21 @@ class VRTDataSource:
         PreSrcFID.text = PreserveSrcFID
         
         ## 1.添加图层
+        GeomTypes = []
         for GMALayer in GMALayers:
             self.add_layer(GMALayer, BaseElement = OGRVRTUnionLayer, **kwargs)
             
+            GeomType = GMALayer.GeomType
+            if GeomType not in GeomTypes:
+                GeomTypes.append(GeomType)
+        
+        ## 2.整理几何形状 
+        if len(GeomTypes) > 1:
+            GeomTypeStr = ''.join(GeomTypes).lower()
+            if sum(['point' in GeomTypeStr, 'polygon' in GeomTypeStr, 'line' in GeomTypeStr]) > 1:
+                GeometryType = ET.SubElement(OGRVRTUnionLayer, 'GeometryType')
+                GeometryType.text = 'wkbGeometryCollection'
+        
         return OGRVRTUnionLayer
 
     def warp_layer(self, *GMALayers, TargetSRS = 'EPSG:4326', SrcSRS = None, **kwargs):
@@ -189,24 +218,15 @@ class VRTDataSource:
     def open_vrt(self, **kwargs):
 
         BaseDS = self.load_vrt()
+        from .veds import GMAVectorTranslate
+        NewLayer = GMAVectorTranslate(BaseDS, **kwargs)
+        BaseDS.un_link() 
+
+        if not env.SQLAllowResultEmpty:
+            if NewLayer.FeatureCount == 0:
+                raise error.TranslateError('Result is empty!')
         
-        if env.VectorAllowVRT is False: 
-            from .veds import GMAVectorTranslate
-            return GMAVectorTranslate(BaseDS, **kwargs)
-        else:
-            from .veds import Layer
-            return Layer(BaseDS)
-        
-        # if env.VectorAllowVRT is False:      
-        #     NewBaseDS = BaseDS.save_layer(**kwargs)
-        #     BaseDS.un_link()
-        #     BaseDS = NewBaseDS
-            
-        # if BaseDS.layer_count == 0:
-        #     BaseDS.create_layer(BaseDS.name)
-   
-        # from .veds import Layer
-        # return Layer(BaseDS)
+        return NewLayer
 
     def __str__(self):
         return self.to_file()
@@ -224,16 +244,16 @@ def build_vrt_ds(*GMALayers, **kwargs):
 
 def execute_sql(vrt_file, SQLStatement, SrcRegion = None, tranOpts = {}, **kwargs):
 
+    tranOpts, kwargs = _init_geom_par_(tranOpts, kwargs)
+                
     vrt_ds_sql = VRTDataSource()
-    VRTPars = vrt_ds_sql.add_file(vrt_file, SQLStatement)
+    VRTPars = vrt_ds_sql.add_file(vrt_file, **kwargs)
+    VRTPars.set_SrcSQL(SQLStatement)
 
     ## 1.5 图层数据裁剪
     if SrcRegion:
          VRTPars.set_SrcRegion(SrcRegion)
-   
-    for k, v in kwargs.items():  
-         VRTPars.set_item(k, text = v)
-    
+
     NewLayer = vrt_ds_sql.open_vrt(**tranOpts)
 
     return NewLayer

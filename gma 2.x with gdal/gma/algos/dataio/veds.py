@@ -24,20 +24,22 @@ def GMAVectorTranslate(Input, Output = None, Format = None, Optional = {}, **kwa
         thisDS = Input._dataset
         kwargs['layers'] = Input.Name
     else:         
-        thisDS =Input
+        thisDS = Input
 
     if isinstance(Output, Layer):
         outDS = Output._dataset
         kwargs['format'] = None
         kwargs['layerCreationOptions'] = None
     else:
-        if Output is None:
-            outDS = _MEMTempPath()
-        else:
-            outDS = Output
         if Format is None:
             Format = env.GeoConfig.get("VeFormat", 'GPKG')
-        VeFormat = get.GetVectorFormat(Format)
+        VeFormat = get.GetVectorFormat(Format)  
+        
+        if Output is None:
+            outDS = _MEMTempPath(VeFormat.Extension)
+        else:
+            outDS = Output
+
         kwargs['format'] = VeFormat.Name
         kwargs['layerCreationOptions'] = VeFormat.VLCOptions
 
@@ -45,8 +47,18 @@ def GMAVectorTranslate(Input, Output = None, Format = None, Optional = {}, **kwa
         kwargs['skipFailures'] = True
             
     if 'SQLDialect' not in kwargs:
-        kwargs['SQLDialect'] = 'SQLite'     
-            
+        kwargs['SQLDialect'] = 'SQLite'
+         
+    if 'geometryType' in kwargs:
+        GeomType = kwargs['geometryType']
+        GeomType, SDim = dtype.GetTranGeomTypeName(GeomType, True)
+        if GeomType == 'Unknown':
+            kwargs['geometryType'] = None
+        else:
+            kwargs['geometryType'] = GeomType   
+        if 'dim' not in kwargs:
+            kwargs['dim'] = SDim
+
     if 'makeValid' not in kwargs:
         kwargs['makeValid'] = True
         
@@ -55,23 +67,26 @@ def GMAVectorTranslate(Input, Output = None, Format = None, Optional = {}, **kwa
     except Exception as E:
         raise error.TranslateError(str(E)) from None
         
+    if isinstance(BaseResult, int):
+        raise error.TranslateError()
+ 
     ReturnResult = Optional.get('ReturnResult', True)
     if not ReturnResult:
         return
-
+    
     if 'layerName' in kwargs:
         id_or_name = kwargs['layerName']
     elif 'layers' in kwargs:
         id_or_name = kwargs['layers']
     else:
-        id_or_name = 0
-    
+        id_or_name = 0  
+
     NewLayer = Layer(BaseResult, layer_id_or_name = id_or_name)
 
     return NewLayer
 
 class Layer:
-
+    
     def __init__(self, GMALayer, **kwargs):
 
         if isinstance(GMALayer, Layer):
@@ -83,9 +98,8 @@ class Layer:
             layer_id_or_name = kwargs.get('layer_id_or_name', 0)
             self._layer = self._dataset.get_layer(layer_id_or_name)
         else:
-            raise RuntimeError(f'Does not support {GMALayer} to Layer!')
+            raise error.GMAError(f'Does not support {GMALayer} to Layer!')
 
-        self._geom_at_df = None
         if 'encoding' in kwargs:
             self._encoding = kwargs['encoding']
         else:
@@ -131,9 +145,6 @@ class Layer:
         Type: Layer.
 
         '''
-        Distance = check.ValueType(Distance, 'real')
-        LineSide = check.ValueType(LineSide, 'str')
-        Dissolve = check.ValueType(Dissolve, 'bool')
         
         if LineSide == 'Left':
             MDSQL = 'ST_SingleSidedBuffer'
@@ -150,8 +161,8 @@ class Layer:
         else:
             GeomFun = None
 
-        SplSQL = sql.SimpleSQL(self, SQLGeomFun = GeomFun)
-        SplSQL.set_geom_fun(MDSQL, *pars)
+        SplSQL = sql.NormalizeSQL(self, SQLGeomFun = GeomFun)
+        SplSQL.set_geom_fun(MDSQL, pars)
 
         NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPolygon', tranOpts = kwargs)
         return NewLayer
@@ -202,9 +213,6 @@ class Layer:
         Type: Layer.
         '''
         
-        if not self._geom_col:
-            raise error.GeomError()
-
         Select = ''
         if GeomType is True:
             Select += f'''ST_GeometryType({self._geom_col}) AS GeomType,'''
@@ -248,11 +256,11 @@ class Layer:
 
         if Centroid is True:
             Select += f'''ST_X(ST_Centroid({self._geom_col})) AS CentroidX,
-                         ST_Y(ST_Centroid({self._geom_col})) AS CentroidY,'''
+                          ST_Y(ST_Centroid({self._geom_col})) AS CentroidY,'''
 
         if GeomCenter is True:
             Select += f'''ST_X(ST_PointOnSurface({self._geom_col})) AS GeomCenterX,
-                         ST_Y(ST_PointOnSurface({self._geom_col})) AS GeomCenterY,'''
+                          ST_Y(ST_PointOnSurface({self._geom_col})) AS GeomCenterY,'''
                
         sqlAll = tools.concat_items([self._geom_col, self._sql_field_col], ',')
         if sqlAll:
@@ -317,6 +325,50 @@ class Layer:
         GMALayer = self.SQLQuery(SQLExpr = SQLStatement)    
         
         return GMALayer
+    
+    def CastSDim(self, SDim = 'XY', Z = None, M = None, **kwargs):
+        '''
+        Casting space dimension of Layer.
+
+        Parameters
+        ----------
+        **Optional
+        ----------
+        SDim = str. Default 'XY'.
+            Space dimensions. Can be 'XY', 'XYZ', 'XYM' or 'XYZM'.
+            
+        Z = float or None. Default None.
+            Z value. Only valid when SDIM is in 'XYZ', 'ZYZM' and layer SDIM is 'XY'.
+
+        M = float or None. Default None.
+            M value. Only valid when SDIM is in 'XYM', 'ZYZM' and layer SDIM is 'XY'.
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        if SDim == 'XY':
+            GeomFunPars = None
+        elif SDim == 'XYM':
+            GeomFunPars = None if M is None else check.ValueType(M, 'real')
+        elif SDim == 'XYZ':
+            GeomFunPars = None if M is None else check.ValueType(Z, 'real')
+        elif SDim == 'XYZM':
+            if Z == M == None:
+                GeomFunPars = None
+            else:
+                GeomFunPars = [0 if M is None else check.ValueType(Z, 'real'), 
+                               0 if M is None else check.ValueType(M, 'real')]   
+        else:
+            raise error.MethodError(errors = SDim, 
+                                    allSels = ['XY', 'XYM', 'XYZ', 'XYZM'])
+
+        kwargs['dim'] = SDim
+        NorSQL = sql.SimpleSQL(self, SQLGeomFun = f'CastTo{SDim}', SQLGeomFunPars = GeomFunPars)
+        NewLayer = NorSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)   
+
+        return NewLayer
 
     def Centroid(self, **kwargs):
         '''
@@ -355,7 +407,9 @@ class Layer:
         
         NewLayer = self._copy_empty_layer_(**kwargs)
         self._layer.clip(MLayer._layer, NewLayer._layer,
-                          options = ['SKIP_FAILURES=YES', 'PROMOTE_TO_MULTI=NO'],
+                          options = ['SKIP_FAILURES=YES', 
+                                     # 'PROMOTE_TO_MULTI=NO'
+                                     ],
                           callback = env.CallBack
                           )
         self._layer.set_spatial_filter(None)
@@ -405,9 +459,9 @@ class Layer:
                     raise ValueError(f'{fn} is not attribute table field names.')
             Group = FieldName
         
-        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_Collect', KeepFields = True, 
-                               GroupBy = Group)
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_Collect', KeepFields = True, GroupBy = Group)
+        GeomType, kwargs['dim'] = dtype.GetTranMultiGeomTypeName(self.GeomType, True)
+        NewLayer = SplSQL.Execute(GeometryType = GeomType, tranOpts = kwargs)
         
         return NewLayer
 
@@ -442,7 +496,6 @@ class Layer:
         
         return NewLayer
 
-
     def Copy(self, Name = None, **kwargs):
         '''
         Copy Layer self.
@@ -459,9 +512,11 @@ class Layer:
         '''
         
         Name = self.Name if Name is None else str(Name)
-        NewLayer = self.SQLQuery(f'SELECT * FROM "{self.Name}"', NewName = Name, 
-                                 tranOpts = kwargs)
-
+  
+        vrt_ds = vrt.VRTDataSource()
+        vrt_ds.add_layer(self, NewName = Name)
+        NewLayer = vrt_ds.open_vrt(**kwargs)
+  
         return NewLayer
 
     def DelaunayTriangulation(self, Tolerance = 0, **kwargs):
@@ -483,9 +538,8 @@ class Layer:
 
         NorSQL = sql.NormalizeSQL(self, SQLGeomFun = 'ST_Collect')
         NorSQL.set_geom_fun('ST_DelaunayTriangulation', Tolerance)
-        kwargs.update(dict(explodeCollections = True))
-        NewLayer = NorSQL.Execute(GeometryType = 'wkbMultiPolygon',
-                                  tranOpts = kwargs)
+        kwargs['explodeCollections'] = True
+        NewLayer = NorSQL.Execute(GeometryType = 'wkbMultiPolygon', tranOpts = kwargs)
 
         return NewLayer
 
@@ -510,16 +564,16 @@ class Layer:
             FieldName = tools.keep_iterable(FieldName)
             for fn in FieldName:
                 if fn not in self.FieldNames:
-                    raise ValueError(f'{fn} is not attribute table field names.')
+                    raise error.FieldError(errors = fn, allSels = self.FieldNames)
             Group = FieldName
         
-        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_Union', KeepFields = True, 
-                               GroupBy = Group)
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_Union', KeepFields = True, GroupBy = Group)
+        GeomType, kwargs['dim'] = dtype.GetTranMultiGeomTypeName(self.GeomType, True)
+        NewLayer = SplSQL.Execute(GeometryType = GeomType, tranOpts = kwargs)
         
         return NewLayer
 
-    def Distance(self, MLayer, DMethod = None, UseEllipsoid = False, DensifyFract = 0.1, **kwargs):
+    def Distance(self, MLayer, DMethod = None, UseEllipsoid = False, DensifyFract = 0.1):
         '''
         Calculates the distance between all geometric shapes within two Layers.
 
@@ -565,7 +619,7 @@ class Layer:
 
             DensifyFract = check.ValueType(DensifyFract, 'ureal')
             if not (0 < DensifyFract < 1):
-                raise error.NumberError('DensifyFract must be between 0 and 1.')
+                raise ValueError('DensifyFract must be between 0 and 1.')
 
             sqlMethod = f'ST_{DMethod}Distance'
             sqlPars = [f'a1.{self._geom_col}', f'a2.{MLayer._geom_col}', DensifyFract]
@@ -586,10 +640,9 @@ class Layer:
                             "layer1" AS a1, "layer2" AS a2
                         '''
         vrt_file = vrt.build_vrt_ds(self, MLayer)
-        GMALayer = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs)
+        GMALayer = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = dict(Format = 'CSV'))
         
-        Out = pd.pivot_table(GMALayer.ToDataFrame(), values = 'Dis', 
-                             index = 'A1', columns = 'A2')
+        Out = pd.pivot_table(GMALayer.ToDataFrame(), values = 'Dis', index = 'A1', columns = 'A2')
         Out.index.name = None
         Out.columns.name = None
 
@@ -609,19 +662,12 @@ class Layer:
         Type: Layer.
 
         '''
-        if not self._geom_col:
-            raise error.GeomError()
-
-        if check.ValueType(Union, 'bool') == True:
-            MDSQL = f'ST_Union(ST_Envelope({self._geom_col}))'
-        else:
-            MDSQL = f'ST_Envelope({self._geom_col})'
-
-        SQLStatement = f'''SELECT {MDSQL} AS geom,{self._sql_field_col} FROM "{self.Name}"'''
-
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
-
-        return GMALayer
+        SQLGeomFun = 'ST_Union' if Union else None
+        NorSQL = sql.NormalizeSQL(self, SQLGeomFun = SQLGeomFun)  
+        NorSQL.set_geom_fun('ST_Envelope')
+        NewLayer = NorSQL.Execute(GeometryType = 'wkbMultiPolygon', tranOpts = kwargs)
+        
+        return NewLayer
 
     def Erase(self, MLayer, **kwargs):
         '''
@@ -672,7 +718,7 @@ class Layer:
 
         '''
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'Extent', KeepFields = False)
-        NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPolygon', tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = 'wkbPolygon', tranOpts = kwargs)
 
         return NewLayer
 
@@ -686,7 +732,7 @@ class Layer:
 
         '''
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_ExteriorRing', KeepFields = False)
-        NewLayer = SplSQL.Execute(GeometryType = 'wkbLineString', tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiLineString', tranOpts = kwargs)
         
         return NewLayer
 
@@ -704,18 +750,13 @@ class Layer:
         Type: Layer.
 
         '''
-        if not self._geom_col:
-            raise error.GeomError()
 
-        SQLStatement = f'''
-                SELECT
-                    ST_InteriorRingN({self._geom_col}, {N}) AS geom
-              FROM "{self.Name}"
-                WHERE ST_NumInteriorRing({self._geom_col}) >= {N}
-                '''
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
-
-        return GMALayer
+        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_InteriorRingN', SQLGeomFunPars = N, 
+                               KeepFields = False)
+        SplSQL.set_where_fun('ST_NumInteriorRing', Const = f'>={N}')
+        NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiLineString', tranOpts = kwargs)
+        
+        return NewLayer
 
     @property
     def FeatureCount(self):
@@ -748,7 +789,9 @@ class Layer:
 
         '''
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_MakeValid')
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        # if DropEmptyGeom:
+        #     SplSQL.set_where(f'{SplSQL.out_geom_name} IS NOT NULL')
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
 
@@ -767,7 +810,6 @@ class Layer:
         Type: Layer.
 
         '''
-
         Size = check.ValueType(Size, 'preal')
         
         if GridType == 'Square':
@@ -776,17 +818,71 @@ class Layer:
             MDSQL = 'ST_TriangularGrid'
         elif GridType == 'Hexagonal':
             MDSQL = 'ST_HexagonalGrid'
-        else:
-            raise ValueError("Please select one GridType from ['Square', 'Triangular', 'Hexagonal'].")
-        
+        else: 
+            raise error.MethodError(errors = GridType, allSels = ['Square', 'Triangular', 'Hexagonal'])
+
         NorSQL = sql.NormalizeSQL(self, SQLGeomFun = 'ST_Union')
         NorSQL.set_geom_fun(MDSQL, Size)
         
-        kwargs.update(dict(explodeCollections = True))
-        NewLayer = NorSQL.Execute(GeometryType = 'wkbMultiPolygon', 
-                                  tranOpts = kwargs)
+        kwargs['explodeCollections'] = True
+        NewLayer = NorSQL.Execute(GeometryType = 'wkbMultiPolygon', tranOpts = kwargs)
 
         return NewLayer
+    
+    def GeomToStr(self, WKT = True, Gml = False, Kml = False, GeoJSON = False,
+                  EWKB = False, EWKT = False, SVG = False):
+        '''
+        Converts geometry to string.
+        
+        **Optional
+        ----------
+        WKT = bool. Default True.
+            Whether to convert to WTK string.
+        
+        Gml = bool. Default False.
+            Whether to convert to Gml string.
+        
+        Kml = bool. Default False.
+            Whether to convert to Kml string.
+            
+        GeoJSON = bool. Default False.
+            Whether to convert to GeoJSON string.
+            
+        EWKB = bool. Default False.
+            Whether to convert to EWKB string.
+            
+        EWKT = bool. Default False.
+            Whether to convert to EWKT string.
+            
+        SVG = bool. Default False.
+            Whether to convert to SVG string.
+
+        Returns
+        ----------
+        Type: DataFrame.
+        '''
+        
+        SplSQL = sql.SimpleSQL(self, KeepFields = False)
+        if WKT:
+            SplSQL.add_geom_fun('AsText', NewName = 'WKT')
+        if Gml:
+            SplSQL.add_geom_fun('AsGml', NewName = 'Gml')
+        if Kml:
+            SplSQL.add_geom_fun('AsKml', NewName = 'Kml')
+        if GeoJSON:
+            SplSQL.add_geom_fun('AsGeoJSON', NewName = 'GeoJSON')
+        if EWKB:
+            SplSQL.add_geom_fun('AsEWKB', NewName = 'EWKB')
+        if EWKT:
+            SplSQL.add_geom_fun('AsEWKT', NewName = 'EWKT')
+        if SVG:
+            SplSQL.add_geom_fun('AsSVG', NewName = 'SVG')
+
+        NewLayer = SplSQL.Execute(tranOpts = dict(Format = 'CSV'))
+        
+        GeomStr = NewLayer.ToDataFrame()
+
+        return GeomStr
 
     @lru_cache
     def GeomSelfTest(self):
@@ -798,30 +894,27 @@ class Layer:
         ----------
         Type: DataFrame.
         '''
+        SplSQL = sql.SimpleSQL(self, KeepFields = False)
         
-        if not self._geom_col:
-            raise error.GeomError()
-            
-        SQLStatement = f'''SELECT
-                                ST_IsEmpty({self._geom_col}) AS IsEmpty,
-                                ST_IsSimple({self._geom_col}) AS IsSimple,
-                                ST_IsValid({self._geom_col}) AS IsValid,
-                                ST_IsValidReason({self._geom_col}) AS IsValidReason,
-                                ST_IsRing({self._geom_col}) AS IsRing,
-                                ST_Is3D({self._geom_col}) AS Is3D,
-                                ST_IsMeasured({self._geom_col}) AS IsMeasured,
-                                ST_IsPolygonCW({self._geom_col}) AS IsPolygonCW,
-                                ST_IsPolygonCCW({self._geom_col}) AS IsPolygonCCW
-                         FROM
-                               "{self.Name}"'''
+        SplSQL.add_geom_fun('ST_IsEmpty', NewName = 'IsEmpty')
+        SplSQL.add_geom_fun('ST_IsSimple', NewName = 'IsSimple')
+        SplSQL.add_geom_fun('ST_IsValid', NewName = 'IsValid')
+        SplSQL.add_geom_fun('ST_IsValid', NewName = 'IsValid')
+        SplSQL.add_geom_fun('ST_IsValidReason', NewName = 'IsValidReason')
+        SplSQL.add_geom_fun('ST_IsRing', NewName = 'IsRing')
+        SplSQL.add_geom_fun('ST_Is3D', NewName = 'Is3D')
+        SplSQL.add_geom_fun('ST_IsMeasured', NewName = 'IsMeasured')
+        SplSQL.add_geom_fun('ST_IsPolygonCW', NewName = 'IsPolygonCW')
+        SplSQL.add_geom_fun('ST_IsPolygonCCW', NewName = 'IsPolygonCCW')
 
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement)
-        
+        NewLayer = SplSQL.Execute(tranOpts = dict(Format = 'CSV'))
+
         try:
             pd.set_option('future.no_silent_downcasting', True)
         except:
             pass
-        GeomTestRe = GMALayer.ToDataFrame()
+        
+        GeomTestRe = NewLayer.ToDataFrame()
         GeomTestRe = GeomTestRe.replace([-1, 0, 1], [False, False, True])
 
         return GeomTestRe
@@ -863,7 +956,7 @@ class Layer:
         '''Convert geometric objects to WKT (Well-Known Text) format. -> DataFrame'''  
         
         print('This method has been deprecated and will be removed in version 2.1.5. '
-              'Please use .ToDataFrame() instead.')
+              'Please use .GeomToStr() instead.')
         try:
             SQLStatement = f'SELECT ST_AsText({self._geom_col}) AS WKT FROM "{self.Name}"'
             WKTResult = self.SQLQuery(SQLExpr = SQLStatement)
@@ -1023,8 +1116,9 @@ class Layer:
         ############# 输出字段
         
         SQLStatement = f'''SELECT {SelectAll} FROM "layer1" LEFT JOIN "layer2" ON {On}'''
-
-        NewLayer = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs)
+        GeomType, kwargs['dim'] = dtype.GetTranGeomTypeName(self.GeomType, True)
+        NewLayer = vrt.execute_sql(vrt_file, SQLStatement, tranOpts = kwargs, 
+                                   GeometryType = GeomType)
 
         return NewLayer
 
@@ -1111,7 +1205,8 @@ class Layer:
 
         '''
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_Multi')
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        GeomType, kwargs['dim'] = dtype.GetTranMultiGeomTypeName(self.GeomType, True)
+        NewLayer = SplSQL.Execute(GeometryType = GeomType, tranOpts = kwargs)
 
         return NewLayer
 
@@ -1170,15 +1265,13 @@ class Layer:
         Type: Layer.
 
         '''
-        if not self._geom_col:
-            raise error.GeomError()
-
-        SQLStatement = (f'SELECT RemoveRepeatedPoints({self._geom_col}) AS geom,'
-                        '{self._sql_field_col} FROM "{self.Name}"')
-
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
-
-        return GMALayer
+        print('This method has been deprecated and will be removed in version 2.1.5. '
+              'Please use .Sanitize() instead.')
+        
+        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'RemoveRepeatedPoints') 
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
+        
+        return NewLayer
     
     def Rename(self, NewName):
         '''
@@ -1236,34 +1329,22 @@ class Layer:
         '''
 
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'RotateCoords', SQLGeomFunPars = Angle)
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
-
-    def SQLQuery(self, SQLExpr, tranOpts = {}, *args, **kwargs):
+    
+    def Sanitize(self, **kwargs):
         '''
-        Query the data with a full SpatiaLite SQL expression.
-
-        Parameters
-        ----------
-        SQLExpr: str.
-            The query string to evaluate.
-            
-        **Optional
-        ----------
-        tranOpts = dict. Default {}.
-            Vector translate options. For more, see algos.dataio.warp.VectorTranslateOptions.
+        Sanitize geometry. Including removing duplicate points and ensuring closed rings.
 
         Returns
         ----------
         Type: Layer.
 
         '''
+        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'SanitizeGeometry') 
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
-        vrt_ds = vrt.VRTDataSource()
-        vrt_ds.add_layer(self, SrcSQL = SQLExpr, **kwargs)
-        NewLayer = vrt_ds.open_vrt(**tranOpts)
-
         return NewLayer
 
     def SaveAs(self, Output, Format = 'ESRI Shapefile', LayerName = None, Mode = None, 
@@ -1292,15 +1373,11 @@ class Layer:
         '''
 
         ## 新图层名
-        if LayerName is not None:
-            kwargs['layerName'] = LayerName
-
+        kwargs['layerName'] = LayerName
         ## 保存模式
-        if Mode is not None:
-            kwargs['accessMode'] = Mode  
+        kwargs['accessMode'] = Mode  
 
-        GMAVectorTranslate(self, Output, Format, Optional = {'ReturnResult': False},
-                           **kwargs)
+        GMAVectorTranslate(self, Output, Format, Optional = {'ReturnResult': False}, **kwargs)
         
     def Scale(self, Factor = 1, **kwargs):
         '''
@@ -1316,21 +1393,22 @@ class Layer:
         Type: Layer.
 
         '''
-
+        
+        Factor = tools.resize_items(Factor, 2)
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ScaleCoords', SQLGeomFunPars = Factor)
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
 
     def Shift(self, Distance = 1, **kwargs):
         '''
         Shilf a distance of the layer.
-
+        
         Parameters
         ----------
         Distance = float or list. Default 1.
             X, Y shift distance. If a single value is provided, it is assumed that X = Y.
-
+        
         Returns
         ----------
         Type: Layer.
@@ -1338,9 +1416,8 @@ class Layer:
         '''
         
         Distance = tools.resize_items(Distance, 2)
-
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ShiftCoords', SQLGeomFunPars = Distance)
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
 
@@ -1359,16 +1436,14 @@ class Layer:
 
         '''
         
-        MLayer = self._norm_mlayer_(MLayer)
-        
+        MLayer = self._norm_mlayer_(MLayer)        
+
         NorSQL = sql.NormalizeSQL(self, MLayer, KeepFieldsLayerID = 0)
         NorSQL.set_where_fun(SLQWhereFun = 'ST_Intersects')
-        
-        kwargs.update(dict(geometryType = self.GeomType))
         NewLayer = NorSQL.Execute(tranOpts = kwargs)
         
         return NewLayer
-    
+
     def SelectWhere(self, Expr, **kwargs):
         '''
         Using SQL WHERE expressions to filter features by attribute table fields.
@@ -1399,12 +1474,11 @@ class Layer:
         Type: Layer.
 
         '''
-
-        SQLStatement = f'''SELECT * FROM "{self.Name}" WHERE {Expr}'''
-
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
-
-        return GMALayer
+        SplSQL = sql.SimpleSQL(self)
+        SplSQL.set_where(Expr)
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
+        
+        return NewLayer
 
     def Simplify(self, Tolerance = 0, PreserveTopology = False, **kwargs):
         '''
@@ -1432,9 +1506,7 @@ class Layer:
             MDSQL = 'ST_Simplify'        
         
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = MDSQL, SQLGeomFunPars = Tolerance)
-        SplSQL.set_where(f'{SplSQL.geom_col} IS NOT NULL')
-
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
 
@@ -1449,7 +1521,7 @@ class Layer:
         '''
         
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'CastToSingle')
-        NewLayer = SplSQL.Execute(tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
     
@@ -1471,7 +1543,7 @@ class Layer:
         
         NorSQL = sql.NormalizeSQL(self, MLayer, SQLGeomFun = 'ST_SharedPaths')
         NewLayer = NorSQL.Execute(GeometryType = 'wkbMultiLineString', tranOpts = kwargs)
-
+        
         return NewLayer
     
     def ShortestLine(self, MLayer, **kwargs):
@@ -1522,7 +1594,8 @@ class Layer:
         else:
             SelSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_SnapToGrid', KeepFields = True, 
                                    SQLGeomFunPars = Tolerance)
-        NewLayer = SelSQL.Execute(tranOpts = kwargs)
+
+        NewLayer = SelSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
 
         return NewLayer
 
@@ -1530,7 +1603,33 @@ class Layer:
     def SpatRef(self):
         '''Spatial Reference. -> SpatialReference'''
         return SpatialReference(self._layer.spat_ref)
+    
+    def SQLQuery(self, SQLExpr, tranOpts = {}, *args, **kwargs):
+        '''
+        Query the data with a full SpatiaLite SQL expression.
 
+        Parameters
+        ----------
+        SQLExpr: str.
+            The query string to evaluate.
+            
+        **Optional
+        ----------
+        tranOpts = dict. Default {}.
+            Vector translate options. For more, see algos.dataio.warp.VectorTranslateOptions.
+
+        Returns
+        ----------
+        Type: Layer.
+
+        '''
+        
+        vrt_ds = vrt.VRTDataSource()
+        vrt_ds.add_layer(self, SrcSQL = SQLExpr, **kwargs)
+        NewLayer = vrt_ds.open_vrt(**tranOpts)
+
+        return NewLayer
+    
     def SymDifference(self, MLayer, MPrefix = 'L1_', **kwargs):
         '''
         Symmetrical difference of two layers.
@@ -1557,7 +1656,7 @@ class Layer:
 
         self._layer.sym_difference(MLayer._layer, NewLayer._layer,
                                    options = ['SKIP_FAILURES=YES',
-                                              'PROMOTE_TO_MULTI=NO',
+                                              # 'PROMOTE_TO_MULTI=NO',
                                               f'METHOD_PREFIX={MPrefix}'],
                                    callback = env.CallBack)
 
@@ -1603,12 +1702,10 @@ class Layer:
                 ## 将属性表写入虚拟文件
                 from ..format.get import GetVectorFormat
                 VeFormat = GetVectorFormat('CSV')
-
                 if WKTGeomStr == True:
                     VeFormat.SetCreationOptions(GEOMETRY = 'AS_WKT')
                 else:
                     VeFormat.CreationOptions.pop('GEOMETRY', None)
-
                 self.SaveAs(VirtualCSVPath, Format = VeFormat)
                 
             # 以读取的方式打开虚拟文件
@@ -1707,7 +1804,7 @@ class Layer:
         RasterizeLayer(NewBaseDataSet, [1], self._layer, **Options)
         
         return DataSet(NewBaseDataSet)
-
+    
     def ToOtherGeomType(self, NewGeomType = 'MultiPolygon', **kwargs):
         '''
         Change the geometric type of Layer.
@@ -1724,13 +1821,8 @@ class Layer:
         Type: Layer.
 
         '''
-        GType = dtype.GetGeomTypeName(NewGeomType)
-
-        if 'geometryType' in kwargs:
-            kwargs.pop('geometryType')
-              
-        GMALayer = GMAVectorTranslate(self, geometryType = GType, **kwargs)
-
+        kwargs['geometryType'], kwargs['dim'] = dtype.GetTranGeomTypeName(NewGeomType, True)
+        GMALayer = GMAVectorTranslate(self, **kwargs)
         return GMALayer
 
     def Union(self, MLayer, MPrefix = 'L1_', **kwargs):
@@ -1759,7 +1851,7 @@ class Layer:
 
         self._layer.union(MLayer._layer, NewLayer._layer,
                           options = ['SKIP_FAILURES=YES',
-                                     'PROMOTE_TO_MULTI=NO',
+                                     # 'PROMOTE_TO_MULTI=NO',
                                      f'METHOD_PREFIX={MPrefix}'],
                           callback = env.CallBack)
 
@@ -1785,7 +1877,7 @@ class Layer:
         
         self._layer.update(MLayer._layer, NewLayer._layer,
                            options = ['SKIP_FAILURES=YES',
-                                    'PROMOTE_TO_MULTI=NO',
+                                    # 'PROMOTE_TO_MULTI=NO',
                                     'METHOD_PREFIX=""'],
                            callback = env.CallBack)
 
@@ -1800,29 +1892,23 @@ class Layer:
         Type: Layer.
 
         '''
+        SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_DissolvePoints')
+        NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPoint', tranOpts = kwargs)
         
-        if not self._geom_col:
-            raise error.GeomError()
+        return NewLayer
 
-        GeomCol = f'ST_DissolvePoints({self._geom_col}) AS {self._geom_col}' if self._geom_col else ''
-        FieldCol = self._sql_field_col
-        SelectAll = tools.concat_items([GeomCol, FieldCol], ',')
-            
-        SQLStatement = f'''SELECT {SelectAll} FROM "{self.Name}"'''
-
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement, tranOpts = kwargs)
-
-        return GMALayer
-
-    def VoronojDiagram(self, ExtraFrameSize = 5, **kwargs):
+    def VoronojDiagram(self, ExtraFrameSize = 5, EdgesOnly = False, **kwargs):
         '''
         Return a geometric object representing the Voronoj Diagram corresponding
         to the input Geometry.
 
         **Optional
         ----------
-        ExtraFrameSize = float. Default 5.
+        ExtraFrameSize = float. Default 5(%).
             Allows to arbitrarily set the percent extension of the bounding frame.
+            
+        EdgesOnly = bool. Default False.
+            The returned geometry type. Default(False) MultiPolygon, else MultiLinestring.
 
         Returns
         ----------
@@ -1830,12 +1916,13 @@ class Layer:
 
         '''
         ExtraFrameSize = check.ValueType(ExtraFrameSize, 'real')
+        EdgesOnly = check.ValueType(EdgesOnly, 'bool')
 
         NorSQL = sql.NormalizeSQL(self, SQLGeomFun = 'ST_Collect')
-        NorSQL.set_geom_fun('ST_VoronojDiagram', False, ExtraFrameSize)
-        
-        kwargs.update(dict(geometryType = 'MultiPolygon', explodeCollections = True))
-        NewLayer = NorSQL.Execute(tranOpts = kwargs)
+        NorSQL.set_geom_fun('ST_VoronojDiagram', [EdgesOnly, ExtraFrameSize])
+        kwargs['explodeCollections'] = True
+        GT = 'wkbMultiLineString' if EdgesOnly else 'wkbMultiPolygon'
+        NewLayer = NorSQL.Execute(GeometryType = GT, tranOpts = kwargs)
 
         return NewLayer
 
@@ -1863,31 +1950,22 @@ class Layer:
 
         '''
 
-        if XField in self.FieldNames and YField in self.FieldNames:
-            pass
-        else:
-            raise ValueError(f'Please select X, Y feild from {self.FieldNames}.')
-            
-        sqlFields = self._sql_field_col
-        if sqlFields:
-            sqlFields = ', ' + sqlFields
-        
-        SQLStatement = f'''
-                          SELECT
-                                ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom {sqlFields}
-                          FROM
-                                "{self.Name}"
-                        '''
-
+        if XField not in self.FieldNames:
+            raise error.FieldError(errors = XField, allSels = self.FieldNames)
+        if YField not in self.FieldNames:
+            raise error.FieldError(errors = YField, allSels = self.FieldNames)
+ 
         if Proj is None:
             Proj = 'WGS84' if self.Projection == '' else self.Projection
         else:
             Proj = SpatialReference(Proj).Export()
             
-        GMALayer = self.SQLQuery(SQLExpr = SQLStatement, LayerSRS = Proj, 
-                                 tranOpts = kwargs)
+        SplSQL = sql.SimpleSQL(self)
+        SplSQL.out_geoms = [f'ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom']
 
-        return GMALayer
+        NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPoint', LayerSRS = Proj, tranOpts = kwargs)
+        
+        return NewLayer
 
     def _clear_caches_(self):
         '''Clear cache results.'''
@@ -1899,7 +1977,8 @@ class Layer:
     def _copy_empty_layer_(self, **kwargs):
         '''Copy an empty layer. -> layer'''  
         from .create import CreateLayer
-        NewLayer = CreateLayer(Proj = self.SpatRef, GeomType = self.GeomType, **kwargs)
+        GeomType, kwargs['dim'] = dtype.GetTranGeomTypeName(self.GeomType, True)
+        NewLayer = CreateLayer(Proj = self.SpatRef, GeomType = GeomType, **kwargs)
  
         return NewLayer
 
@@ -1944,7 +2023,6 @@ class Layer:
         max_cols = pd.get_option("display.max_columns")
 
         if ft_count > max_rows:
-            
             half_max_epr_len = 5
             
             idx0 = range(half_max_epr_len)
@@ -1965,23 +2043,38 @@ class Layer:
             df = self.ToDataFrame()
         
         fmt = pd.io.formats.format
-        formatter = fmt.DataFrameFormatter(df,
-                                           bold_rows = True,
-                                           max_rows=max_rows,
-                                           min_rows=min_rows,
-                                           max_cols=max_cols,
-                                           show_dimensions = False,
-                                           )
+        forpars = dict(bold_rows=True, max_rows=max_rows, min_rows=min_rows,
+                       max_cols=max_cols, show_dimensions=False)
+
+        ## 属性表信息
+        formatter = fmt.DataFrameFormatter(df, **forpars)
+        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)[5:-6]
         
-        summary = f'<p>{ft_count} %s × {len(self.FieldNames)} %s</p>'
-        if self.GeomType:
-            summary = summary % ('Geometries', 'Fields')
+        dtypes = pd.DataFrame(columns = self.FieldsInfo.iloc[:, 1].values)
+        dtypesformatter = fmt.DataFrameFormatter(dtypes, **forpars)
+        dtypes = fmt.DataFrameRenderer(dtypesformatter).to_html(notebook=True) 
+        dtypes = dtypes.split('<thead>')[-1].split('</thead>')[0]
+        dtypes = dtypes.replace('<th>', '<td style="font-size:12px;">').replace('</th>', '</td>')
+        repr_html = repr_html.replace('<thead>', '<thead>' + dtypes)
+ 
+        if self._geom_col:   
+            ## 基础信息
+            baseinfo = ('<p style="font-size:11.5px;color:#696969;font-style:italic;">'
+                        '&ensp;%s&emsp;%s&emsp;%s</p>')
+            baseinfo = baseinfo % (f'<strong>SpatRef: </strong>{self.SpatRef.Name}', 
+                                   f'<strong>GeomType: </strong>{self.GeomType}', 
+                                   f'<strong>Boundary: </strong>{self.Boundary}', 
+                                   )
+            summaryInfo = ('Geometries', 'Fields')
         else:
-            summary = summary % ('Rows', 'Fields')
-    
-        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)
-        repr_html += summary
-        
+            baseinfo = ''
+            summaryInfo = ('Rows', 'Fields')
+ 
+        ## 统计信息   
+        summary = f'<p>{ft_count} %s × {len(self.FieldNames)} %s</p>'
+        summary = summary % summaryInfo
+        repr_html = '<div>' + baseinfo + repr_html + summary + '</div>'
+
         return repr_html
 
     @property
@@ -2588,9 +2681,11 @@ class Feature:
         Type: Layer.
 
         '''
-        from .create import CreateLayer
+        
+        from .create import CreateLayer  
+        GeomType, kwargs['dim'] = dtype.GetTranGeomTypeName(self.GeomType, True)
         NewLayer = CreateLayer(self, Name = Name, Proj = self.SpatRef,
-                               GeomType = self.GeomType, **kwargs)
+                               GeomType = GeomType, **kwargs)
         return NewLayer
 
     def Union(self, MFeature):

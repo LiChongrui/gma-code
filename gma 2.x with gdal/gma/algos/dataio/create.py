@@ -182,7 +182,13 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwa
     
     if isinstance(DataFrame, pd.DataFrame) is False:
         raise ValueError(f'{DataFrame} is not a pandas DataFrame!')
-        
+    
+    ## 自动确定几何类型
+    if 'WKT' in DataFrame.columns:
+        GeomTypes = DataFrame['WKT'].apply(lambda x:x.split(' ')[0])
+        GeomType = GeomTypes.value_counts().idxmax()
+        kwargs['GeometryType'] = dtype.GetWKBGeomTypeName(GeomType)
+
     BufCSV = DataFrame.to_csv(index = False)
     
     name = _RandintName()
@@ -192,9 +198,10 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwa
 
     from . import vrt
     vrt_ds_sql = vrt.VRTDataSource()
-    VRTPars = vrt_ds_sql.add_file(VirtualCSVPath, NewName = name)
-    VRTPars.set_item('LayerSRS', text = Proj)
     
+    kwargs['LayerSRS'] = Proj
+    VRTPars = vrt_ds_sql.add_file(VirtualCSVPath, NewName = name, **kwargs)
+
     if not KeepWKT:
         VRTPars.set_OpenOptions(OpenOptions = {'KEEP_GEOM_COLUMNS':'No'})
     vrt_file = vrt_ds_sql.to_file()
@@ -202,41 +209,4 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwa
     from .open import ReadVector
     NewLayer = ReadVector(vrt_file)
  
-    return NewLayer
-    
-    ###########################################################################
-
-    # ColNames = list(DataFrame.columns)
-    # if set(ColNames) == set(['WKT']):
-    #     DataFrame = DataFrame.reset_index()
-    #     DataFrame.rename(columns = {'index':'GmaID'}, inplace = True)
-    #     ColNames = list(DataFrame.columns)
-        
-    # if 'WKT' in ColNames:
-    #     if KeepWKT is False:
-    #         ColNames.remove('WKT')   
-    #     GeomC = 'geometry AS geom,'
-    # else:
-    #     GeomC = ''
-        
-    # KeepField = '","'.join(map(str, ColNames))
-    
-    # BufCSV = DataFrame.to_csv(index = True)
-
-    # name = _RandintName()
-    # VirtualCSVPath = f"{env.WorkSpace}/{name}.csv"
-    # FileFromMemBuffer(VirtualCSVPath, BufCSV)
-    # Proj = SpatialReference(Projection).Export()
-
-    # SQLStatement = f'''SELECT {GeomC}"{KeepField}" FROM "{name}"'''
-
-    # from .open import Open
-
-    # GDB = Open(VirtualCSVPath)
-    # NewLayer = GDB.SQLQuery(SQLStatement, LayerSRS = Proj)
-    
-    # if env.VectorReadMode == 1:
-    #     # ## 移除临时文件
-    #     GDB._dataset.un_link()
-    
-    # return NewLayer# Layer(BaseDataSet)    
+    return NewLayer  

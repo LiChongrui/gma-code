@@ -4,32 +4,26 @@
 ## 工作空间
 WorkSpace = '/vsimem/'
 
-## 矢量数据读取方式
-VectorReadMode = 0 # 0:直读；1：创建副本读取
+## 回调函数
+CallBack = None 
 
-## 是否允许中间数据以 VRT 格式保存
-VectorAllowVRT = False 
+## 矢量数据（已移除）
+# VectorReadMode = 0 # 矢量读取方式。0:直读；1：创建副本读取
+# VectorAllowVRT = False  ## 是否允许中间数据以 VRT 格式保存
 
 ## Numpy 运算栅格像素位置
 PixOffset = 1 # 0：像素左上角，1：像素中心。
 
-## 最大内存限制
-MemoryLimit = None
+## SQL 运算
+SQLAllowResultEmpty = False # 是否接受空的 SQL 结果
 
-## 回调函数
-CallBack = None 
-
-## 单位执行周期最大数据计算量（个）
-MaxPT = 1e+7
+## 系统资源利用
+MemoryLimit = None ## 最大内存限制
+MaxPT = 1e+7 ## 单位执行周期最大数据计算量（个）
 
 ## 地理处理参数配置
 GeoConfig = {"VeFormat": 'GPKG',  ## 矢量数据交换格式
              "RaFormat": 'GTiff',   ## 栅格数据交换格式
              "VeOpenOpts": [], ## 矢量打开选项
-             "RaTranOptions": []
-          }
-
-## 临时参数
-VectorTempPars = {}
-RasterTempPars = {}
-
+             "RaTranOptions": [], ## 栅格转换选项
+             }

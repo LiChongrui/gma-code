@@ -28,15 +28,15 @@
   <PAMRasterBand band="1">
     <NoDataValue>-3.27670000000000E+04</NoDataValue>
     <ColorInterp>Gray</ColorInterp>
-    <Metadata domain="IMAGE_STRUCTURE">
-      <MDI key="COMPRESSION">JPEG2000</MDI>
-    </Metadata>
     <Metadata>
       <MDI key="STATISTICS_MAXIMUM">6119</MDI>
       <MDI key="STATISTICS_MEAN">-1898.8091450618</MDI>
       <MDI key="STATISTICS_MINIMUM">-10090</MDI>
       <MDI key="STATISTICS_STDDEV">2648.8577255829</MDI>
       <MDI key="STATISTICS_VALID_PERCENT">100</MDI>
+    </Metadata>
+    <Metadata domain="IMAGE_STRUCTURE">
+      <MDI key="COMPRESSION">JPEG2000</MDI>
     </Metadata>
   </PAMRasterBand>
 </PAMDataset>

@@ -130,7 +130,7 @@ class PlotLUtils:
             else:
                 raise ValueError(f'Fields "{FieldName}" are not all exist!')
 
-            LayerAT = self.GMALayer.AttributeTable.loc[self.OptInfo['SelID'].values]
+            LayerAT = self.GMALayer.ToDataFrame().loc[self.OptInfo['SelID'].values]
             Labels = LayerAT[FieldName[0]].astype(str)
             for n in FieldName[1:]:
                 Labels = Labels.str.cat(LayerAT[n].astype(str), sep = str(Connector))

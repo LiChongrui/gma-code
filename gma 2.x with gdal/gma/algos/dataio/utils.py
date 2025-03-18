@@ -23,47 +23,30 @@ def GetResolution(Resolution):
     
 def CreateVectorEx(Output = None, Format = None):
     ''''''
-    TempPars = env.VectorTempPars
     if Format is None:
-        if 'Format' in TempPars:
-            Format = TempPars['Format']
-        else:
-            Format = env.GeoConfig.get("VeFormat", 'GPKG')
+        Format = env.GeoConfig.get("VeFormat", 'GPKG')
 
     VeFormat = get.GetVectorFormat(Format)
     if Output is None:
-        if 'Output' in TempPars:
-            Path = TempPars['Output']
-        else:
-            Path = _MEMTempPath()
+        Path = _MEMTempPath(VeFormat.Extension)
     else:
         Path = check.ParentPath(Output, Format)    
 
     Driver = GetDriverByName(VeFormat.Name)
     BaseDataSet = Driver.create(Path, 0, 0, 0, 0,
                                 options = VeFormat.VLCOptions)
-    
-    env.VectorTempPars = {}
-    
+
     return BaseDataSet
 
 def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = None, 
                    DataType = 'Float32'):
     ''''''
-    
-    TempPars = env.RasterTempPars 
     if Format is None:
-        if 'Format' in TempPars:
-            Format = TempPars['Format']
-        else:
-            Format = env.GeoConfig.get("RaFormat", 'GTiff')   
+        Format = env.GeoConfig.get("RaFormat", 'GTiff')   
     RaFormat = get.GetRasterFormat(Format)
     
     if Output is None:
-        if 'Output' in TempPars:
-            Path = TempPars['Output']
-        else:
-            Path = _MEMTempPath()
+        Path = _MEMTempPath(RaFormat.Extension)
     else:
         Path = check.ParentPath(Output, Format)
 
@@ -73,8 +56,6 @@ def CreateRasterEx(Shape = (1, 512, 512), Output = None, Format = None,
     BaseDataSet = Driver.create(Path, Columns, Rows, Bands,
                                 GetRasterDataTypeCode(DataType),
                                 options = RaFormat.RCOptions)
-    
-    env.RasterTempPars = {}
 
     return BaseDataSet
 

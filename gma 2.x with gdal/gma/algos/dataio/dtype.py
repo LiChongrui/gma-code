@@ -4,7 +4,7 @@ from .base import const, np
 
 class GMADataType:
     
-    def __init__(self, name, code, opt_dt = None, default = None, *args, **kwargs):
+    def __init__(self, name, code = 0, opt_dt = None, default = None, *args, **kwargs):
         self.name = name
         self.code = code
         if opt_dt:
@@ -207,7 +207,7 @@ class GeomType:
     GEOMETRYCOLLECTION = GMADataType('GeometryCollection', 7)
     GEOMETRYCOLLECTION3D = GMADataType('3DGeometryCollection', -2147483641)
     LINE = LINESTRING = GMADataType('LineString', 2)
-    LINESTRING3D = GMADataType('3DLineString', -2147483646)
+    LINESTRING3D = LINE3D = GMADataType('3DLineString', -2147483646)
     MEASUREDCIRCULARSTRING = GMADataType('MeasuredCircularString', 2008)
     MEASUREDCIRCULARSTRING3D = GMADataType('3DMeasuredCircularString', 3008)
     MEASUREDCOMPOUNDCURVE = GMADataType('MeasuredCompoundCurve', 2009)
@@ -218,12 +218,12 @@ class GeomType:
     MEASUREDCURVEPOLYGON3D = GMADataType('3DMeasuredCurvePolygon', 3010)
     MEASUREDGEOMETRYCOLLECTION = GMADataType('MeasuredGeometryCollection', 2007)
     MEASUREDGEOMETRYCOLLECTION3D = GMADataType('3DMeasuredGeometryCollection', 3007)
-    MEASUREDLINESTRING = GMADataType('MeasuredLineString', 2002)
+    MEASUREDLINESTRING = MEASUREDLINE = GMADataType('MeasuredLineString', 2002)
     MEASUREDLINESTRING3D = GMADataType('3DMeasuredLineString', 3002)
     MEASUREDMULTICURVE = GMADataType('MeasuredMultiCurve', 2011)
     MEASUREDMULTICURVE3D = GMADataType('3DMeasuredMultiCurve', 3011)
-    MEASUREDMULTILINESTRING = GMADataType('MeasuredMultiLineString', 2005)
-    MEASUREDMULTILINESTRING3D = GMADataType('3DMeasuredMultiLineString', 3005)
+    MEASUREDMULTILINESTRING = MEASUREDMULTILINE = GMADataType('MeasuredMultiLineString', 2005)
+    MEASUREDMULTILINESTRING3D = MEASUREDMULTILINE3D = GMADataType('3DMeasuredMultiLineString', 3005)
     MEASUREDMULTIPOINT = GMADataType('MeasuredMultiPoint', 2004)
     MEASUREDMULTIPOINT3D = GMADataType('3DMeasuredMultiPoint', 3004)
     MEASUREDMULTIPOLYGON = GMADataType('MeasuredMultiPolygon', 2006)
@@ -245,7 +245,7 @@ class GeomType:
     MULTICURVE = GMADataType('MultiCurve', 11)
     MULTICURVE3D = GMADataType('3DMultiCurve', 1011)
     MULTILINE = MULTILINESTRING = GMADataType('MultiLineString', 5)
-    MULTILINESTRING3D = GMADataType('3DMultiLineString', -2147483643)
+    MULTILINESTRING3D = MULTILINE3D = GMADataType('3DMultiLineString', -2147483643)
     MULTIPOINT = GMADataType('MultiPoint', 4)
     MULTIPOINT3D = GMADataType('3DMultiPoint', -2147483644)
     MULTIPOLYGON = GMADataType('MultiPolygon', 6)
@@ -265,17 +265,17 @@ class GeomType:
     TIN3D = GMADataType('3DTIN', 1016)
     TRIANGLE = GMADataType('Triangle', 17)
     TRIANGLE3D = GMADataType('3DTriangle', 1017)
-
-def _get_geom_datatype_(name_or_code):
+    
+def _get_geom_datatype_(name_or_code, base_class = GeomType):
     if isinstance(name_or_code, int):
         from .base import GeometryTypeToName
         name = GeometryTypeToName(name_or_code)
         if 'UNRECOGNIZED' in name.upper():
-            return GeomType.UNKNOWN
+            return base_class.UNKNOWN
         else:
             name = name.split('(')[0].replace(' ', '')
     elif name_or_code is None:
-        return GeomType.UNKNOWN
+        return base_class.UNKNOWN
     elif isinstance(name_or_code, str) is False:
         name = str(name_or_code)
     else:
@@ -284,7 +284,7 @@ def _get_geom_datatype_(name_or_code):
     if name[:2] in ['3D', '3d']:
         name = name[2:] + '3D'
 
-    GMA_GT = getattr(GeomType, name.upper(), GeomType.UNKNOWN)
+    GMA_GT = getattr(base_class, name.upper(), base_class.UNKNOWN)
     
     return GMA_GT
     
@@ -297,6 +297,91 @@ def GetGeomTypeCode(name_or_code):
     ''' 获取  gma/ogr 几何体代码'''
     code = _get_geom_datatype_(name_or_code).code    
     return code
+
+def GetTranGeomTypeName(name_or_code, sdim = False):
+    ''' 获取 可转换的 几何体代码 和 维度'''
+    name = GetGeomTypeName(name_or_code)
+    base = name.replace('Measured', '').replace('3D', '') 
+    if sdim:
+        SDim = 'XY'
+        if '3D' in name:
+            SDim += 'Z'
+        if 'Measured' in name:
+            SDim += 'M'
+        return base, SDim
+    else:
+        return base
+    
+def GetTranMultiGeomTypeName(name_or_code, sdim = False):
+    ''' 获取 可转换的 多几何体代码 和 维度'''
+    name = GetGeomTypeName(name_or_code)
+    base = name.replace('Measured', '').replace('3D', '') 
+    if 'Multi' not in base:
+        newbase = 'Multi' + base
+        newbase = GetGeomTypeName(newbase)
+        if newbase != 'Unknown':
+            base = newbase
+      
+    SDim = 'XY'
+    if '3D' in name:
+        SDim += 'Z'
+    if 'Measured' in name:
+        SDim += 'M'
+    
+    if 'M' in SDim:
+       base = 'Measured' + base
+    if 'Z' in SDim:
+       base = '3D' + base
+       
+    if sdim:
+        return base, SDim
+    else:
+        return base
+
+@const
+class WKBGeomType:
+    
+    UNKNOWN = WKBUNKNOWN = GMADataType('wkbUnknown', 0)
+    LINE = LINESTRING = WKBLINESTRING = GMADataType('wkbLineString', 2)
+    POINT = WKBPOINT = GMADataType('wkbPoint', 1)
+    POLYGON = WKBPOLYGON = GMADataType('wkbPolygon', 3)
+    MULTILINE = MULTILINESTRING = WKBMULTILINESTRING = GMADataType('wkbMultiLineString', 5)
+    MULTIPOINT = WKBMULTIPOINT = GMADataType('wkbMultiPoint', 4)
+    MULTIPOLYGON = WKBMULTIPOLYGON = GMADataType('wkbMultiPolygon', 6)
+    GEOMETRYCOLLECTION = WKBGEOMETRYCOLLECTION = GMADataType('wkbGeometryCollection', 7)
+    
+    
+def _get_wkb_geom_datatype(name_or_code):
+    
+    dt = _get_geom_datatype_(name_or_code, base_class = WKBGeomType)
+    name = dt.name
+    if name == 'wkbUnknown':
+        name = GetTranGeomTypeName(name_or_code)
+        base = name.replace('Measured', '').replace('3D', '') 
+        dt = _get_geom_datatype_(base, base_class = WKBGeomType)
+    return dt
+    
+def GetWKBGeomTypeName(name_or_code):
+    ''' 获取 VRT WKB 几何体名称'''
+    dt = _get_wkb_geom_datatype(name_or_code)
+    name = dt.name
+
+    return name
+
+def GetWKBGeomTypeCode(name_or_code):
+    ''' 获取 VRT WKB 几何体代码'''
+    dt = _get_wkb_geom_datatype(name_or_code)
+    code = dt.code
+    return code
+
+def GetWKBMultiGeomType(name_or_code): 
+    dt = _get_wkb_geom_datatype(name_or_code)
+    code = dt.code
+    name = dt.name 
+    if code in [1, 2, 3]:
+        name = f'wkbMulti{name[3:]}'
+
+    return name
 
 ###↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑几何体
 

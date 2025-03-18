@@ -29,7 +29,10 @@ def keep_iterable(Item):
     if isinstance(Item, str):
         Items = [Item]
     elif isinstance(Item, Iterable):
-        Items = Item
+        if isinstance(Item, list):
+            Items = Item
+        else:
+            Items = list(Item)
     else:
         Items = [Item]
            
@@ -45,14 +48,31 @@ def resize_items(Items, SelNum):
         Items = Items + [Items[-1]] * (SelNum - len(Items)) 
     return Items
 
-def concat_items(Items, Connector = '', Ignores = ['']):
+def concat_items(Items, Connector = '', Ignores = ['', None], KeepStrType = False):
     
     Items = keep_iterable(Items)
+    def _get_item_(item):
+        if item in Ignores:
+            return ''
+        if isinstance(item, str):
+            if KeepStrType:
+                item = f'"{item}"'
+        else:
+            item = str(item)
+        return item
     
-    NewItems = [item if isinstance(item, str) else str(item) 
-                for item in Items if item not in Ignores]
-    res = Connector.join(NewItems)
-    
-    return res
+    if not Items:
+        return ''
+
+    for i, item in enumerate(Items):
+        res = _get_item_(item)  
+        if res:
+            break
+ 
+    for item in Items[i + 1:]:
+        item = _get_item_(item)
+        if item:
+            res += f'{Connector}{item}'
+    return res    
     
 

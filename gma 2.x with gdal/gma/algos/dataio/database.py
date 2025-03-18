@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from .base import (BaseDataSet, pd, env, cached_property)
+from .base import (BaseDataSet, pd, cached_property)
 from .vrt import execute_sql
 
 from .veds import Layer
@@ -188,10 +188,7 @@ class GeoDataBase:
         '''
         try:
             NewLayer = Layer(self._dataset, layer_id_or_name = LYIDOrName) 
-            if env.VectorReadMode != 1:
-                return NewLayer
-            else:
-                return NewLayer.Copy()
+            return NewLayer
         except:
             raise RuntimeError(f'Cannot get the Layer({LYIDOrName}) from GeoDataBase.') from None
             
