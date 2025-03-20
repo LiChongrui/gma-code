@@ -6,7 +6,7 @@ from .base import (BaseDataSet,  DatasetIONumPy, cached_property, Iterable, erro
 from .utils import _MEMTempPath, GetResolution
 from .spatref import SpatialReference
 
-def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
+def GMARasterTranslate(*Input, Output = None, Format = None, Optional = {},
                        TranType = 'Translate', **kwargs):
     
     from .warp import Warp, Translate
@@ -19,8 +19,8 @@ def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
                 spat = SpatialReference(crs)
                 kwargs[crsName] = spat.Export()
 
-    thisDS = [ds._dataset if isinstance(ds, DataSet) else ds for ds in GMADataSet]
-    
+    thisDS = [ds._dataset if isinstance(ds, DataSet) else ds for ds in Input]
+
     if Format is None:
         Format = env.GeoConfig.get('RaFormat', 'GTiff')
         
@@ -52,6 +52,7 @@ def GMARasterTranslate(*GMADataSet, Output = None, Format = None, Optional = {},
             raise ValueError('In methoded "Translate", the number of inputs and outputs '
                              'must be the same.')
         try:
+            
             BaseResults = [Translate(this, out_put, **kwargs) for this, out_put in zip(thisDS, Output)]
         except Exception as E:
             raise error.TranslateError(str(E)) from None
@@ -78,7 +79,7 @@ class DataSet:
         else:
             raise RuntimeError(f'Does not support {GMADataSet} to DataSet!')
         
-    def AlgebraicCalculus(self, AggFunOrExp = 'np.int32(GDS)'):
+    def AlgebraicCalculus(self, AggFunOrExp = 'np.int32(GDS)', **kwargs):
         '''
         Perform algebraic operations on DataSet.
             
@@ -92,12 +93,15 @@ class DataSet:
             GBi: The band, i is the band number, starting from 1.
             
             Supports all NumPy functions.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.rads.GMARasterTranslate.
 
         Returns
         ----------
         Type: DataSet.        
         '''
-        return self._expression_(AggFunOrExp)  
+        return self._expression_(AggFunOrExp, **kwargs)  
     
     @property
     def Bands(self):
@@ -123,7 +127,10 @@ class DataSet:
         Parameters
         ----------
         MLayer: Layer.
-            An GMA Layer!
+            A GMA Layer!
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.rads.GMARasterTranslate.
                
         Returns
         ----------
@@ -236,8 +243,10 @@ class DataSet:
         
         BaseDataSet.set_spat_ref(self.SpatRef._spat_ref)
         BaseDataSet.set_geo_transform(GeoT)
+        
+        NewDataSet = DataSet(BaseDataSet)
 
-        return DataSet(BaseDataSet)
+        return NewDataSet
     
     def GenMaskLayer(self, IgnoreNoData = True, Band = 1, **kwargs):
         '''
@@ -250,6 +259,9 @@ class DataSet:
             
         Band = int. Default 1.
             Number of the element calculation band. Start with 1.
+            
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
             
         Returns
         ----------
@@ -412,7 +424,7 @@ class DataSet:
         '''Raster coordinate system/projection.--> str'''
         return self.SpatRef.Export() 
     
-    def Reproject(self, NewProj):   
+    def Reproject(self, NewProj, **kwargs):   
         '''
         Reproject to another coordinate system.
         
@@ -421,6 +433,11 @@ class DataSet:
         NewProj: str or int.
             The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
             characters.
+               
+        **Optional
+        ----------
+        **kwargs:
+            Other parameters passed to algos.dataio.rads.GMARasterTranslate.
 
         Returns
         ----------
@@ -436,11 +453,11 @@ class DataSet:
         outFormat = 'MEM' if self.Driver in ['NUMPY', 'MEM'] else None
         NewResult = GMARasterTranslate(self, Format = outFormat, TranType = 'Warp', 
                                        dstSRS = NewProj,
-                                       transformerOptions = TFO)
+                                       transformerOptions = TFO, **kwargs)
             
         return NewResult
     
-    def Resample(self, Resolution, Method = 'Nearest'):       
+    def Resample(self, Resolution, Method = 'Nearest', **kwargs):       
         '''
         Change the spatial resolution of the DataSet.
 
@@ -455,8 +472,11 @@ class DataSet:
             Resampling method. Supported resampling methods include: 
                 
             'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
-            'Average', 'RMS', 'Mode'.       
-        
+            'Average', 'RMS', 'Mode'.    
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.rads.GMARasterTranslate.
+    
         Returns
         ----------
         Type: DataSet.        
@@ -466,7 +486,7 @@ class DataSet:
         ResolutionX, ResolutionY = GetResolution(Resolution)
         Method = dtype.ResampleMethod[Method]
         NewResult = GMARasterTranslate(self, xRes = ResolutionX, yRes = ResolutionY,
-                                       resampleAlg = Method)
+                                       resampleAlg = Method, **kwargs)
         
         return NewResult
     
@@ -494,10 +514,13 @@ class DataSet:
         ----------
         Format = str. Default 'GTiff'.
             Output file format. For other formats, see gft.RasterSummary().CreatableFormats.    
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.rads.GMARasterTranslate.
 
         '''
         
-        GMARasterTranslate(self, Output, Format = Format, Optional = {'ReturnResult': False}, 
+        GMARasterTranslate(self, Output = Output, Format = Format, Optional = {'ReturnResult': False}, 
                            **kwargs)
         
     def Shift(self, Distance = 1):
@@ -622,6 +645,9 @@ class DataSet:
         GeomType = str. Default None.
             Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
             'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
+            
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
         
         Returns
         ----------
@@ -636,9 +662,7 @@ class DataSet:
         if TranBand > self.Bands:
             raise ValueError(f'The maximum value of the conversion band is {self.Bands}!')
 
-        oDS = CreateLayer(#Name = f"{self.Name}_{TranBand}", 
-                          Proj = self.SpatRef,
-                          GeomType = GeomType, **kwargs)
+        oDS = CreateLayer(Proj = self.SpatRef, GeomType = GeomType, **kwargs)
 
         TranB = self._dataset.get_band(TranBand)
         MaskBand = TranB.get_mask_band()
@@ -732,7 +756,7 @@ class DataSet:
 
         return (GmaDataSet, MDataSet)
     
-    def _math_(self, MDataSet, Method = '+'):
+    def _math_(self, MDataSet, Method = '+',  **kwargs):
         '''math exp.'''
         if isinstance(MDataSet, (int, float, np.ndarray)):
             m_np_array = MDataSet
@@ -776,16 +800,15 @@ class DataSet:
         
         from .create import CreateDataSet
         
-        NewDataset = CreateDataSet(result, 
-                                   Projection = self.Projection, 
-                                   Transform = GeoTransform,
-                                   NoData = OutNoData, 
-                                   Format = None,
-                                   ComputeStatistics = False)
+        kwargs.update(dict(Projection = self.Projection, 
+                           GeoTransform = GeoTransform,
+                           NoData = OutNoData))
 
+        NewDataset = CreateDataSet(result,  **kwargs)
+        
         return NewDataset
     
-    def _expression_(self, AggFunOrExp = 'np.int32(GDS)'):
+    def _expression_(self, AggFunOrExp = 'np.int32(GDS)', **kwargs):
         '''Calculate data using expressions. -> DataSet'''
         
         from .create import CreateDataSet
@@ -846,13 +869,12 @@ class DataSet:
                     if isinstance(GBi, np.ndarray):
                         result[GBi == self.NoData] = NewNoData
                         break
+        
+        kwargs.update(dict(Projection = self.Projection, 
+                           GeoTransform = self.GeoTransform,
+                           NoData = NewNoData))
 
-        NewDataset = CreateDataSet(result, 
-                                   Projection = self.Projection, 
-                                   Transform = self.GeoTransform,
-                                   NoData = NewNoData, 
-                                   Format = None,
-                                   ComputeStatistics = False)
+        NewDataset = CreateDataSet(result,  **kwargs)
         
         return NewDataset        
         

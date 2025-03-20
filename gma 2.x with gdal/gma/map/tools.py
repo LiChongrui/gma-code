@@ -45,7 +45,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     if XPoints == []:
         XLineFeatrue = None
     else:
-        XLineFeatrue = CreateFeature(XPoints, GeomType = 'MultiLine', Proj = TargetProj)
+        XLineFeatrue = CreateFeature(XPoints, GeomType = 'MultiLine', Projection = TargetProj)
 
     YPoints = []
     for y in YLOC:
@@ -55,7 +55,7 @@ def CreateGridFLines(LONRange = (-180, 180, 15), LATRange = (-90, 90, 15), Targe
     if YPoints == []:
         YLineFeatrue = None
     else:    
-        YLineFeatrue = CreateFeature(YPoints, GeomType = 'MultiLine', Proj = TargetProj)
+        YLineFeatrue = CreateFeature(YPoints, GeomType = 'MultiLine', Projection = TargetProj)
     
     return XLineFeatrue, YLineFeatrue   
 
@@ -87,45 +87,12 @@ def CreateFrameExtent(Extent = DefaultMaxBOU, ExtentProj = 'WGS84', TargetProj =
         FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)
         FrameBOU = CreatExtextBOU(*FrameFT.Boundary)
 
-        Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Proj = TargetProj)   
+        Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Projection = TargetProj)   
         
         Frame = TargetFrame.Intersection(Frame)
         World = Frame.Intersection(TargetWorld).Reproject('WGS84')
         
     return Frame, World
-
-# def CreateFrameExtent(Extent = DefaultMaxBOU, TargetProj = None):
-#     '''获取地图框四边界线(优先方形)'''
-
-#     try:
-#         Left, Right = np.sort(np.clip([Extent[0], Extent[2]], DefaultMaxBOU[0], DefaultMaxBOU[2]))
-#         Bottom, Top = np.sort(np.clip([Extent[1], Extent[3]], DefaultMaxBOU[1], DefaultMaxBOU[3]))
-#     except:
-#         Left, Bottom, Right, Top = DefaultMaxBOU
-           
-#     UsedProj = SpatRef(4326) 
-    
-#     UsedProj._metadata['USAGE'] = [Left, Bottom, Right, Top]
-
-#     Frame = UsedProj.GetUseFeature()    
-    
-#     if UsedProj is None:
-#         World = UsedProj.GetUseFeatureInWGS84()    
-#     else:
-#         TargetProj = SpatRef(TargetProj)
-#         TargetWorld = TargetProj.GetUseFeatureInWGS84()  
-#         TargetFrame = TargetProj.GetUseFeature()
-
-#         ####### 
-#         FrameFT = Frame.Intersection(TargetWorld).Reproject(TargetProj)#.Extent()
-
-#         FrameBOU = np.concatenate(CreatExtextBOU(*FrameFT.Boundary))#.tolist()
-#         Frame = CreateFeature(FrameBOU, GeomType = 'Polygon', Proj = TargetProj)   
-        
-#         Frame = TargetFrame.Intersection(Frame)
-#         World = Frame.Intersection(TargetWorld).Reproject('WGS84')
-        
-#     return Frame, World
 
 def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
     '''
@@ -170,7 +137,7 @@ def CreatePlotFeature(Points, GeomType = 'MultiPoint', Projection = 'WGS84'):
             PsNew0 = np.linspace(P1, P2, PNumber).tolist()
             PsNew = PsNew + PsNew0
             
-    PlotFeature = CreateFeature(PsNew, GeomType = GeomType, Proj = Projection) 
+    PlotFeature = CreateFeature(PsNew, GeomType = GeomType, Projection = Projection) 
        
     return PlotFeature 
         

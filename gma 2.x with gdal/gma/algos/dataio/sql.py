@@ -17,7 +17,7 @@ class SimpleSQL:
         self.layer = f'"{self.GMALayer.Name}"'
         
         self.out_geom_name = self.geom = self.GMALayer._geom_col
-        self.out_geoms = []
+        self.out_geomfun_res = []
         
         ### 配置几何方法
         self.add_geom_fun(SQLGeomFun, SQLGeomFunPars, self.out_geom_name)
@@ -43,7 +43,7 @@ class SimpleSQL:
         else:
             geomFun += f" AS {SQLFun}"
 
-        self.out_geoms.append(geomFun)
+        self.out_geomfun_res.append(geomFun)
      
     def set_where_fun(self, SLQWhereFun, SLQWhereFunPars = None, Const = ''):
         if SLQWhereFun is None:
@@ -58,18 +58,18 @@ class SimpleSQL:
             
     def build_sql(self):
         
-        if self.out_geoms:
-            out_geoms = self._concat_items_(self.out_geoms)
+        if self.out_geomfun_res:
+            out_geomfun_res = self._concat_items_(self.out_geomfun_res)
         elif self.geom:
-            out_geoms = self.geom
+            out_geomfun_res = self.geom
         else:
-            out_geoms = ''
+            out_geomfun_res= ''
             
         out_fields = self._concat_items_(self.fields, KeepStrType = True) 
         where_r = '\n' if self.where else ''
 
         SQLStatement = ('SELECT\n'   
-                        f'    {self._concat_items_([out_geoms, out_fields])}\n'
+                        f'    {self._concat_items_([out_geomfun_res, out_fields])}\n'
                         'FROM\n'
                         f'    {self.layer}\n'
                         f'{self.where}{where_r}'
@@ -118,6 +118,7 @@ class NormalizeSQL(SimpleSQL):
         self._sql_items_(KeepFieldsLayerID)
         
         self.set_geom_fun(SQLGeomFun, SQLGeomFunPars)
+        self.out_geomfun_res = []
         
         self.where = ''
 
@@ -156,12 +157,17 @@ class NormalizeSQL(SimpleSQL):
         
     def build_sql(self):
         
+        if self.out_geomfun_res:
+            out_geomfun_res = self._concat_items_(self.out_geomfun_res)
+        else:
+            out_geomfun_res = ''
+        
         out_geom = f'{self.geom}'
         out_fields = self._concat_items_(self.fields)
         where_r = '\n' if self.where else ''
         
         SQLStatement = ('SELECT\n'   
-                        f'    {self._concat_items_([out_geom, out_fields])}\n'
+                        f'    {self._concat_items_([out_geom, out_geomfun_res, out_fields])}\n'
                         'FROM\n'
                         f'    {self.layers}\n'
                         f'{self.where}{where_r}'

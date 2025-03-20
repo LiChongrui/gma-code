@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .base import (CreateBaseFeature, OpenNumPyArray, FileFromMemBuffer, 
-                   np, pd, arrpro, check, Iterable, env)
+                   np, pd, arrpro, check, Iterable, env, tools)
 
 from .utils import CreateVectorEx, _RandintName
 from . import dtype
@@ -19,23 +19,22 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG', **kwargs):
     from .database import GeoDataBase
     return GeoDataBase(NewDS)
 
-def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwargs):
+def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84', **kwargs):
     '''创建几何体'''
-    Spat = SpatialReference(Proj)
+    Spat = SpatialReference(Projection)
       
     if isinstance(GeomStrOrPoints, (np.ndarray, tuple, list)) is False:
-        from .base import CreateGeometryFromStr
-        OGRGeom = CreateGeometryFromStr(GeomStrOrPoints) 
+        from .base import CreateBaseGeometryFromStr
+        OGRGeom = CreateBaseGeometryFromStr(GeomStrOrPoints) 
     else:
-        GeomType = dtype.GetGeomTypeName(GeomType)
-
+        GeomType = dtype.GetTranGeomTypeName(GeomType)
         if isinstance(GeomStrOrPoints, np.ndarray):
             GeomStrOrPoints = GeomStrOrPoints.tolist()
         elif isinstance(GeomStrOrPoints, tuple):
             GeomStrOrPoints = list(GeomStrOrPoints)
-            
-        from .base import CreateGeometryFromPoints
-        OGRGeom = CreateGeometryFromPoints(GeomStrOrPoints, GeomType) 
+        
+        from .base import CreateBaseGeometryFromPoints
+        OGRGeom = CreateBaseGeometryFromPoints(GeomStrOrPoints, GeomType) 
     
     if OGRGeom is None:
         raise RuntimeError('Unable to create input as Feature!')
@@ -49,24 +48,40 @@ def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwar
 
     return OGRGeom
 
-def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', **kwargs):
+def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84', Fields = {}, **kwargs):
     '''创建Feature'''
 
-    OGRGeom = CreateGeometry(GeomStrOrPoints, 
-                             GeomType = GeomType, 
-                             Proj = Proj)
+    OGRGeom = CreateGeometry(GeomStrOrPoints, GeomType = GeomType, Projection = Projection)
     
-    OGRFeature = CreateBaseFeature()
+    from .base import BaseFeatureDefn, CreateBaseFieldDefn
+    
+    FeatureDefn = BaseFeatureDefn() 
+    ################## 创建字段定义
+    set_fv = {}
+    for k, v in Fields.items(): 
+        v = list(tools.keep_iterable(v))
+        if len(v) >= 2:
+            v[1] = dtype.GetFieldDataTypeCode(v[1])
+        oFieldID = CreateBaseFieldDefn(k, *v)
+        FeatureDefn.add_field_defn(oFieldID)
+        if v[0]:
+            set_fv[k] = v[0]
+    
+    OGRFeature = CreateBaseFeature(FeatureDefn)
+    ################## 设置字段值
+    for k, v in set_fv.items(): 
+        OGRFeature.set_field(k, v)
+        
     OGRFeature.set_geom(OGRGeom)
     
     from .veds import Feature
     return Feature(OGRFeature)
 
-def CreateLayer(*Features, Name = None, Proj = 'WGS84', GeomType = None, 
+def CreateLayer(*Features, Name = None, Projection = 'WGS84', GeomType = None, 
                 Output = None, Format = None, **kwargs):
     '''创建 gma Layer！'''
 
-    SpatRef = SpatialReference(Proj)
+    SpatRef = SpatialReference(Projection)
     GeomType = 0 if GeomType is None else dtype.GetGeomTypeCode(GeomType)
     Name = _RandintName() if Name is None else str(Name)
 
@@ -84,7 +99,7 @@ def CreateLayer(*Features, Name = None, Proj = 'WGS84', GeomType = None,
             if n not in Names:
                 Names.append(n)
                 BaseLayer.set_field(fdn)
-                
+        
         NewBaseFT = CreateBaseFeature(BaseLayer.feature_defn)
         NewBaseFT.set_from(FT._feature)
 
@@ -96,17 +111,19 @@ def CreateLayer(*Features, Name = None, Proj = 'WGS84', GeomType = None,
                 SetFeature(ft)
         else:
             SetFeature(FT)
-            
-    if (len(Names) == 0) and Features:
-        BaseLayer.create_new_field('GmaFID', 0)
 
     from .veds import Layer
     return Layer(BaseDataS)
 
-def CreateDataSetBase(Array, Projection = None, Transform = None, DataType = None, NoData = None, 
-                      ComputeStatistics = False, Metadata = None, **kwargs):
+def CreateDataSet(Array, Output = None, Projection = None, GeoTransform = None,
+                  DataType = None, NoData = None, Format = 'GTiff',
+                  ComputeStatistics = False, Metadata = None, **kwargs):
     
-    '''创建 gma DataSetBase！'''
+    if 'Transform' in kwargs:
+        print('Parameter "Transform" has been deprecated, please use "GeoTransform" instead.')
+        GeoTransform = kwargs.pop('Transform')
+
+    '''创建 gma DataSet！'''
     if isinstance(Array, np.ndarray) is False:
         Array = arrpro.ToNumericArray(Array)
     
@@ -115,21 +132,16 @@ def CreateDataSetBase(Array, Projection = None, Transform = None, DataType = Non
                         f'Input dimension: {Array.ndim}!')
     elif Array.ndim == 2:
         Array = np.expand_dims(Array, 0)    
-    
+
     if DataType is not None:
-        NumpyDataType = dtype.RasterToNumpyDataType(DataType)
-        Array = Array.astype(NumpyDataType)
+        NewNumpyDataType = dtype.RasterToNumpyDataType(DataType)
     else:
-        ## 对无法转换为 gma 识别的数据类型进行处理
-        GmaDT = dtype.NumpyToRasterDataType(Array.dtype)
-        NumpyDataType = dtype.RasterToNumpyDataType(GmaDT)
+        NewNumpyDataType = dtype.RasterToNumpyDataType(Array.dtype)
+    if Array.dtype != NewNumpyDataType:
+        Array = Array.astype(NewNumpyDataType)
         
-        if Array.dtype.type != NumpyDataType:
-            Array = Array.astype(NumpyDataType)
- 
     if NoData is None:
-        GMADT = dtype.NumpyToRasterDataType(Array.dtype)
-        NoData = dtype.GetDefaultNoDataValue(GMADT)
+        NoData = dtype.GetDefaultNoDataValue(Array.dtype)
     else:
         NoData = check.ValueType(NoData, 'unfinite')
    
@@ -138,9 +150,9 @@ def CreateDataSetBase(Array, Projection = None, Transform = None, DataType = Non
         Spat = SpatialReference(Projection)
         BaseDataSet.set_spat_ref(Spat._spat_ref) 
         
-    if Transform is None:    
-        Transform = (1, 1, 0, 1, 0, -1)
-    BaseDataSet.set_geo_transform(Transform)  
+    if GeoTransform is None:    
+        GeoTransform = (1, 1, 0, 1, 0, -1)
+    BaseDataSet.set_geo_transform(GeoTransform)  
     
     if isinstance(Metadata, dict):
         BaseDataSet.set_metadata(Metadata)
@@ -156,28 +168,16 @@ def CreateDataSetBase(Array, Projection = None, Transform = None, DataType = Non
                 BaseBand.set_statistics(*Statistics)
             except:
                 pass
-            
-    BaseDataSet.flush_cache()
-    
-    return BaseDataSet
-    
-def CreateDataSet(Array, Output = None, Projection = None, Transform = None,
-                  DataType = None, NoData = None, Format = 'GTiff', 
-                  ComputeStatistics = False, Metadata = None, **kwargs):
-    '''创建 gma DataSet！'''
-    
-    BaseDataSet = CreateDataSetBase(Array, Projection, Transform, DataType, NoData, 
-                                    ComputeStatistics, Metadata)
-    
+
     from .rads import DataSet
     GMAResule = DataSet(BaseDataSet) 
 
-    if Format is None:
-        return GMAResule   
-    else:     
-        GMAResule.SaveAs(Output, Format)
+    if Output:
+        GMAResule.SaveAs(Output, Format, **kwargs)
+        
+    return GMAResule
 
-def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwargs):
+def CreateLayerFromDataFrame(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwargs):
     '''从 pandas DataFrame 创建 gma Layer！'''
     
     if isinstance(DataFrame, pd.DataFrame) is False:

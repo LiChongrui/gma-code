@@ -43,7 +43,7 @@ def VSIFRead(VirtualCSVPath):
     
     return ATIO
 
-def CreateGeometryFromStr(GeomStr):
+def CreateBaseGeometryFromStr(GeomStr):
     '''从 字符串创建 几何体'''
     CType = ['Wkt', 'Json', 'EsriJson', 'GML', 'Wkb']
     for Type in CType:
@@ -55,21 +55,49 @@ def CreateGeometryFromStr(GeomStr):
         except:
             pass
     
-def CreateGeometryFromPoints(Points, GeomType):
+def CreateBaseGeometryFromPoints(Points, GeomType):
     StrPoints = str(Points).replace('(', '[').replace(')', ']')
     for i in range(4):
-        JSONP = '{"type":"%s", "coordinates":%s}' % (GeomType, f'{"[" * i}{StrPoints}{"]" * i}')
+        JSONP = '{"type":"%s", "coordinates":%s}' % (GeomType, StrPoints)
         OGRGeom = _ogr.CreateGeometryFromJson(JSONP)
-        if OGRGeom is None:
-            continue
-        if OGRGeom.is_empty() is False:
-            return OGRGeom
+  
+        if OGRGeom is not None:
+            if OGRGeom.is_empty() is False:
+                return OGRGeom
+        StrPoints = f'[{StrPoints}]'
         
-def CreateBaseFeature(feature_defn = None):
+def CreateBaseFeature(feature_defn = None, field_defns = None):
+    
     if feature_defn is None:
-        feature_defn = _ogr.new_FeatureDefn()
+        feature_defn = BaseFeatureDefn()
+        
+    if field_defns:
+        field_defns = tools.keep_iterable(field_defns)
+        for field_defn in field_defns:
+            feature_defn.add_field_defn(field_defn)   
+        
     OGRFeature = BaseFeature(feature_defn)
     return OGRFeature
+
+def CreateBaseFeatureDefn(field_defns = None):
+    
+    feature_defn = BaseFeatureDefn()
+    if field_defns:    
+        field_defns = tools.keep_iterable(field_defns) 
+        for field_defn in field_defns:
+            feature_defn.add_field_defn(field_defn) 
+        
+    return feature_defn
+
+def CreateBaseFieldDefn(name, field_type = 0, precision = None, width = None):
+    
+    oFieldID = BaseFieldDefn(name, field_type)
+    if precision:
+        oFieldID.set_precision(precision)
+    if width:
+        oFieldID.set_precision(width)
+    
+    return oFieldID
 
 def OpenEx(in_put, *args, **kwargs):
     
@@ -102,6 +130,8 @@ _gdal.SetConfigOption('GDAL_VRT_ENABLE_PYTHON', 'YES')
 _gdal.SetConfigOption('GDAL_ARRAY_OPEN_BY_FILENAME', 'TRUE')
 # _gdal.SetConfigOption('OGR_GPKG_NUM_THREADS', '4')
 
+
+########################################################## 基类
 class BaseDataSet: 
     '''Base DataSet.'''
 
@@ -581,8 +611,8 @@ class BaseFeature:
     def set_fid(self, fid):
         _ogr.Feature_SetFID(self, fid)
         
-    def set_field(self, name, value): 
-        _ogr.Feature_SetField(self, name, value)
+    def set_field(self, name_or_id, *args):
+        _ogr.Feature_SetField(self, name_or_id, *args)
         
     def set_from(self, new_ft):
         _ogr.Feature_SetFrom(self, new_ft)
@@ -593,7 +623,6 @@ class BaseFeature:
     def _get_field_value_(self, fdn, i):
         
         data_type = fdn.data_type
-
         if data_type == 12:
             value = _ogr.Feature_GetFieldAsInteger64(self, i)
         elif data_type == 2:
@@ -755,6 +784,9 @@ class BaseFeatureDefn:
     def __init__(self, *args, **kwargs):
         '''name_null_ok=None'''
         _ogr.FeatureDefn_swiginit(self, _ogr.new_FeatureDefn(*args, **kwargs))
+        
+    def add_field_defn(self, FieldDefn):
+        _ogr.FeatureDefn_AddFieldDefn(self, FieldDefn)
         
     @property
     def field_count(self):

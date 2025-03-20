@@ -48,27 +48,26 @@ class ResampleMethod:
 ###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓栅格数据
 @const
 class RaterDataType:
-    UNKNOWN = GMADataType('Unknown', 6, np.float32, 3.402823466e+38)
-    BOOL = UINT8 = BYTE = GMADataType('Byte', 1, np.uint8, 255)
+    UNKNOWN = GMADataType('Unknown', 6, np.float32, 3.402823466e+38, fd_dt = 'Integer')
+    BOOL = UINT8 = BYTE = GMADataType('Byte', 1, np.uint8, 255, fd_dt = 'Integer')
 
-    UINT16 = GMADataType('UInt16', 2, np.uint16, 65535)
-    INT16 = GMADataType('Int16', 3, np.int16, -32768)
+    UINT16 = GMADataType('UInt16', 2, np.uint16, 65535, fd_dt = 'Integer')
+    INT16 = GMADataType('Int16', 3, np.int16, -32768, fd_dt = 'Integer')
     
-    UINT32 = GMADataType('UInt32', 4, np.uint32, 4294967293)
-    INT32 = GMADataType('Int32', 5, np.int32, -2147483647)
-    FLOAT16 = FLOAT32 = GMADataType('Float32', 6, np.float32, 3.402823466e+38)
-    FLOAT64 = GMADataType('Float64', 7, np.float64, 1.7976931348623157e+308)
+    UINT32 = GMADataType('UInt32', 4, np.uint32, 4294967293, fd_dt = 'Integer')
+    INT32 = GMADataType('Int32', 5, np.int32, -2147483647, fd_dt = 'Integer')
+    FLOAT16 = FLOAT32 = GMADataType('Float32', 6, np.float32, 3.402823466e+38, fd_dt = 'Real')
+    FLOAT64 = GMADataType('Float64', 7, np.float64, 1.7976931348623157e+308, fd_dt = 'Real')
 
-    CINT16 = GMADataType('CInt16', 8, np.complex64, -32768+0j)
-    CINT32 = GMADataType('CInt32', 9, np.complex64, -2147483647+0j)
-    CFLOAT32 = GMADataType('CFloat32', 10, np.complex64, 3.402823466e+38+0j)
-    COMPLEX64 = COMPLEX128 = CFLOAT64 = GMADataType('CFloat64', 11,
-                                                    np.complex64, 
-                                                    1.7976931348623157e+308+0j)
+    CINT16 = GMADataType('CInt16', 8, np.complex64, -32768+0j, fd_dt = 'String')
+    CINT32 = GMADataType('CInt32', 9, np.complex64, -2147483647+0j, fd_dt = 'String')
+    CFLOAT32 = GMADataType('CFloat32', 10, np.complex64, 3.402823466e+38+0j, fd_dt = 'String')
+    COMPLEX64 = COMPLEX128 = CFLOAT64 = GMADataType('CFloat64', 11, np.complex64, 
+                                                    1.7976931348623157e+308+0j, fd_dt = 'String')
     
-    UINT64 = GMADataType('UInt64', 12, np.uint64, 18446744073709551615)
-    INT64 = GMADataType('Int64', 13, np.int64, 9223372036854775808)
-    INT8 = GMADataType('Int8', 14, np.int8, 127)
+    UINT64 = GMADataType('UInt64', 12, np.uint64, 18446744073709551615, fd_dt = 'Integer64')
+    INT64 = GMADataType('Int64', 13, np.int64, 9223372036854775808, fd_dt = 'Integer64')
+    INT8 = GMADataType('Int8', 14, np.int8, 127, fd_dt = 'Integer')
     
 def _get_raster_datatype_(name_or_code):
     if isinstance(name_or_code, int):
@@ -85,29 +84,35 @@ def _get_raster_datatype_(name_or_code):
     return GMA_GT
 
 def GetRasterDataTypeName(name_or_code):
-    '''dtype name/code => gma dtype name'''
+    '''(gma or numpy) raster dtype name/code => gma dtype name'''
     name = _get_raster_datatype_(name_or_code).name
     return name
 
 def GetRasterDataTypeCode(name_or_code):
-    '''dtype name/code => gma dtype code'''
+    '''(gma or numpy) raster dtype name/code => gma dtype code'''
     code = _get_raster_datatype_(name_or_code).code
     return code
 
 def RasterToNumpyDataType(name_or_code):
-    '''gma raster dtype name/code => numpy.dtype'''
+    '''(gma or numpy) raster dtype name/code => numpy dtype'''
     np_dt = _get_raster_datatype_(name_or_code).opt_dt
-    
     return np_dt
 
-def NumpyToRasterDataType(np_dt): 
-    '''numpy.dtype => gma raster dtype'''
-    name_or_code = str(np_dt)
-    name = _get_raster_datatype_(name_or_code).name
-    return name
+def RasterToFieldDataType(name_or_code):
+    '''(gma or numpy) raster dtype name/code => gma field dtype'''
+    fd_dt = _get_raster_datatype_(name_or_code).fd_dt
+    
+    return fd_dt
+
+def RasterToFieldDataTypeCode(name_or_code):
+    '''(gma or numpy) raster dtype name/code => gma field dtype code'''
+    fd_dt = RasterToFieldDataType(name_or_code)
+    fd_code = GetFieldDataTypeCode(fd_dt)
+
+    return fd_code
 
 def GetDefaultNoDataValue(name_or_code):
-    ''''gma raster dtype name/code => default nodata'''
+    ''''(gma or numpy) raster dtype name/code => default nodata'''
     default = _get_raster_datatype_(name_or_code).default
     return default
 
@@ -117,23 +122,21 @@ def GetDefaultNoDataValue(name_or_code):
 @const
 class FieldDataType:
     
-
     UNKNOWN = GMADataType('String', 4, 'object', '', ra_dt = 'Unknown')
     INTEGER = INT8 = INT32 = GMADataType('Integer', 0, 'Int32', -2147483647, ra_dt = 'Int32')
 
     INTEGERLIST = GMADataType('IntegerList', 1, 'object', '', ra_dt = 'Unknown')
-    FLOAT32 = FLOAT64 = FLOAT16 = REAL = GMADataType('Real', 2, 
-                                                     'float64', 1.7976931348623157e+308,
+    FLOAT32 = FLOAT64 = FLOAT16 = REAL = GMADataType('Real', 2, 'float64', 1.7976931348623157e+308,
                                                      ra_dt = 'float32')
  
-    REALLIST = GMADataType('RealList', 3, 'category', '', ra_dt = 'Unknown')
-    STR = STRING = GMADataType('String', 4, 'object', '', ra_dt = 'Unknown')
+    REALLIST = CATEGORY = GMADataType('RealList', 3, 'category', '', ra_dt = 'Unknown')
+    STR = STRING = OBJECT = GMADataType('String', 4, 'object', '', ra_dt = 'Unknown')
     STRLIST = STRINGLIST = GMADataType('StringList', 5, 'object', '', ra_dt = 'Unknown')
     
     BINARY = GMADataType('Binary', 8, 'object', '', ra_dt = 'Unknown')
-    DATE = GMADataType('Date', 9, 'object', '', ra_dt = 'Unknown')
-    TIME = GMADataType('Time', 10, 'object', '', ra_dt = 'Unknown')
-    DATETIME = GMADataType('DateTime', 11, 'datetime64[ns]', '', ra_dt = 'Unknown')
+    DATE = GMADataType('Date', 9, 'datetime64[ns]', '', ra_dt = 'Unknown')
+    TIME = GMADataType('Time', 10, 'datetime64[ns]', '', ra_dt = 'Unknown')
+    DATETIME = DATETIME64 = GMADataType('DateTime', 11, 'datetime64[ns]', '', ra_dt = 'Unknown')
     INT64 = INTEGER64 = GMADataType('Integer64', 12, 'Int64', 9223372036854775808,
                                     ra_dt = 'Int64')
 
@@ -158,34 +161,30 @@ def _get_field_datatype_(name_or_code):
     return GMA_GT
 
 def GetFieldDataTypeName(name_or_code):
-    '''gma dtype name/code => gma dtype name'''
+    '''(gma or pandas) field dtype name/code => gma dtype name'''
+    name_or_code = str(name_or_code).split('[')[0]
     name = _get_field_datatype_(name_or_code).name
     return name
 
 def GetFieldDataTypeCode(name_or_code):
-    '''gma dtype name/code => gma dtype code'''
+    '''(gma or pandas) field dtype name/code => gma dtype code'''
+    name_or_code = str(name_or_code).split('[')[0]
     code = _get_field_datatype_(name_or_code).code
     return code
 
 def FieldToPandasDataType(name_or_code):
-    '''gma field dtype => pandas.dtype'''
+    '''(gma or pandas) field dtype name/code => pandas dtype'''
     pd_dt = _get_field_datatype_(name_or_code).opt_dt
     return pd_dt
 
-def PandasToFieldDataType(pd_dt): 
-    '''pandas.dtype => gma field dtype'''
-    name_or_code = str(pd_dt)
-    name = _get_field_datatype_(name_or_code).name
-    return name
-
 def FieldToRasterDataType(name_or_code):
-    '''gma field dtype => gma raster dtype'''
+    '''(gma or pandas) field dtype name/code => gma raster dtype'''
     ra_dt = _get_field_datatype_(name_or_code).ra_dt
     return ra_dt
 
 def FieldToRasterDataTypeCode(name_or_code):
-    '''gma field dtype => gma raster dtype code'''
-    ra_dt = _get_field_datatype_(name_or_code).ra_dt
+    '''(gma or pandas) field dtype name/code => gma raster dtype code'''
+    ra_dt = FieldToRasterDataType(name_or_code)
     ra_dt_code = _get_raster_datatype_(ra_dt).code
     return ra_dt_code
 
@@ -387,15 +386,15 @@ def GetWKBMultiGeomType(name_or_code):
 
 def GetNumPyDataTypeRange(NumPyDT):
     '''根据 数据类型生成 imshow 中 vmin、vmax 范围！'''
-    if np.issubsctype(NumPyDT, np.integer):
+    if np.issubdtype(NumPyDT, np.integer):
         IInfo = np.iinfo(NumPyDT)
         VMin = IInfo.min
         VMax = IInfo.max
-    elif np.issubsctype(NumPyDT, np.floating):
+    elif np.issubdtype(NumPyDT, np.floating):
         FInfo = np.finfo(NumPyDT)
         VMin = FInfo.min
         VMax = FInfo.max
-    elif np.issubsctype(NumPyDT, np.complex_):
+    elif np.issubdtype(NumPyDT, np.complex_):
         FInfo = np.finfo(NumPyDT)
         VMin = FInfo.min
         VMax = FInfo.max

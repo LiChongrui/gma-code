@@ -139,6 +139,9 @@ class Layer:
 
         Dissolve = bool. Default False.
             Whether to dissolve the buffers into one feature.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -161,7 +164,7 @@ class Layer:
         else:
             GeomFun = None
 
-        SplSQL = sql.NormalizeSQL(self, SQLGeomFun = GeomFun)
+        SplSQL = sql.NormalizeSQL(self, SQLGeomFun = GeomFun, KeepFieldsLayerID = 0)
         SplSQL.set_geom_fun(MDSQL, pars)
 
         NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPolygon', tranOpts = kwargs)
@@ -207,6 +210,9 @@ class Layer:
 
         GeomCenter = bool. Default False.
             Whether to calculate the geometric center.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -330,8 +336,6 @@ class Layer:
         '''
         Casting space dimension of Layer.
 
-        Parameters
-        ----------
         **Optional
         ----------
         SDim = str. Default 'XY'.
@@ -342,6 +346,9 @@ class Layer:
 
         M = float or None. Default None.
             M value. Only valid when SDIM is in 'XYM', 'ZYZM' and layer SDIM is 'XY'.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -374,6 +381,11 @@ class Layer:
         '''
         The points representing the centroid of each geometry.
 
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
+            
         Returns
         ----------
         Type: Layer.
@@ -392,6 +404,11 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
 
         Returns
         ----------
@@ -424,6 +441,11 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -444,6 +466,9 @@ class Layer:
         ----------
         FieldName = str, list or None. Default None.
             The field name(s) used to merge Features! If it's None, then dissolve all features.
+        
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -469,6 +494,11 @@ class Layer:
         '''
         The concave hull of a geometry is the smallest concave Polygon containing
         all the points in each geometry.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -485,6 +515,11 @@ class Layer:
         '''
         The convex hull of a geometry is the smallest convex Polygon containing all
         the points in each geometry.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -504,6 +539,11 @@ class Layer:
         ----------
         Name: str or None.
             The new name of the copied layer. Default is the original layer name.
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -527,6 +567,9 @@ class Layer:
         ----------
         Tolerance = float. Default 0.0.
             Snapping tolerance to use for improved robustness.
+ 
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -551,6 +594,9 @@ class Layer:
         ----------
         FieldName = str, list or None. Default None.
             The field name(s) used to merge Features! If it's None, then dissolve all features.
+ 
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -656,6 +702,9 @@ class Layer:
         ----------
         Union = bool. Default True.
             Whether to first integrate all elements before calculating.
+   
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -677,6 +726,9 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+              
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
 
         Returns
         ----------
@@ -697,6 +749,11 @@ class Layer:
     def Explode(self, **kwargs):
         '''
         Separate a selected multipart feature into its individual.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -711,6 +768,11 @@ class Layer:
     def Extent(self, **kwargs):
         '''
         The extent of a geometry is the bounding rectangle.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -725,6 +787,11 @@ class Layer:
     def ExteriorRing(self, **kwargs):
         '''
         Returns a of LinearRings representing the outer boundary of each polygon.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -744,6 +811,9 @@ class Layer:
         ----------
         N = int. Default 1.
             Extracted inner ring index (starting from 1).
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -804,6 +874,9 @@ class Layer:
         ----------
         GridType = str. Default 'Square'.
             Grid type.Can be 'Square', 'Triangular', 'Hexagonal'.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -980,6 +1053,9 @@ class Layer:
         MPrefix = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
+  
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
 
         Returns
         ----------
@@ -1036,6 +1112,9 @@ class Layer:
             Set a prefix for the field names that will be created from the
             fields of the method layer.
 
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
+
         Returns
         ----------
         Type: Layer.
@@ -1083,6 +1162,9 @@ class Layer:
             
         Suffixes = str. Default ''.
             Extended character used to mark the RightOn column.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1130,6 +1212,11 @@ class Layer:
         ----------
         *MLayers: Layer or list of Layer.
             Other GMA Layers!
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1156,6 +1243,11 @@ class Layer:
     def MinBoundingCircle(self, **kwargs):
         '''
         Constructs the Minimum Bounding Circle for a generic geometry.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1170,6 +1262,11 @@ class Layer:
     def MinRotatedRectangle(self, **kwargs):
         '''
         Calculate the minimum rotated rectangular polygon which encloses the input geometry.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1184,6 +1281,11 @@ class Layer:
     def MinWidth(self, **kwargs):
         '''
         Calculate the LINESTRING geometry which represents the minimum diameter of the geometry.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1198,6 +1300,11 @@ class Layer:
     def Multi(self, **kwargs):
         '''
         Make single part geometry into their multi counterpart.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1218,6 +1325,11 @@ class Layer:
     def PointOnSurface(self, **kwargs):
         '''
         Computes a point guaranteed to lie in a polygon, or on a geometry.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1294,6 +1406,11 @@ class Layer:
         NewProj = str, int or class. Default 'WGS84'.
             The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
             characters.
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1321,6 +1438,11 @@ class Layer:
         ----------
         Angle = float. Default 90.
             Rotation angle (In Degrees) with the point [0, 0] as the origin.
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1336,6 +1458,11 @@ class Layer:
     def Sanitize(self, **kwargs):
         '''
         Sanitize geometry. Including removing duplicate points and ensuring closed rings.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1369,6 +1496,9 @@ class Layer:
             Access mode. Default(None) is 'creation'. Other supported mode include:
 
             'update', 'append', 'upsert' and 'overwrite'.
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         '''
 
@@ -1383,10 +1513,13 @@ class Layer:
         '''
         Select the intersecting features.
 
-        Parameters
+        **Optional
         ----------
         Factor = float or list. Default 1.
             X, Y scale factors. If a single value is provided, it is assumed that X = Y.
+  
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1404,10 +1537,13 @@ class Layer:
         '''
         Shilf a distance of the layer.
         
-        Parameters
+        **Optional
         ----------
         Distance = float or list. Default 1.
             X, Y shift distance. If a single value is provided, it is assumed that X = Y.
+    
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
         
         Returns
         ----------
@@ -1429,6 +1565,11 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1468,6 +1609,11 @@ class Layer:
             Null-Value Check Operators: IS NULL, IS NOT NULL
 
             Regular expression matching: REGEXP
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1491,6 +1637,9 @@ class Layer:
 
         PreserveTopology = bool. Default False.
             Simplify the geometry while preserving topology.
+              
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1513,6 +1662,11 @@ class Layer:
     def Single(self, **kwargs):
         '''
         Make multi part geometry into their single counterpart.
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1533,6 +1687,11 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1554,6 +1713,11 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+        
+        **Optional
+        ----------     
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1580,6 +1744,9 @@ class Layer:
             Tolerance allowed when processing features. If snapped to the grid, 
             this parameter represents the size of the grid. All points and vertices 
             will be aligned to a grid defined by its origin and size.
+   
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1604,7 +1771,7 @@ class Layer:
         '''Spatial Reference. -> SpatialReference'''
         return SpatialReference(self._layer.spat_ref)
     
-    def SQLQuery(self, SQLExpr, tranOpts = {}, *args, **kwargs):
+    def SQLQuery(self, SQLExpr, tranOpts = {}, **kwargs):
         '''
         Query the data with a full SpatiaLite SQL expression.
 
@@ -1616,7 +1783,10 @@ class Layer:
         **Optional
         ----------
         tranOpts = dict. Default {}.
-            Vector translate options. For more, see algos.dataio.warp.VectorTranslateOptions.
+            Vector translate options. For more, see GMAVectorTranslate.
+      
+        **kwargs:
+            Other parameters passed to algos.dataio.vrt.VRTDataSource.add_layer.
 
         Returns
         ----------
@@ -1644,6 +1814,9 @@ class Layer:
         MPrefix = str. Default 'L1_'.
             Set a prefix for the field names that will be created from the
             fields of the method layer.
+            
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
 
         Returns
         ----------
@@ -1668,7 +1841,7 @@ class Layer:
 
         **Optional
         ----------
-        WKTGeomStr = bool. Default True.
+        WKTGeomStr = bool. Default False.
             Whether to export the geometry in WKT format!
 
         Returns
@@ -1739,7 +1912,10 @@ class Layer:
 
         NoData = float or None. Default None.
             The output DataSet nodata value. By default (None), the nodata value is automatically calculated.
-
+            
+        **kwargs:
+            Other parameters passed to algos.dataio.utils.CreateRasterEx. 
+            
         Returns
         ----------
         Type: DataSet.
@@ -1751,9 +1927,9 @@ class Layer:
 
         # 1 计算 X, Y 分辨率，并配置仿射变换
         if Boundary is None:
-            XMin, YMin, XMax, Ymax = self.Boundary
+            XMin, YMin, XMax, YMax = self.Boundary
         else:
-            XMin, YMin, XMax, Ymax = check.INITBoundary(Boundary)
+            XMin, YMin, XMax, YMax = check.INITBoundary(Boundary)
 
         if env.PixOffset == 1:
             HRX = ResolutionX * 0.5
@@ -1761,12 +1937,15 @@ class Layer:
         else:
             HRX = HRY = 0
 
-        XMin, YMin, XMax, Ymax = XMin - HRX, YMin + HRY, XMax - HRX, Ymax + HRY
+        XMin, YMin, XMax, YMax = XMin - HRX, YMin + HRY, XMax - HRX, YMax + HRY
+        
+        if ResolutionX > (XMax - XMin) or ResolutionY > (YMax - YMin):
+            raise error.GMAError(r'Result is empty!')
 
-        Transform = (XMin, ResolutionX, 0, Ymax, 0, -ResolutionY)
+        GeoTransform = (XMin, ResolutionX, 0, YMax, 0, -ResolutionY)
 
         XLON = int(np.ceil((XMax - XMin) / ResolutionX))
-        YLAT = int(np.ceil((Ymax - YMin) / ResolutionY))
+        YLAT = int(np.ceil((YMax - YMin) / ResolutionY))
 
         # 2 构建转换参数
         if Field is None:
@@ -1796,7 +1975,7 @@ class Layer:
         NewBaseDataSet = CreateRasterEx(Shape = (1, YLAT, XLON), DataType = GMADT, **kwargs)
         
         NewBaseDataSet.set_spat_ref(self.SpatRef._spat_ref)
-        NewBaseDataSet.set_geo_transform(Transform)
+        NewBaseDataSet.set_geo_transform(GeoTransform)
         
         BaseBand = NewBaseDataSet.get_band(1)
         BaseBand.set_nodata(NoData)
@@ -1815,6 +1994,9 @@ class Layer:
             Output geometry type. Supported geometry type include:
 
                 'Point', 'MultiPoint', 'Line', 'MultiLine', 'Polygon', 'MultiPolygon'.
+                
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1840,6 +2022,9 @@ class Layer:
             Set a prefix for the field names that will be created from the
             fields of the method layer.
 
+        **kwargs:
+            Other parameters passed to io.CreateLayer.
+    
         Returns
         ----------
         Type: Layer.
@@ -1865,6 +2050,11 @@ class Layer:
         ----------
         MLayer: Layer.
             Another GMA Layer!
+            
+        **Optional
+        ----------
+        **kwargs:
+            Other parameters passed to io.CreateLayer.    
 
         Returns
         ----------
@@ -1886,6 +2076,11 @@ class Layer:
     def VerticesToPoints(self, **kwargs):
         '''
         Creates points generated from specified vertices or locations.
+        
+        **Optional
+        ----------
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate. 
 
         Returns
         ----------
@@ -1909,6 +2104,9 @@ class Layer:
             
         EdgesOnly = bool. Default False.
             The returned geometry type. Default(False) MultiPolygon, else MultiLinestring.
+
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.
 
         Returns
         ----------
@@ -1943,6 +2141,9 @@ class Layer:
         Proj = str, int, class or None. Default None.
             The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
             characters. Default(None) using Layer Projection.
+
+        **kwargs:
+            Other parameters passed to algos.dataio.veds.GMAVectorTranslate.  
 
         Returns
         ----------
@@ -2056,11 +2257,12 @@ class Layer:
         dtypes = dtypes.split('<thead>')[-1].split('</thead>')[0]
         dtypes = dtypes.replace('<th>', '<td style="font-size:12px;">').replace('</th>', '</td>')
         repr_html = repr_html.replace('<thead>', '<thead>' + dtypes)
- 
+
         if self._geom_col:   
             ## 基础信息
-            baseinfo = ('<p style="font-size:11.5px;color:#696969;font-style:italic;">'
-                        '&ensp;%s&emsp;%s&emsp;%s</p>')
+            pstyle = ('font-size:11.5px;color:#696969;font-style:italic;'
+                      'text-overflow:ellipsis;overflow:hidden;white-space:nowrap')
+            baseinfo = (f'<p style="{pstyle}">&ensp;%s&emsp;%s&emsp;%s</p>')
             baseinfo = baseinfo % (f'<strong>SpatRef: </strong>{self.SpatRef.Name}', 
                                    f'<strong>GeomType: </strong>{self.GeomType}', 
                                    f'<strong>Boundary: </strong>{self.Boundary}', 
@@ -2190,14 +2392,17 @@ class Layer:
 
         values = pd.DataFrame(value, index = sel_rows, columns = sel_cols)
 
-        ## 2.新增列
-        new_fields = set(sel_cols) - set(self.FieldNames)     
-        if new_fields:
-            dtypes = values.dtypes
-            for n in new_fields:
-                ftype = dtype.GetFieldDataTypeCode(dtypes[n])
+        ## 2.新增列/重建列
+        dtypes = values.dtypes
+        for n in sel_cols: 
+            ftype = dtype.GetFieldDataTypeCode(dtypes[n])
+            if n not in self.FieldNames: 
                 self._layer.create_new_field(n, ftype)
-        
+
+            ## 重建时间序列
+            if ftype in [9, 10, 11]: # 重建时间序列
+                values[n] = values[n].astype(str)
+
         ############################################ 开始事务               
         ## 修改并写入字段
         for r, D in values.iterrows():

@@ -178,7 +178,6 @@ class IPolate(SPINT):
     
         return NT(TResult.reshape(self.YLAT, self.XLON), self.Transform, pcov)
     
-    
     def BSpline(self, Weights = 0.1):
         '''全局 B-样条函数插值'''
 

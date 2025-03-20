@@ -4,7 +4,7 @@ from .algos.dataio import create as _GCT
 
 from .algos.dataio.open import Open, ReadVector, ReadRaster
 
-def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
+def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon', **kwargs):
     '''
     Create a layer from Features.
 
@@ -25,9 +25,8 @@ def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon'):
     Type: Layer.        
     '''
 
-    Layer = _GCT.CreateLayer(*GMAFeature, Name = None,
-                             Proj = Projection,
-                             GeomType = GeomType)
+    Layer = _GCT.CreateLayer(*GMAFeature, Name = None, Projection = Projection, 
+                             GeomType = GeomType, **kwargs)
     
     return Layer
 
@@ -68,7 +67,7 @@ def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
     Type: Feature.
     '''
 
-    return _GCT.CreateFeature(GeomStrOrPoints, GeomType = GeomType, Proj = Projection)
+    return _GCT.CreateFeature(GeomStrOrPoints, GeomType = GeomType, Projection = Projection)
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     '''
@@ -95,7 +94,7 @@ def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     
     '''
     
-    return _GCT.ReadDataFrameAsLayer(DataFrame, Projection, KeepWKT)
+    return _GCT.CreateLayerFromDataFrame(DataFrame, Projection, KeepWKT)
 
 def CreateGeoDataBase(DBPath, Format = 'GPKG'):
     '''
@@ -122,8 +121,8 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG'):
     
     return Layer    
 
-def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = None, NoData = None,
-                       ComputeStatistics = True, Metadata = {}):
+def ReadArrayAsDataSet(Array, Projection = None, GeoTransform = None, DataType = None, NoData = None,
+                       ComputeStatistics = True, Metadata = {}, **kwargs):
     '''
     Read NumPy array as gma DataSet.
     
@@ -138,7 +137,7 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters. The default is no coordinate system!
         
-    Transform = tuple. Default None.
+    GeoTransform = tuple. Default None.
         Affine transformation of the output raster. The affine transformation is not 
         specified by default (None).        
           
@@ -162,14 +161,14 @@ def ReadArrayAsDataSet(Array, Projection = None, Transform = None, DataType = No
     '''
 
     DataSet = _GCT.CreateDataSet(Array, Output = None, Projection = Projection, 
-                                 Transform = Transform, DataType = DataType, 
+                                 GeoTransform = GeoTransform, DataType = DataType, 
                                  NoData = NoData, Format = None, ComputeStatistics = ComputeStatistics, 
-                                 Metadata = Metadata)#'GTiff')
+                                 Metadata = Metadata, **kwargs)
   
     return DataSet
 
-def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataType = None, NoData = None, 
-                      Format = 'GTiff', ComputeStatistics = False, Metadata = {}):
+def SaveArrayAsRaster(Array, Output, Projection = None, GeoTransform = None, DataType = None, NoData = None, 
+                      Format = 'GTiff', ComputeStatistics = False, Metadata = {}, **kwargs):
     '''
     Save NumPy array to a raster file.
 
@@ -187,7 +186,7 @@ def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataTy
         The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters. The default is no coordinate system!
         
-    Transform = tuple. Default None.
+    GeoTransform = tuple. Default None.
         Affine transformation of the output raster. The affine transformation is not 
         specified by default (None).        
           
@@ -209,8 +208,8 @@ def SaveArrayAsRaster(Array, Output, Projection = None, Transform = None, DataTy
     
     '''
     
-    _GCT.CreateDataSet(Array, Output = Output, Projection = Projection, Transform = Transform,
+    _GCT.CreateDataSet(Array, Output = Output, Projection = Projection, GeoTransform = GeoTransform,
                        DataType = DataType, NoData = NoData, Format = Format,
                        ComputeStatistics = ComputeStatistics, 
-                       Metadata = Metadata)#'GTiff')
+                       Metadata = Metadata, **kwargs)
     
