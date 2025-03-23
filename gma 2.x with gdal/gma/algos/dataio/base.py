@@ -9,8 +9,7 @@ except:
     
 from ..core import env, check, arrpro
 from ..format import get
-from ..core import tools, error
-from ..core.tools import const
+from ..core import tools, error, data
 from ..core.iplib import (os, np, json, io, cached_property, os, 
                           Iterable, pd, lru_cache, ET)
 
@@ -116,9 +115,9 @@ def LoadJson(JsonText):
         JsonDict = json.load(io.StringIO(JsonText))
     return JsonDict
 
-_ogr._UseExceptions()
-_gdal._UseExceptions()
-_osr._UseExceptions()
+# _ogr._UseExceptions()
+# _gdal._UseExceptions()
+# _osr._UseExceptions()
 
 _gdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
 _gdal.SetConfigOption('OGR_ENABLE_PARTIAL_REPROJECTION', 'TRUE')
@@ -696,7 +695,15 @@ class BaseGeometry:
     
     @property
     def geom_type(self):
-        return _ogr.Geometry_GetGeometryName(self)
+        geom_code = _ogr.Geometry_GetGeometryType(self)
+        
+        gt = GeometryTypeToName(geom_code).replace(' ', '').split('(')[0]
+        if gt.lower() == 'none':
+            gt = None
+        elif 'unrecognized' in gt.lower():
+            gt = None
+
+        return gt
     
     def get_points(self):
         

@@ -7,11 +7,11 @@ from . import dtype
 def _init_geom_par_(tranOpts, kwargs):
     ### 格式化几何体
     if 'GeometryType' in kwargs: 
-        GeomType = kwargs['GeometryType']
-        kwargs['GeometryType'] = dtype.GetWKBGeomTypeName(GeomType)
+        GeomType = dtype.GetWKBGeomTypeName(kwargs['GeometryType'])
+        kwargs['GeometryType'] = GeomType
 
         if 'dim' not in tranOpts:
-            _, SDim = dtype.GetTranGeomTypeName(GeomType, True)
+            _, SDim = dtype.GetTranGeomTypeName(GeomType[3:], True)
             tranOpts['dim'] = SDim
     
     return tranOpts, kwargs

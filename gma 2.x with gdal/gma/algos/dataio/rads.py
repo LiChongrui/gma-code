@@ -6,7 +6,7 @@ from .base import (BaseDataSet,  DatasetIONumPy, cached_property, Iterable, erro
 from .utils import _MEMTempPath, GetResolution
 from .spatref import SpatialReference
 
-def GMARasterTranslate(*Input, Output = None, Format = None, Optional = {},
+def GMARasterTranslate(Input, Output = None, Format = None, Optional = {},
                        TranType = 'Translate', **kwargs):
     
     from .warp import Warp, Translate
@@ -18,7 +18,13 @@ def GMARasterTranslate(*Input, Output = None, Format = None, Optional = {},
             if crs != None:
                 spat = SpatialReference(crs)
                 kwargs[crsName] = spat.Export()
-
+    
+    Input = tools.keep_iterable(Input)
+    NumInput = len(Input)
+    if NumInput != 1 and TranType == 'Translate':
+        raise error.TranslateError('"Translate" does not support multiple '
+                                   f'({NumInput}) inputs.')
+        
     thisDS = [ds._dataset if isinstance(ds, DataSet) else ds for ds in Input]
 
     if Format is None:
@@ -26,46 +32,28 @@ def GMARasterTranslate(*Input, Output = None, Format = None, Optional = {},
         
     RaFormat = get.GetRasterFormat(Format)
     kwargs['format'] = RaFormat.Name
-    
+
     if 'creationOptions' not in kwargs:
         kwargs['creationOptions'] = RaFormat.RCOptions
-         
-    if TranType == 'Warp':
-        if RaFormat.Name.upper() in ['MEM', 'NUMPY']:
-            Output = ''
-        elif Output is None:
-            Output = _MEMTempPath()
-        try:
-            BaseResults = [Warp(thisDS, Output, **kwargs)]
-        except Exception as E:
-            raise error.TranslateError(str(E)) from None
         
-    else:
-        if RaFormat.Name.upper() in ['MEM', 'NUMPY']:
-            Output = [''] * len(thisDS)
-        elif Output is None:
-            Output = [_MEMTempPath() for i in range(len(thisDS))]
+    if Output is None:
+        Output = _MEMTempPath()
+    try:
+        if TranType == 'Warp':
+            BaseResult = Warp(thisDS, Output, **kwargs)    
         else:
-            Output = tools.keep_iterable(Output)
-            
-        if len(thisDS) != len(Output):
-            raise ValueError('In methoded "Translate", the number of inputs and outputs '
-                             'must be the same.')
-        try:
-            
-            BaseResults = [Translate(this, out_put, **kwargs) for this, out_put in zip(thisDS, Output)]
-        except Exception as E:
-            raise error.TranslateError(str(E)) from None
-
+            BaseResult = Translate(thisDS[0], Output, **kwargs)
+    except Exception as E:
+        raise error.TranslateError(str(E)) from None
+        
+    if BaseResult is None:   
+        raise error.TranslateError()
+        
     ReturnResult = Optional.get('ReturnResult', True)
     if not ReturnResult:
         return
-    
-    NewResults = [DataSet(BaseResult) for BaseResult in BaseResults]
-    if len(NewResults) == 1:
-        NewResults = NewResults[0]
-        
-    return NewResults
+  
+    return DataSet(BaseResult)
 
 class DataSet: 
     '''Raster data set.'''
@@ -153,9 +141,8 @@ class DataSet:
             NoData = check.ValueType(self.NoData, 'real')
         else:
             NoData = dtype.GetDefaultNoDataValue(self.DataType)
-            
-        outFormat = 'MEM' if self.Driver in ['NUMPY', 'MEM'] else None
-        NewResult = GMARasterTranslate(self, Format = outFormat, TranType = 'Warp', 
+        
+        NewResult = GMARasterTranslate(self, TranType = 'Warp', 
                                        dstNodata = NoData,
                                        cropToCutline = True,
                                        cutlineDSName = MLayer._dataset_link,
@@ -484,7 +471,7 @@ class DataSet:
         '''
 
         ResolutionX, ResolutionY = GetResolution(Resolution)
-        Method = dtype.ResampleMethod[Method]
+        Method = dtype.GetResampleMethodName(Method)
         NewResult = GMARasterTranslate(self, xRes = ResolutionX, yRes = ResolutionY,
                                        resampleAlg = Method, **kwargs)
         
@@ -520,7 +507,7 @@ class DataSet:
 
         '''
         
-        GMARasterTranslate(self, Output = Output, Format = Format, Optional = {'ReturnResult': False}, 
+        GMARasterTranslate(self, Output, Format = Format, Optional = {'ReturnResult': False}, 
                            **kwargs)
         
     def Shift(self, Distance = 1):

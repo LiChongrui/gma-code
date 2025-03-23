@@ -19,9 +19,9 @@ def CreateGeoDataBase(DBPath, Format = 'GPKG', **kwargs):
     from .database import GeoDataBase
     return GeoDataBase(NewDS)
 
-def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84', **kwargs):
+def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84'):
     '''创建几何体'''
-    Spat = SpatialReference(Projection)
+    Spat = SpatialReference(Proj)
       
     if isinstance(GeomStrOrPoints, (np.ndarray, tuple, list)) is False:
         from .base import CreateBaseGeometryFromStr
@@ -48,10 +48,10 @@ def CreateGeometry(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84', 
 
     return OGRGeom
 
-def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84', Fields = {}, **kwargs):
+def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Proj = 'WGS84', Fields = {}):
     '''创建Feature'''
 
-    OGRGeom = CreateGeometry(GeomStrOrPoints, GeomType = GeomType, Projection = Projection)
+    OGRGeom = CreateGeometry(GeomStrOrPoints, GeomType = GeomType, Proj = Proj)
     
     from .base import BaseFeatureDefn, CreateBaseFieldDefn
     
@@ -77,17 +77,19 @@ def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84', F
     from .veds import Feature
     return Feature(OGRFeature)
 
-def CreateLayer(*Features, Name = None, Projection = 'WGS84', GeomType = None, 
+def CreateLayer(*Features, Name = None, Proj = 'WGS84', GeomType = None, 
                 Output = None, Format = None, **kwargs):
     '''创建 gma Layer！'''
 
-    SpatRef = SpatialReference(Projection)
+    SpatRef = SpatialReference(Proj)
+
     GeomType = 0 if GeomType is None else dtype.GetGeomTypeCode(GeomType)
     Name = _RandintName() if Name is None else str(Name)
 
     BaseDataS = CreateVectorEx(Output, Format)
+
     BaseLayer = BaseDataS.create_layer(Name, srs = SpatRef._spat_ref,
-                                       geom_type = GeomType,)# options = opts)
+                                       geom_type = GeomType, options = kwargs)
       
     Names = []
     def SetFeature(FT):
@@ -168,14 +170,12 @@ def CreateDataSet(Array, Output = None, Projection = None, GeoTransform = None,
                 BaseBand.set_statistics(*Statistics)
             except:
                 pass
-
-    from .rads import DataSet
-    GMAResule = DataSet(BaseDataSet) 
-
-    if Output:
-        GMAResule.SaveAs(Output, Format, **kwargs)
-        
-    return GMAResule
+            
+    from .rads import GMARasterTranslate
+    
+    GMAResult = GMARasterTranslate(BaseDataSet, Output, Format, **kwargs)
+    
+    return GMAResult
 
 def CreateLayerFromDataFrame(DataFrame, Projection = 'WGS84', KeepWKT = False, **kwargs):
     '''从 pandas DataFrame 创建 gma Layer！'''
@@ -185,7 +185,7 @@ def CreateLayerFromDataFrame(DataFrame, Projection = 'WGS84', KeepWKT = False, *
     
     ## 自动确定几何类型
     if 'WKT' in DataFrame.columns:
-        GeomTypes = DataFrame['WKT'].apply(lambda x:x.split(' ')[0])
+        GeomTypes = DataFrame['WKT'].apply(lambda x:x.split('(')[0].strip())
         GeomType = GeomTypes.value_counts().idxmax()
         kwargs['GeometryType'] = dtype.GetWKBGeomTypeName(GeomType)
 

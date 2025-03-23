@@ -2,23 +2,6 @@
 
 from .iplib import Iterable
 
-def const(pycls, ermsg = ''):
-    '''常数类'''
-    def __getitem__(self, Indices):
-        V = getattr(self, Indices, None)
-        if V is None:
-            raise AttributeError(f"{self.__class__.__name__} "
-                                 f"has no constant '{Indices}'.")
-        return V
-        
-    def __setitem__(self, Indices, Values):
-        exec(f'self.{Indices} = {Values}')
-        
-    pycls.__getitem__ = __getitem__
-    pycls.__setitem__ = __setitem__
-    
-    return pycls()
-
 def CallBack(x1, *args):
 
     print('{:□<50s}'.format("█" * int((x1 * 50))) + '{:>3d}%'.format(int(x1 * 100)),
@@ -30,9 +13,13 @@ def keep_iterable(Item):
         Items = [Item]
     elif isinstance(Item, Iterable):
         if isinstance(Item, list):
-            Items = Item
+            Items = Item      
         else:
-            Items = list(Item)
+            it_name = Item.__class__.__name__
+            if it_name in ['DataSet', 'Layer', 'GeoDataBase'] or 'Base' in it_name[:4]:
+                Items = [Item] 
+            else:
+                Items = list(Item)
     else:
         Items = [Item]
            

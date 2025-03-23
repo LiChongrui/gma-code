@@ -859,8 +859,6 @@ class Layer:
 
         '''
         SplSQL = sql.SimpleSQL(self, SQLGeomFun = 'ST_MakeValid')
-        # if DropEmptyGeom:
-        #     SplSQL.set_where(f'{SplSQL.out_geom_name} IS NOT NULL')
         NewLayer = SplSQL.Execute(GeometryType = self.GeomType, tranOpts = kwargs)
         
         return NewLayer
@@ -987,7 +985,7 @@ class Layer:
         except:
             pass
         
-        GeomTestRe = NewLayer.ToDataFrame()
+        GeomTestRe = NewLayer.ToDataFrame().astype('O')
         GeomTestRe = GeomTestRe.replace([-1, 0, 1], [False, False, True])
 
         return GeomTestRe
@@ -1852,10 +1850,20 @@ class Layer:
 
         def _read_csv_(PathOrStrIO, **kwargs):
             from ..core.iplib import read_csv
-            return read_csv(PathOrStrIO, 
-                            keep_default_na = False,
-                            encoding = self._encoding,
-                            dtype = 'O', **kwargs)
+            f_types = self.FieldsInfo['Type'].values
+            fields = self.FieldsInfo['Name'].values
+            dt = [dtype.FieldToPandasDataType(gt) for gt in f_types]
+            kwargs['dtype'] = dict(zip(fields, dt))
+            kwargs['keep_default_na'] = False
+            kwargs['encoding'] = self._encoding
+            
+            try:
+                res = read_csv(PathOrStrIO, **kwargs)
+            except:
+                kwargs['dtype'] = 'O'
+                res = read_csv(PathOrStrIO, **kwargs)
+              
+            return res
         
         if len(self.FieldNames) == 0:
             return pd.DataFrame(index = range(len(self)), columns = self.FieldNames)
@@ -2162,9 +2170,9 @@ class Layer:
             Proj = SpatialReference(Proj).Export()
             
         SplSQL = sql.SimpleSQL(self)
-        SplSQL.out_geoms = [f'ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom']
+        SplSQL.out_geomfun_res = [f'ST_GeomFromText(printf("POINT (%f %f)", "{XField}", "{YField}")) AS geom']
 
-        NewLayer = SplSQL.Execute(GeometryType = 'wkbMultiPoint', LayerSRS = Proj, tranOpts = kwargs)
+        NewLayer = SplSQL.Execute(GeometryType = 'wkbPoint', LayerSRS = Proj, tranOpts = kwargs)
         
         return NewLayer
 
@@ -2178,8 +2186,7 @@ class Layer:
     def _copy_empty_layer_(self, **kwargs):
         '''Copy an empty layer. -> layer'''  
         from .create import CreateLayer
-        GeomType, kwargs['dim'] = dtype.GetTranGeomTypeName(self.GeomType, True)
-        NewLayer = CreateLayer(Proj = self.SpatRef, GeomType = GeomType, **kwargs)
+        NewLayer = CreateLayer(Proj = self.SpatRef, GeomType = self.GeomType, **kwargs)
  
         return NewLayer
 
@@ -2249,9 +2256,9 @@ class Layer:
 
         ## 属性表信息
         formatter = fmt.DataFrameFormatter(df, **forpars)
-        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)[5:-6]
+        repr_html = fmt.DataFrameRenderer(formatter).to_html(notebook=True)
         
-        dtypes = pd.DataFrame(columns = self.FieldsInfo.iloc[:, 1].values)
+        dtypes = pd.DataFrame(columns = self.FieldsInfo['Type'].values)
         dtypesformatter = fmt.DataFrameFormatter(dtypes, **forpars)
         dtypes = fmt.DataFrameRenderer(dtypesformatter).to_html(notebook=True) 
         dtypes = dtypes.split('<thead>')[-1].split('</thead>')[0]
@@ -2275,7 +2282,7 @@ class Layer:
         ## 统计信息   
         summary = f'<p>{ft_count} %s × {len(self.FieldNames)} %s</p>'
         summary = summary % summaryInfo
-        repr_html = '<div>' + baseinfo + repr_html + summary + '</div>'
+        repr_html = baseinfo + repr_html + summary
 
         return repr_html
 
@@ -2888,9 +2895,8 @@ class Feature:
         '''
         
         from .create import CreateLayer  
-        GeomType, kwargs['dim'] = dtype.GetTranGeomTypeName(self.GeomType, True)
         NewLayer = CreateLayer(self, Name = Name, Proj = self.SpatRef,
-                               GeomType = GeomType, **kwargs)
+                               GeomType = self.GeomType, **kwargs)
         return NewLayer
 
     def Union(self, MFeature):

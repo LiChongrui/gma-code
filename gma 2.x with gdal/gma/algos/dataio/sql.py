@@ -7,20 +7,22 @@ class SimpleSQL:
     ''''处理 1个 Layer，1至多个 SQL 方法'''
     
     def __init__(self, GMALayer, SQLGeomFun = None, SQLGeomFunPars = None, 
-                 KeepFields = True, GroupBy = None):
+                 GroupBy = None, KeepFields = True, KeepGeom = False):
 
         self.GMALayer = GMALayer
         self.SQLGeomFun = SQLGeomFun
+        self.KeepGeom = KeepGeom
  
         ### 基本输入输出信息（原始几何列，输出几何列，图层类，原始 ID 列）
         self.fid = self.GMALayer._fid_col
         self.layer = f'"{self.GMALayer.Name}"'
         
-        self.out_geom_name = self.geom = self.GMALayer._geom_col
+        self.geom = self.GMALayer._geom_col
         self.out_geomfun_res = []
         
         ### 配置几何方法
-        self.add_geom_fun(SQLGeomFun, SQLGeomFunPars, self.out_geom_name)
+        NewName = SQLGeomFun if self.KeepGeom else self.geom
+        self.add_geom_fun(SQLGeomFun, SQLGeomFunPars, NewName)
         
         ### 配置字段和 GroupBy 语句
         self._sql_items_(KeepFields, GroupBy)
@@ -64,12 +66,16 @@ class SimpleSQL:
             out_geomfun_res = self.geom
         else:
             out_geomfun_res= ''
-            
+
         out_fields = self._concat_items_(self.fields, KeepStrType = True) 
         where_r = '\n' if self.where else ''
+        
+        result_items = [out_geomfun_res, out_fields]
+        if self.KeepGeom:
+            result_items = [self.geom] + result_items
 
         SQLStatement = ('SELECT\n'   
-                        f'    {self._concat_items_([out_geomfun_res, out_fields])}\n'
+                        f'    {self._concat_items_(result_items)}\n'
                         'FROM\n'
                         f'    {self.layer}\n'
                         f'{self.where}{where_r}'
@@ -97,7 +103,7 @@ class SimpleSQL:
             self.fields = KeepFields
         else:
             self.fields = ''
-
+            
         ### SQL 分组
         if GroupBy:
             self.group_by = f'GROUP BY\n    {self._concat_items_(GroupBy, KeepStrType = True)}'
@@ -157,11 +163,8 @@ class NormalizeSQL(SimpleSQL):
         
     def build_sql(self):
         
-        if self.out_geomfun_res:
-            out_geomfun_res = self._concat_items_(self.out_geomfun_res)
-        else:
-            out_geomfun_res = ''
-        
+        out_geomfun_res = self._concat_items_(self.out_geomfun_res)
+
         out_geom = f'{self.geom}'
         out_fields = self._concat_items_(self.fields)
         where_r = '\n' if self.where else ''

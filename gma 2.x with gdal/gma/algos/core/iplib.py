@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import os, io, json ,glob, re
+import os, io, json, glob, re
 
 from collections import namedtuple
 from collections.abc import Iterable

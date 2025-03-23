@@ -1,49 +1,63 @@
 # -*- coding: utf-8 -*-
 
-from .base import const, np
+from .base import data, np, error
+const = data.const
+GMADataType = data.GMADataType
 
-class GMADataType:
+def get_attr(pycls, name, default = None):
     
-    def __init__(self, name, code = 0, opt_dt = None, default = None, *args, **kwargs):
-        self.name = name
-        self.code = code
-        if opt_dt:
-            self.opt_dt = opt_dt
-            
-        if default:
-            self.default = default
-            
-        for k, v in kwargs.items():
-            if v is None:
-                continue
-            self.__dict__[k] = v
-
-    def __str__(self):
-        return self.name
-
-    def __repr__(self):
-        return self.name
+    if default:
+        GMA_GT = getattr(pycls, name, default) 
+    else:
+        GMA_GT = getattr(pycls, name, None) 
+        if GMA_GT is None:
+            raise error.GMAError(f'Undefined type or method "{name}".')
+    return GMA_GT
 
 @const
 class ResampleMethod:
-    # Translate
-    Nearest = nearest = NEAREST = 'near'
-    Bilinear = bilinear = BILINEAR = 'bilinear'
-    Cubic = cubic = CUBIC = 'cubic'
-    CubicSpline = cubicspline = CUBICSPLINE = 'cubicspline'
-    Lanczos = lanczos = LANCZOS = 'lanczos'
-    Average = average = AVERAGE = 'average'
-    RMS = rms = RMS = 'rms'
-    Mode = mode = MODE = 'mode'
-    Gauss = gauss = GAUSS = 'gauss'
+    ### warp & Translate
+    M0 = NEAREST = NEAR = NEARESTNEIGHBOUR = GMADataType('near', 0)
+    M5 = AVERAGE = GMADataType("average", 5)
+    M1 = BILINEAR = GMADataType('bilinear', 1)
+    M2 = CUBIC = GMADataType('cubic', 2)
+    M3 = CUBICSPLINE = GMADataType('cubicspline', 3)
+    M4 = LANCZOS = GMADataType("lanczos", 4)
+    M6 = MODE = GMADataType("mode", 6)
+    M14 = RMS = GMADataType("rms", 14)
     
-    ### warp 
-    Max = MAX = 'max'
-    Min = MIN = 'min'
-    Median = median = MEDIAN = 'med'
-    Q1 = q1 = Q1 = 'q1'
-    Q3 = q3 = Q3 = 'q3'
-    Sum = SUM = 'sum'
+    ### warp
+    M8 = MAX = GMADataType("max", 8)
+    M10 = MEDIAN = MED = GMADataType("med", 10)
+    M9 = MIN = GMADataType("min", 9)
+    M11 = Q1 = GMADataType("q1", 11)
+    M12 = Q3 = GMADataType("q3", 12)
+    M13 = SUM = GMADataType("sum", 13)
+    
+    # Translate
+    M7 = GAUSS = GMADataType("Gauss", 7)
+    
+def _get_resample_method_(name_or_code): ## 不允许例外
+    if isinstance(name_or_code, int):
+        name = f'M{name_or_code}'
+    elif isinstance(name_or_code, str):
+        name = name_or_code.upper()
+    else:
+        name = str(name_or_code).upper()
+        
+        error.GMAError(f'Undefined type or method "{name}".')
+   
+    method = get_attr(ResampleMethod, name)
+
+    return method
+    
+def GetResampleMethodName(name_or_code): 
+    name = _get_resample_method_(name_or_code).name
+    return name
+
+def GetResampleMethodCode(name_or_code): 
+    code = _get_resample_method_(name_or_code).code
+    return code
 
 ###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓栅格数据
 @const
@@ -69,7 +83,7 @@ class RaterDataType:
     INT64 = GMADataType('Int64', 13, np.int64, 9223372036854775808, fd_dt = 'Integer64')
     INT8 = GMADataType('Int8', 14, np.int8, 127, fd_dt = 'Integer')
     
-def _get_raster_datatype_(name_or_code):
+def _get_raster_datatype_(name_or_code):  ## 不允许例外
     if isinstance(name_or_code, int):
         from .base import RasterDataTypeName
         name = RasterDataTypeName(name_or_code)
@@ -80,7 +94,8 @@ def _get_raster_datatype_(name_or_code):
     else:
         name = name_or_code
         
-    GMA_GT = getattr(RaterDataType, name.upper(), RaterDataType.UNKNOWN) 
+    GMA_GT = get_attr(RaterDataType, name.upper()) 
+
     return GMA_GT
 
 def GetRasterDataTypeName(name_or_code):
@@ -143,7 +158,7 @@ class FieldDataType:
     INT64LIST = INTEGER64LIST = GMADataType('Integer64List', 13, 'category', '',
                                             ra_dt = 'Unknown')
     
-def _get_field_datatype_(name_or_code):
+def _get_field_datatype_(name_or_code):  ## 允许例外
     if isinstance(name_or_code, int):
         from .base import GetFieldTypeName
         name = GetFieldTypeName(name_or_code)
@@ -156,7 +171,7 @@ def _get_field_datatype_(name_or_code):
     else:
         name = name_or_code
 
-    GMA_GT = getattr(FieldDataType, name.upper(), FieldDataType.UNKNOWN)
+    GMA_GT = get_attr(FieldDataType, name.upper(), FieldDataType.UNKNOWN)
     
     return GMA_GT
 
@@ -193,19 +208,19 @@ def FieldToRasterDataTypeCode(name_or_code):
 ###↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓几何体
 @const
 class GeomType:
-    UNKNOWN = GMADataType('Unknown', 0)
+    GT0 = UNKNOWN = GMADataType('Unknown', 0)
     
-    CIRCULARSTRING = GMADataType('CircularString', 8)
+    GT8 = CIRCULARSTRING = GMADataType('CircularString', 8)
     CIRCULARSTRING3D = GMADataType('3DCircularString', 1008)
-    COMPOUNDCURVE = GMADataType('CompoundCurve', 9)
+    GT9 = COMPOUNDCURVE = GMADataType('CompoundCurve', 9)
     COMPOUNDCURVE3D = GMADataType('3DCompoundCurve', 1009)
-    CURVE = GMADataType('Curve', 13)
+    GT13 = CURVE = GMADataType('Curve', 13)
     CURVE3D = GMADataType('3DCurve', 1013)
-    CURVEPOLYGON = GMADataType('CurvePolygon', 10)
+    GT10 = CURVEPOLYGON = GMADataType('CurvePolygon', 10)
     CURVEPOLYGON3D = GMADataType('3DCurvePolygon', 1010)
-    GEOMETRYCOLLECTION = GMADataType('GeometryCollection', 7)
+    GT7 = GEOMETRYCOLLECTION = GMADataType('GeometryCollection', 7)
     GEOMETRYCOLLECTION3D = GMADataType('3DGeometryCollection', -2147483641)
-    LINE = LINESTRING = GMADataType('LineString', 2)
+    GT2 = LINE = LINESTRING = GMADataType('LineString', 2)
     LINESTRING3D = LINE3D = GMADataType('3DLineString', -2147483646)
     MEASUREDCIRCULARSTRING = GMADataType('MeasuredCircularString', 2008)
     MEASUREDCIRCULARSTRING3D = GMADataType('3DMeasuredCircularString', 3008)
@@ -241,50 +256,58 @@ class GeomType:
     MEASUREDTIN3D = GMADataType('3DMeasuredTIN', 3016)
     MEASUREDTRIANGLE = GMADataType('MeasuredTriangle', 2017)
     MEASUREDTRIANGLE3D = GMADataType('3DMeasuredTriangle', 3017)
-    MULTICURVE = GMADataType('MultiCurve', 11)
+    GT11 = MULTICURVE = GMADataType('MultiCurve', 11)
     MULTICURVE3D = GMADataType('3DMultiCurve', 1011)
-    MULTILINE = MULTILINESTRING = GMADataType('MultiLineString', 5)
+    GT5 = MULTILINE = MULTILINESTRING = GMADataType('MultiLineString', 5)
     MULTILINESTRING3D = MULTILINE3D = GMADataType('3DMultiLineString', -2147483643)
-    MULTIPOINT = GMADataType('MultiPoint', 4)
+    GT4 = MULTIPOINT = GMADataType('MultiPoint', 4)
     MULTIPOINT3D = GMADataType('3DMultiPoint', -2147483644)
-    MULTIPOLYGON = GMADataType('MultiPolygon', 6)
+    GT6 = MULTIPOLYGON = GMADataType('MultiPolygon', 6)
     MULTIPOLYGON3D = GMADataType('3DMultiPolygon', -2147483642)
-    MULTISURFACE = GMADataType('MultiSurface', 12)
+    GT12 = MULTISURFACE = GMADataType('MultiSurface', 12)
     MULTISURFACE3D = GMADataType('3DMultiSurface', 1012)
     NONE = GMADataType('None', 100)
-    POINT = GMADataType('Point', 1)
+    GT1 = POINT = GMADataType('Point', 1)
     POINT3D = GMADataType('3DPoint', -2147483647)
-    POLYGON = GMADataType('Polygon', 3)
+    GT3 = POLYGON = GMADataType('Polygon', 3)
     POLYGON3D = GMADataType('3DPolygon', -2147483645)
-    POLYHEDRALSURFACE = GMADataType('PolyhedralSurface', 15)
+    GT15 = POLYHEDRALSURFACE = GMADataType('PolyhedralSurface', 15)
     POLYHEDRALSURFACE3D = GMADataType('3DPolyhedralSurface', 1015)
-    SURFACE = GMADataType('Surface', 14)
+    GT14 = SURFACE = GMADataType('Surface', 14)
     SURFACE3D = GMADataType('3DSurface', 1014)
-    TIN = GMADataType('TIN', 16)
+    GT16 = TIN = GMADataType('TIN', 16)
     TIN3D = GMADataType('3DTIN', 1016)
-    TRIANGLE = GMADataType('Triangle', 17)
+    GT17 = TRIANGLE = GMADataType('Triangle', 17)
     TRIANGLE3D = GMADataType('3DTriangle', 1017)
     
-def _get_geom_datatype_(name_or_code, base_class = GeomType):
+def _get_geom_datatype_(name_or_code, allow_error = False):  ## 不允许例外
     if isinstance(name_or_code, int):
         from .base import GeometryTypeToName
         name = GeometryTypeToName(name_or_code)
         if 'UNRECOGNIZED' in name.upper():
-            return base_class.UNKNOWN
+            return GeomType.UNKNOWN
         else:
             name = name.split('(')[0].replace(' ', '')
     elif name_or_code is None:
-        return base_class.UNKNOWN
+        return GeomType.UNKNOWN
     elif isinstance(name_or_code, str) is False:
         name = str(name_or_code)
     else:
         name = name_or_code
+        
+    name = name.upper()   
 
+    if 'WKB' in name[:3]:
+        name = name[:3]     
+   
     if name[:2] in ['3D', '3d']:
         name = name[2:] + '3D'
+        
+    if allow_error:
+        GMA_GT = get_attr(GeomType, name, GeomType.UNKNOWN) 
+    else:
+        GMA_GT = get_attr(GeomType, name) 
 
-    GMA_GT = getattr(base_class, name.upper(), base_class.UNKNOWN)
-    
     return GMA_GT
     
 def GetGeomTypeName(name_or_code):
@@ -340,25 +363,40 @@ def GetTranMultiGeomTypeName(name_or_code, sdim = False):
 @const
 class WKBGeomType:
     
-    UNKNOWN = WKBUNKNOWN = GMADataType('wkbUnknown', 0)
-    LINE = LINESTRING = WKBLINESTRING = GMADataType('wkbLineString', 2)
-    POINT = WKBPOINT = GMADataType('wkbPoint', 1)
-    POLYGON = WKBPOLYGON = GMADataType('wkbPolygon', 3)
-    MULTILINE = MULTILINESTRING = WKBMULTILINESTRING = GMADataType('wkbMultiLineString', 5)
-    MULTIPOINT = WKBMULTIPOINT = GMADataType('wkbMultiPoint', 4)
-    MULTIPOLYGON = WKBMULTIPOLYGON = GMADataType('wkbMultiPolygon', 6)
-    GEOMETRYCOLLECTION = WKBGEOMETRYCOLLECTION = GMADataType('wkbGeometryCollection', 7)
-    
+    GT0 = UNKNOWN = WKBUNKNOWN = GMADataType('wkbUnknown', 0)
+    GT2 = LINE = LINESTRING = WKBLINESTRING = GMADataType('wkbLineString', 2)
+    GT1 = POINT = WKBPOINT = GMADataType('wkbPoint', 1)
+    GT3 = POLYGON = WKBPOLYGON = GMADataType('wkbPolygon', 3)
+    GT5 = MULTILINE = MULTILINESTRING = WKBMULTILINESTRING = GMADataType('wkbMultiLineString', 5)
+    GT4 = MULTIPOINT = WKBMULTIPOINT = GMADataType('wkbMultiPoint', 4)
+    GT6 = MULTIPOLYGON = WKBMULTIPOLYGON = GMADataType('wkbMultiPolygon', 6)
+    GT7 = GEOMETRYCOLLECTION = WKBGEOMETRYCOLLECTION = GMADataType('wkbGeometryCollection', 7)
     
 def _get_wkb_geom_datatype(name_or_code):
     
-    dt = _get_geom_datatype_(name_or_code, base_class = WKBGeomType)
-    name = dt.name
-    if name == 'wkbUnknown':
-        name = GetTranGeomTypeName(name_or_code)
-        base = name.replace('Measured', '').replace('3D', '') 
-        dt = _get_geom_datatype_(base, base_class = WKBGeomType)
-    return dt
+    if name_or_code is None:
+        return WKBGeomType.UNKNOWN
+    elif isinstance(name_or_code, int):
+        if name_or_code in range(8):
+            name = f'GT{name_or_code}'
+            return getattr(WKBGeomType, name)
+        else:
+            dt = _get_geom_datatype_(name_or_code, allow_error = True)
+            name = dt.name
+    else:
+        if isinstance(name_or_code, str) is False:
+            name = str(name_or_code).upper()
+        else:
+            name = name_or_code.upper()
+    
+        if 'WKB' in name[:3]:
+            return get_attr(WKBGeomType, name) 
+        else:
+            dt = _get_geom_datatype_(name, allow_error = True)
+    name = dt.name.replace('Measured', '').replace('3D', '').upper()
+    GMA_GT = get_attr(WKBGeomType, name) 
+
+    return GMA_GT
     
 def GetWKBGeomTypeName(name_or_code):
     ''' 获取 VRT WKB 几何体名称'''

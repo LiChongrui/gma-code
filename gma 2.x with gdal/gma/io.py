@@ -25,7 +25,7 @@ def CreateLayer(*GMAFeature, Projection = 'WGS84', GeomType = 'Polygon', **kwarg
     Type: Layer.        
     '''
 
-    Layer = _GCT.CreateLayer(*GMAFeature, Name = None, Projection = Projection, 
+    Layer = _GCT.CreateLayer(*GMAFeature, Name = None, Proj = Projection, 
                              GeomType = GeomType, **kwargs)
     
     return Layer
@@ -67,7 +67,7 @@ def CreateFeature(GeomStrOrPoints, GeomType = 'Polygon', Projection = 'WGS84'):
     Type: Feature.
     '''
 
-    return _GCT.CreateFeature(GeomStrOrPoints, GeomType = GeomType, Projection = Projection)
+    return _GCT.CreateFeature(GeomStrOrPoints, GeomType = GeomType, Proj = Projection)
 
 def ReadDataFrameAsLayer(DataFrame, Projection = 'WGS84', KeepWKT = False):
     '''

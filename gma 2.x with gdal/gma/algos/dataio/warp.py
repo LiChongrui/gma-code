@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from .base import _gdal, OpenEx, os, env
-from .dtype import ResampleMethod
+from .dtype import GetResampleMethodName
 
 #########################################################################################################
 GetDataTypeName = _gdal.GetDataTypeName
@@ -196,8 +196,7 @@ def WarpOptions(options=None, format=None,
         if errorThreshold is not None:
             new_options += ['-et', _strHighPrec(errorThreshold)]
         if resampleAlg is not None:
-            resampleAlg = getattr(ResampleMethod, resampleAlg, 
-                                  str(resampleAlg))
+            resampleAlg = GetResampleMethodName(resampleAlg)
             new_options += ['-r', str(resampleAlg)]
         if warpMemoryLimit is not None:
             new_options += ['-wm', str(warpMemoryLimit)]
@@ -527,8 +526,7 @@ def TranslateOptions(options=None, format=None,
         if not xmp:
             new_options += ['-noxmp']
         if resampleAlg is not None:
-            resampleAlg = getattr(ResampleMethod, resampleAlg, 
-                                  str(resampleAlg))
+            resampleAlg = GetResampleMethodName(resampleAlg)
             new_options += ['-r', str(resampleAlg)]
         if xRes != 0 and yRes != 0:
             new_options += ['-tr', _strHighPrec(xRes), _strHighPrec(yRes)]
@@ -1078,8 +1076,7 @@ def BuildVRTOptions(options=None,
         if addAlpha:
             new_options += ['-addalpha']
         if resampleAlg is not None:
-            resampleAlg = getattr(ResampleMethod, resampleAlg, 
-                                  str(resampleAlg))
+            resampleAlg = GetResampleMethodName(resampleAlg)
             new_options += ['-r', str(resampleAlg)]
         if outputSRS is not None:
             new_options += ['-a_srs', str(outputSRS)]

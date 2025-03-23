@@ -220,7 +220,7 @@ class Probabilities:
   
     def _FitPars(self, MakePositive = True):
         '''拟合参数'''
-        if MakePositive == True:
+        if MakePositive == True: ## 使数据均为 正数
             MinD = np.nanmin(self.Data, axis = self.Axis, keepdims = True)
             
             MDV = MinD.min()
@@ -229,8 +229,8 @@ class Probabilities:
                     self.Data[self.Data < -10000] = -10000
                     MinD[MinD < -10000] = -10000
                 
-                MinD[MinD > 0] = 0   
-                   
+                MinD[MinD > 0] = 0
+                
                 self.Data = self.Data + np.abs(MinD) * 2
                 
         FitData = self.Data[self.Slice]

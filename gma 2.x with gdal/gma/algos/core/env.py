@@ -17,6 +17,9 @@ PixOffset = 1 # 0：像素左上角，1：像素中心。
 ## SQL 运算
 SQLAllowResultEmpty = False # 是否接受空的 SQL 结果
 
+## error 处理
+ErrorDataTypeToDefault = False # 是否将 GMA 错误值设置自动转换为默认值
+
 ## 系统资源利用
 MemoryLimit = None ## 最大内存限制
 MaxPT = 1e+7 ## 单位执行周期最大数据计算量（个）
