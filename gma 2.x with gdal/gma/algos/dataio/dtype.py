@@ -85,8 +85,8 @@ class RaterDataType:
     
 def _get_raster_datatype_(name_or_code):  ## 不允许例外
     if isinstance(name_or_code, int):
-        from .base import RasterDataTypeName
-        name = RasterDataTypeName(name_or_code)
+        from .base import GetDataTypeName
+        name = GetDataTypeName(name_or_code)
     elif name_or_code is None:
         return RaterDataType.UNKNOWN
     elif isinstance(name_or_code, str) is False:

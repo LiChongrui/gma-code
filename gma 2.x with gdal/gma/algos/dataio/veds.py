@@ -2134,7 +2134,7 @@ class Layer:
 
     def XYTableToPoint(self, XField, YField, Proj = None, **kwargs):
         '''
-        Creates a point Layer based on X-, Y-coordinates from a table.
+        Creates a point Layer based on X, Y-coordinates from a table.
 
         Parameters
         ----------

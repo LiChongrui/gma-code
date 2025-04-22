@@ -21,7 +21,7 @@ RasterizeLayer = _gdal.RasterizeLayer
 Unlink = _gdal.Unlink
 
 GeometryTypeToName = _ogr.GeometryTypeToName
-RasterDataTypeName = _gdal.GetDataTypeName
+GetDataTypeName = _gdal.GetDataTypeName
 OpenNumPyArray = _gdal_array.OpenNumPyArray
 FileFromMemBuffer = _gdal.FileFromMemBuffer
 GetFieldTypeName = _ogr.GetFieldTypeName
