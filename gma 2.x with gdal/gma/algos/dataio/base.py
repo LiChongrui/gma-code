@@ -115,6 +115,18 @@ def LoadJson(JsonText):
         JsonDict = json.load(io.StringIO(JsonText))
     return JsonDict
 
+GeomTranErrors = {
+    _ogr.OGRERR_NONE: "NONE",
+    _ogr.OGRERR_NOT_ENOUGH_DATA: "NOT_ENOUGH_DATA",
+    _ogr.OGRERR_NOT_ENOUGH_MEMORY: "NOT_ENOUGH_MEMORY",
+    _ogr.OGRERR_UNSUPPORTED_GEOMETRY_TYPE: "UNSUPPORTED_GEOMETRY_TYPE",
+    _ogr.OGRERR_UNSUPPORTED_OPERATION: "UNSUPPORTED_OPERATION",
+    _ogr.OGRERR_CORRUPT_DATA: "CORRUPT_DATA",
+    _ogr.OGRERR_FAILURE: "FAILURE",
+    _ogr.OGRERR_UNSUPPORTED_SRS: "UNSUPPORTED_SRS",
+    _ogr.OGRERR_INVALID_HANDLE: "INVALID_HANDLE"
+    }
+
 # _ogr._UseExceptions()
 # _gdal._UseExceptions()
 # _osr._UseExceptions()

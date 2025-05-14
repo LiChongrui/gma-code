@@ -1,19 +1,15 @@
 # -*- coding: utf-8 -*-
+from ..core.check import ValueType
 
 class ProjPARUtils:
     '''All projection method.'''
     def __init__(self, **kwargs):
         
-        from ..core.check import ValueType
-        
-        self.ProjPAR = {}
-        
-        AllProjPARs = self._GetAllProjPARs()
-        for k, v in kwargs.items():
-            if k in AllProjPARs:
-                self.ProjPAR[AllProjPARs[k]] = ValueType(v, 'real')
-                
-        self._PARInWKT = ','.join([f'PARAMETER["{k}",{v}]' for k,v in self.ProjPAR.items()])
+        wktPARs = []
+        for n, v in kwargs.items():
+            wktPARs.append(self._get_proj_par_(n, v))
+      
+        self._PARInWKT = ','.join(wktPARs)
         
         if 'CentralLongitude' in kwargs:
             CL = kwargs['CentralLongitude']
@@ -23,10 +19,8 @@ class ProjPARUtils:
             CL = 0
             
         self.AeraOfUse = [-180 + CL, -90, 180 + CL, 90]
-                
-    def _GetAllProjPARs(self):
-        
-        ProjPARs = {'CentralLongitude':'longitude_of_center', 
+             
+    _allProjPars = {'CentralLongitude':'longitude_of_center', 
                     'CentralLatitude':'latitude_of_center', 
                     'FalseEasting': 'false_easting', 
                     'FalseNorthing': 'false_northing',
@@ -36,10 +30,24 @@ class ProjPARUtils:
                     'OriginLatitude': "latitude_of_origin",
                     'CentralMeridian': "central_meridian",
                     'ScaleFactor':"scale_factor"
-                    }   
-        
-        return ProjPARs
+                     } 
     
+    def _get_proj_par_(self, n, v):
+        
+        k = self._allProjPars[n]
+        v = ValueType(v, 'real')
+        
+        if 'latitude' in k or 'parallel' in k: # ±90
+            if v < -90 or v > 90:  
+                raise ValueError('Latitude value must be between -90° and 90°.')
+        elif 'longitude' in k or 'meridian' in k: # ±180
+            if v < -180 or v > 180:
+                raise ValueError('Longitude value must be between -180° and 180°.')
+        else: # >0
+            pass
+
+        return f'PARAMETER["{k}",{v}]'
+
     
     def __str__(self):  
         return f'<ProjMethod:{self.__class__.__name__}>'

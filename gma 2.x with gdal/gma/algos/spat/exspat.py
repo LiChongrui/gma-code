@@ -61,7 +61,7 @@ class SpatRef(SpatialReference):
             return self.GetUseFeature()
         
         Left, Bottom, Right, Top = self.PlotAeraOfUse
-
+        
         ChangeLon = self.ChangeLon
         if (ChangeLon > DefaultMaxBOU[2]) or (ChangeLon < DefaultMaxBOU[0]):
             ChangeLon = round(ChangeLon) 
@@ -69,17 +69,15 @@ class SpatRef(SpatialReference):
             ChangeLon = ChangeLon + 360
             
         Lons = set([ChangeLon, 180])
-        
         ### 生成非绘制间隙的点
         NoUseFTPoints = []
         for Lon in Lons:
             if (Left <= Lon <= Right):
                 NoPoints = CreatExtextBOU(Lon - UnitDEGX, Bottom, Lon + UnitDEGX, Top)
                 NoUseFTPoints.append(NoPoints)
-        
         ## 移除变更线两侧间隙
         WorldFeature = CreateOriginalFeature(Left, Bottom, Right, Top)
-        if NoUseFTPoints:        
+        if NoUseFTPoints:
             NoUseFT = CreateFeature(NoUseFTPoints, GeomType = 'MultiPolygon', Proj = 'WGS84')
             WorldFeature = WorldFeature.Difference(NoUseFT)
                 

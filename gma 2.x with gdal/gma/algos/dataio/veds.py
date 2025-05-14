@@ -2813,20 +2813,18 @@ class Feature:
         '''
         # 坐标转换
         GeomResult = self._geom.copy()
-        try:
-            from .spatref import CoordinateTransformation
-            Tran = CoordinateTransformation(self.SpatRef, NewProj)
-            
-            Info = Tran.GeometryTransform(GeomResult)
-    
-            if Info != 0:
-                FTLayer = self.ToLayer()
-                NewFeature = FTLayer.Reproject(NewProj).GetFeature(0)
-                FTLayer._unlink_()
-            else:
-                NewFeature = self._reset_geom_(GeomResult)
-        except:
-            NewFeature = self._reset_geom_(GeomResult)
+
+        from .spatref import CoordinateTransformation
+        Tran = CoordinateTransformation(self.SpatRef, NewProj) 
+        
+        Info = Tran.GeometryTransform(GeomResult)
+ 
+        if Info != 0:
+            from .base import GeomTranErrors
+            errorInfo = GeomTranErrors.get(Info, 'FAILURE').replace('_', ' ').lower()
+            raise error.TranslateError(errorInfo)
+ 
+        NewFeature = self._reset_geom_(GeomResult)
 
         return NewFeature
 

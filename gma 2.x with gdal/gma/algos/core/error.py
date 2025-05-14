@@ -23,7 +23,7 @@ class GeomError(GMAError):
     def __init__(self, msg = None, *args, **kwargs):
         default = 'Geometry exceptional or non-existent geometry!'
         super().__init__(msg, default)
-        
+    
 class FieldError(GMAError):
     def __init__(self, msg = None, errors = [], allSels = [], **kwargs): 
         if errors:
