@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: py${{ matrix.python-version }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # The package is Cython-compiled and ships its own GDAL/PROJ runtime in
+      # the wheel, so CI validates the published wheel rather than the sources.
+      - name: Install gma from PyPI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install gma pytest
+
+      - name: Report version
+        run: python -c "import gma; print('gma', gma.__version__)"
+
+      - name: Run smoke tests
+        run: python -m pytest -q tests

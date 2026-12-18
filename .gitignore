@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Compiler / Cython intermediates (gma/** is Cythonised at build time;
+# osgeo/** carries prebuilt runtime binaries and must stay tracked)
+gma/**/*.pyd
+gma/**/*.c
+gma/_gdal/
+gma/_lib/
+gma-pyd/build/
+gma-pyd/gma/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local scratch data — never commit station series or generated grids
+*.tif
+*.tiff
+*.jp2
+*.nc
+*.hdf
+*.h5
+*.shp
+*.shx
+*.dbf
+*.prj
+*.kmz
+*.png
+*.jpg
+!docs/**/*.png
+!docs/**/*.jpg

@@ -2,6 +2,7 @@
 """
 空间插值！
 """
+import warnings
 from . import (np, partial, env, optimize, interpolate, error, namedtuple, 
                CoordinateReferenceSystem, 
                to_numeric_array, init_points_and_values, get_xy_resolution, init_boundary, 
@@ -14,6 +15,35 @@ from .thinplate import (TPSFit,
                         select_knots, gcv_optimize, spherical_kernel_matrix,
                         make_x_transform_fun, 
                         make_z_transform_and_restore_funs)
+
+def _take_n_neighbors(n_neighbors, kwargs):
+    '''取出旧的 search_radius 参数（已弃用），返回近邻个数'''
+    old = kwargs.pop('search_radius', None)
+    if old is not None:
+        warnings.warn("'search_radius' is deprecated, use 'n_neighbors' instead.", 
+                      DeprecationWarning, stacklevel = 4)
+        n_neighbors = old
+    return n_neighbors
+
+def _sphere_center(points):
+    '''站点中心（经纬度，经度取圆均值），作为球面局部切平面的原点'''
+    lon, lat = np.radians(points[:, 0]), points[:, 1]
+    return (float(np.degrees(np.arctan2(np.sin(lon).mean(), np.cos(lon).mean()))),
+            float(lat.mean()))
+
+def _laea(xys, lon0, lat0, r):
+    '''球面等面积方位投影（LAEA）--> 以站点中心为原点的平面坐标，单位与地球半径一致'''
+
+    lon0, lat0 = np.radians(lon0), np.radians(lat0)
+    lam, phi = np.radians(xys[:, 0]), np.radians(xys[:, 1])
+    dlam = lam - lon0
+    cphi, sphi = np.cos(phi), np.sin(phi)
+
+    k = np.sqrt(2.0 / (1.0 + np.sin(lat0) * sphi + np.cos(lat0) * cphi * np.cos(dlam)))
+
+    x = r * k * cphi * np.sin(dlam)
+    y = r * k * (np.cos(lat0) * sphi - np.sin(lat0) * cphi * np.cos(dlam))
+    return np.column_stack([x, y])
 
 class XYSPreparation:
     '''根据四至范围和分辨率准备插值网格数据'''
@@ -210,15 +240,16 @@ class DistanceInterpolationBase(InterpolationBase):
 
 class InverseDistanceWeighting(DistanceInterpolationBase):
     '''反距离权重插值'''
-    def __init__(self, points, values, crs = None, search_radius = 12, power = 2, **kwargs):
+    def __init__(self, points, values, crs = None, n_neighbors = 12, power = 2, **kwargs):
+        n_neighbors = _take_n_neighbors(n_neighbors, kwargs)
         super().__init__(points, values, crs, **kwargs)
-        self._search_radius = search_radius
+        self._n_neighbors = n_neighbors
         self._power = power
         self._ipn = {'name': 'IDW', 'data': ['data']}
 
     def _cal_(self, tree, xys, **kwargs):
         '''主算法'''
-        distances, indices = tree.query(xys, k = self._search_radius, **kwargs)
+        distances, indices = tree.query(xys, k = self._n_neighbors, **kwargs)
         values = self._values[indices.T].T
         
         ### 0 值计算负指数有问题，这里对 0 重新赋值
@@ -275,30 +306,8 @@ class NaturalNeighbor(InterpolationBase):
         if self._spatial_mode == 'PLANAR': # 平面：原始坐标直接算
             self._pf = lambda xys: xys
         else: # 球面：先投到站点中心的等面积切平面，几何仍在平面上完成
-            lon0, lat0 = self._nn_center_()
-            self._pf = partial(self._laea_, lon0 = lon0, lat0 = lat0, r = self._crs.radius)
-
-    def _nn_center_(self):
-        '''站点中心（经纬度，经度取圆均值）'''
-        lon, lat = self._points[:, 0], self._points[:, 1]
-        return (np.degrees(np.arctan2(np.sin(np.radians(lon)).mean(),
-                                      np.cos(np.radians(lon)).mean())),
-                float(lat.mean()))
-
-    @staticmethod
-    def _laea_(xys, lon0, lat0, r):
-        '''球面等面积方位投影（LAEA）--> 以站点中心为原点的平面坐标，单位与地球半径一致'''
-
-        lon0, lat0 = np.radians(lon0), np.radians(lat0)
-        lam, phi = np.radians(xys[:, 0]), np.radians(xys[:, 1])
-        dlam = lam - lon0
-        cphi, sphi = np.cos(phi), np.sin(phi)
-
-        k = np.sqrt(2.0 / (1.0 + np.sin(lat0) * sphi + np.cos(lat0) * cphi * np.cos(dlam)))
-
-        x = r * k * cphi * np.sin(dlam)
-        y = r * k * (np.cos(lat0) * sphi - np.sin(lat0) * cphi * np.cos(dlam))
-        return np.column_stack([x, y])
+            lon0, lat0 = _sphere_center(self._points)
+            self._pf = partial(_laea, lon0 = lon0, lat0 = lat0, r = self._crs.radius)
 
     @staticmethod
     def _ring_(found, simplices):
@@ -595,12 +604,20 @@ class Trend(ScipyInterpolationBase):
     
 class BSpline(ScipyInterpolationBase):
 
-    '''趋势面法'''
+    '''B样条插值'''
     def __init__(self, points, values,  crs = None, weights = 0.1, **kwargs):
         super().__init__(points, values, crs, **kwargs)
         self._weights = weights
         self._ipn = {'name': 'BSpline', 'data': ['data']}
         self._init_def_par_()
+
+    def _init_itype_(self):
+        '''模式 --> 坐标变换：双变量样条只在二维上做，球面先投到站点中心的等面积切平面'''
+        if self._spatial_mode == 'PLANAR':
+            self._pf = lambda xys: xys
+        else:
+            lon0, lat0 = _sphere_center(self._points)
+            self._pf = partial(_laea, lon0 = lon0, lat0 = lat0, r = self._crs.radius)
 
     def _init_def_par_(self):
         '''初始化参数'''
@@ -622,7 +639,7 @@ class BSpline(ScipyInterpolationBase):
     def _fit_(self):
         '''主迭代运算...'''
 
-        points = self._points.T
+        points = self._pf(self._points).T
         tck = interpolate.bisplrep(*points, self._values, **self._kwargs)
 
         kx = self._kwargs['kx']
@@ -631,7 +648,7 @@ class BSpline(ScipyInterpolationBase):
         spl = interpolate.NdBSpline((tck[0], tck[1]), coef, (kx, ky))
 
         def cal_xys(xys):
-            return spl(xys)
+            return spl(self._pf(xys))
 
         self._fit_fun = cal_xys
         return self._fit_fun
@@ -640,9 +657,9 @@ class RadialBasisFunction(ScipyInterpolationBase):
 
     '''径向基函数'''
     def __init__(self, points, values, crs = None, kernel = 'thin_plate_spline',
-                 search_radius = 12, **kwargs):
+                 n_neighbors = 12, **kwargs):
         kwargs['kernel'] = kernel
-        kwargs['neighbors'] = search_radius
+        kwargs['neighbors'] = _take_n_neighbors(n_neighbors, kwargs)
         super().__init__(points, values, crs, **kwargs)
         self._ipn = {'name': 'RBF', 'data': ['data']}
 
@@ -894,13 +911,14 @@ class Anusplin(InterpolationBase):
 class KrigingBase(InterpolationBase):
 
     def __init__(self, points, values, crs = None, variogram_model = 'Linear',
-                 variogram_parameters = None, search_radius = 12,
+                 variogram_parameters = None, n_neighbors = 12,
                  var_max_points = None, **kwargs):
 
+        n_neighbors = _take_n_neighbors(n_neighbors, kwargs)
         super().__init__(points, values, crs, **kwargs)
         self._ipn = {'name': 'Kriging', 'data': ['data']} # 具名元组名称和标准输出
         self._eps = env.Interp.get('krige.eps', 1.0e-10)
-        self._search_radius = search_radius
+        self._n_neighbors = n_neighbors
         self._init_itype_()
         self._var_max_points = self._init_var_max_points_(var_max_points)
         self._init_var_infos_(variogram_model, variogram_parameters)
@@ -1029,10 +1047,10 @@ class KrigingBase(InterpolationBase):
 class UniversalKriging(KrigingBase):
     """通用克里金求解（一阶漂移 + 局部搜索）"""
     def __init__(self, points, values, crs = None, variogram_model = 'Linear',
-                 variogram_parameters = None, search_radius = 12,
+                 variogram_parameters = None, n_neighbors = 12,
                  var_max_points = None, **kwargs):
         super().__init__(points, values, crs, variogram_model, variogram_parameters,
-                         search_radius, var_max_points, **kwargs)
+                         n_neighbors, var_max_points, **kwargs)
         self._ipn = {'name': 'UniversalKriging', 'data': ['data', 'sigma_sq']}  # 具名元组名称和标准输出
 
     def _fit_(self):
@@ -1053,7 +1071,7 @@ class UniversalKriging(KrigingBase):
         p = drift_train.shape[1]
 
         # 局部 k 近邻求解。
-        k = self._search_radius
+        k = self._n_neighbors
 
         def cal_xys(xys):
             adj_xys = self._work_func(xys)
@@ -1132,10 +1150,10 @@ class UniversalKriging(KrigingBase):
 class OrdinaryKriging(KrigingBase):
     """普通克里金求解"""
     def __init__(self, points, values, crs = None, variogram_model = 'Linear',
-                 variogram_parameters = None, search_radius = 12,
+                 variogram_parameters = None, n_neighbors = 12,
                  var_max_points = None, **kwargs):
         super().__init__(points, values, crs, variogram_model, variogram_parameters,
-                         search_radius, var_max_points, **kwargs)
+                         n_neighbors, var_max_points, **kwargs)
         self._ipn = {'name': 'OrdinaryKriging', 'data': ['data', 'sigma_sq']} # 具名元组名称和标准输出
 
     def _fit_(self):
@@ -1156,7 +1174,7 @@ class OrdinaryKriging(KrigingBase):
 
     def _cal_(self, xys, tree):
 
-        k = self._search_radius
+        k = self._n_neighbors
         distances, indices = tree.query(xys, k = k)
 
         b = -self._var_fun(distances, *self._var_par_list)
@@ -1185,7 +1203,7 @@ class OrdinaryKriging(KrigingBase):
         return res[0], res[1]
     
 def rbf(points, values, bounds = None, resolution = None,  crs = None,
-        kernel = 'thin_plate_spline', search_radius = 12, **kwargs):
+        kernel = 'thin_plate_spline', n_neighbors = 12, **kwargs):
     '''
     Use Radial Basis Function method to interpolate points into a 2D array.
 
@@ -1226,7 +1244,7 @@ def rbf(points, values, bounds = None, resolution = None,  crs = None,
             'inverse_quadratic'    : 1/(1 + r**2).
             'gaussian'             : exp(-r**2).
 
-    search_radius = int. Default 12.
+    n_neighbors = int. Default 12.
         The value of the interpolant at each evaluation point
         will be computed using only this many nearest data points.
 
@@ -1252,7 +1270,7 @@ def rbf(points, values, bounds = None, resolution = None,  crs = None,
 
     '''
 
-    rbf_ip = RadialBasisFunction(points, values, crs, kernel, search_radius, **kwargs)
+    rbf_ip = RadialBasisFunction(points, values, crs, kernel, n_neighbors, **kwargs)
     res = rbf_ip.predict_region(bounds, resolution)
     return res
 
@@ -1302,7 +1320,7 @@ def nearest(points, values, bounds = None, resolution = None,  crs = None, **kwa
     return res
 
 def idw(points, values, bounds = None, resolution = None, crs = None,
-        search_radius = 12, power = 2, **kwargs):
+        n_neighbors = 12, power = 2, **kwargs):
     '''
     Use IDW method to interpolate points into a 2D array.
 
@@ -1331,7 +1349,7 @@ def idw(points, values, bounds = None, resolution = None, crs = None,
         Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters or CoordinateReferenceSystem.
 
-    search_radius = int. Default 12.
+    n_neighbors = int. Default 12.
         Specifies the number of nearest input sample points to use to perform interpolation.
 
     power = int or float. Default 2.
@@ -1356,11 +1374,11 @@ def idw(points, values, bounds = None, resolution = None, crs = None,
     Interpolation. Geoprocessing 2:315-327. 1985.
 
     '''
-    idw = InverseDistanceWeighting(points, values, crs, search_radius, power, **kwargs)
+    idw = InverseDistanceWeighting(points, values, crs, n_neighbors, power, **kwargs)
     res = idw.predict_region(bounds, resolution)
     return res
 
-def natural_neighbor(points, values, resolution = None,  crs = None, **kwargs):
+def natural_neighbor(points, values, bounds = None, resolution = None,  crs = None):
     '''
     Use Natural Neighbor method to interpolate points into a 2D array.
 
@@ -1376,6 +1394,11 @@ def natural_neighbor(points, values, resolution = None,  crs = None, **kwargs):
 
     **Optional
     ----------
+    bounds = tuple. Default None.
+        The four boundaries of the interpolation result are the minimum longitude (left), 
+        the minimum latitude (bottom), the maximum longitude (right), and the maximum 
+        latitude (top). The default (None) is to extract the range from the input coordinate points.
+
     resolution = float. Default None.
         The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
         bounds X and Y difference.
@@ -1383,11 +1406,6 @@ def natural_neighbor(points, values, resolution = None,  crs = None, **kwargs):
     crs = str, int or CoordinateReferenceSystem. Default None.
         Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
         characters or CoordinateReferenceSystem.
-        
-    **kwargs:
-        Accepted for signature consistency with the other methods, but not
-        forwarded to any underlying routine. Method-specific options are
-        exposed as the named parameters above.
 
     Returns
     ----------
@@ -1407,11 +1425,11 @@ def natural_neighbor(points, values, resolution = None,  crs = None, **kwargs):
     in a random lattice. Nuclear Physics B. 210 (3): 337-346.
 
     '''
-    nn = NaturalNeighbor(points, values, crs, **kwargs)
-    res = nn.predict_region(resolution = resolution)
+    nn = NaturalNeighbor(points, values, crs)
+    res = nn.predict_region(bounds, resolution)
     return res
 
-def trend(points, values, bounds = None, resolution = None, order = 1,  crs = None, **kwargs):
+def trend(points, values, bounds = None, resolution = None, order = 2,  crs = None, **kwargs):
     '''
     Use Trend method (Global Polynomial Interpolation) to interpolate points into a 2D array.
 
@@ -1436,7 +1454,7 @@ def trend(points, values, bounds = None, resolution = None, order = 1,  crs = No
         The resolution of the interpolation result. The default (None) is 1/10 of the minimum 
         bounds X and Y difference.
         
-    order = int. Default 1.
+    order = int. Default 2.
         Polynomial order.
 
     crs = str, int or CoordinateReferenceSystem. Default None.
@@ -1492,7 +1510,9 @@ def b_spline(points, values, bounds = None, resolution = None, crs = None,
 
     crs = str, int or CoordinateReferenceSystem. Default None.
         Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters or CoordinateReferenceSystem.
+        characters or CoordinateReferenceSystem. In spherical mode the points are
+        projected onto a local equal-area tangent plane centered on the input
+        points before the spline is fitted, the same geometry as Natural Neighbor.
 
     weights = float or list. Default 0.1.
         Rank-1 array of weights, one per data point.
@@ -1523,7 +1543,7 @@ def b_spline(points, values, bounds = None, resolution = None, crs = None,
     return res  
 
 def kriging(points, values, bounds = None, resolution = None, crs = None,
-            search_radius = 12, variogram_model = 'Linear', variogram_parameters = None,
+            n_neighbors = 12, variogram_model = 'Linear', variogram_parameters = None,
             method = 'Ordinary', var_max_points = None, **kwargs):
     '''
     Use Ordinary Kriging or Universal Kriging method to interpolate points into a 2D array.
@@ -1554,26 +1574,30 @@ def kriging(points, values, bounds = None, resolution = None, crs = None,
         characters or CoordinateReferenceSystem.
 
     variogram_model = str. Default 'Linear'.
-        Semivariogram model.
+        Semivariogram model. Include 'Linear', 'Power', 'Gaussian', 'Spherical',
+        'Exponential' or 'HoleEffect'.
 
     variogram_parameters = dict. Default None.
         Semivariogram model parameters. The default (None) fits them by least squares.
+        A dict is required (a list is rejected), its keys are case-sensitive and must
+        all be present; extra keys are rejected; the order is fixed by the model,
+        not by the dict.
 
-        Supported models and configurable parameters include:
+        Supported models and their parameters:
 
-            'Linear': 'Slope', 'Nugget'
+            'Linear': 'Slope' (slope per unit distance), 'Nugget'
 
-            'power': 'Scale', 'Exponent', 'Nugget'
+            'Power': 'Scale', 'Exponent', 'Nugget'
 
-            'Gaussian': 'PSill', 'Range', 'Nugget'
+            'Gaussian': 'PSill' (partial sill), 'Range', 'Nugget'
 
-            'Spherical': 'PSill', 'Range', 'Nugget'
+            'Spherical': 'PSill' (partial sill), 'Range', 'Nugget'
 
-            'Exponential': 'PSill', 'Range', 'Nugget'
+            'Exponential': 'PSill' (partial sill), 'Range', 'Nugget'
 
-            'HoleEffect': 'PSill', 'Range', 'Nugget'
+            'HoleEffect': 'PSill' (partial sill), 'Range', 'Nugget'
 
-    search_radius = int. Default 12.
+    n_neighbors = int. Default 12.
         Specifies the number of nearest input sample points to use to perform interpolation.
 
     method = str. Default 'Ordinary'.
@@ -1582,11 +1606,6 @@ def kriging(points, values, bounds = None, resolution = None, crs = None,
     var_max_points = int. Default None.
         Upper limit of sample points used to fit the experimental variogram.
         The default (None) uses all points.
-
-    **kwargs:
-        Accepted for signature consistency with the other methods, but not
-        forwarded to any underlying routine. Method-specific options are
-        exposed as the named parameters above.
 
     Returns
     ----------
@@ -1611,7 +1630,7 @@ def kriging(points, values, bounds = None, resolution = None, crs = None,
         raise error.SpmisError(errors = method, all_sels = k_methods)
         
     ki = CKriging(points, values, crs, variogram_model, variogram_parameters,
-                  search_radius, var_max_points, **kwargs)
+                  n_neighbors, var_max_points, **kwargs)
     res = ki.predict_region(bounds, resolution)
 
     return res
@@ -1619,7 +1638,7 @@ def kriging(points, values, bounds = None, resolution = None, crs = None,
 
 def anusplin(points, values, bounds=None, resolution=None, crs=None,
              cov_in=None, cov_out_ds=None, order=2, n_knots=None, rho=None, rho0=None,
-             coord_scale='auto', x_transform=None, z_transform=None, se=False, **kwargs):
+             coord_scale='auto', x_transform=None, z_transform=None, se=False):
     '''
     Use ANUSPLIN thin plate spline method to interpolate points into a 2D array.
 
@@ -1729,11 +1748,6 @@ def anusplin(points, values, bounds=None, resolution=None, crs=None,
         - True or 'observed': model variance plus data error variance
         - 'fitted': model variance only
 
-    **kwargs:
-        Accepted for signature consistency with the other methods, but not
-        forwarded to any underlying routine. Method-specific options are
-        exposed as the named parameters above.
-
     Returns
     ----------
     Type: namedtuple.
@@ -1750,6 +1764,6 @@ def anusplin(points, values, bounds=None, resolution=None, crs=None,
 
     '''
     ip = Anusplin(points, values, crs, cov_in, cov_out_ds, order, n_knots, rho, rho0,
-                  coord_scale, x_transform, z_transform, se, **kwargs)
+                  coord_scale, x_transform, z_transform, se)
     return ip.predict_region(bounds, resolution)
 

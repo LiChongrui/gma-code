@@ -23,27 +23,25 @@ def adjust_anisotropy(points, center, scale, angle):
     return np.dot(stretch, np.dot(rot_tot, (points - center).T)).T + center
 
 def init_variogram_parameters(model, parameters):
-    """获取半变异函数参数"""
-    if model not in DEFAULT_PARAMETERS:
-        raise error.SpmisError(errors = model, all_sels = DEFAULT_PARAMETERS)
-    
+    """校验半变异函数模型及其参数。
+
+    parameters 为 None 时按最小二乘自动拟合；否则必须是与模型键集合完全一致的 dict。
+    返回 (模型名, 模型函数, 按模型顺序排列的参数元组)。
+    """
+
+    par_names = DEFAULT_PARAMETERS.get(model)
+    if par_names is None:
+        raise error.SpmisError(f"Variogram model '{model}' is undefined. "
+                               f"Please select one from {list(DEFAULT_PARAMETERS)}.")
+
     if parameters is None:
-        pars = None
-    elif isinstance(parameters, dict):
-        par_names = DEFAULT_PARAMETERS[model]
+        return model, getattr(variogram, model), None
 
-        set_names = parameters.keys()
-        errors = [p_n for p_n in par_names if p_n not in set_names]
-        if errors:
-            raise error.ParameterError(errors = errors, all_sels = par_names)
-        
-        pars = [parameters[p] for p in par_names]
-    else:
-        raise error.GMAError("Variogram parameters must be None or a dictionary!")  
+    if not isinstance(parameters, dict) or set(parameters) != set(par_names):
+        raise error.ParameterError(f"Variogram model '{model}' takes exactly a dict "
+                                   f"of {par_names}, got {parameters!r}.")
 
-    fun = getattr(variogram, model) 
-
-    return model, fun, pars
+    return model, getattr(variogram, model), tuple(parameters[n] for n in par_names)
 
 def _bin_pairs_(d, g, n_lags):
     """按距离等宽分箱，返回各箱的 lag 与半变异值。

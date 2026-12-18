@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use gma in published work, please cite it as below."
+title: "gma: Geographic and Meteorological Analysis"
+abstract: "A Python package for geoscience and meteorology data processing: raster and vector I/O, coordinate systems, terrain and spectral indices, spatial interpolation in planar and spherical modes, and climatological calculation."
+type: software
+authors:
+  - family-names: Li
+    given-names: Chongrui
+    email: 858998723@qq.com
+  - family-names: Nie
+    given-names: Xuemei
+    email: 173123407886@163.com
+version: 3.0.6.1
+date-released: "2026-12-18"
+license: MIT
+repository-code: "https://github.com/LiChongrui/gma-code"
+url: "http://gma.luosgeo.com/"
+keywords:
+  - geospatial
+  - meteorology
+  - spatial interpolation
+  - remote sensing
+  - GDAL
+  - Python
