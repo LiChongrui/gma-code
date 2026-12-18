@@ -1,0 +1,39 @@
+
+Preface
+--------
+
+For most scholars of geosciences or meteorology, data processing is a big project, which can take several hours or days of data processing. Without good tools or methods, it will be extremely difficult to analyze and research data with multiple time series (such as time series remote sensing data) and large-scale (such as nationwide), because data processing itself is very time-consuming and labor-intensive.
+
+In order to solve these problems, gma (Geographic and Meteorological Analysis) encapsulates the data processing process. 
+
+Requires
+--------------------------------------
+
+* pandas: >= 3.0.0
+* numpy: >= 2.0.0
+* scipy: >= 1.14.0
+* matplotlib: >= 3.8.0
+
+Included features
+--------------------------------------
+
+* Climate and meteorology(gma.climet): e.g. SPEI, SPI, ET0, etc.
+
+* Remote sensing indices(gma.rsvi): e.g. NDVI, EVI, TVDI, etc.
+
+* Mathematical operations(gma.math): e.g. data smoothing, evaluation, filtering, stretching, enhancement transformations, etc.
+
+* Spatial miscellany(gma.smc): e.g. spatial distance calculation, area calculation, coordinate transformation, spatial interpolation, etc.
+
+* Geographic formats(gma.driver): e.g. creating and modifying raster/vector driven formats.
+
+* Raster/Vector reading, writing and conversion(gma.gio): e.g. raster mosaicking, resampling, etc. vector clipping, erasing, intersection, merging, reprojection, etc.
+
+* Coordinate reference system(gma.crs): e.g. creating projections, ellipsoids, datum, etc.
+
+* Cartographic tool(gma.carto): e.g. raster and vector data plotting, generating north arrow, scale bar, defining coordinate systems, etc.
+
+Due to the limited level, there will be more or less problems in the function. Looking forward to your feedback and corrections. 
+
+More functions will be added later. We hope you can provide valuable comments.
+

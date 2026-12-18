@@ -1,0 +1,282 @@
+# -*- coding: utf-8 -*-
+
+from ..core import dtype
+from .base import xet, env, open_ex, file_from_mem_buffer, error, tools
+from . import utils
+
+def _init_geom_par_(tran_opts, kwargs):
+    ### 格式化几何体
+    if 'gtype' in kwargs: 
+        gtype = dtype.get_wkb_geom_dtype_name(kwargs['gtype'])
+        kwargs['gtype'] = gtype
+
+        if 'dim' not in tran_opts:
+            _, dim = dtype.get_tran_geom_dtype_name(gtype[3:], True)
+            tran_opts['dim'] = dim
+    
+    return tran_opts, kwargs
+
+class VRTElements:
+    def __init__(self, element):
+        self.element = element
+        
+    def set_src_sql(self, sql, dialect = "sqlite"): 
+        self.set_item('SrcSQL', attr = {'dialect': dialect}, text = sql)
+ 
+    def set_layer_srs(self, srs):
+        self.set_item('LayerSRS', text = srs)
+        
+    def set_open_options(self, options = {}): 
+        if options == {}:
+            return
+        open_options_ele = xet.SubElement(self.element, 'OpenOptions') 
+        for k, v in options.items():
+            option = xet.SubElement(open_options_ele, 'OOI')
+            option.set('key', k)
+            option.text = v
+
+    def set_fields(self, fields):
+        if isinstance(fields, dict):
+            for n, pars in fields.items():
+                if isinstance(pars, str):
+                    self.set_item('Field', attr = {'name': pars})
+                else:
+                    pars['name'] = n
+                    self.set_item('Field', attr = pars)
+        elif isinstance(fields, (list, tuple, set)):
+            for fn in fields:
+                self.set_item('Field', attr = {'name': fn})
+        else:
+            self.set_item('Field', attr = {'name': fields})
+            
+    def set_src_region(self, region, clip = 'TRUE'):
+        self.set_item('SrcRegion', attr = {'clip': clip}, text = region)
+
+    def set_extent(self, extent):
+        exts = ['ExtentXMin', 'ExtentYMin', 'ExtentXMax', 'ExtentYMax']
+        for i, ext in enumerate(exts):
+            self.set_item(ext, text = extent[i])
+            
+    def set_item(self, name, attr = {}, text = None):
+        item = xet.SubElement(self.element, name)
+        if attr:
+            item.attrib = attr
+        if text:
+            item.text = str(text)
+
+class VRTDataSource:
+    
+    def __init__(self):
+        self.root = xet.Element('OGRVRTDataSource') 
+        
+    def _set_layer_element_(self, new_name = None, base_element = None):
+        
+        ## 0. OGRVRTLayer
+        if base_element is None:
+            layer_ele = xet.SubElement(self.root, 'OGRVRTLayer')
+        else:
+            layer_ele = xet.SubElement(base_element, 'OGRVRTLayer') 
+
+        ### 0.1 设置新图层名
+        if new_name is None:
+            new_name = utils._randint_name()
+        
+        layer_ele.set('name', new_name)
+
+        return layer_ele
+          
+    def add_file(self, ds_path, new_name = None, base_element = None, gtype = None, **kwargs):
+        
+        ## 0. OGRVRTLayer
+        layer_ele = self._set_layer_element_(new_name, base_element) 
+
+        pars_ele = VRTElements(layer_ele)
+        pars_ele.set_item('SrcDataSource', text = ds_path)
+
+        if gtype:
+            pars_ele.set_item('GeometryType', text = gtype)
+        
+        ## n 其他参数  
+        for k, v in kwargs.items():
+             pars_ele.set_item(k, text = v)
+
+        return pars_ele
+    
+    def add_layer(self, layer, new_name = None, src_sql = None, layer_srs = None, fields = {}, 
+                  src_region = None, extent = None, open_options = {}, base_element = None, 
+                  gtype = None, **kwargs):
+        
+        ## 0. OGRVRTLayer
+        layer_ele = self._set_layer_element_(new_name, base_element)
+        
+        ## 1.设置参数
+        ### 1.0 数据源
+        source_ele = xet.SubElement(layer_ele, 'SrcDataSource')
+        source_ele.text = layer._dataset_link    
+        
+        ### 1.1 设置其他参数
+        pars_ele = VRTElements(layer_ele)
+        
+        ## 1.2 数据源中的图层
+        if src_sql is None:
+            ### 1.2.1 使用 gma 图层定义
+            src_layer = xet.SubElement(layer_ele, 'SrcLayer')
+            src_layer.text = layer.Name 
+            kwargs['FeatureCount'] = len(layer)
+        else:
+            ## 1.2.1 使用 SrcSQL 语法筛选
+            pars_ele.set_src_sql(src_sql)
+            
+        ## 1.3 数据源中 坐标系 
+        if layer_srs:
+            pars_ele.set_layer_srs(layer_srs)
+
+        ## 1.4 数据图层字段筛选
+        pars_ele.set_fields(fields)
+        
+        ## 1.5 图层数据裁剪
+        if src_region is None:
+            spatial_filter = layer._layer.get_spatial_filter()
+            if spatial_filter:
+                src_region = spatial_filter.export()
+        if src_region:
+            pars_ele.set_src_region(src_region)
+
+        ## 1.6 图层数据边界
+        if extent:
+            pars_ele.set_extent(extent)
+  
+        ## 1.7 其他打开选项
+        pars_ele.set_open_options(open_options)  
+
+        if gtype:
+            if 'unknown' not in gtype.lower():
+                pars_ele.set_item('GeometryType', text = gtype)
+
+        ## n 其他参数
+        for k, v in kwargs.items():  
+             pars_ele.set_item(k, text = v)         
+        
+        return pars_ele
+
+    def union_layer(self, *layers, new_name = None, preserve_src_fid = 'OFF', layer_opts = [], **kwargs):
+        ## 0. OGRVRTUnionLayer
+        layer_ele = xet.SubElement(self.root, 'OGRVRTUnionLayer')
+        
+        ## 0.1 设置新图层名
+        if new_name is None:
+            new_name = utils._randint_name()
+        layer_ele.set('name', new_name)
+
+        ## 0.2 设置 PreserveSrcFID
+        if preserve_src_fid.upper() in ['ON', True]:
+            preserve_src_fid = 'ON'
+        else:
+            preserve_src_fid = 'OFF'
+    
+        ps_fid = xet.SubElement(layer_ele, 'PreserveSrcFID')
+        ps_fid.text = preserve_src_fid
+        
+        ## 1.添加图层
+        gtypes = []
+        if layer_opts:
+            layer_opts = tools.resize_items(layer_opts, len(layers))
+        else:
+            layer_opts = [{}] * len(layers)
+
+        for layer, opt in zip(layers, layer_opts):
+            opt.update(kwargs)
+            self.add_layer(layer, base_element = layer_ele, **opt)
+            gtype = layer.GeomType
+            if gtype not in gtypes:
+                gtypes.append(gtype)
+        
+        ## 2.整理几何形状 
+        if len(gtypes) > 1:
+            gtypes_str = ''.join(gtypes).lower()
+            if sum(['point' in gtypes_str, 'polygon' in gtypes_str, 'line' in gtypes_str]) > 1:
+                gtype_ele = xet.SubElement(layer_ele, 'GeometryType')
+                gtype_ele.text = 'wkbGeometryCollection'
+        
+        return layer_ele
+
+    def warp_layer(self, *layers, target_srs = 'EPSG:4326', src_srs = None, **kwargs):
+        ## 0. OGRVRTUnionLayer
+        layer_ele = xet.SubElement(self.root, 'OGRVRTWarpedLayer')
+
+        ## 1. 添加图层
+        for layer in layers:
+            self.add_layer(layer, base_element = layer_ele, **kwargs)
+            
+        ## 3. 定义投影
+        if src_srs:
+            src_ele = xet.SubElement(layer_ele, 'SrcSRS')
+            src_ele.text = src_srs
+
+        ## 3. 定义新的投影
+        tar_ele = xet.SubElement(layer_ele, 'TargetSRS')
+        tar_ele.text = target_srs
+        
+        return layer_ele
+
+    def to_str(self):
+        return xet.tostring(self.root,encoding = 'utf-8').decode()
+
+    def to_file(self, output = None):
+        if output is None:
+            output = utils._mem_temp_path('.vrt')     
+        file_from_mem_buffer(output, self.to_str()) 
+        return output
+    
+    def load_vrt(self, **kwargs):
+        vrt_file = self.to_file()
+        bds = open_ex(vrt_file, **kwargs)     
+     
+        return bds
+
+    def open_vrt(self, **kwargs):
+
+        bds = self.load_vrt()
+        from .veds import GMAVectorTranslate
+        glayer = GMAVectorTranslate(bds, **kwargs)
+        bds.un_link() 
+
+        if not env.SQLAllowResultEmpty:
+            if len(glayer) == 0:
+                raise error.TranslateError('Result is empty!')
+        
+        return glayer
+
+    def __str__(self):
+        return self.to_str()
+    
+    def __repr__(self):
+        return self.__str__()
+    
+def build_vrt_ds(*layers, **kwargs):
+    
+    vrt_ds = VRTDataSource()
+    for i, ly in enumerate(layers):
+        vrt_ds.add_layer(ly, new_name = f'layer{i + 1}', **kwargs)
+
+    return vrt_ds.to_file()
+
+def execute_sql(vrt_file, sql, src_region = None, tran_opts = {}, **kwargs):
+
+    tran_opts, kwargs = _init_geom_par_(tran_opts, kwargs)
+                
+    vrt_ds_sql = VRTDataSource()
+
+    pars_ele = vrt_ds_sql.add_file(vrt_file, **kwargs)
+    pars_ele.set_src_sql(sql)
+
+    ## 1.5 图层数据裁剪
+    if src_region:
+         pars_ele.set_src_region(src_region)
+
+    glayer = vrt_ds_sql.open_vrt(**tran_opts)
+
+    return glayer
+
+
+ 
