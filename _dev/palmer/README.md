@@ -1,47 +1,40 @@
-# Palmer drought indices for gma.climet
+# gma.climet 的 Palmer 干旱指数
 
-A standalone implementation of the Palmer Drought Severity Index family, written
-for `gma.climet` but **not merged into it yet**. Nothing outside this directory
-is touched: the package imports numpy only, and gma is not a dependency.
+一套独立实现的 Palmer 干旱强度指数族，为 `gma.climet` 而写，但**尚未并入**。这个
+目录以外的东西都没有动：包只依赖 numpy，不依赖 gma。
 
-## Why it is separate
+## 为什么单独放
 
-The seven indices already in `gma.climet` share one pipeline: accumulate,
-fold into calendar phases, fit a distribution per phase, transform to a normal
-deviate. PDSI cannot use that pipeline. Its value at one month depends on the
-month before it — soil moisture is carried forward, and the spell recursion is a
-state machine over the whole history. Fitting anything per phase would be
-meaningless.
+`gma.climet` 里已有的七个指数共用一条流水线：先累积，再按日历相位折叠，逐相位
+拟合分布，最后变换成正态分位数。PDSI 用不了这条流水线。它某个月的值取决于前一个
+月——土壤水分要往前带，持续期（spell）的递推是跑在整段历史上的状态机。按相位拟
+合任何东西都没有意义。
 
-So this is a second pipeline, not another entry in `Standardized`.
+所以这是第二条流水线，而不是 `Standardized` 里的又一个条目。
 
-## Status
+## 现状
 
-Classes only. There is no function-style front end yet: `PalmersBase` and
-`ScpdsiBase` are the whole public surface, and `calculate()` returns a dict.
+只有类，还没有函数式前端：`PalmersBase` 和 `ScpdsiBase` 就是全部对外的面，
+`calculate()` 返回一个 dict。
 
-| Class | Members | Lineage |
+| 类 | 成员 | 来源 |
 | --- | --- | --- |
-| `PalmersBase` | `PDSI`, `PHDI`, `PMDI`, `Z` | NCEI `pdi.f` |
+| `PalmersBase` | `PDSI`、`PHDI`、`PMDI`、`Z` | NCEI `pdi.f` |
 | `ScpdsiBase` | `scPDSI` | Wells et al. (2004) |
-| `PalmerBase` | — | shared water balance, coefficients and calibration |
+| `PalmerBase` | — | 共用的水量平衡、系数与校准 |
 
-`PalmersBase` returns the four standard members from a single recursion pass, so
-asking for one of them costs the same as asking for all four.
+`PalmersBase` 一趟递推就得到四个标准成员，所以要其中一个和要四个的代价一样。
 
-Two recursions are kept because the two published lineages genuinely differ:
-`pdi.f` establishes a spell at a severity of one and closes it at an abatement
-probability of 100, while Wells establishes at one half and backtracks through a
-bookkeeping trail. Their duration weighting also differs — `c = b / (m + b)`
-against `c = 1 - m / (m + b)` — which agrees in exact arithmetic but not bitwise,
-and both state machines branch on exact comparisons. Unifying them would change
-results, so each keeps its own module-level implementation.
+保留两套递推，是因为两条公开实现路线确实不一样：`pdi.f` 在严重度为 1 时建立持续
+期，在缓解概率为 100 时结束它；Wells 在 1/2 处建立，再沿记账轨迹回溯。它们的持
+续期权重也不同——`c = b / (m + b)` 对 `c = 1 - m / (m + b)`——在精确算术下一致，
+逐位比较则不然，而两个状态机都按精确比较分支。统一它们会改变结果，所以各自保留
+自己的模块级实现。
 
-Both also come in two forms: a per-location loop and a block advance across
-locations, chosen by the number of locations (see Timing). The two forms agree to
-the bit.
+两者还各有两种形态：逐点循环，和跨点分块推进，按点数选择（见「耗时」）。两种形
+态逐位一致。
 
-## Usage
+## 用法
 
 ```python
 import numpy as np
@@ -51,39 +44,37 @@ from gmapalmer import PalmersBase, ScpdsiBase
 pet = Thornthwaite(tem, lat=34.6, start_year=1961, start_month=1)
 
 standard = PalmersBase(pre, pet, awc=150.0).calculate()
-pdsi, phdi, pmdi, z = standard["PDSI"], standard["PHDI"], standard["PMDI"], standard["Z"]
+pdsi, phdi, pmdi, z = (standard["PDSI"], standard["PHDI"], standard["PMDI"],
+                       standard["Z"])
 
 scpdsi = ScpdsiBase(pre, pet, awc=150.0, calibration=(0, 29)).calculate()
 ```
 
-`pre` and `pet` are monthly series in millimetres, shaped `(time,)` or
-`(time, *cells)`, with the time axis named by `axis` (default 0). `awc` is the
-available water capacity of the soil in millimetres, a scalar or one value per
-location. `calibration` is a pair of year indices over the folded year axis, both
-inclusive, the same convention the standardized indices already use.
+`pre` 和 `pet` 是毫米单位的逐月序列，形状为 `(time,)` 或 `(time, *cells)`，时间
+轴由 `axis` 指定（默认 0）。`awc` 是土壤有效持水量，单位毫米，可以是一个标量，
+也可以每个点一个值。`calibration` 是折叠后年份轴上的一对年索引，两端都含，与标准
+化指数沿用的口径一致。
 
-## Units
+## 单位
 
-Inputs are millimetres. The algorithm is defined in inches, and the conversion
-happens once at preparation — never inside the water balance or the coefficients.
-The surface soil layer holds one inch by definition, so a capacity below 25.4 mm
-leaves the bottom layer empty rather than raising.
+输入是毫米。算法本身按英寸定义，换算只在数据准备阶段做一次——水量平衡和系数计算
+里从不出现换算。表层土壤按定义持一英寸，所以持水量不足 25.4 mm 时底层留空，而不
+会报错。
 
-## Reference coefficients
+## 参考系数
 
-Palmer's fixed national duration factors are `p = 0.897`, `q = 1/3`, which give
-`m = 0.3093` and `b = 2.691` for both spell signs. They are exposed as the `p`
-and `q` arguments of `PalmersBase` so a regional recalibration can be passed in
-without touching the code, but the defaults are what every published PDSI series
-uses.
+Palmer 固定的全国持续期因子是 `p = 0.897`、`q = 1/3`，两种持续期符号下都给出
+`m = 0.3093` 和 `b = 2.691`。它们作为 `PalmersBase` 的 `p` 和 `q` 参数暴露出来，
+这样区域重新校准可以传进去而不必改代码；但默认值就是所有已发表的 PDSI 序列所用
+的那一组。
 
-## Validation
+## 验证
 
-Cross-checked against `climate_indices` 3.4.0, which is the Python reference
-implementation and is itself validated against NCEI nClimDiv.
+与 `climate_indices` 3.4.0 做过交叉核对。后者是 Python 的参考实现，本身也已对
+NCEI nClimDiv 验证过。
 
-`tests/check_climate_indices.py` — single location, three locations, whole-record
-calibration, and a calibration window that excludes both ends of the record:
+`tests/check_climate_indices.py` —— 单点、三点、全记录校准，以及一个两端都被
+排除在外的校准窗口：
 
 ```
                     max|d| over all cases   agree within 1e-9
@@ -94,43 +85,35 @@ Z                   1.8e-15                 100.00%
 scPDSI              1.0e-14                 100.00%
 ```
 
-The residuals are float accumulation order in the per-month mean, not an
-algorithmic difference: the largest single difference anywhere is 1e-14, which is
-a few units in the last place of a value near one.
+残差来自逐月求均值的浮点累加顺序，不是算法差异：全部用例里最大的单点差是 1e-14，
+即一个接近 1 的值在末位上的几个单位。
 
-`tests/check_recursion.py` — the two recursions against their earlier
-dictionary-state implementations, over seven cases (scale 0.4 / 1.0 / 2.5, a gap,
-a drought run, a wet run, an all-zero series): worst difference 0.0 for both.
+`tests/check_recursion.py` —— 两套递推对各自早先的字典状态实现，跑七个用例
+（尺度 0.4 / 1.0 / 2.5、一处缺测、一段干旱、一段湿润、全零序列）：两者的最大差
+都是 0.0。
 
-`tests/check_block.py` — both families over the block thresholds, once through the
-per-location loop and once through the block recursion: 600 locations for the
-standard family, 1300 for the self-calibrating one, with a missing stretch in one
-location. Both agree to the bit.
+`tests/check_block.py` —— 两个族都跑过分块阈值两侧，一次走逐点循环，一次走分块
+递推：标准族 600 点，自校准族 1300 点，且其中一点有一段连续缺测。两者逐位一致。
 
-`tests/check_edges.py` — missing months, a gap inside the calibration period, soil
-capacities from 10 mm to 400 mm, a record ending in July, and the spin-up:
+`tests/check_edges.py` —— 缺测月、校准期内的一处断档、10 mm 到 400 mm 的持水
+量、记录止于 7 月，以及预热：
 
-- A missing month ends that location's record, at the same month as the reference.
-- A gap inside the calibration period is refused with an explicit message instead
-  of producing a half-fitted K factor.
-- A capacity below one inch leaves the bottom layer empty and still matches the
-  reference exactly.
-- A record that does not end on December is padded and the padding is never
-  computed; calibrating on the truncated year is refused, matching the reference's
-  own rule.
+- 出现缺测月时该点记录就此结束，结束月份与参考实现相同。
+- 校准期内有断档会被明确拒绝，而不是算出一个只拟合了一半的 K 因子。
+- 持水量不足一英寸时底层留空，结果仍与参考实现完全一致。
+- 记录不在 12 月结束时做补齐，补齐部分从不参与计算；在被截断的年份上校准会被拒
+  绝，这与参考实现自身的规则一致。
 
-`tests/check_smoke.py` — shapes, finiteness, sign agreement between Z and the
-departure, PHDI at least as dry as PDSI through a drought, scPDSI near ±4 at the
-extremes.
+`tests/check_smoke.py` —— 形状、有限性、Z 与距平的正负一致、干旱过程中 PHDI 至
+少与 PDSI 一样干、scPDSI 在两端接近 ±4。
 
-## Timing
+## 耗时
 
-50 years, single process, best of three, against `climate_indices` 3.4.0 on the
-same inputs. The reference takes a spatial block as three dimensions for the
-standard family but runs the self-calibrating variant one location at a time, so
-the scPDSI column compares like with like.
+50 年、单进程、三次取最好，与 `climate_indices` 3.4.0 在同一份输入上对比。参考
+实现把标准族的空间块当作三个维度处理，而自校准变体是逐点跑的，所以 scPDSI 那一
+列是同口径对比。
 
-| cells | index | this package | climate_indices | speedup |
+| 点数 | 指数 | 本包 | climate_indices | 加速比 |
 | --- | --- | --- | --- | --- |
 | 1 | PDSI | 2.2 ms | 123.3 ms | 56.2× |
 | 1 | scPDSI | 3.7 ms | 63.0 ms | 16.9× |
@@ -147,72 +130,56 @@ the scPDSI column compares like with like.
 | 2000 | PDSI | 619.4 ms | — | — |
 | 2000 | scPDSI | 3279.1 ms | — | — |
 
-The reference vectorizes the standard family across a spatial block, which is why
-its PDSI column flattens out while ours used to grow linearly; it runs the
-self-calibrating variant one location at a time, which is why that column stays
-thirty times away. At two thousand locations the reference needs minutes and is
-not timed.
+参考实现把标准族在空间块上向量化了，所以它的 PDSI 那一列会趋于平台，而我们的本来
+是线性增长；它的自校准变体逐点跑，所以那一列始终差着三十倍。到两千点时参考实现
+要按分钟计，没有计时。
 
-Five things buy the time:
+提速来自五处：
 
-- The water balance is vectorized across locations, and a single location takes a
-  scalar branch that keeps its monthly results in plain Python containers — at one
-  location the per-month `numpy` call overhead is an order of magnitude larger
-  than the arithmetic itself.
-- All four members of the standard family come out of one recursion pass, and PHDI
-  and PMDI are recovered from the recursion's own traces as whole columns instead
-  of being assembled month by month.
-- Both recursions keep their state in local floats and plain lists rather than
-  arrays or dicts, with the spell statements of `pdi.f` inlined into a single loop.
-- The self-calibration rolling sums are a convolution, so the ten duration windows
-  cost one pass each, shared by the wet and dry sides.
-- The three rescaling passes skip the candidate traces they do not read, and PDSI
-  is all they keep.
+- 水量平衡跨点向量化；单点时走标量分支，逐月结果放在普通 Python 容器里——单点
+  情况下，每月的 `numpy` 调用开销比算术本身大一个数量级。
+- 标准族的四个成员出自同一趟递推，PHDI 和 PMDI 从递推自身的轨迹整列取出，而不是
+  逐月拼装。
+- 两套递推的状态都用局部 float 和普通 list，不用数组或 dict，`pdi.f` 的持续期语
+  句内联进一个循环。
+- 自校准的滚动求和是卷积，十个持续期窗口各一趟，干湿两侧共用。
+- 三趟重标定跳过它们不读的候选轨迹，最后只留下 PDSI。
 
-The recursion is the one part that is strictly serial in time, and it has two
-forms. Below `BLOCK_MIN_CELLS` (512) locations it stays a per-location Python
-loop; above it, the whole block advances one month at a time, with the state
-carried as arrays and every branch of the `pdi.f` statement list folded into
-masks. The two forms agree to the bit — `tests/check_block.py` runs the same data
-through both and `tests/block_probe.py` times the crossover.
+递推是唯一严格串行的部分，有两种形态。低于 `BLOCK_MIN_CELLS`（512）点时是逐点
+的 Python 循环；高于它，整块按月推进，状态以数组携带，`pdi.f` 语句表的每个分支
+都折成掩码。两种形态逐位一致——`tests/check_block.py` 用同一份数据跑了两条路径，
+`tests/block_probe.py` 给出交叉点的时间。
 
-The crossover is high because the state machine needs sixty to eighty small
-`numpy` calls per month, and that fixed overhead equals what the scalar loop costs
-for a few hundred locations. On synthetic series the break-even is around 220
-locations; on real precipitation series the pending spells are longer and the
-bookkeeping is walked layer by layer, so it takes about 500. Past that the block
-form pays: 1.6× at 1000 locations, 2.1× at 2000.
+交叉点偏高，是因为状态机每月要做六到八十次小的 `numpy` 调用，这份固定开销相当于
+标量循环跑几百个点。合成序列上盈亏平衡在 220 点附近；真实降水序列上待定的持续期
+更长，记账要逐层走，所以要到 500 点左右。过了这一点分块形态就划算：1000 点时
+1.6×，2000 点时 2.1×。
 
-The Wells recursion has a higher threshold (`WELLS_BLOCK_MIN_CELLS`, 1200) for the
-same reason: no month dispatch, but the same layer-by-layer walk over pending
-months. 1500 locations make it worth 1.1×, 2000 locations 1.3×, 3000 locations
-1.6×.
+Wells 递推的阈值更高（`WELLS_BLOCK_MIN_CELLS`，1200），原因相同：没有按月派
+发，但同样要对待定月份逐层走。1500 点时它值 1.1×，2000 点 1.3×，3000 点 1.6×。
 
+## 与论文公式的出入
 
-## Where this departs from the printed equations
+三处是刻意为之，每一处都是因为公开实现彼此一致、而与 1965 年的原文不一致：
 
-Three departures are deliberate, each because the published implementations agree
-with each other and not with the 1965 text:
+1. **潜在径流。** 用 `gamma = ΣRO / ΣSP`，即累加的土壤水分，而不是原文印的
+   `ΣRO / ΣPRO`。这是 `pdi.f` 的定义，所有已发表的 PDSI 序列都建在它上面。
+2. **湿侧距平滤波。** 自校准会丢弃与第 98 百分位之比达到 1.25 的湿侧滚动和；干侧
+   不过滤。
+3. **百分位锚点。** 重标定用的是截断的顺序统计量而不是插值百分位，所以锚点是实测
+   值。
 
-1. **Potential runoff.** `gamma = ΣRO / ΣSP`, the summed soil moisture, rather
-   than `ΣRO / ΣPRO` as printed. This is the `pdi.f` definition and every
-   published PDSI series is built on it.
-2. **Wet-side anomaly filter.** The self-calibration discards wet rolling sums
-   whose ratio to the 98th percentile reaches 1.25; the dry side is unfiltered.
-3. **Percentile anchors.** The rescaling uses a truncated order statistic rather
-   than an interpolated percentile, so the anchor is an observed value.
+每一处都在对应位置加了注释。
 
-Each is commented at its site.
+## 合并进 gma 之前
 
-## Before merging into gma
+- 把 `import numpy as np` 换成 gma 的 `np`（来自 `._algos.climet`），面向用户的
+  报错从 `ValueError` 改为 `error.ClimetError`。
+- 确定函数式前端——每个成员一个，还是用一个函数返回整个族——并从
+  `gma/climet/__init__.py` 导出。
+- 把模块加进包的文档构建，以及 `CHANGELOG.md`。
 
-- Replace `import numpy as np` with gma's `np` from `._algos.climet`, and raise
-  `error.ClimetError` instead of `ValueError` where the message is user facing.
-- Decide the function-style front end — one per member, or one returning the
-  family — and export it from `gma/climet/__init__.py`.
-- Add the module to the package's documentation build and to `CHANGELOG.md`.
-
-## References
+## 参考文献
 
 - Palmer, W. C. (1965). *Meteorological Drought*. U.S. Weather Bureau Research
   Paper No. 45.
