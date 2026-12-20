@@ -3,7 +3,12 @@
 from ..core import (os, np, json, io, os, re, xet, sqlite3, glob, warnings, GMA_Data, 
                     tools, error, gdata, dtypes, env)
 
-from . import _core as ggdal
+try:
+    from . import _core as ggdal
+except ImportError as _error:
+    from ._deps import _explain_dll_error_
+
+    raise _explain_dll_error_(_error) from None
 
 from ..core.tools import init_data, is_iterable
 

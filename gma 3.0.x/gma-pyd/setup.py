@@ -24,7 +24,7 @@ class bdist_wheel(_bdist_wheel):
 
 
 name = 'gma'
-version = '3.0.6.1'
+version = '3.0.6.2'
 
 if platform.system() == 'Linux':
     platforms = 'manylinux1_' + platform.machine().lower()
@@ -37,8 +37,8 @@ else:
 license = 'MIT'
 author = 'Li Chongrui, Nie Xuemei'
 author_email = '858998723@qq.com'
-maintainer = 'Nie Xuemei'
-maintainer_email = '173123407886@163.com'
+maintainer = 'Li Chongrui'
+maintainer_email = '858998723@qq.com'
 python_requires = ">=3.12"
 url = 'http://gma.luosgeo.com/'
 install_requires = ["pandas >= 3.0.3", "numpy >= 2.4.1", 

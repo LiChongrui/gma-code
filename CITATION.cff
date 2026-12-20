@@ -10,8 +10,8 @@ authors:
   - family-names: Nie
     given-names: Xuemei
     email: 173123407886@163.com
-version: 3.0.6.1
-date-released: "2026-12-18"
+version: 3.0.6.2
+date-released: "2026-12-20"
 license: MIT
 repository-code: "https://github.com/LiChongrui/gma-code"
 url: "http://gma.luosgeo.com/"

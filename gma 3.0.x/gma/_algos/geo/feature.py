@@ -127,7 +127,7 @@ class Feature:
         if not self.geom.is_empty():
             table = gdata.GMAHTMLTable(5, 1, 0, True)
             ########################################################
-            from ...carto.utils import to_bytes_io
+            from ..carto.utils import to_bytes_io
             ax = self.geom.plot()
             encoded = to_bytes_io(ax)
             fig_data = f"data:image/png;base64,{encoded}"
@@ -219,7 +219,7 @@ class Feature:
 
         **kwargs
             Other plotting parameters. For more, see:
-                ~.carto.utils.PolyCollection/LineCollection/PointCollection.  
+                matplotlib.collections.PolyCollection, LineCollection or PointCollection.  
                   
         Returns
         -------

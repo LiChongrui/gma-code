@@ -6,9 +6,9 @@ import numpy as np
 class XMLMeta:
     def __init__(self, xml_path):
         root = ET.parse(xml_path).getroot()
-        self._parse(root)
+        self._parse_(root)
 
-    def _parse(self, element):
+    def _parse_(self, element):
         for child in element:
             name = child.tag
             if len(child) == 0:
@@ -16,7 +16,7 @@ class XMLMeta:
                 setattr(self, name, text)
             else:
                 sub = type(self).__new__(type(self))
-                sub._parse(child)
+                sub._parse_(child)
                 setattr(self, name, sub)
 
 class GF1_PMS:

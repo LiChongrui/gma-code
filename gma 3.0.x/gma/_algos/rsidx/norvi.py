@@ -1,231 +1,123 @@
 # -*- coding: utf-8 -*-
-"""
-标准的指数运算相关算法。
-"""
-from . import np, error, VIDataPreparation
+"""归一化差值、比值与增强植被指数的算法实现。"""
 
-class SimpleVI(VIDataPreparation):
-    '''简单植被指数！'''
-    def __init__(self, *args): 
-        if len(args) != 2:
-            raise error.RSVIError(f'Require 3 elements of data! Number of inputs: {len(args)}!')
-        super().__init__(*args)
-
-    def normalized(self):
-        data0, data1 = self._datas
-        res = (data1 - data0) / (data1 + data0)
-        return res
-
-    # def NDVI(self):
-    #     '''【NDWI】。计算归一化水指数。(nir - red) / (nir + red)'''
-    #     red, nir = self._datas
-    #     res = (nir - red) / (nir + red)
-    #     return res
-    
-    # def NDBI(self):
-    #     '''【NDBI】。计算归一化建筑指数。(swir - nir) / (swir + nir)'''
-    #     nir, swir = self._datas
-    #     res = (swir - nir) / (swir + nir)
-    #     return res
-    
-    # def NDWI(self):
-    #     '''【NDWI】。计算归一化水指数。(green - nir) / (green + nir)'''
-    #     green, nir = self._datas
-    #     res = (green - nir) / (green + nir)
-    #     return res
-    
-    ## 新指数
-    def SAVI(self, l = 0.5):
-        '''【SAVI】。土壤调整植被指数。(nir - red) / (nir + red + L)'''
-        red, nir = self._datas
-        res = (nir - red) / (nir + red + l)
-        return res
-    
-    def GI(self):
-        '''【GI】。绿度指数。green / red'''
-        green, red = self._datas
-        res = green / red
-        return res  
-
-    def NDSI(self):
-        '''【NDSI】。归一化差异雪指数。(green - swir) / (green + swir)'''
-        green, swir = self._datas
-        res = (green - swir) / (green + swir)
-        return res  
-    
-    def BI(self):
-        '''【BI】。裸土指数。(swir - nir) / (swir - nir) '''
-        nir, swir = self._datas
-        res = (swir - nir) / (swir - nir) 
-        return res
-    
+from . import np
+from .utils import _safe_div_, VIDataPreparationBase
+from .static import (
+    NODATA,
+    EVI_GAIN, EVI_RED, EVI_BLUE, EVI_OFFSET,
+    EVI2_GAIN, EVI2_RED, EVI2_OFFSET, SAVI_L,
+)
 
 
+class NormalizedDifference(VIDataPreparationBase):
+    '''两波段归一化差值：(data1 - data0) / (data1 + data0)'''
 
-# 叶绿素指数（CI）
-def ci(red_edge1_band, red_band):
-    denominator = red_edge1_band + red_band
-    ci = np.where(denominator != 0, (red_edge1_band - red_band) / denominator, -9999)
-    return ci
+    def __init__(self, data0, data1):
 
-# 叶绿素吸收指数（CAI）
-def cai(red_edge1_band, red_band):
-    denominator = red_edge1_band + red_band
-    cai = np.where(denominator != 0, (red_edge1_band - red_band) / denominator, -9999)
-    return cai
+        self._data0, self._data1 = self._prepare_(data0, data1)
 
-# 叶绿素反射指数（CRI）
-def cri(red_edge1_band, red_band):
-    denominator = red_edge1_band - red_band
-    cri = np.where(denominator != 0, (red_edge1_band + red_band) / denominator, -9999)
-    return cri
+    def _calc_(self):
+        '''归一化差值，分母为 0 的位置写缺测值。'''
+        return _safe_div_(self._data1 - self._data0, self._data1 + self._data0)
 
 
-# 归一化差异水体指数 (MNDWI)
-def mndwi(green_band, swir1_band):
-    denominator = green_band + swir1_band
-    mndwi = np.where(denominator != 0, (green_band - swir1_band) / denominator, -9999)
-    return mndwi
+class SimpleRatio(VIDataPreparationBase):
+    '''两波段比值：numerator / denominator'''
 
-# 植被水分指数 (VSWI)
-def vswi(nir_band, swir1_band):
-    denominator = nir_band + swir1_band
-    vswi = np.where(denominator != 0, (nir_band - swir1_band) / denominator, -9999)
-    return vswi
+    def __init__(self, numerator, denominator):
 
-# 增强植被指数 (EVI2)
-def evi2(nir_band, red_band):
-    denominator = (nir_band + 2.4 * red_band + 1)
-    evi2 = np.where(denominator != 0, 2.5 * ((nir_band - red_band) / denominator), -9999)
-    return evi2
+        self._numerator, self._denominator = self._prepare_(numerator, denominator)
 
-# 波段比值指数 (BRI)
-def bri(red_band, nir_band):
-    bri = red_band / nir_band
-    return bri
-
-# 土壤湿度指数 (SI)
-def si(nir_band, swir1_band):
-    denominator = nir_band + swir1_band
-    si = np.where(denominator != 0, (nir_band - swir1_band) / denominator, -9999)
-    return si
-
-# 植被活力指数 (VI)
-def vi(red_band, nir_band):
-    denominator = red_band + nir_band
-    vi = np.where(denominator != 0, (nir_band - red_band) / denominator, -9999)
-    return vi
-
-# 叶绿素指数 (CI_green)
-def ci_green(green_band, red_band):
-    denominator = green_band + red_band
-    ci_green = np.where(denominator != 0, (green_band - red_band) / denominator, -9999)
-    return ci_green
-
-# 叶绿素指数 (CI_red_edge)
-def ci_red_edge(red_edge_band, red_band):
-    denominator = red_edge_band + red_band
-    ci_red_edge = np.where(denominator != 0, (red_edge_band - red_band) / denominator, -9999)
-    return ci_red_edge
+    def _calc_(self):
+        '''简单比值，分母为 0 的位置写缺测值。'''
+        return _safe_div_(self._numerator, self._denominator)
 
 
-# 计算可燃物指数（CMI）
-def cmi(ndvi, ndmi):
-    cmi = ndvi - ndmi
-    return cmi
-    
+class IndexDifference(VIDataPreparationBase):
+    '''两个已算好的指数相减：data0 - data1'''
 
-class MultiPARVI(VIDataPreparation):
-    '''多输入数据的植被指数！'''
-    def __init__(self, *args): 
-        
-        if len(args) != 3:
-            raise error.RSVIError(f'Require 3 elements of data! Number of inputs: {len(args)}!')
-        super().__init__(*args)
-        
-    def EVI(self):
-        '''【EVI】。计算增强植被指数。'''
-        blue, red, nir = self._datas
-        res = 2.5 * (nir - red) / (nir + 6 * red - 7.5 * blue + 1)
+    def __init__(self, data0, data1):
+
+        self._data0, self._data1 = self._prepare_(data0, data1)
+
+    def _calc_(self):
+        '''差值，缺失自然传播。'''
+        return self._data0 - self._data1
+
+
+class SoilAdjustedVegetation(VIDataPreparationBase):
+    '''土壤调整植被指数：(1 + l) * (nir - red) / (nir + red + l)'''
+
+    def __init__(self, red, nir, l = SAVI_L):
+
+        self._red, self._nir = self._prepare_(red, nir)
+        self._l = l
+
+    def _calc_(self):
+        '''土壤调整植被指数，分母为 0 的位置写缺测值。'''
+        denominator = self._nir + self._red + self._l
+
+        return _safe_div_((1 + self._l) * (self._nir - self._red), denominator)
+
+
+class TwoBandEnhancedVegetation(VIDataPreparationBase):
+    '''两波段增强植被指数：2.5 * (nir - red) / (nir + 2.4 * red + 1)'''
+
+    def __init__(self, red, nir):
+
+        self._red, self._nir = self._prepare_(red, nir)
+
+    def _calc_(self):
+        '''两波段增强植被指数，分母为 0 的位置写缺测值。'''
+        numerator = EVI2_GAIN * (self._nir - self._red)
+        denominator = self._nir + EVI2_RED * self._red + EVI2_OFFSET
+
+        return _safe_div_(numerator, denominator)
+
+
+class EnhancedVegetation(VIDataPreparationBase):
+    '''三波段增强植被指数：2.5 * (nir - red) / (nir + 6 * red - 7.5 * blue + 1)'''
+
+    def __init__(self, blue, red, nir):
+
+        self._blue, self._red, self._nir = self._prepare_(blue, red, nir)
+
+    def _calc_(self):
+        '''增强植被指数，分母为 0 的位置写缺测值。'''
+        numerator = EVI_GAIN * (self._nir - self._red)
+        denominator = self._nir + EVI_RED * self._red - EVI_BLUE * self._blue + EVI_OFFSET
+
+        return _safe_div_(numerator, denominator)
+
+
+class ChlorophyllIndex(VIDataPreparationBase):
+    '''叶绿素指数：nir / red_edge - 1'''
+
+    def __init__(self, red_edge, nir):
+
+        self._red_edge, self._nir = self._prepare_(red_edge, nir)
+
+    def _calc_(self):
+        '''近红外与红边比值减 1，红边为 0 的位置写缺测值。'''
+        res = np.full(self._red_edge.shape, NODATA, dtype = float)
+        loc = self._red_edge != 0
+        res[loc] = self._nir[loc] / self._red_edge[loc] - 1
+
         return res
 
 
-def EVI(blue, red, nir):
-    '''
-    Calculate the Enhanced Vegetation Index.
-    
-    Parameters
-    ----------
-    blue: array.
-        Blu-ray band data.
-    
-    red: array.
-        red-infrared band data.
-    
-    nir: array.
-        Near-infrared band data.
-    
-    Returns
-    ----------
-    Type: array.
-    
-    '''
-    return MultiPARVI(blue, red, nir).EVI()
+class ChlorophyllReflectanceIndex(VIDataPreparationBase):
+    '''叶绿素反射率指数：1 / green - 1 / red_edge'''
 
-def NDBI(nir, swir):
-    '''
-    Calculate the Normalized Differnce Building Index.
+    def __init__(self, red_edge, green):
 
-    Parameters
-    ----------
-    nir: array.
-        Near-infrared band data.
+        self._red_edge, self._green = self._prepare_(red_edge, green)
 
-    swir: array. 
-        Short-wave red band data.
+    def _calc_(self):
+        '''两个波段的倒数之差，任一波段为 0 的位置写缺测值。'''
+        res = np.full(self._red_edge.shape, NODATA, dtype = float)
+        loc = (self._green != 0) & (self._red_edge != 0)
+        res[loc] = 1 / self._green[loc] - 1 / self._red_edge[loc]
 
-    Returns
-    ----------
-    Type: array.
-    
-    '''
-    return SimpleVI(nir, swir).normalized()
-
-def NDVI(red, nir):
-    '''
-    Calculate the Normalized Differnce Vegetation Index.
-
-    Parameters
-    ----------
-    red: array.
-        Red-infrared band data.
-    
-    nir: array.
-        Near-infrared band data.
-    
-    Returns
-    ----------
-    Type: array.
-
-    '''
-
-    return SimpleVI(red, nir).normalized()
-
-def NDWI(green, nir):
-    '''
-    Calculate the Normalized Difference Water Index.
-
-    Parameters
-    ----------
-    green: array.
-        Green light band data.
-    
-    nir: array.
-        Near-infrared band data.
-
-    Returns
-    ----------
-    Type: array.
-
-    '''
-    return SimpleVI(nir, green).normalized()
+        return res

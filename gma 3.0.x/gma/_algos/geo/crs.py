@@ -94,6 +94,7 @@ class MapBoundary:
         crs_bounds = self.crs.area_of_use
         if bounds is None:
             bounds = crs_bounds
+        self._bounds = tuple(bounds) # 保留传入的原始范围，供报错时回指
         self.targe_bounds = _gen_bous_(*bounds)
         self.crs_bounds = _gen_bous_(*crs_bounds)
         self._init_targe_bounds_() 
@@ -102,39 +103,49 @@ class MapBoundary:
         change_longitude = self.crs.change_longitude
         self.c_longitudes = [change_longitude, change_longitude + 360]
     
+    def _frame_empty_(self, bounds=None):
+
+        '''抛「框为空」：带上目标范围、坐标系适用范围与坐标系名，便于判断是否选错了坐标系。-> None'''
+
+        bounds = self._bounds if bounds is None else tuple(bounds)
+
+        raise error.PlotError('Frame is empty: the bounds {} do not intersect the area of use {} '
+                              'of {}.'.format(bounds, self.crs.area_of_use, self.crs.name))
+
+    def _crosses_date_line_(self, left, right):
+
+        '''框是否覆盖 180 度经线（卡边到 179.99 也算越过）。-> bool'''
+
+        return left < 180 and right >= 180 - 2 * UNIT_DEG_X
+
     def _init_targe_bounds_(self):
         s_left, s_right = self.crs_bounds[0], self.crs_bounds[2]
         left, right = self.targe_bounds[0], self.targe_bounds[2]
-        
+
         if s_left < left < right < s_right:
             pass
         elif left < right < s_left < s_right:
             left += 360
             right += 360
             if left > s_right:
-                raise error.PlotError('Frame is empty.')
+                self._frame_empty_()
             elif right < s_right:
                 self.targe_bounds[2] = right
             else:
                 self.targe_bounds[2] = s_right
             self.targe_bounds[0] = left
         elif s_left < s_right < left < right:
-            raise error.PlotError('Frame is empty.')
+            self._frame_empty_()
         elif left < s_left < right < s_right:
             self.targe_bounds[0] = s_left
-            right1 = min([180 + (s_left - left), s_right])
-            if abs(right - 180) <= 2 * UNIT_DEG_X:
-                self.targe_bounds[2] = right1
-            else:
-                raise error.PlotError('Frame crosses the date line and is discontinuous.')
-                
+            if right - left >= 360 - 2 * UNIT_DEG_X: # 近全球框：右边界接到坐标系另一端
+                self.targe_bounds[2] = s_right
+
         elif s_left < left < s_right < right:
-            self.targe_bounds[2] = s_right
-            right0 = max([-180 + (right - s_right), s_left]) 
-            if abs(left - right0) <= 2 * UNIT_DEG_X:
-                self.targe_bounds[0] = -180 + UNIT_DEG_X
-            else:
+            if self._crosses_date_line_(left, right) and s_right <= 180:
                 raise error.PlotError('Frame crosses the date line and is discontinuous.')
+
+            self.targe_bounds[2] = s_right
 
         elif left < s_left < s_right < right:
             self.targe_bounds[0] = left
@@ -425,7 +436,7 @@ class CoordinateReferenceSystem:
             tb.add_row(['SemiMinor', crs_gcs.semi_minor, ''])
             tb.add_row(['InvFlattening', crs_gcs.inv_flattening, ''])
 
-        from ...carto.utils import to_bytes_io
+        from ..carto.utils import to_bytes_io
         ax = self.plot()
         encoded = to_bytes_io(ax)
         fig_data = f"data:image/png;base64,{encoded}"
@@ -614,7 +625,7 @@ class CoordinateReferenceSystem:
 
         **kwargs
             Other plotting parameters of CoordinateReferenceSystem's geometry. For more, see:
-                ~.carto.utils.PolyCollection.  
+                matplotlib.collections.PolyCollection.  
                   
         Returns
         -------
@@ -624,7 +635,7 @@ class CoordinateReferenceSystem:
         
         if self.planet == 'Earth':
 
-            from ...carto import resources
+            from ..carto import resources
             ly_world = resources.WorldLayer().Country
             ax = ly_world.plot(ax, facecolors = '#E6E6FA', 
                                edgecolors = 'lightgray', linewidth = 0.1)  

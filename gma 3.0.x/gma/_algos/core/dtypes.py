@@ -142,17 +142,28 @@ class DefinedRaterDataTypes:
     INT64 = RasterDataType('Int64', 13, -9223372036854775808)
     INT8 = RasterDataType('Int8', 14, 127)
 
+def _first_by_code_(space):
+    '''按名称字母序取每个编码的首个类型定义。-> dict'''
+    types = {}
+    for name in dir(space):
+        if name.startswith('_'):
+            continue
+        dtype = getattr(space, name)
+        types.setdefault(dtype.code, dtype)
+
+    return types
+
+_RASTER_TYPES = _first_by_code_(DefinedRaterDataTypes)
+
 def get_raster_dtype(name_or_code):
 
     if isinstance(name_or_code, RasterDataType):
         return name_or_code
 
     if isinstance(name_or_code, int):
-        for rdtype_name in dir(DefinedRaterDataTypes):
-            if not rdtype_name.startswith('_'):
-                rdtype = getattr(DefinedRaterDataTypes, rdtype_name)
-                if rdtype.code == name_or_code:
-                    return rdtype
+        rdtype = _RASTER_TYPES.get(name_or_code)
+        if rdtype:
+            return rdtype
     else:
         if not isinstance(name_or_code, str):
             name_or_code = getattr(name_or_code, 'name', '')
@@ -237,17 +248,17 @@ class DefinedFieldDataTypes:
     INT64 = INTEGER64 = FieldDataType('Integer64', 12, 9223372036854775808)
     INT64LIST = INTEGER64LIST = FieldDataType('Integer64List', 13, '')
 
+_FIELD_TYPES = _first_by_code_(DefinedFieldDataTypes)
+
 def get_field_dtype(name_or_code):
 
     if isinstance(name_or_code, FieldDataType):
         return name_or_code
 
     if isinstance(name_or_code, int):
-        for fdtype_name in dir(DefinedFieldDataTypes):
-            if not fdtype_name.startswith('_'):
-                fdtype = getattr(DefinedFieldDataTypes, fdtype_name)
-                if fdtype.code == name_or_code:
-                    return fdtype
+        fdtype = _FIELD_TYPES.get(name_or_code)
+        if fdtype:
+            return fdtype
     else:
         if not isinstance(name_or_code, str):
             name_or_code = getattr(name_or_code, 'name', '')
@@ -427,17 +438,18 @@ class DefinedGeomTypes:
     MEASUREDTIN3D = GeometryType('3DMeasuredTIN', 3016)
     MEASUREDTRIANGLE3D = GeometryType('3DMeasuredTriangle', 3017)
 
+_GEOM_TYPES = {getattr(DefinedGeomTypes, _n).code: getattr(DefinedGeomTypes, _n) 
+               for _n in dir(DefinedGeomTypes) if not _n.startswith('_')}
+
 def get_gtype(name_or_code):
     ''' 获取  gma/ogr 几何体类型'''
 
     name_or_code = 'None' if name_or_code is None else name_or_code
 
     if isinstance(name_or_code, int):
-        for gtype_name in dir(DefinedGeomTypes):
-            if not gtype_name.startswith('_'):
-                gtype = getattr(DefinedGeomTypes, gtype_name)
-                if gtype.code == name_or_code:
-                    return gtype
+        gtype = _GEOM_TYPES.get(name_or_code)
+        if gtype:
+            return gtype
 
     elif isinstance(name_or_code, str):        
         gtype_name = name_or_code.upper()

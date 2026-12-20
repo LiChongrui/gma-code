@@ -1,92 +1,79 @@
 # -*- coding: utf-8 -*-
 """
-一些数学运算的相关算法。
+数据预处理：缺失值插补。
 """
 
-from . import np, pd, error, to_numeric_array, axis_init, keep_iterable
-    
-def fill_nodata(data, nodatas = None, method = 'linear', axis = None, **kwargs):
-    '''
-    Interpolate missing or abnormal values.
+from . import np, error, pd, to_numeric_array, _unmask_values_, axes_init, keep_iterable
 
-    Parameters
-    ----------
-    data: list, tuple, Series, DataFrame or array. 
-        Data to be filled.
 
-    **Optional
-    ----------
-    nodatas = float or list. Default None.
-        Flags missing values that need to be filled. Can be a number (float) or a list of numbers (list). 
+class FillValues:
+    '''缺失值插补。'''
 
-        Note: 1. When nodatas is a list, all values in the list will be interpolated. 
-        2. The original NAN, INF, strings that cannot be converted into numbers and other abnormal values 
-        in the data will also be interpolated.
+    def __init__(self, data, nodatas = None, method = 'linear', axis = None, **kwargs):
 
-    method = str. Default 'linear'.
-        Interpolation method. Supported methods include: 
+        # 格式化填充值：默认只把 +inf 当作缺失
+        if nodatas is None:
+            nodatas = [np.inf]
+        nodatas = np.unique(to_numeric_array(keep_iterable(nodatas)))
 
-        'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'spline',
-        'barycentric', 'polynomial', 'from_derivatives', 'krogh', 'piecewise_polynomial','pchip', 'akima', 
-        'cubicspline', 'linear'.
+        data = _unmask_values_(to_numeric_array(data))
+        data, axes = axes_init(data, axis)
 
-    axis = int. Default None. 
-        Axis used for data interpolation. By default (None), if the data is less than 3 dimensions, the first
-        dimension is the axis; if the data is higher than 3 dimensions, the penultimate dimension is the axis.
-
-    **kwargs. Additional arguments to pass to the interpolation function.
-        For example: method is 'polynomial' or 'spline', you need to set order (order), the default order is 3.
-
-    Returns
-    ----------
-    Type: Series, DataFrame returns the input type; list, tuple, array returns an array.
-
-    '''
-    
-    # 格式化填充值
-    nodatas = keep_iterable(nodatas) if nodatas else [np.inf]
-    nodatas = np.unique(to_numeric_array(nodatas))
-
-    data, axis = axis_init(data, axis)
-    dtype = data.dtype
-    if dtype.kind in ('i', 'c'):
-        data = data.astype(float)   
-    data[np.isin(data, nodatas)] = np.nan
-
-    shape = data.shape
-    if data.ndim >= 2:
-        data = np.swapaxes(data, 0, axis)
-        s0 = data.shape
-        data = data.reshape((s0[0], np.prod(s0[1:])))
-
-    df_data = pd.DataFrame(data)
-    
-    # 格式化边缘值填充方法
-    ld = 'forward' if method == 'pad' else 'both'
-  
-    def _fill_(df):
-        # 对 polynomial 和 spline 插值方法初始化阶数
-        if method in ['polynomial', 'spline']:
-            if 'order' not in kwargs:          
-                kwargs['order'] = 3     
-            try:
-                df = df.interpolate(method = method, limit_direction = ld, **kwargs)
-            except Exception as E:
-                raise error.ArrmtError(str(E)) from None          
+        # 整型与复数无法承载 NaN，统一转浮点；浮点拷贝一份，避免原地改写调用方数组
+        if data.dtype.kind in ('i', 'c'):
+            data = data.astype(float)
         else:
-            df = df.interpolate(method = method, limit_direction = ld)
-                       
-        # 格式化边缘数据
-        if df.isna().values.any() == True:
+            data = data.copy()
+        data[np.isin(data, nodatas)] = np.nan
+
+        self._data = data
+        self._axes = axes
+        self._method = method
+        self._kwargs = kwargs
+
+    def _limit_direction_(self):
+        '''边缘填充方向：单侧填充时只向前补，其余两侧都补'''
+        return 'forward' if self._method == 'pad' else 'both'
+
+    def _fill_axis_(self, data, axis):
+        '''沿单根轴插补缺失值。'''
+        shape = data.shape
+
+        # 插补按列进行，多维数据先把计算轴换到第 0 轴再展平
+        if data.ndim >= 2:
+            data = np.swapaxes(data, 0, axis)
+            s0 = data.shape
+            data = data.reshape((s0[0], np.prod(s0[1:])))
+
+        # 多项式与样条插值需要阶数，未指定时取三阶
+        kwargs = dict(self._kwargs)
+        if self._method in ('polynomial', 'spline') and 'order' not in kwargs:
+            kwargs['order'] = 3
+
+        try:
+            df = pd.DataFrame(data).interpolate(method = self._method,
+                                                limit_direction = self._limit_direction_(), **kwargs)
+        except Exception as E:
+            raise error.ArrmtError(str(E)) from None
+
+        # 首尾插不上的位置用最近的有效值补齐
+        if df.isna().values.any():
             df = df.ffill()
             df = df.bfill()
 
-        return df
+        data = df.to_numpy(copy = True)
 
-    data = _fill_(df_data).to_numpy(copy = True)
+        if len(shape) >= 2:
+            data = np.swapaxes(data.reshape(s0), 0, axis)
 
-    if len(shape) >= 2:
-        data = np.swapaxes(data.reshape(s0), 0, axis)
-    data = data.reshape(shape)
+        return data.reshape(shape)
 
-    return data
+    def fill(self):
+        '''按指定方法插补缺失值。'''
+        data = self._data
+
+        # 多轴时逐轴依次插补
+        for axis in self._axes:
+            data = self._fill_axis_(data, axis)
+
+        return data

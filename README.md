@@ -253,7 +253,7 @@ gma-code/
 
 `gma` is developed by **Li Chongrui** and **Nie Xuemei**. If it contributes to published work, cite it via [`CITATION.cff`](CITATION.cff):
 
-> Li Chongrui & Nie Xuemei. (2026). gma: Geographic and Meteorological Analysis (Version 3.0.6.1) [Computer software]. http://gma.luosgeo.com/
+> Li Chongrui & Nie Xuemei. (2026). gma: Geographic and Meteorological Analysis (Version 3.0.6.2) [Computer software]. http://gma.luosgeo.com/
 
 ## Contributing
 

@@ -1,103 +1,59 @@
 # -*- coding: utf-8 -*-
-"""
-空间杂项计算。
-"""
-from . import pd, np, env, init_points, Dataset, Layer, Feature, Geometry
+"""空间数据提取与分区统计。"""
 
-def extract_values(points, in_ds):
-    '''
-    Extracting data from raster dataset based on point coordinates.
+from . import pd, np, env, error, init_points, Dataset, Layer, Feature, Geometry
 
-    Parameters
-    ----------
-    points: list, tuple or array.
-        The X (longitude), Y (latitude) coordinates of the point to be transformed. 
-        
-    in_ds: Dataset.
-        A gma raster dataset.
+## 分区统计的默认聚合函数
+DEFAULT_AGG = np.sum
 
-    Returns
-    ----------
-    Type: DataFrame.
 
-    '''
-    
+def extract_values(points, in_ds, crs = None):
+    '''按点提取栅格值，返回 X、Y 与各波段构成的表'''
+
     if isinstance(in_ds, Dataset) is False:
-        raise TypeError('Please enter a gma Dataset.')
-    
-    points = init_points(points)   
-
-    bands = in_ds.shape[0]
-    bands_list = [f'Band_{b}' for b in range(1, bands + 1)]
+        raise error.SpmisError(f'in_ds must be a gma Dataset! Got {type(in_ds).__name__}.')
 
     env.AlgorithmProgress(0)
-    values = in_ds.extract_values(points)
+    values = in_ds.extract_values(points, crs)
     env.AlgorithmProgress(1)
 
-    out = pd.DataFrame(points, columns = ['X', 'Y'])
-    for i, band in enumerate(bands_list):
-        out[band] = values[:, i]
+    bands = [f'Band_{b}' for b in range(1, values.shape[1] + 1)]
+    out = pd.DataFrame(init_points(points), columns = ['X', 'Y'])
+    out[bands] = values
 
     return out
-        
-def zonal_statistics(in_ly, in_ds, agg_fun = np.sum):
-    '''
-    Statistics by region according to Features.
 
-    Parameters
-    ----------
-    in_ly: Layer.
-        A gma vector layer.
-    
-    in_ds: Dataset.
-        A gma raster dataset.
 
-    **Optional
-    ----------
-    agg_fun = def. Default np.sum.
-        Calculate functions. For Example:
+def zonal_statistics(in_ly, in_ds, agg_fun = DEFAULT_AGG):
+    '''按要素裁剪栅格后聚合，返回以要素 fid 为索引的统计表（多波段一并聚合）'''
 
-        ```
-        def func(in_ar):
-            return in_ar.mean()
-            
-        agg_fun = func
-        ```
-        
-        in_ar: Input NumPy arrays with region shape and a masked use in_ds nodata.
-
-    Returns
-    ----------
-    Type: DataFrame.
-
-    '''
-    
-    if isinstance(in_ly, Layer):
-        pass
-    elif isinstance(in_ly, (Feature, Geometry)):
+    if isinstance(in_ly, (Feature, Geometry)):
         in_ly = [in_ly]
-    else:
-        raise TypeError('Please enter a gma Layer, Feature or Geometry.')
-    
+    elif isinstance(in_ly, Layer) is False:
+        raise error.SpmisError(f'in_ly must be a gma Layer, Feature or Geometry! '
+                               f'Got {type(in_ly).__name__}.')
+
     if isinstance(in_ds, Dataset) is False:
-        raise TypeError('Please enter a gma Dataset.')
-    
+        raise error.SpmisError(f'in_ds must be a gma Dataset! Got {type(in_ds).__name__}.')
+
+    l = len(in_ly)
+    if not l:
+        env.AlgorithmProgress(1)
+        return pd.DataFrame([], columns = ['statistics'], index = [])
+
     index = []
     datas = []
-
-    # 进度条用
-    l = len(in_ly)
     env.AlgorithmProgress(0)
 
     for i, ft in enumerate(in_ly):
-        
         clip_ds = in_ds.clip(ft)
-        ar = clip_ds.to_numpy(mask_nodata = True)
-        index.append(ft.fid)
-        datas.append(agg_fun(ar))
+        try:
+            ar = clip_ds.to_numpy(mask_nodata = True)
+        finally:
+            clip_ds._close_()
 
-        env.AlgorithmProgress((i + 1) / l) # 进度条用
+        index.append(getattr(ft, 'fid', i)) # 裸 Geometry 没有 fid，用序号兜底
+        datas.append(np.ma.filled(agg_fun(ar), np.nan))
+        env.AlgorithmProgress((i + 1) / l)
 
-    out = pd.DataFrame(datas, columns = ['statistics'], index = index)
-
-    return out
+    return pd.DataFrame(datas, columns = ['statistics'], index = index)

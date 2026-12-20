@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
-"""
-空间杂项计算。
-"""
+"""空间量算：球面与平面距离、多边形面积、坐标互转与各向异性变换。"""
 
-from . import (np, env, error, init_points, get_unit, MEAN_EARTH_SEMI, spatial, 
+from . import (np, env, error, init_points, get_unit, spatial,
                CoordinateTransformation, CoordinateReferenceSystem)
+from .static import EARTH_RADIUS
 
-def great_circle_distance(point1, point2, mode = 0):
-    """计算 Point1, Point2 之间的大圆距离"""
+
+# --------------------------------------------------------------------------- #
+# 距离
+# --------------------------------------------------------------------------- #
+def great_circle_angle(point1, point2, mode = 0):
+    """计算 Point1, Point2 之间的大圆圆心角，返回值为角度（度），不是距离（与 haversine 互为角与弧长两种口径）"""
 
     if mode == 0:
         x2 = point2[:,[0]].T
@@ -32,30 +35,19 @@ def great_circle_distance(point1, point2, mode = 0):
     
     return 180.0 / np.pi * np.arctan2(np.sqrt((c2 * np.sin(d_lon)) ** 2 + (c1 * s2 - s1 * c2 * cd) ** 2), s1 * s2 + c1 * c2 * cd)
 
-def geo_to_cartesian(points, r = MEAN_EARTH_SEMI):
-    """转换经纬度为三维笛卡尔坐标"""
-
-    rad_lons = np.radians(points[:, 0])
-    rad_lats = np.radians(points[:, 1])
-
-    cos_lats = np.cos(rad_lats)
-    cart_points = np.zeros((len(points), 3))
-    cart_points[:, 0] = r * np.cos(rad_lons) * cos_lats
-    cart_points[:, 1] = r * cos_lats * np.sin(rad_lons)
-    cart_points[:, 2] = r * np.sin(rad_lats)
-    
-    return cart_points
 
 def euclidean(point1, point2):
     '''欧式距离'''
     return spatial.distance.cdist(point1, point2) 
+
 
 def recursion_euclidean(points):
     '''获取相邻两点之间的欧式距离''' 
     d = np.sqrt(np.sum((points[:-1] - points[1:]) ** 2, axis = 1))
     return d
 
-def haversine(point1, point2, r = MEAN_EARTH_SEMI):
+
+def haversine(point1, point2, r = EARTH_RADIUS):
     # 利用半正矢公式(haversine equation)计算两经纬度点的距离！
 
     nums = int(env.MaxPT / len(point2)) + 1 
@@ -84,7 +76,8 @@ def haversine(point1, point2, r = MEAN_EARTH_SEMI):
 
     return dis
 
-def recursion_haversine(points, r = MEAN_EARTH_SEMI):
+
+def recursion_haversine(points, r = EARTH_RADIUS):
     '''利用半正矢公式计算输入相邻相邻两点距离'''
 
     point1, point2 = np.radians(points[:-1]), np.radians(points[1:])
@@ -98,6 +91,10 @@ def recursion_haversine(points, r = MEAN_EARTH_SEMI):
     
     return d
 
+
+# --------------------------------------------------------------------------- #
+# 面积
+# --------------------------------------------------------------------------- #
 def shoelace(points):
     '''计算多边形面积(鞋带公式)'''
 
@@ -111,12 +108,15 @@ def shoelace(points):
     
     return area
 
-def sp_area(points, r = MEAN_EARTH_SEMI):
+
+def sp_area(points, r = EARTH_RADIUS):
     '''根据经纬度计算面积'''
 
     if len(points) < 3:
         return 0.0
-    
+
+    # 三元组 (前一点, 当前点, 后一点) 需覆盖全部顶点并回到起点：
+    # 未闭合时追加前 2 点，已闭合时追加第 2 点，两种情况恰好留出 n 个三元组
     if (points[0] != points[-1]).any():
         points = np.append(points, points[:2], axis = 0)
     else:
@@ -130,11 +130,43 @@ def sp_area(points, r = MEAN_EARTH_SEMI):
     
     return np.abs(area)
 
-class Miscellaneous:
-    
-    def __init__(self, points, in_srs = 'WGS84'):
 
-        self._crs = CoordinateReferenceSystem(in_srs)
+# --------------------------------------------------------------------------- #
+# 坐标变换
+# --------------------------------------------------------------------------- #
+def geo_to_cartesian(points, r = EARTH_RADIUS):
+    """转换经纬度为三维笛卡尔坐标"""
+
+    rad_lons = np.radians(points[:, 0])
+    rad_lats = np.radians(points[:, 1])
+
+    cos_lats = np.cos(rad_lats)
+    cart_points = np.zeros((len(points), 3))
+    cart_points[:, 0] = r * np.cos(rad_lons) * cos_lats
+    cart_points[:, 1] = r * cos_lats * np.sin(rad_lons)
+    cart_points[:, 2] = r * np.sin(rad_lats)
+    
+    return cart_points
+
+
+def adjust_anisotropy(points, center, scale, angle):
+    """二维坐标的各向异性变换（按角度旋转后沿 Y 拉伸），与插值方法无关。"""
+    angle = np.radians(angle)
+
+    stretch = np.array([[1.0, 0.0],
+                        [0.0, scale]])
+    rot_tot = np.array([[np.cos(-angle), -np.sin(-angle)],
+                        [np.sin(-angle), np.cos(-angle)]])
+
+    return np.dot(stretch, np.dot(rot_tot, (points - center).T)).T + center
+
+
+class SpatialMeasure:
+    '''按坐标系类型在球面模型与平面模型之间切换的空间量算与坐标转换'''
+
+    def __init__(self, points, in_crs = 'WGS84'):
+
+        self._crs = CoordinateReferenceSystem(in_crs)
         self._points = init_points(points)
        
         if 'projected' in self._crs.type.lower():
@@ -142,127 +174,29 @@ class Miscellaneous:
         else:
             self._gtype = 'GEOGCS'
 
-    def tran_points(self, out_srs = 'EPSG:4490'):
-        '''
-        【坐标转换】。将输入单点或多点的坐标转换为目标坐标系下的坐标。
-        '''
-        tran = CoordinateTransformation(self._crs, out_srs) 
-        xys = np.array(tran.transform_points(self._points))[:, :2].squeeze()
-        return xys
+    def transform_points(self, out_crs = 'EPSG:4490'):
+        '''把输入点转换到目标坐标系，统一返回 (n, 2) 数组'''
+        tran = CoordinateTransformation(self._crs, out_crs) 
+        xys = np.array(tran.transform_points(self._points))[:, :2]
+        return np.atleast_2d(xys)
     
-    def cal_distance(self,  unit = 'meter'):
-        '''
-        【计算距离】。计算输入两点或多点之间依次连接后的总距离。
-        '''
+    def distance(self, unit = 'meter'):
+        '''按输入点依次连接计算总长度，投影坐标系走平面欧氏，地理坐标系走半正矢'''
         u_value = get_unit(unit, 'Length')
         if self._gtype == 'PROJCS':
             dis_all = recursion_euclidean(self._points)
         else:
-            semi = (self._crs.semi_major + self._crs.semi_minor) * 0.5
-            dis_all = recursion_haversine(self._points, semi)
+            dis_all = recursion_haversine(self._points, self._crs.radius)
         
         return dis_all.sum() / u_value
     
-    def cal_area(self, unit = 'square meter'):
-        '''
-        【计算面积】。计算输入多点组成多边形的面积。
-        '''
+    def area(self, unit = 'square meter'):
+        '''按输入顶点计算多边形面积，投影坐标系走鞋带公式，地理坐标系走球面盈余'''
         u_value = get_unit(unit, 'Area')
 
         if self._gtype == 'PROJCS':
             area = shoelace(self._points)
         else:
-            semi = (self._crs.semi_major + self._crs.semi_minor) * 0.5
-            area = sp_area(self._points, semi)
+            area = sp_area(self._points, self._crs.radius)
             
         return area / u_value
-
-def coord_transform(points, in_crs = 'WGS84', out_crs = 'EPSG:4490'):
-    '''
-    Transform the coordinates of the input point to the coordinates of the target coordinate system.
-
-    Parameters
-    ----------
-    points: list, tuple or array.
-        The X (longitude), Y (latitude) coordinates (and Z (elevation), if any) of the point 
-        (or multiple points) to be transformed.
-
-    **Optional
-    ----------
-    in_crs = str, int or CoordinateReferenceSystem. Default 'WGS84'.
-        Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters or CoordinateReferenceSystem class.
-
-    out_crs = str, int or CoordinateReferenceSystem. Default 'WGS84'.
-        Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters or CoordinateReferenceSystem class.
-
-    Returns
-    ----------
-    Type: array.
-
-    '''
-
-    return Miscellaneous(points, in_crs).tran_points(out_crs)
-
-def calculate_distance(points, in_crs = 'WGS84', unit = 'meter'):
-    '''
-    Calculate the distance between two or more input points.
-
-    Parameters
-    ----------
-    points: list, tuple or array.
-        The X (longitude), Y (latitude) coordinates of two points (or multiple points) for 
-        which distances need to be calculated. 
-
-    **Optional
-    ----------
-    in_crs = str, int or CoordinateReferenceSystem. Default 'WGS84'.
-        Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters or CoordinateReferenceSystem class.
-
-    unit = str. Default 'meter'.
-        The unit in which to calculate the distance result.
-
-        Other supported units: 'decimeter', 'centimeter', 'millimeter', 'micron', 'picometer',
-        'fermi', 'kilometer', 'inch', 'foot', 'yard', 'mile', 'mil', 'point', 'survey foot',
-        'survey mile', 'nautical mile', 'angstrom', 'astronomical unit', 'light year', 'parsec'.
-
-    Returns
-    ----------
-    Type: array.
-
-    '''
-
-    return Miscellaneous(points, in_crs).cal_distance(unit)
-
-
-def calculate_area(points, in_crs = 'WGS84', unit = 'square meter'):
-    '''
-    Calculate the area of the polygon formed by the input multipoints.
-
-    Parameters
-    ----------
-    points: list, tuple or array.
-        The X (longitude), Y (latitude) coordinates of the vertices of the polygon 
-        need to be calculated.
-
-    **Optional
-    ----------
-    in_crs = str, int or CoordinateReferenceSystem. Default 'WGS84'.
-        Coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-        characters or CoordinateReferenceSystem class.
-
-    unit = str. Default 'square meter'.
-        The unit in which to calculate the area result.
-        
-        Other supported units: 'square meter', 'square millimeter', 'square centimeter',
-        'square decimeter', 'square kilometer', 'hectare', 'acre', 'mu'.
-
-    Returns
-    ----------
-    Type: array.
-
-    '''
-
-    return Miscellaneous(points, in_crs).cal_area(unit)

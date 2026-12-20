@@ -1,21 +1,19 @@
 # -*- coding: utf-8 -*-
-"""
-薄板样条算法核心。
-"""
+"""薄板样条算法核心：多项式基、T 矩阵与薄板条件项。"""
 
 import itertools
 
-from . import np, linalg, error
-from scipy.spatial.distance import cdist
-from scipy.spatial import cKDTree
-from scipy.optimize import minimize_scalar
+from . import np, linalg, error, spatial, optimize, namedtuple
+from .static import _STPS_TABLE_N, _STPS_CHUNK, _KNOT_QUERY_K, _KNOT_REBUILD_DIVISOR
+
 
 # --------------------------------------------------------------------------- #
 # 距离与径向基
 # --------------------------------------------------------------------------- #
 def sqdist(a, b):
     """逐对计算平方欧氏距离。"""
-    return cdist(a, b, metric="sqeuclidean")
+    return spatial.distance.cdist(a, b, metric="sqeuclidean")
+
 
 def radial_basis(r2, p):
     """当 p 为偶数时返回 r^p log(r)，否则返回 r^p。"""
@@ -32,12 +30,13 @@ def radial_basis(r2, p):
     return out
 
 
-_STPS_TABLE_N = 131072
+# --------------------------------------------------------------------------- #
+# 球面核
+# --------------------------------------------------------------------------- #
 _STPS_TABLES = {}
-_STPS_CHUNK = 65536        # 查表分块行数，控制峰值内存
 
 
-def _stps_series_exact(t, m = 2, lmax = 400):
+def _stps_series_exact_(t, m = 2, lmax = 400):
     """原始三项递推实现，仅在建表时调用。"""
     s = 3.0 / (1 * 2) ** m * t                      # l = 1 项
     p0 = np.ones_like(t)
@@ -50,9 +49,9 @@ def _stps_series_exact(t, m = 2, lmax = 400):
     return s
 
 
-def _build_stps_table(m, lmax):
+def _build_stps_table_(m, lmax):
     grid = np.linspace(-1.0, 1.0, _STPS_TABLE_N)
-    return _stps_series_exact(grid, m, lmax)
+    return _stps_series_exact_(grid, m, lmax)
 
 
 def stps_series(t, m = 2, lmax = 400):
@@ -64,7 +63,7 @@ def stps_series(t, m = 2, lmax = 400):
     key = (int(m), int(lmax))
     vals = _STPS_TABLES.get(key)
     if vals is None:
-        vals = _build_stps_table(key[0], key[1])
+        vals = _build_stps_table_(key[0], key[1])
         _STPS_TABLES[key] = vals
 
     n = vals.size
@@ -101,6 +100,7 @@ def spherical_kernel_matrix(x, m, knots = None, lmax = 400):
     t = np.clip(x @ k.T, -1.0, 1.0)
     return stps_series(t, m, lmax) / (4.0 * np.pi)
 
+
 # --------------------------------------------------------------------------- #
 # 变量变换
 # --------------------------------------------------------------------------- #
@@ -114,8 +114,6 @@ def make_x_transform_fun(x_transform):
     4        sqrt(x)
     5        p0 * exp(p1 * x)
     6        p0 * asinh(x / p1)
-
-    points 给出时顺带检查变换的定义域。
     """
     if x_transform is None:
         return lambda x:x
@@ -149,7 +147,8 @@ def make_x_transform_fun(x_transform):
         return lambda x:p[0] * np.exp(p[1] * x)
     return lambda x:p[0] * np.arcsinh(x / p[1])
 
-def _parse_z_transform(z_transform): # , values=None):
+
+def _parse_z_transform_(z_transform): # , values=None):
     """把 z_transform 规范为 (code, msr)：None 视为 0，并校验码与取值域。"""
     if z_transform is None:
         return 0, 0.0
@@ -166,6 +165,7 @@ def _parse_z_transform(z_transform): # , values=None):
     #         raise error.SpmisError('z_transform sqrt needs values not below msr')
     return code, msr
 
+
 def make_z_transform_and_restore_funs(z_transform):
     """由 (code, msr) 构造因变量的正向变换函数。
 
@@ -175,7 +175,7 @@ def make_z_transform_and_restore_funs(z_transform):
     2       sqrt(y - msr)      z ** 2 + msr
 
     """
-    code, msr = _parse_z_transform(z_transform)
+    code, msr = _parse_z_transform_(z_transform)
 
     if code == 1:
         def restore(values, sigma):
@@ -188,6 +188,7 @@ def make_z_transform_and_restore_funs(z_transform):
         return lambda v:np.sqrt(v - msr), restore
     
     return lambda v:v, lambda values, sigma:(values, sigma)
+
 
 # --------------------------------------------------------------------------- #
 # 节点筛选
@@ -211,8 +212,8 @@ def select_knots(x, n_knots):
 
     active = np.ones(n, dtype = bool)
     kept = index.copy()
-    tree = cKDTree(u[kept])
-    span = max(1, (n - n_knots) // 64)
+    tree = spatial.cKDTree(u[kept])
+    span = max(1, (n - n_knots) // _KNOT_REBUILD_DIVISOR)
     removed = 0
 
     def nearest(rows):
@@ -220,7 +221,7 @@ def select_knots(x, n_knots):
         out_d = np.full(rows.size, np.inf)
         out_j = np.zeros(rows.size, dtype = int)
         todo = np.arange(rows.size)
-        kk = min(kept.size, 8)
+        kk = min(kept.size, _KNOT_QUERY_K)
         while todo.size:
             d, j = tree.query(u[rows[todo]], k = kk)
             d = d.reshape(todo.size, -1).copy()
@@ -244,7 +245,7 @@ def select_knots(x, n_knots):
         mutual = nn[nn[pair]] == pair
         depend = np.full(n, np.inf)
         np.minimum.at(depend, nn[pair[~mutual]], nd[pair[~mutual]])
-        depend[np.isinf(depend)] = 1.0e300
+        depend[np.isinf(depend)] = 1.0e300 # 无穷依赖换成极大有限值，保证 lexsort 稳定
 
         order = np.lexsort((np.arange(pair.size), origin[pair], depend[pair],
                             -count[pair], nd[pair]))
@@ -260,9 +261,11 @@ def select_knots(x, n_knots):
 
         if removed % span == 0 and active.sum() > n_knots:
             kept = np.flatnonzero(active)
-            tree = cKDTree(u[kept])
+            tree = spatial.cKDTree(u[kept]) # kept 变化后必须同步重建，否则 kept[j] 越界
+    tree = spatial.cKDTree(u[kept])
 
     return np.flatnonzero(active)
+
 
 # --------------------------------------------------------------------------- #
 # 多项式基
@@ -273,13 +276,15 @@ def poly_exponents(d, m):
     exps.sort(key=lambda e: (sum(e), e))
     return exps
 
+
 def poly_basis(x, exps):
     """按指数逐列计算单项式值。"""
     powers = np.array(exps, dtype=int)
     return np.prod(x[:, None, :] ** powers[None, :, :], axis=2)
 
+
 # --------------------------------------------------------------------------- #
-# 核矩阵
+# 笛卡尔核
 # --------------------------------------------------------------------------- #
 def kernel_matrix(x, m, knots=None):
     """计算所有点对的径向基，并用 1/(8π) 归一化。"""
@@ -293,28 +298,13 @@ def kernel_matrix(x, m, knots=None):
         kk = -kk
     return kk / (8.0 * np.pi)
 
-# --------------------------------------------------------------------------- #
-# 曲面求值与反变换
-# --------------------------------------------------------------------------- #
-def surface_value(x, a, b, order, knots,):
-    """用 .sur 系数计算 Q(x)a + T(x)b。"""
-    if x.ndim == 1:
-        x = x[:, None]
-    a = a.ravel()
-    b = b.ravel()
-    q = kernel_matrix(x, order, knots=knots)
-    t = poly_basis(x, poly_exponents(x.shape[1], order))
-    return q @ a + t @ b
 
+# --------------------------------------------------------------------------- #
+# TPS 拟合与 GCV
+# --------------------------------------------------------------------------- #
+## GCV 结果：平滑系数、GCV 值、有效自由度、残差平方和、样本数、误差方差
+GCV = namedtuple('GCV', ['rho', 'gcv', 'trace', 'rss', 'n', 'sigma2'])
 
-class GCV:
-    def __init__(self, rho, gcv, trace, rss, n, sigma2):
-        self.rho = rho
-        self.gcv = gcv
-        self.trace = trace
-        self.rss = rss
-        self.n = n
-        self.sigma2 = sigma2
 
 class TPSFit:
     """带节点的薄板样条模型：f(x) = Q(x)a + T(x)b。
@@ -329,7 +319,7 @@ class TPSFit:
     cov 为附加线性协变量；weights 为残差权重；rho 为平滑系数。
     """
 
-    def __init__(self, order=2, kernel=None, exps=None):
+    def __init__(self, order = 2, kernel = None, exps = None):
         self.m = order
         self._kernel = kernel_matrix if kernel is None else kernel
         self._exps_given = exps
@@ -394,11 +384,11 @@ class TPSFit:
         self._C[self.q + p:, :self.q] = 0.0
 
         self._rho = rho
-        self._fit_at(self._rho)
+        self._fit_at_(self._rho)
         return self
 
     # 内部计算
-    def _fit_at(self, rho):
+    def _fit_at_(self, rho):
         self._rho = rho
         p = self._p
         M = self._M_base.copy()
@@ -425,7 +415,7 @@ class TPSFit:
         self.trace = float(np.trace(trace_sol))
         self.sigma2 = self.rss / max(self.n - self.trace, 1e-9)
 
-    def _solveM(self, rhs):
+    def _solve_m_(self, rhs):
         if getattr(self, "_lu_ok", True):
             return linalg.lu_solve(self._lu, rhs, check_finite=False)
         if not hasattr(self, "Minv"):
@@ -434,7 +424,7 @@ class TPSFit:
 
     def gcv(self, rho=None):
         if rho is not None:
-            self._fit_at(rho)
+            self._fit_at_(rho)
         if self.trace > self.n * (1.0 - 1e-4):
             g = np.inf
         else:
@@ -456,7 +446,7 @@ class TPSFit:
         r = np.zeros((self.q + 2 * self.T.shape[1], m))
         r[:self.q, :] = qnew.T
         r[self.q:self.q + self.T.shape[1], :] = tnew.T
-        v = self._solveM(r)
+        v = self._solve_m_(r)
         var_fit = self.sigma2 * np.sum(r * v, axis=0)
         mode = se if isinstance(se, str) else "observed"
         if mode == "observed":
@@ -467,9 +457,7 @@ class TPSFit:
             raise ValueError("se must be False, True, 'observed' or 'fitted'")
         return values, np.sqrt(np.maximum(var, 0.0))
 
-# --------------------------------------------------------------------------- #
-# GCV 求极小
-# --------------------------------------------------------------------------- #
+
 def gcv_optimize(x, z, knots, order=2, rho0=1.0, cov=None, knot_cov=None,
                  kernel=None, exps=None):
     """在 rho 的对数尺度上最小化 GCV 并返回拟合结果。
@@ -486,7 +474,21 @@ def gcv_optimize(x, z, knots, order=2, rho0=1.0, cov=None, knot_cov=None,
     vals = np.array([score(g) for g in logs])
     vals[~np.isfinite(vals)] = np.inf
     i = int(np.argmin(vals))
-    res = minimize_scalar(score, method="bounded", options={"xatol": 1e-8},
+    res = optimize.minimize_scalar(score, method="bounded", options={"xatol": 1e-8},
                           bounds=(logs[max(i - 1, 0)], logs[min(i + 1, len(logs) - 1)]))
     fit.gcv(np.exp(res.x))
     return fit
+
+
+# --------------------------------------------------------------------------- #
+# 曲面求值
+# --------------------------------------------------------------------------- #
+def surface_value(x, a, b, order, knots):
+    """用拟合系数 a、b 计算 Q(x)a + T(x)b。"""
+    if x.ndim == 1:
+        x = x[:, None]
+    a = a.ravel()
+    b = b.ravel()
+    q = kernel_matrix(x, order, knots=knots)
+    t = poly_basis(x, poly_exponents(x.shape[1], order))
+    return q @ a + t @ b

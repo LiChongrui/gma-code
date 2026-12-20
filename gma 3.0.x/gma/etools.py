@@ -5,7 +5,7 @@ from ._algos.geo import layer as _ly
 from ._algos.geo import dataset as _ds
 from ._algos.geo import geodatabase as _gdb
 
-def _open_raster(in_src):
+def _open_raster_(in_src):
 
     if isinstance(in_src, _ds.Dataset):
         return in_src
@@ -158,7 +158,7 @@ def orthorectification(in_src, out_dst, dem = None, **kwargs):
     else:
         raise _bs.error.TranslateError(f'DEM({dem}) must be a number or a raster file path.')
 
-    ds = _open_raster(in_src)
+    ds = _open_raster_(in_src)
     mata = ds.metadata
 
     if 'RPC' not in mata and 'rpc' not in mata:
@@ -238,8 +238,8 @@ def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Uni
     if resample is not None:
         resample = str(resample)
 
-    pan = _open_raster(in_pan)
-    multi = _open_raster(in_multi)
+    pan = _open_raster_(in_pan)
+    multi = _open_raster_(in_multi)
 
     if bands is not None:
         sel_bands = multi._get_sel_bands_(bands)
@@ -656,5 +656,5 @@ def merge(in_srcs, out_dst, **kwargs):
         glayer = vrt_ds.open_vector(**kwargs)
         return glayer
     else:
-        raise _bs.error.TranslateError(f'Inputs is empty!')
+        raise _bs.error.TranslateError('Inputs is empty!')
     

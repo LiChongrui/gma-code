@@ -33,9 +33,16 @@ JupyterShowMaxShape = [15, 13]
 ## 气候气象指数每次切片大小
 ClimetSlice = 1000
 
-Interp = {'nn.idw.search_radius': 12,   # 自然邻域内部 IDW 的邻居数
-          'nn.idw.power': 2,             # 自然邻域内部 IDW 的距离幂
-          'res_ratio': 0.1,
+## 数组邻域运算配置
+Arrmt = {'filter.block_size': 1e8,     # 分块运算单块的最大元素数
+         }
+
+Interp = {'res_ratio': 0.1,           # 未给分辨率时取范围短边的比例
+          ## 反距离权重
+          'idw.zero_distance': 1.0e-7,   # 查询点与站点重合时的替代距离
+          ## 自然邻域
+          'nn.ring_depth': 4,            # 邻域三角形搜索环数
+          'nn.chunk': 10000,             # 单批处理的格点数
           ## ANUSPLIN
           'anusplin.n_knots': 150,       # 薄板样条节点数
           'anusplin.rho0_2d': 1.0,       # 平面 GCV 起点基准
@@ -49,7 +56,7 @@ Interp = {'nn.idw.search_radius': 12,   # 自然邻域内部 IDW 的邻居数
           'krige.range_upper': 2.0,       # Range 上界相对最远 lag 的倍数
           'krige.gamma_global_n': 2000,   # γ 用全局矩阵的样本数阈值
           'krige.chunk_mb': 16,           # 批量求解单批张量内存上限（MB）
-          'krige.bin_chunk': 1 << 20,     # 分箱单次处理点对数
+          'krige.bin_chunk': 1 << 20,     # 变差统计分箱单次处理点对数
           'krige.anisotropy_scaling': 1.0,  # 各向异性缩放
           'krige.anisotropy_angle': 0.0,    # 各向异性角
           }
@@ -104,6 +111,17 @@ Carto = {'autoscale': # gma 自动缩放
                 'outline.zorder': 1003,
                 'lable.zorder': 1005
                 },
+        'vector': # gma 矢量
+            {
+                'default.polygon.facecolors': '#BED2FF', 
+                'default.polygon.edgecolors': '#B2B2B2', 
+                'default.line.edgecolors': '#5F7FA6', 
+                'default.line.facecolors': 'none', 
+                'classed.method': 'quantile',  # 分级方法：quantile/equal/jenks/unique
+                'classed.k': 5,  # 默认分级数
+                'classed.cmap': 'YlOrRd',  # 默认分级色带
+                'classed.max_levels': 12,  # 分类字段的类别数上限，超出提示图例过长
+                },
         'raster': # gma 栅格
             {
                 'pixel.zoom_limit': 8000000,  # 强制缩放像素限制
@@ -114,7 +132,11 @@ Carto = {'autoscale': # gma 自动缩放
                 'xytext':[(0, 0)], 
                 'ha': 'center', 
                 'va': 'center', 
-                'zorder': 900
+                'zorder': 900, 
+                'avoid.radii': (1.0, 2.0),  # 避让候选半径，单位为字号
+                'avoid.padding': 1.0,  # 避让判交叠时包围盒外扩的像素余量
+                'avoid.dedupe': 2.0,  # 锚点重合判定的像素格边长，0 表示不去重
+                'avoid.cell': 64.0,  # 占位索引的格子边长（像素），只影响速度
                 },
         'border': # gma 地图框边框
             {

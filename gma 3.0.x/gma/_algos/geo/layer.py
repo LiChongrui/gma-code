@@ -2929,7 +2929,6 @@ class Layer(LayerSpatialite):
             raise error.MethodError(errors = method, all_sels = ip_methods)
 
         from ..spmis import interp
-        func = getattr(interp, method)
 
         # 提取数据
         ily = self.calculate_statistics([f'ST_X({self.geom_col}) as X',
@@ -2947,7 +2946,7 @@ class Layer(LayerSpatialite):
         x_ipt_opts['bounds'] = bounds
         x_ipt_opts['resolution'] = resolution
 
-        res = func(points, values, **x_ipt_opts)
+        res = interp.interpolate_by(points, values, method, **x_ipt_opts)
 
         ## 保存到栅格
         from .dataset import Dataset
@@ -3005,7 +3004,7 @@ class Layer(LayerSpatialite):
 
         **kwargs
             Other plotting parameters. For more, see:
-                ~.carto.utils.PolyCollection/LineCollection/PointCollection.  
+                matplotlib.collections.PolyCollection, LineCollection or PointCollection.  
                   
         Returns
         -------
@@ -3013,7 +3012,7 @@ class Layer(LayerSpatialite):
 
         '''
 
-        from ...carto import utils
+        from ..carto import utils
 
         if ax is None:
             ax = utils.init_axes()

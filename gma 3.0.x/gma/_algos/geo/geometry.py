@@ -416,7 +416,7 @@ class Geometry:
             tb._base += f'<p class="base_info">&ensp;&ensp;{self.to_str()}</p>'
         else:
             ########################################################
-            from ...carto.utils import to_bytes_io
+            from ..carto.utils import to_bytes_io
             ax = self.plot()
             encoded = to_bytes_io(ax)
             fig_data = f"data:image/png;base64,{encoded}"
@@ -943,7 +943,7 @@ class Geometry:
 
         **kwargs
             Other plotting parameters. For more, see:
-                ~.carto.utils.PolyCollection/LineCollection/PointCollection.  
+                matplotlib.collections.PolyCollection, LineCollection or PointCollection.  
                   
         Returns
         -------
@@ -951,7 +951,7 @@ class Geometry:
 
         '''
 
-        from ...carto import utils
+        from ..carto import utils
 
         if ax is None:
             ax = utils.init_axes()

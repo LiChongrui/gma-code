@@ -1,126 +1,104 @@
 # -*- coding: utf-8 -*-
-"""
-标准的指数运算相关算法。
-"""
-from . import np, error, namedtuple, VIDataPreparation
+"""植被指数与地表温度结合的干旱指数（VSWI、TVDI）的算法实现。"""
 
-class MoistureVI(VIDataPreparation):
-    '''水分相关植被指数！'''
-    def __init__(self, *args):
+from . import np, namedtuple, error
+from .utils import _safe_div_, VIDataPreparationBase
 
-        super().__init__(*args)
-          
-    def TVDI(self, vi_range = [0.2, 0.8], lst_range = [200, 350], delta = 0.01,
-             vi_nodata = None, lst_nodata = None, out_nodata = -1):
-        '''【TVDI】。计算温度植被干旱指数。'''
-        
-        if len(self._datas) != 2:
-            raise error.RSVIError(f'TVDI requires 2 input data! Number of inputs: {len(self.Data)}!')
 
-        vi, lst = self._datas
-          
-        # 格式化有效VI和LST
-        vi_min, vi_max = vi_range
-        lst_min, lst_max = lst_range
-        
-        data_loc = (vi >= vi_min) & (vi <= vi_max) & (lst >= lst_min) & (lst <= lst_max)
-           
-        vi_data = vi[data_loc]
-        lst_data = lst[data_loc]
+class VegetationSupplyWaterIndex(VIDataPreparationBase):
+    '''植被供水指数：ndvi / lst'''
 
-        # 计算切片分组中心值
-        x_vi = np.arange(vi_min + delta * 0.5, vi_max - delta * 0.5, delta)
+    def __init__(self, ndvi, lst):
 
-        # 获取干湿边数据
-        dry_lst, wet_lst, no_vi = [], [], []
-        for i in np.arange(0, len(x_vi), 1):
-            left = vi_min + i * delta
-            right = vi_min + (i + 1) * delta
+        self._ndvi, self._lst = self._prepare_(ndvi, lst)
 
-            sel_lst= lst_data[(vi_data >= left) & (vi_data <= right)]
-            if sel_lst.size == 0:
-                no_vi.append(i)
-            else:
-                dry_lst.append(max(sel_lst))
-                wet_lst.append(min(sel_lst))
+    def _calc_(self):
+        '''植被指数与地表温度之比，地表温度为 0 的位置写缺测值。'''
+        return _safe_div_(self._ndvi, self._lst)
 
-        x_vi = np.delete(x_vi, no_vi)
+
+class TemperatureVegetationDrought(VIDataPreparationBase):
+    '''温度植被干旱指数：按植被指数分桶拟合干湿边，再逐像元无量纲化'''
+
+    def __init__(self, vi, lst, vi_range = (0.2, 0.8), lst_range = (200.0, 350.0), delta = 0.01,
+                 vi_nodata = None, lst_nodata = None, out_nodata = -1.0):
+
+        self._vi, self._lst = self._prepare_(vi, lst)
+        self._vi_range = vi_range
+        self._lst_range = lst_range
+        self._delta = delta
+        self._vi_nodata = vi_nodata
+        self._lst_nodata = lst_nodata
+        self._out_nodata = out_nodata
+
+        self._check_()
+
+    def _check_(self):
+        '''校验拟合区间与分桶步长，非法输入抛 RSVIError。'''
+        if len(self._vi_range) != 2 or len(self._lst_range) != 2:
+            raise error.RSVIError(f'vi_range and lst_range must each contain 2 values! '
+                                  f'Set value: {self._vi_range}, {self._lst_range}!')
+
+        self._vi_min, self._vi_max = [float(v) for v in self._vi_range]
+        self._lst_min, self._lst_max = [float(v) for v in self._lst_range]
+
+        if not (self._vi_min < self._vi_max and self._lst_min < self._lst_max):
+            raise error.RSVIError(f'Range must be increasing! '
+                                  f'Set value: {self._vi_range}, {self._lst_range}!')
+
+        if not self._delta > 0:
+            raise error.RSVIError(f'delta must be positive! Set value: {self._delta}!')
+
+    def _fit_edges_(self, vi, lst):
+        '''按分桶取干湿边并拟合直线，返回桶心、干湿边温度与两条直线的系数。'''
+        # 参与干湿边拟合的样本：落在有效区间且非缺失
+        fit_loc = (vi >= self._vi_min) & (vi <= self._vi_max) & (lst >= self._lst_min) & (lst <= self._lst_max) \
+                & np.isfinite(vi) & np.isfinite(lst)
+        fit_vi, fit_lst = vi[fit_loc], lst[fit_loc]
+
+        # 植被指数分桶（左闭右开），每桶取最高温为干边、最低温为湿边
+        n_bins = max(int(np.ceil((self._vi_max - self._vi_min) / self._delta)), 1)
+        bin_idx = np.clip(np.floor((fit_vi - self._vi_min) / self._delta).astype(np.int64), 0, n_bins - 1)
+
+        count = np.bincount(bin_idx, minlength = n_bins)
+        dry_bin = np.full(n_bins, -np.inf)
+        wet_bin = np.full(n_bins, np.inf)
+        np.maximum.at(dry_bin, bin_idx, fit_lst)
+        np.minimum.at(wet_bin, bin_idx, fit_lst)
+
+        keep = count > 0
+        if keep.sum() < 2:
+            raise error.RSVIError(f'At least 2 vegetation index bins require samples! '
+                                  f'Valid bins: {int(keep.sum())}!')
+
+        x_vi = self._vi_min + (np.arange(n_bins)[keep] + 0.5) * self._delta
+        dry_lst, wet_lst = dry_bin[keep], wet_bin[keep]
 
         # 干湿边方程拟合
-        wet_a, wet_b = np.polyfit(x_vi, wet_lst, deg = 1)
         dry_a, dry_b = np.polyfit(x_vi, dry_lst, deg = 1)
+        wet_a, wet_b = np.polyfit(x_vi, wet_lst, deg = 1)
 
-        # 计算TVDI
-        cal_value_loc = (vi != vi_nodata) & (lst != lst_nodata)
-        cau_vi = vi[cal_value_loc]
-        cau_lst = lst[cal_value_loc]
+        return x_vi, wet_lst, dry_lst, wet_a, wet_b, dry_a, dry_b
 
-        valid_tvdi = (cau_lst - (wet_a * cau_vi + wet_b)) / ((dry_a * cau_vi + dry_b) - (wet_a * cau_vi + wet_b))
+    def _calc_(self):
+        '''逐像元计算 TVDI，干湿边重合处写缺测值。'''
+        vi = np.asarray(self._vi, dtype = float)
+        lst = np.asarray(self._lst, dtype = float)
 
-        tvdi = np.full(vi.shape, out_nodata, dtype = vi.dtype)
-        tvdi[cal_value_loc] = valid_tvdi
-        
-        res = namedtuple('TVDI', ['TVDI', 'x_vi', 'wet_lst', 'dry_lst', 
+        x_vi, wet_lst, dry_lst, wet_a, wet_b, dry_a, dry_b = self._fit_edges_(vi, lst)
+
+        loc = np.isfinite(vi) & np.isfinite(lst)
+        if self._vi_nodata is not None:
+            loc &= (vi != self._vi_nodata)
+        if self._lst_nodata is not None:
+            loc &= (lst != self._lst_nodata)
+
+        dry_edge = dry_a * vi + dry_b
+        wet_edge = wet_a * vi + wet_b
+        tvdi = np.full(vi.shape, self._out_nodata, dtype = float)
+        tvdi[loc] = _safe_div_(lst - wet_edge, dry_edge - wet_edge, self._out_nodata)[loc]
+
+        res = namedtuple('TVDI', ['TVDI', 'x_vi', 'wet_lst', 'dry_lst',
                                   'wet_a', 'wet_b', 'dry_a', 'dry_b'])
-        
-        return res(tvdi,x_vi, wet_lst, dry_lst, wet_a, wet_b, dry_a, dry_b)
 
-def TVDI(vi, lst, vi_range = [0.2, 0.8], lst_range = [200, 350], delta = 0.01,
-         vi_nodata = None, lst_nodata = None, out_nodata = -1.0):
-
-    '''
-    Calculate the Temperature Vegetation Drought Index.
-
-    Parameters
-    ----------
-    vi: array.
-        Vegetation index data.
-
-    lst: array.
-        Land surface temperature (K).
-
-    **Optional
-    ----------
-    vi_range = list. Default [0.2, 0.8]. 
-        Valid value range of vegetation index participating in wet and dry edge fitting.
-
-    lst_range = list. Default [200, 350]. 
-        Valid value range of land surface temperature participating in wet and dry edge fitting.
-
-    delta = float. Default 0.01. 
-        The sample spacing for vegetation index sampling during wet and dry edge fitting.
-
-    vi_nodata = float. Default None.
-        Invalid value in vegetation index data.
-
-    lst_nodata = float. Default None.
-        Invalid value in land surface temperature data.
-
-    out_nodata = float. Default -1.0.
-        Invalid values in TVDI results. The value of the corresponding position of vi_nodata and lst_nodata   
-        will also be changed to out_nodata.
-
-    Returns
-    ----------
-    Type: namedtuple.
-                       
-        TVDI: TVDI results.
-        
-        x_vi: VI involved in fitting.
-        
-        wet_lst: Wet edge LST involved in fitting.
-        
-        dry_lst: Dry edge LST involved in fitting.
-        
-        wet_a: Wet side equation coefficients.
-        
-        wet_b: Wet side equation constants.
-        
-        dry_a: Dry side equation coefficients.
-        
-        dry_b: Dry side equation constants
-        
-    '''
-
-    return MoistureVI(vi, lst).TVDI(vi_range, lst_range, delta,
-                                    vi_nodata, lst_nodata, out_nodata)
+        return res(tvdi, x_vi, wet_lst, dry_lst, wet_a, wet_b, dry_a, dry_b)

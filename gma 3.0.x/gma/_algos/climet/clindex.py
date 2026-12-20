@@ -3,11 +3,11 @@
 气候指数。
 """
 
-from . import np, stats, error, to_num_arrays_with_same_shape, axis_init
+from . import np, stats, error, axis_init, to_num_arrays_with_same_shape
 
-from .utils import ParameterFitting, DataPreparation
+from .utils import DataPreparation, DistributionBase
 
-class Indices(DataPreparation):
+class IndicesBase(DataPreparation):
     
     def __init__(self, data, axis = None, scale = 1, periodicity = 12):
         ''''''
@@ -45,542 +45,196 @@ class Indices(DataPreparation):
 
         return data
          
-    def _restore_reshape_and_extend_(self, scale_data):
+    def _restore_reshape_and_extend_(self, scale_data, data_shape = None, add_rows = None):
         '''对 _reshape_and_extend_ 修改的维度和数据进行还原'''
+        data_shape = self._data_shape if data_shape is None else data_shape
+        add_rows = self._add_rows if add_rows is None else add_rows
+        
         # 还原为原始维度（2维）
         scale_data = scale_data.reshape(np.prod(scale_data.shape[:2]), *scale_data.shape[2:])
 
         # 去除尾部填充值
-        scale_data = scale_data[:len(scale_data) - self._add_rows]
+        if add_rows:
+            scale_data = scale_data[:len(scale_data) - add_rows]
 
-        scale_data = np.swapaxes(scale_data, self._axis, 0).reshape(self._data_shape)
+        scale_data = np.swapaxes(scale_data, self._axis, 0).reshape(data_shape)
         
         return scale_data      
          
-    def percentage(self):
-        '''百分率指数'''
-        re_data = self._reshape_and_extend_()
-        
+    def _calc_(self, re_data):
+        '''折叠后的数据 -> 指数结果，由子类实现！'''
+        raise NotImplementedError
+
+    def calculate(self):
+        '''模板：周期折叠 -> 计算 -> 还原维度'''
+        return self._restore_reshape_and_extend_(self._calc_(self._reshape_and_extend_()))
+
+class Percentage(IndicesBase):
+    '''降水距平百分率（PAP）'''
+
+    def _calc_(self, re_data):
         vmean = np.nanmean(re_data, axis = 0, keepdims = True)
 
-        inscale = (re_data - vmean) / vmean
+        return (re_data - vmean) / vmean
 
-        res = self._restore_reshape_and_extend_(inscale)    
+class Concentration(IndicesBase):
+    '''降水集中度（PCI）'''
 
-        return res      
-    
-    def concentration(self):
-        '''聚集度指数'''
-        re_data = self._reshape_and_extend_()
-        
-        sq_sum = np.sum(re_data ** 2, axis = 1, keepdims = True) 
+    def _calc_(self, re_data):
+        sq_sum = np.sum(re_data ** 2, axis = 1, keepdims = True)
         sum_sq = np.sum(re_data, axis = 1, keepdims = True) ** 2
 
-        inscale = sq_sum / sum_sq # * 100
-        
-        ### 重建数组据形状
-        self._data_shape[self._axis] = inscale.shape[0]
-        self._add_rows = 0
+        return 100 * sq_sum / sum_sq
 
-        res = self._restore_reshape_and_extend_(inscale)    
+    def calculate(self):
+        ## 结果在计算轴上折叠为周期数，需按新长度还原
+        re_data = self._calc_(self._reshape_and_extend_())
 
-        return  res  
-    
-    def _get_distribution_fun_name_(self, distribution):
-         
-         all_funs = {'Gamma': 'gamma', 
-                     'LogLogistic':'log_logistic', 
-                     'Pearson3': 'pearson3'}
-             
-         distribution_fun_name = all_funs.get(distribution, None)
-         if distribution_fun_name:
-             return distribution_fun_name
-         else:
-             raise error.ClimetError(errors = distribution_fun_name, all_sels = all_funs.keys())
-        
-    def auto_fit(self, distribution = 'Gamma', fit_method = 'MLE', calibration = None):
-        '''自动拟合参数'''
-        distribution_name = self._get_distribution_fun_name_(distribution)
+        data_shape = list(self._data_shape)
+        data_shape[self._axis] = re_data.shape[0]
 
+        return self._restore_reshape_and_extend_(re_data, data_shape, 0)
 
-        re_data = self._reshape_and_extend_()
-        
-        # 1. 计算累积概率
-        prob = Probabilities(re_data, 0, fit_method = fit_method, calibration = calibration)
+class Standardized(IndicesBase):
+    '''分布拟合后转为标准正态的指数（SPI/SPEI/SWAP）'''
 
-        pro_result = getattr(prob, distribution_name)()
-        
+    def __init__(self, data, axis = None, scale = 1, periodicity = 12,
+                 distribution = 'Gamma', fit_method = 'MLE', calibration = None,
+                 fit_solver = 'auto'):
+        self._distribution = distribution
+        self._fit_method = fit_method
+        self._calibration = calibration
+
+        ## 分布、准则与求解器的组合在此拦截，非法输入尽早报错
+        self._fit_solver = DistributionBase.get(distribution).resolve_solver(fit_method, fit_solver)
+
+        super().__init__(data, axis, scale, periodicity)
+
+    def _calc_(self, re_data):
+        ## 折叠后某相位不足 2 个有效样本时分布无法拟合，
+        ## 结果会整列静默变成 NaN，这里直接拦下
+        count = np.count_nonzero(np.isfinite(re_data), axis = 0)
+        if count.min() < 2:
+            raise error.ClimetError('Distribution fitting requires at least 2 valid samples for each periodicity, '
+                                    'but the current data provide only %d. Use a longer series, '
+                                    'or a smaller periodicity / scale.' % count.min())
+
+        pro = Probabilities(re_data, 0, self._fit_method, self._calibration,
+                            self._distribution, self._fit_solver).fit_pro()
+
         if self._periodicity == 1:
-            pro_result = np.expand_dims(pro_result, 1)
+            pro = np.expand_dims(pro, 1)
 
-        # 2.生成结果
-        res = stats.norm.ppf(pro_result)
+        return stats.norm.ppf(pro)
 
-        # 3.还原数据
-        res = self._restore_reshape_and_extend_(res)    
-        
-        return res
+class Weighted(Standardized):
+    '''按时间衰减权重重建序列后再标准化（SWAP）'''
+
+    def __init__(self, data, a = 0.9, n = 44, **kwargs):
+        super().__init__(data, **kwargs)
+
+        ## 加权重建数据(WAP)
+        omega = (1 - a) * a ** np.arange(n + 1)/(1 - a ** (n + 1))
+
+        self._data = self.convolve(omega, 'direct', 0)
+
+class WaterBalance(Standardized):
+    '''水收支（降水减潜在蒸散）的标准化（SPEI）'''
+
+    def __init__(self, pre, pet, axis = None, scale = 1, periodicity = 12,
+                 distribution = 'Fisk', fit_method = 'LMOM', calibration = None,
+                 fit_solver = 'auto'):
+
+        pre, pet = to_num_arrays_with_same_shape(pre, pet)
+
+        super().__init__(np.subtract(pre, pet, dtype = pre.dtype),
+                         axis, scale, periodicity, distribution, fit_method, calibration, fit_solver)
 
 class Probabilities:
     '''计算累积分布概率'''
     
-    def __init__(self, data, axis, fit_method = 'MLE', calibration = None):
+    def __init__(self, data, axis, fit_method = 'MLE', calibration = None, distribution = 'Gamma',
+                 fit_solver = 'auto'):
 
         self._data, self._axis = axis_init(data, axis)
 
-        self._fit_method = self._get_fit_fun_name_(fit_method)
+        ## 分布类可直接传入，避免重复按名称解析
+        self._distribution = distribution if isinstance(distribution, type) else DistributionBase.get(distribution)
+        self._fit_method = fit_method
+        self._fit_solver = self._distribution.resolve_solver(fit_method, fit_solver)
         self._slice = self._get_calibration_slice_(calibration)
 
+    def fit_pro(self):
+        '''拟合参数并计算累积概率'''
+
+        ## 无参数分布直接由数据给出经验概率，不涉及标定区间
+        if self._distribution.criteria is None:
+            return self._distribution(self._data, self._axis).cdf(self._data)
+
+        pro_of_zero = self._pro_of_zero_()
+
+        ## 参数只用标定区间内的样本估计，概率在全序列上计算
+        dist = self._distribution(self._data[self._slice], self._axis)
+
+        pars = dist.fit(self._fit_method, self._fit_solver)
+
+        return dist.cdf(self._data, pars, pro_of_zero)
+
     def _get_calibration_slice_(self, calibration):
-
+        '''标定区间：list 按闭区间解释，slice 原样使用'''
         if calibration is None:
-            sli = slice(None)
-        else:
-            try:
-                sli = np.arange(len(self._data))[calibration]
-            except:
-                raise error.ClimetError(f'Incorrect calibration interval: {calibration}!') from None
-            
-        return sli
-         
-    def _get_fit_fun_name_(self, fit_method):
-         
-         all_funs = {'MLE': 'mle', 'LMoment': 'l_moment_pwd', 'LMoment2': 'l_moment'}
+            return slice(None)
 
-         fit_fun_name = all_funs.get(fit_method, None)
-         if fit_fun_name:
-             return fit_fun_name
-         else:
-             raise error.ClimetError(errors = fit_method, all_sels = all_funs.keys())
-                
-    def _fit_pars_(self, make_positive = True):
-        '''拟合参数'''
-        if make_positive: ## 使数据均为 正数
-            vmin = np.nanmin(self._data, axis = self._axis, keepdims = True)
-            
-            mdv = vmin.min()
-            if mdv < 0:
-                if mdv < -10000:
-                    self._data[self._data < -10000] = -10000
-                    vmin[vmin < -10000] = -10000
-                
-                vmin[vmin > 0] = 0
-                
-                self._data = self._data + np.abs(vmin) * 2
-                
-        fit_data = self._data[self._slice]
-        
-        pf = ParameterFitting(fit_data, self._axis)
-        pars = getattr(pf, self._fit_method)()
-        
-        #### 统一处理为3参数
-        if len(pars) == 3:
-            p1, p2, p3 = pars
-        else:
-            p1, p2 = pars
-            p3 = 0
-        
-        return p1, p2, p3
-    
-    def gamma(self):
-        '''gamma 分布累积概率'''
-    
-        # 计算 0 值概率并填充 0 值 为 NaN
+        if isinstance(calibration, slice):
+            return calibration
+
+        try:
+            calibration = list(calibration)
+
+            if len(calibration) == 2:
+                start, stop = calibration
+                ## 闭区间：stop 为 -1 时直接取到末尾
+                stop = None if stop == -1 else stop + 1
+                return slice(start, stop)
+
+            if len(calibration) == 3:
+                start, stop, step = calibration
+                stop = None if stop == -1 else stop + 1
+                return slice(start, stop, step)
+
+        except Exception:
+            pass
+
+        raise error.ClimetError(f'Incorrect calibration interval: {calibration}!')
+
+    def _pro_of_zero_(self):
+        '''零值比例'''
         zeros = (self._data == 0).sum(axis = self._axis, keepdims = True)
-        pro_of_zero = zeros / self._data.shape[self._axis]
-        self._data[self._data == 0] = np.nan
-        
-        alpha, beta, loc = self._fit_pars_()#[:2]
 
-        # 使用gamma CDF 查找 gamma 概率值
-        gamma_pro = stats.gamma.cdf(self._data, a = alpha, scale = beta, loc = loc)
-        
-        gamma_pro = pro_of_zero + (1 - pro_of_zero) * gamma_pro
+        ## 分母只数有效样本，缺测不是零值，不该把比例摊薄
+        counts = np.isfinite(self._data).sum(axis = self._axis, keepdims = True)
 
-        return gamma_pro
-    
-    def log_logistic(self):
-        '''Log-Logistic 分布累积概率'''
-        alpha, beta, gamma1 = self._fit_pars_(False)
-
-        log_logistic_pro = 1 / (1 + (alpha / (self._data - gamma1)) ** beta)
-        # Probabilities = stats.fisk.cdf(self._data, beta, loc = gamma1, scale = alpha)
-
-        return log_logistic_pro
-
-    def pearson3(self):
-        '''pearson III 分布累积概率'''  
-        
-        scale, skew, loc = self._fit_pars_()
-
-        alpha = 4.0 / (skew ** 2)
-        min_possible = loc - ((alpha * scale * skew) / 2.0)
-
-        zeros = (self._data == 0).sum(axis = self._axis, keepdims = True)
-        pro_of_zero = zeros / self._data.shape[self._axis]
-
-        pearson3_pro = stats.pearson3.cdf(self._data, skew, loc, scale)
-
-        pearson3_pro[(self._data < 0.0005) & (pro_of_zero > 0.0)] = 0.0
-        pearson3_pro[(self._data < 0.0005) & (pro_of_zero <= 0.0)] = 0.0005
-
-        pearson3_pro[(self._data <= min_possible) & (skew >= 0)] = 0.0005
-        pearson3_pro[(self._data >= min_possible) & (skew < 0)] = 0.9995
-        
-        pearson3_pro = pro_of_zero + (1.0 - pro_of_zero) * pearson3_pro
-
-        return pearson3_pro
+        return np.divide(zeros, counts, out = np.full(counts.shape, np.nan), where = counts > 0)
 
 
-#################################### SPEI
-def SPEI(pre, pet, axis = None, scale = 1, periodicity = 12, distribution = 'LogLogistic',
-         fit_method = 'LMoment', calibration = None):
-    '''
-    Calculate the Standardized Precipitation Evapotranspiration Index. 
-    
-    Parameters
-    ----------
-    pre: array. 
-        Precipitation (mm).
+class RelativeMoisture:
+    '''相对水分指数 (P - PET) / PET'''
 
-    pet: array. 
-        Potential evapotranspiration (mm).
+    def __init__(self, pre, pet, axis = None, scale = 1):
 
-    **Optional
-    ----------
-    axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
+        pre, pet = to_num_arrays_with_same_shape(pre, pet)
 
-    scale = int. Default 1.
-        Time scale. For example: 1, 3 or others.
-    
-    periodicity = int. Default 12. 
-        Periodicity of data. For example: the monthly scale can have a period of 12.
-        
-    distribution = str. Default 'LogLogistic'.
-        Distribution type to be used for the internal fitting/transform computation. 
-        Supported distributions include: 
- 
-            'Gamma', 'LogLogistic', 'Pearson3'.
-            
-    fit_method = str. Default 'LMoment'.
-        Fitting methods for distribution parameters. 
-        Supported method include: 
- 
-            'MLE': Maximum Likelihood Estimation, 
-            
-            'LMoment': L-Moment Estimation(PWD),
-            
-            'LMoment2': L-Moment Estimation.
+        if scale != 1:
+            # 沿计算轴累积，不展平，避免 axis=None 时跨站点累积且输出形状改变
+            ax = 0 if axis is None else axis
+            pre = DataPreparation(pre, ax).sum_scale(scale)
+            pet = DataPreparation(pet, ax).sum_scale(scale)
 
-    calibration = list, slice or None. Default None.
-        Fit the calibration interval of distribution parameter data, Based on the periodicity.
-        Default(None) using all data. For example: 
-            
-            Select the data from 1-5 periodicity to fit parameters: 
-                
-                calibration = [0, 5]
-            
-            Then apply the parameter fitting results to all data.
-    
-    *Note: scale, periodicity, Calibration are based on calculated axis!
+        self._pre = pre
+        self._pet = pet
 
-    Returns
-    ----------
-    Type: array.
-    
-    References
-    ----------
-    Vicente-Serrano S M , S Beguería, JI López-Moreno. A Multiscalar Drought Index 
-    Sensitive to Global Warming: The Standardized Precipitation Evapotranspiration Index[J]. 
-    Journal of Climate, 2010, 23(7):1696-1718.  
-    
-    '''
+    def calculate(self):
 
-    pre, pet = to_num_arrays_with_same_shape(pre, pet)
+        pre, pet = self._pre, self._pet
 
-    wb = np.subtract(pre, pet, dtype = pre.dtype)
-    
-    calIndices = Indices(wb, axis, scale, periodicity)
-    
-    res = calIndices.auto_fit(distribution, fit_method, calibration)
-
-    return res
-
-#################################### PAP
-def PAP(pre, axis = None, scale = 1, periodicity = 12):
-    '''
-    Calculate fluctuation of precipitation to multi-year averages.
-    
-    Parameters
-    ----------
-    pre: array. 
-        Precipitation (mm).
-
-    **Optional
-    ----------
-    axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-
-    scale = int. Default 1.
-        Time scale. For example: 1, 3 or others.
-    
-    periodicity = int. Default 12. 
-        Periodicity of data. For example: the monthly scale can have a period of 12.
-    
-    *Note: scale, periodicity are based on calculated axis!
-
-    Returns
-    ----------
-    Type: array.
-    
-    References
-    ----------
-    https://image.data.cma.cn/staticDry/article/20170927151824947.pdf
-    
-    '''
-    
-    cal_indices = Indices(pre, axis, scale, periodicity)
-
-    res = cal_indices.percentage()
-    
-    return res
-
-#################################### PAP
-def PCI(pre, axis = None, scale = 1, periodicity = 12):
-    '''
-    Calculate Precipitation Concentration Index.
-    
-    Parameters
-    ----------
-    pre: array. 
-        Precipitation (mm).
-
-    **Optional
-    ----------
-    axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-
-    scale = int. Default 1.
-        Time scale. For example: 1, 3 or others.
-
-    periodicity = int. Default 12. 
-        Periodicity of data. For example: the monthly scale can have a period of 12.
-    
-    *Note: scale, periodicity are based on calculated axis!
-
-    Returns
-    ----------
-    Type: array.
-    
-    *Note: 
-        
-        1.The PCI index scales down the amount of axis data. On axis, 
-    there is only one set of results per periodicity.
-    
-        2.Data on axis with less than one periodicity will not be computed!.
-    
-    References
-    ----------
-    De Luis M, González-Hidalgo J C, Raventós J, et al. 1997. Distribucion espacial de la 
-    concentracion y agresividad de la lluvia en el territorio de la Comunidad Valenciana [J]. 
-    Cuaternario y Geomorfologia, 11: 33–44.
-    
-    Oliver J E. 1980. Monthly precipitation distribution: A comparative index [J]. Professional
-    Geographer, 32: 300–309.
-    
-    '''
-    
-    cal_indices = Indices(pre, axis, scale, periodicity)
-
-    res = cal_indices.concentration()
-    
-    return res
-
-#################################### SPI
-def SPI(pre, axis = None, scale = 1, periodicity = 12, distribution = 'Gamma', 
-        fit_method = 'MLE', calibration = None):   
-    '''
-    Calculate the Standardized Precipitation Index.
-    
-    Parameters
-    ----------
-    pre: array. 
-        Precipitation (mm).
-
-    **Optional
-    ----------
-    axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-
-    scale = int. Default 1.
-        Time scale. For example: 1, 3 or others.
-    
-    periodicity = int. Default 12. 
-        Periodicity of data. For example: the monthly scale can have a period of 12.
-        
-    distribution = str. Default 'Gamma'.
-        Distribution type to be used for the internal fitting/transform computation. 
-        Supported distributions include: 
- 
-            'Gamma', 'LogLogistic', 'Pearson3'.
-            
-    fit_method = str. Default 'MLE'.
-        Fitting methods for distribution parameters. 
-        Supported method include: 
- 
-            'MLE': Maximum Likelihood Estimation, 
-            
-            'LMoment': L-Moment Estimation(PWD),
-            
-            'LMoment2': L-Moment Estimation.
-
-    calibration = list, slice or None. Default None.
-        Fit the calibration interval of distribution parameter data, Based on the periodicity.
-        Default(None) using all data. For example: 
-            
-            Select the data from 1-5 periodicity to fit parameters: 
-                
-                calibration = [0, 5]
-            
-            Then apply the parameter fitting results to all data.
-    
-    *Note: scale, periodicity, Calibration are based on calculated axis!
-
-    Returns
-    ----------
-    Type: array.
-    
-    References
-    ----------
-    McKee T B, Doesken N J, Kleis J. The relationship of drought frequency and duration to time scales[R]. 
-    Eighth Conf. on Applied Climatology, Anaheim, CA: American Meteor Society, 1993.
-    
-    '''
-
-    cal_indices = Indices(pre, axis, scale, periodicity)
-    
-    res = cal_indices.auto_fit(distribution, fit_method, calibration)
-
-    return res
-
-#################################### SPI
-def RMI(pre, pet, axis = None, scale = 1):   
-    '''
-    Calculate Relative Moisture Index.
-    
-    Parameters
-    ----------
-    pre: array. 
-        Precipitation (mm).
-        
-    pet: array. 
-        Potential evapotranspiration (mm).
-
-    **Optional
-    ----------
-    axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-
-    scale = int. Default 1.
-        Time scale. For example: 1, 3 or others.
-
-    Returns
-    ----------
-    Type: array.
-    
-    References
-    ----------
-    https://image.data.cma.cn/staticDry/article/20170927151824947.pdf
-    
-    '''
-    
-    pre, pet = to_num_arrays_with_same_shape(pre, pet)
-    
-    if scale != 1:
-        pre = DataPreparation(pre, axis).sum_scale(scale)
-        pet = DataPreparation(pet, axis).sum_scale(scale)
-    
-    res = (pre - pet) / pet
-
-    return res
-
-#################################### SPI
-def SWAP(pre, a = 0.9, n = 44, axis = None, scale = 1, periodicity = 365, distribution = 'Gamma', 
-        fit_method = 'MLE', calibration = None):   
-    '''
-    Calculate the Standardized Weighted Average of Precipitation.
-    
-    Parameters
-    ----------
-    pre: array. 
-        Precipitation (mm).
-
-    **Optional
-    ----------
-    a = float. Default 0.9. 
-        The parameter of weight decay over time.
-        
-    N = int. Default 44. 
-        Days of Impact in the Early Stage.  
-    
-    axis = int. Default None. 
-        Calculation axis. If not set (None), multidimensional data will be expanded to 1 dimension for calculation.
-
-    scale = int. Default 1.
-        Time scale. For example: 1, 3 or others.
-    
-    periodicity = int. Default 365. 
-        periodicity of data. For example: the monthly scale can have a period of 12.
-        
-    distribution = str. Default 'Gamma'.
-        Distribution type to be used for the internal fitting/transform computation. 
-        Supported distributions include: 
- 
-            'Gamma', 'LogLogistic', 'Pearson3'.
-            
-    fit_method = str. Default 'MLE'.
-        Fitting methods for distribution parameters. 
-        Supported method include: 
- 
-            'MLE': Maximum Likelihood Estimation, 
-            
-            'LMoment': L-Moment Estimation(PWD),
-            
-            'LMoment2': L-Moment Estimation.
-
-    calibration = list, slice or None. Default None.
-        Fit the calibration interval of distribution parameter data, Based on the periodicity.
-        Default(None) using all data. For example: 
-            
-            Select the data from 1-5 periodicity to fit parameters: 
-                
-                calibration = [0, 5]
-            
-            Then apply the parameter fitting results to all data.
-    
-    *Note: scale, periodicity, Calibration are based on calculated axis!
-
-    Returns
-    ----------
-    Type: array.
-    
-    References
-    ----------
-    J2009-Determining the start, duration, and strength of flood and drought with daily precipitation: Rational
-    J2014-The day-to-day monitoring of the 2011 severe drought in China.
-    GB/T 20481—201× Grades of meteorological drought.
-    
-    '''
-    
-    cal_indices = Indices(pre, axis, scale, periodicity)
-
-    # 加权重建数据(WAP)
-    omega = (1 - a) * a ** np.arange(n + 1)/(1 - a ** (n + 1)) 
-    
-    cal_indices._data = cal_indices.convolve(omega, 'direct', 0)  
-
-    # 按照 SPI 方式计算结果
-    res = cal_indices.auto_fit(distribution, fit_method, calibration)
-
-    return res
+        return np.where(pet > 0, (pre - pet) / np.where(pet > 0, pet, 1), np.nan)

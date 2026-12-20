@@ -1,20 +1,33 @@
 # -*- coding: utf-8 -*-
 """
-一些数学运算的相关算法。
+信号平滑：滑动平均与 Savitzky-Golay 滤波。
 """
 
-from . import np, signal, error, axis_init
+from . import np, error, _sg, to_numeric_array, _unmask_values_, axes_init
 
-class SmoothUtils:
+class SmoothBase:
     
     def __init__(self, data, window_size, times = 1, edge_mode = 'interp', axis = None):
         '''初始化 平滑参数'''
-        self._data, self._axis = axis_init(data, axis)
+        self._data, self._axes = axes_init(_unmask_values_(to_numeric_array(data)), axis)
 
-        max_window_size = self._data.shape[self._axis]
-        self._window_size = np.clip(window_size, 1, max_window_size)
+        if isinstance(window_size, (int, np.integer)) is False or window_size < 3 or window_size % 2 != 1:
+            raise error.ArrmtError(f'The smoothing window size must be a positive odd integer not less than 3! Set value: {window_size}!')
 
-        self._times = times
+        # 窗口不能超过任一平滑轴的长度，超出时取不超过该长度的最大奇数
+        axis_lengths = [self._data.shape[ax] for ax in self._axes]
+        max_window_size = min(axis_lengths)
+        if max_window_size % 2 == 0:
+            max_window_size -= 1
+        if max_window_size < 3:
+            raise error.ArrmtError(f'The smoothing axis requires at least 3 elements! Set length: {min(axis_lengths)}!')
+
+        self._window_size = min(int(window_size), max_window_size)
+
+        if isinstance(times, (int, np.integer)) is False or times < 1:
+            raise error.ArrmtError(f'The smoothing times must be a positive integer! Set value: {times}!')
+
+        self._times = int(times)
         
         modes = ['mirror', 'nearest', 'wrap', 'interp']
         if edge_mode not in modes:
@@ -22,21 +35,35 @@ class SmoothUtils:
             
         self._edge_mode = edge_mode
              
-class Smooth(SmoothUtils):
+class Smooth(SmoothBase):
     '''数据平滑（滤波）。'''
     def __init__(self, data, window_size, times = 1, edge_mode = 'interp', axis = None):
         super().__init__(data, window_size, times, edge_mode, axis)
         
     def _smooth_base_(self, polyorder = 2, delta = 1):
         '''基础平滑'''
+        if isinstance(polyorder, (int, np.integer)) is False or polyorder < 0:
+            raise error.ArrmtError(f'The polynomial order must be a non-negative integer! Set value: {polyorder}!')
+
+        if polyorder >= self._window_size:
+            raise error.ArrmtError(f'The polynomial order must be less than the window size ({self._window_size})! Set value: {polyorder}!')
+
         if np.isnan(self._data).sum() == self._data.size:
             return np.full(self._data.shape, np.nan)
 
         sm_data = self._data
-        for i in range(self._times):
-            sm_data = signal.savgol_filter(sm_data, self._window_size, polyorder,
-                                           delta = delta,
-                                           mode = self._edge_mode, axis = self._axis)
+
+        mode = self._edge_mode
+        if mode == 'interp' and np.isnan(sm_data).any():
+            # interp 模式的边缘多项式拟合不接受缺失值，退回 nearest 并让缺失沿窗口传播
+            mode = 'nearest'
+
+        # 多轴时逐轴平滑，一维输入只有一根轴，与逐轴循环前的行为一致
+        for ax in self._axes:
+            for i in range(self._times):
+                sm_data = _sg.savgol_filter(sm_data, self._window_size, polyorder,
+                                             delta = delta,
+                                             mode = mode, axis = int(ax))
         return sm_data
 
     def savitzky_golay(self, polyorder = 2, delta = 1):
@@ -50,75 +77,3 @@ class Smooth(SmoothUtils):
         ma_data = self._smooth_base_(1, 1)
         
         return ma_data
-
-def savitzky_golay(data, window_size = 5, times = 1, edge_mode = 'interp', polyorder = 2, delta = 1, axis = 0):
-    '''
-    Data smoothing based on Savitzky-Golay method.
-
-    Parameters
-    ----------
-    data: array.
-        Data that needs smoothing.
-        
-    **Optional
-    ----------
-    window_size = int. Default 5. 
-        Smoothing window size. Must be a positive odd number.
-
-    times = int. Default 1. 
-        Smoothing times.
-
-    edge_mode = str. Default 'interp'.
-        Edge data processing methods. Supported methods include: 
-
-        'nearest', 'mirror', 'interp', 'wrap'.
-
-    polyorder = int. Default 2. 
-        Smoothing polynomial order. 
-
-    delta = float. Default 1. 
-        The sample spacing at which the filter will be applied.            
-
-    axis = int. Default 0. 
-        The axis to use for data smoothing.
-        
-    Returns
-    ----------
-    Type: array.
-    
-    '''
-
-    return Smooth(data, window_size, times, edge_mode, axis).savitzky_golay(polyorder, delta)
-
-def moving_average(data, window_size = 5, times = 1, edge_mode = 'interp', axis = 0):
-    '''
-    Data smoothing based on moving average method.
-
-    Parameters
-    ----------
-    data: array.
-        Data that needs smoothing.
-        
-    **Optional
-    ----------
-    window_size = int. Default 5. 
-        Smoothing window size. Must be a positive odd number.
-
-    times = int. Default 1. 
-        Smoothing times.
-
-    edge_mode = str. Default 'interp'.
-        Edge data processing methods. Supported methods include: 
-
-        'nearest', 'mirror', 'interp', 'wrap'.
-
-    axis = int. Default 0. 
-        The axis to use for data smoothing. 
-        
-    Returns
-    ----------
-    Type: array.
-    
-    '''
-
-    return Smooth(data, window_size, times, edge_mode, axis).moving_average()

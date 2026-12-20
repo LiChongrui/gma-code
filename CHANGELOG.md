@@ -3,6 +3,53 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.0.6.2] - 2026-12-20
+
+### Added
+
+- `carto` graded rendering: a vector layer can be filled by classes of a field,
+  with `quantile`, `equal`, `jenks` and `unique` breaks. Defaults live in
+  `Carto.vector.classed.*` (`quantile`, 5 classes, `YlOrRd`).
+- `carto` label de-overlap: `labels(avoid = True)` moves labels off one another
+  and off the frame. Radii, padding and the dedupe grid are the `avoid.*` keys
+  under `Carto`.
+- `carto` decorations stack: `add_graticule` and `add_appearance` keep every
+  call instead of replacing the previous one, the same way layers behave.
+
+- `climet` distribution `GLO`, the generalized logistic of Hosking (1997), usable
+  wherever a distribution name is accepted (`SPI`, `SPEI`, `SWAP`). Parameters
+  are estimated in closed form from L-moments (`LMOM`) or by maximum likelihood
+  (`MLE`, optimized internally since scipy has no such distribution). `Fisk` is
+  its restricted case at shape `k = -1 / beta` and covers only one sign of
+  skewness; `GLO` covers both. Against `climate_indices` (which uses the same
+  Hosking distribution) `SPEI` agrees to `3e-13` at `scale=3`.
+
+### Changed
+
+- `carto` graticule tick labels are placed from the frame boundary the tick
+  starts on rather than from the bounding rectangle: on a near-vertical edge the
+  label is centred along the edge and pushed outward, on a near-horizontal edge
+  the other way round, and at a corner both axes point outward. Labels no longer
+  land on curved frame edges or in the corners.
+- `_algos.core.dtypes` builds its code lookup tables once at import
+  (`_first_by_code_`) instead of walking `dir()` on every call.
+- `climet` distribution `LogLogistic` renamed `Fisk`: the implementation is the
+  three-parameter log-logistic, `F(x) = 1 / (1 + (alpha / (x - gamma1)) ** beta)`,
+  not the generalized logistic it was named after. `SPEI` now defaults to
+  `distribution='Fisk'`. The old name is kept as an alias through the new
+  `DistributionBase.aliases` mechanism, so `'LogLogistic'` still resolves and
+  returns identical results.
+
+### Fixed
+
+- `Gamma.cdf` turned zero-precipitation points into `nan` before evaluating the
+  CDF, which swallowed the zero-mass mixing term and made `SPI` return `nan` for
+  every series containing zeros. Zeros now enter the mixture as `F = 0`
+  directly; non-zero points are unchanged bit for bit, and zero points match
+  `climate_indices` exactly.
+- A series with no positive value at all (fully dry station) no longer returns a
+  misleading `+3.29`: the parameters are undefined, so the result stays `nan`.
+
 ## [3.0.6.1] - 2026-12-18
 
 Code in `gma 3.0.x/gma` synced with these changes; `Trend` and `trend` now both

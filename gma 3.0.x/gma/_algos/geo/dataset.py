@@ -816,11 +816,12 @@ class DatasetAnalysis:
 
         '''
         geot = self.geo_transform
-        from ..spmis.meatran import init_points, coord_transform
+        from ..spmis.meatran import SpatialMeasure
+        from ..spmis.prepare import init_points
         points = init_points(points)
 
         if crs is not None:
-            points = coord_transform(points, crs, self.crs)
+            points = SpatialMeasure(points, crs).transform_points(self.crs)
 
         bands, rows, columns = self.shape
         dtype = self.dtype
@@ -1044,7 +1045,7 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         shape = value.shape
         if shape != (len(sel_bands), r_size, c_size):
             if shape[0] > len(sel_bands) or shape[1] > r_size or shape[2] > c_size:
-                raise error.GMAError(f'Data shape to be written is larger than the slice shape!')
+                raise error.GMAError('Data shape to be written is larger than the slice shape!')
 
             shape = value.shape
             pad_b = (0, len(sel_bands)-shape[0])
@@ -1338,7 +1339,7 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         bband = self._get_band_(bid)
         color_table = bband.get_colortable()
 
-        from ...carto import utils
+        from ..carto import utils
 
         if color_table:
             palette = utils.colortable_to_cmap(color_table)
@@ -1392,7 +1393,7 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         matplotlib.~.AxesSubplot
 
         '''
-        from ...carto import utils
+        from ..carto import utils
         if ax is None:
             ax = utils.init_axes()
 

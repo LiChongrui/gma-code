@@ -1,22 +1,12 @@
 # -*- coding: utf-8 -*-
+"""内置制图资源：世界底图、标记路径与地图外观名表。"""
 
-from . import resources as _res
-from . import appearance as _app
-from . import const as _const
+from .._algos.carto import resources as _res
+from .._algos.carto import appearance as _ap
 
 WorldLayer = _res.WorldLayer()
 WorldDataset = _res.WorldDataset()
 MarkerPath = _res.MarkerPath()
 
-@_const
-class Composs:  
-    Normal1 = _app.CompassNormal1
-    Normal2 = _app.CompassNormal2
-    Normal3 = _app.CompassNormal3
-
-@_const
-class ScaleBar:
-    Normal1 = _app.ScaleBarNormal1
-
-
-
+Composs = _ap.Composs
+ScaleBar = _ap.ScaleBar
