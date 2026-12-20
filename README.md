@@ -6,7 +6,6 @@
 [![Python](https://img.shields.io/pypi/pyversions/gma.svg)](https://pypi.org/project/gma/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#installation)
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 A nationwide, multi-year workflow normally spends most of its time on glue code — opening files, chasing grid geometry, reprojecting, resampling, looping over stations. `gma` keeps that glue in one place, so the analysis itself stays a few dozen lines.
 
