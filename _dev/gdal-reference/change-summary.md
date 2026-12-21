@@ -1074,3 +1074,103 @@ mf.add_appearance(inres.ScaleBar.Alternating, loc = (0.66, 0.10), size = 0.30,
 | 双单位（英里 + 公里并排） | 需要再造一套「第二单位」参数，`unit` 的语义会分叉；真要双单位，用两个比例尺并排即可 |
 | 按页面物理单位定宽（cm/inch） | `MapAppearance` 的尺寸体系是「占图框宽度比例」，引入物理单位要改整条链路 |
 | 旋转 / 斜放 | `_set_poly_in_sub_axes_` 用轴对齐的子图承载要素，旋转要换成变换矩阵，收益不足 |
+
+## 二十六、指北针改名与外观构建标准化
+
+上一节把比例尺补到七个成员时，指北针仍是 `CompassNormal1/2/3` + `Composs.Normal1/2/3`，
+而「名表成员名 = 类名去前缀」这条规律只在比例尺一侧成立。本节把命名统一，并把「自建外观」
+从「读源码猜」变成一个有文档的契约。
+
+### 26.1 三个指北针改名
+
+| 原名表成员 | 原类 | 新名表成员 | 新类 | 形态 |
+| --- | --- | --- | --- | --- |
+| `Normal1` | `CompassNormal1` | `Arrow` | `CompassArrow` | 黑白两半的经典指北箭头 + 'N' |
+| `Normal2` | `CompassNormal2` | `Star` | `CompassStar` | 四角星，每角半黑半白 + 'N' |
+| `Normal3` | `CompassNormal3` | `Rose` | `CompassRose` | 八角罗盘玫瑰 + N/W/S/E |
+
+定名依据是先渲染三张实图再取名（`compass_Normal1/2/3.png`），按形状而不是序号命名；
+旧名按要求直接删除、不留过渡别名。`MapFrame.add_appearance` 的默认值同步为
+`'CompassArrow'`，`MAP_APPS` 里 `CompassNormal*` 三个键随之消失。
+
+### 26.2 抽公共基类：`MapAppearanceBase`
+
+原先是 `ScaleBarBase` 与 `CompassBase` 各写一份「占地比例 → 图框坐标」的换算，两份几乎逐行
+相同，只有下标差一位。现在抽到公开基类，契约只有四件：
+
+| 成员 | 默认 | 说明 |
+| --- | --- | --- |
+| `mtype` | `'custom'` | 外观种类，`str()` 与 `MapFrame._map_appearances` 的键都用它 |
+| `_def_geom_style` | `{}` | 组名 → `Collection` 关键字 |
+| `_def_text_style` | `{}` | 组名 → 文本关键字 |
+| `build()` | 抛 `NotImplementedError` | 返回组名 → 要素，或直接返回一个要素（视作 `'base'` 组） |
+
+另有 `_frame_span_(pad = 0.1)`：把 `_size` 换算成 `(crs, (x, y), pads, length)`，取代原来的
+私有方法 `_get_par_in_mf_()`。顺带修掉一处不一致——无图框分支原先用 `mpads[1]`，有图框分支用
+`pads[-1]`，`IterList` 取模下标让单值 `pad` 时两者恰好相等，掩盖了这个错位；现在统一用
+`pads[-1]`。
+
+`CompassBase` 与 `ScaleBarBase` 改为继承它：前者只补 `texts` / `poly_size` / `pad` 与
+`_get_text_patch_`，后者只补 `unit` / `pad` / `length`、`_distance_` 与文本样式并表。
+
+### 26.3 `register_appearance` 与公开模块
+
+注册表 `MAP_APPS` 原来只由 `Composs`、`ScaleBar` 两个名表自动派生，外部类无从进入。
+新增：
+
+```python
+appearance.register_appearance(*classes, overwrite = False) -> tuple of str
+```
+
+规则三条：类名即注册名（与内置一致）；没有 `build` 的类拒绝；名字已被别的类占住时默认抛
+`ParameterError`，`overwrite = True` 才允许顶替——否则手滑的类名会静默顶掉一个内置样式。
+
+同时新建公开模块 `gma.carto.appearance`，导出 `MapAppearanceBase` / `CompassBase` /
+`ScaleBarBase` / `MapAppearance` / `MAP_APPS` / `register_appearance` 与绘图底座
+`LineCollection` / `PolyCollection` / `PlotText`。自建外观要的东西一次给全，不必再从
+`gma._algos.carto` 里挖。
+
+### 26.4 两处参数对齐
+
+1. **`ScaleBarBase` 的 `size` 改名 `length`**。原来它把「条长占图框比例」放在 `size` 位置，
+   而 `size` 在指北针一侧是「字号」，`app_kwargs = {'size': 7}` 传给比例尺会直接死在
+   `TypeError: got multiple values for argument 'size'`（位置参数与关键字撞车）。改名后两个
+   家族的 `size` 都指字号。
+2. **比例尺也读 `TextStyles` 关键字**。原先只有指北针把剩余关键字交给 `TextStyles`，比例尺
+   静默丢弃，站点却写着「passed to TextStyles」。现在 `ScaleBarBase` 建 `TextStyles` 并把
+   `fontproperties` / `color` 并进两个默认文本组（`_text_styles_()`），与指北针一套口径。
+
+### 26.5 接口文档
+
+新增站点页 `carto/Appearance`（侧边栏单独一组 `appearance`），把契约写成可执行的：
+
+| 节 | 内容 |
+| --- | --- |
+| `MapAppearanceBase` | 四个契约成员 + `map_frame` / `loc` 两个可选参数 + `_frame_span_` 的返回结构 |
+| `build` | 返回字典或裸要素；只能用 gma 的 `PolyCollection` / `LineCollection`（它们带 `_paths`）；空组不要放进返回字典；闭合路径要重复首点 + `[1, 2, 2, 2, 79]` |
+| `Style tables` | 两张表的键是 `build` 的组名，值是对应的 matplotlib 关键字；`plot(coll_prop_* / text_prop_*)` 可按次覆盖 |
+| `register_appearance` | 三参数与三条规则 |
+| 两个完整示例 | 自建指北针 `CompassCross`（只写 `build`）、自建比例尺 `ScaleBarBracket`（继承 `ScaleBarBase`，复用 `_frame_span_` 与 `_distance_`） |
+
+文档里的 ```python 块会被 `tests/test_docs_examples.py` 真跑，两段示例都带 ```text 输出块，
+等于给这份接口文档配了两条回归用例。
+
+### 26.6 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 改名 | `MAP_APPS` 中只余 `CompassArrow` / `CompassStar` / `CompassRose`；`Composs` 不再有 `Normal1/2/3` |
+| 渲染 | 三个指北针改名前后各出一张 250 dpi 图比对，形态未变（`compass_names.png`） |
+| 三成员 `build()` | 路径数 3 / 3 / 6（1 或 4 条文字路径 + 2 条图形路径），`facecolors` 长度与路径数一致 |
+| `register_appearance` | 自建类注册后可被 `add_appearance('CompassTick')` 找到；无 `build`、非类、重名（无 `overwrite`）三种情况全部 `ParameterError` |
+| `ScaleBarBase` 文本 | `_def_text_style` 两个组都含 `fontproperties` / `color`，`app_kwargs = {'size': 7}` 生效 |
+| `pytest tests -q` | **349 passed**（342 → 349：5 个新 smoke + 2 段文档示例），14.7 s |
+| 站点 | 新页 `Appearance.md`；`Composs.md` 重写；`MapFrame.md`、`LayoutPatterns.md`、`carto/README.md` 旧名同步；`sidebar.js` 加 `appearance` 组 |
+
+### 26.7 不做项
+
+| 项 | 原因 |
+| --- | --- |
+| 把指北针的字母改成 `PlotText` | 字母现在烘成路径，随图形一起缩放，尺寸体系才自洽；改成注释文本会随外观尺寸失配 |
+| 给外观基类加旋转 / 斜放 | `_set_poly_in_sub_axes_` 用轴对齐子图承载要素，旋转要换变换矩阵，收益不足 |
+| 预置一个 `MapLegend` 外观 | 图例要跟图层栈联动，属于另一条链路，不塞进外观契约 |

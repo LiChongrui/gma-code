@@ -260,13 +260,13 @@ class MapFrame(MapFrameBase):
         >>> lb = gl.set_labels()
         >>> print(len(pv.info), sorted(tk['bottom']), sorted(lb['left']))
         22 [85, 100, 115, 130] [25, 35, 45]
-        >>> ma = mf.add_appearance(inres.Composs.Normal1,
+        >>> ma = mf.add_appearance(inres.Composs.Arrow,
         ...                        loc = (0.04, 0.86), size = 0.06)
         >>> sb = mf.add_appearance(inres.ScaleBar.Alternating,
         ...                        loc = (0.66, 0.10), size = 0.30,
         ...                        app_kwargs = {'divisions': 5, 'unit': 'km'})
         >>> print(ma)
-        <MapAppearance:compass-CompassNormal1>
+        <MapAppearance:compass-CompassArrow>
         >>> print(sb)
         <MapAppearance:scale bar-ScaleBarAlternating>
         >>> fig = mf.ax.figure
@@ -281,17 +281,18 @@ class MapFrame(MapFrameBase):
         '''
         super().__init__(ax, crs, bounds, **kwargs)
 
-    def add_appearance(self, map_app = 'CompassNormal1', loc = (0, 0), size = None,
+    def add_appearance(self, map_app = 'CompassArrow', loc = (0, 0), size = None,
         app_kwargs = None, **kwargs):
         '''
         Add a map appearance to this map frame.
 
         Optional
         --------
-        map_app = str, type or object. Default 'CompassNormal1'.
+        map_app = str, type or object. Default 'CompassArrow'.
             Map appearance, given as a registered name (see MAP_APPS in ~.appearance),
-            an appearance class (for example inres.Composs.Normal1), or an appearance
-            instance.
+            an appearance class (for example inres.Composs.Arrow), or an appearance
+            instance. Register your own classes with ~.appearance.register_appearance,
+            then pass their class name here.
 
         loc = tuple. Default (0, 0).
             The relative position (0 ~ 1) of the lower left corner of the map appearance

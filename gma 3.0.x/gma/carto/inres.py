@@ -6,8 +6,8 @@ appearance names.
 Examples
 --------
 >>> from gma.carto import inres
->>> print(inres.Composs.Normal1.__name__)
-CompassNormal1
+>>> print(inres.Composs.Arrow.__name__)
+CompassArrow
 >>> print(inres.ScaleBar.Alternating.__name__)
 ScaleBarAlternating
 >>> ly = inres.WorldLayer.Country

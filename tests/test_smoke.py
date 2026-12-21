@@ -279,3 +279,90 @@ def test_map_appearance_forwards_app_kwargs():
     assert ma._ma._unit == "m"
     assert ma._ma._divisions == 5
     assert ma.name == "ScaleBarAlternating"
+
+
+COMPASS_NAMES = ("Arrow", "Star", "Rose")
+
+
+def test_compass_catalog_names():
+    from gma.carto import appearance, inres
+
+    for name in COMPASS_NAMES:
+        app = getattr(inres.Composs, name)
+        assert app.__name__ == f"Compass{name}"
+        assert issubclass(app, appearance.MapAppearanceBase)
+        assert app.mtype == "compass"
+
+    for old in ("Normal1", "Normal2", "Normal3"):
+        assert not hasattr(inres.Composs, old)
+
+
+def test_compass_styles_build():
+    from gma.carto import appearance, inres
+
+    counts = {"Arrow": 3, "Star": 3, "Rose": 6}
+    for name, count in counts.items():
+        norths = getattr(inres.Composs, name)(map_frame=_stub_frame()).build()
+        assert isinstance(norths, appearance.PolyCollection), name
+        assert len(norths._paths) == count, name
+
+
+def test_compass_rose_labels():
+    from gma.carto import inres
+
+    app = inres.Composs.Rose()
+    assert app._texts == ["N", "W", "S", "E"]
+    assert len(app._def_geom_style["base"]["facecolors"]) == 6
+
+    app = inres.Composs.Rose(texts="N")
+    assert len(app._texts) == 4
+    assert len(app.build()._paths) == 6
+
+
+def test_appearance_base_is_shared():
+    from gma.carto import appearance, inres
+    from gma._algos.carto.appearance import ScaleBarBase
+
+    assert issubclass(ScaleBarBase, appearance.MapAppearanceBase)
+    assert issubclass(inres.Composs.Arrow, appearance.MapAppearanceBase)
+
+    with pytest.raises(NotImplementedError):
+        appearance.MapAppearanceBase().build()
+    assert appearance.MapAppearanceBase().mtype == "custom"
+
+
+def test_register_appearance():
+    import matplotlib.path as mpath
+
+    from gma.carto import appearance, inres
+
+    class CompassTick(appearance.MapAppearanceBase):
+        mtype = "compass"
+
+        def build(self):
+            norths = appearance.PolyCollection()
+            norths._paths = [mpath.Path([(0, 0), (1, 1)], [1, 2])]
+            return norths
+
+    assert appearance.register_appearance(CompassTick) == ("CompassTick",)
+    assert appearance.MAP_APPS["CompassTick"] is CompassTick
+
+    ma = appearance.MapAppearance("CompassTick", _stub_frame(), size=0.1)
+    assert ma.name == "CompassTick"
+    assert ma.mtype == "compass"
+
+    for bad in (object(), "CompassArrow", type("NoBuild", (), {})):
+        with pytest.raises(Exception):
+            appearance.register_appearance(bad)
+
+    shadow = type("CompassArrow", (appearance.MapAppearanceBase,),
+                  {"build": lambda self: None})
+    with pytest.raises(Exception):
+        appearance.register_appearance(shadow)
+    assert appearance.register_appearance(shadow, overwrite=True) == ("CompassArrow",)
+    assert appearance.MAP_APPS["CompassArrow"] is shadow
+
+    assert appearance.register_appearance(inres.Composs.Arrow,
+                                          overwrite=True) == ("CompassArrow",)
+    assert appearance.MAP_APPS["CompassArrow"] is inres.Composs.Arrow
+

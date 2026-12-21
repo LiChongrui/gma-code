@@ -28,50 +28,122 @@ def build_paths(t_paths = [], vertices_list = [], codes_list = []):
 
     return norths
 
-class ScaleBarBase:
+class MapAppearanceBase:
+    '''
+    Base class of a map appearance, and the contract MapAppearance relies on.
 
-    '''比例尺基类：按地图范围换算长度与单位。'''
-    def __init__(self, unit = 'km', pad = 0.1, size = 0.2, **kwargs):
+    An appearance turns itself into matplotlib artists inside the area that
+    MapAppearance gives it. The contract has three parts: the class attribute mtype, the
+    two default style tables, and a build method. Subclass this class both for the
+    built-in styles and for your own.
+
+    Attributes
+    ----------
+    mtype = str. Default 'custom'.
+        The kind of the appearance. It is shown by str() and used as the key of
+        MapFrame._map_appearances.
+
+    _def_geom_style = dict. Default {}.
+        Group name -> collection keywords, applied to every group of build() that has a
+        matplotlib Collection in it.
+
+    _def_text_style = dict. Default {}.
+        Group name -> text keywords, applied to every group of build() that has a
+        PlotText in it.
+
+    build(): dict, or artist
+        Called by MapAppearance on every plot. Return group name -> element, where an
+        element is a matplotlib Collection, a PlotText, or a list of them. A bare artist
+        or a bare list of artists is taken as group 'base'. Leave a group out when it has
+        nothing in it; an empty collection breaks the bounds.
+
+    _size = float. Default 0.3.
+        The footprint of the appearance, as a fraction of the map frame width.
+        MapAppearance overwrites it when add_appearance gets a size.
+    '''
+
+    mtype = 'custom'
+
+    ## 外观自身的占地比例（占图框宽度），可由 MapAppearance 的 size 覆盖
+    _size = 0.3
+
+    def __init__(self, **kwargs):
 
         self._mf = kwargs.pop('map_frame', None)
-        self._loc = [0, 0]
+        self._loc = tools.resize_items(kwargs.pop('loc', [0, 0]), 2)
+
+        self._def_geom_style = {}
+        self._def_text_style = {}
+
+    def build(self):
+
+        '''Turn this appearance into matplotlib artists. -> dict'''
+        raise NotImplementedError(f'{self.__class__.__name__} has no build method, '
+                                  'it should return a dict of group -> artist.')
+
+    def _frame_span_(self, pad = 0.1):
+
+        '''把占地比例换算成图框坐标：crs、左下角、间距与长度。'''
+        pads = tools.keep_iterable(pad)
+
+        if self._mf is None:
+            mcrs = 'WGS84'
+            mpads = tools.IterList(pads)
+            mlength = self._size * (1 - mpads[-1])
+            mloc = list(self._loc)
+        else:
+            xmin0, xmax0 = self._mf.ax.get_xlim() # 地图范围
+            ymin0, ymax0 = self._mf.ax.get_ylim() # 地图范围
+
+            length = (xmax0 - xmin0) * self._size
+            mpads = tools.IterList([length * p for p in pads])
+            mlength = length * (1 - pads[-1])
+            mcrs = self._mf.crs
+
+            mloc = [(xmax0 - xmin0) * self._loc[0] + xmin0,
+                    (ymax0 - ymin0) * self._loc[1] + ymin0]
+
+        res = (mcrs, mloc, mpads, mlength)
+
+        return res
+
+class ScaleBarBase(MapAppearanceBase):
+
+    '''比例尺基类：按地图范围换算长度与单位。'''
+
+    mtype = 'scale bar'
+
+    def __init__(self, unit = 'km', pad = 0.1, length = 0.2, **kwargs):
+
+        super().__init__(**kwargs)
+
         self._unit = unit
         self._pad = pad
-        self._size = size
+        self._size = length
 
-        self.mtype = 'scale bar'
+        self._text_style = TextStyles(**kwargs)
 
         self._def_geom_style = {'main': {}, 'sub': {}}
         self._def_text_style = {'unit': {}, 'label': {}}
 
-    def _get_par_in_mf_(self):
+        self._text_styles_()
 
-        '''换算比例尺的位置、刻度间距与长度。'''
-        if self._mf is None:
-            mcrs = 'WGS84'
-            mloc0, mloc1 = self._loc
+    def _text_styles_(self):
+        '''把字体与颜色并进默认文本样式，与指北针共用一套文本参数。'''
+        ts = self._text_style[0]
+        for group in self._def_text_style:
+            self._def_text_style[group]['fontproperties'] = ts['font']
+            self._def_text_style[group]['color'] = ts['color']
 
-            mpads = tools.IterList(self._pad)
-            mlength = self._size * (1 - (mpads[1]))
+    def _distance_(self, mcrs, mloc, mlength):
 
-        else:
-            xmin0, xmax0 = self._mf.ax.get_xlim() # 地图范围
-            ymin0, ymax0 = self._mf.ax.get_ylim() # 地图范围
-            # xmin0, ymin0, xmax0, ymax0 = self._mf.bounds
+        '''整条比例尺在指定单位下的真实长度。'''
+        p0 = mloc
+        p1 = [p0[0] + mlength, p0[1]]
+        mis = SpatialMeasure([p0, p1], mcrs)
+        res = mis.distance(self._unit)
 
-            mloc0 = (xmax0 - xmin0) * self._loc[0] + xmin0
-            mloc1 = (ymax0 - ymin0) * self._loc[1] + ymin0
-
-            xsize = xmax0 - xmin0
-            length = self._size * xsize
-
-            pads = tools.keep_iterable(self._pad)
-            mlength = length * (1 - (pads[-1]))
-
-            mpads = tools.IterList([length * pad for pad in pads])
-            mcrs = self._mf.crs
-
-        return mcrs, (mloc0, mloc1), mpads, mlength
+        return res
 
 class ScaleBarTicks(ScaleBarBase):
     '''A scale line with a few ticks on the ends and in between.'''
@@ -97,12 +169,14 @@ class ScaleBarTicks(ScaleBarBase):
                                 'minor': dict(edgecolors = 'black',
                                               capstyle = 'projecting')}
 
+        self._text_styles_()
+
     def build(self):
 
         '''生成比例尺的线集合与文本要素。'''
         scale_bar = {}
 
-        mcrs, mloc, mpads, mlength = self._get_par_in_mf_()
+        mcrs, mloc, mpads, mlength = self._frame_span_(self._pad)
         height = mlength * self._height
 
         p0 = mloc
@@ -192,6 +266,8 @@ class _SegmentBar(ScaleBarBase):
             self._def_text_style = {'unit': dict(ha = 'left', va = 'top'),
                                     'label': dict(ha = 'center', va = 'top')}
 
+        self._text_styles_()
+
     def _check_(self):
 
         '''校验分段与文本参数。'''
@@ -216,7 +292,7 @@ class _SegmentBar(ScaleBarBase):
     def _layout_(self):
 
         '''给出几何参数、分段格子与标签位置。'''
-        mcrs, mloc, mpads, mlength = self._get_par_in_mf_()
+        mcrs, mloc, mpads, mlength = self._frame_span_(self._pad)
         height = mlength * self._height
 
         d, sb = self._divisions, self._subdivisions
@@ -234,16 +310,6 @@ class _SegmentBar(ScaleBarBase):
             ss = set()
 
         res = (mcrs, mloc, mpads, mlength, height, cells, sorted(ss))
-
-        return res
-
-    def _distance_(self, mcrs, mloc, mlength):
-
-        '''整条比例尺在指定单位下的真实长度。'''
-        p0 = mloc
-        p1 = [p0[0] + mlength, p0[1]]
-        mis = SpatialMeasure([p0, p1], mcrs)
-        res = mis.distance(self._unit)
 
         return res
 
@@ -564,29 +630,33 @@ class ScaleBarDoubleDivision(_SegmentBar):
 
         return scale_bar
 
-class CompassBase:
+class CompassBase(MapAppearanceBase):
 
     '''指北针基类：方位文本与图形参数。'''
 
-    ## 尺寸系数：占图框宽度的比例，可被子类或外部覆盖
-    _size = 0.3
+    mtype = 'compass'
 
     def __init__(self, texts = ['N', 'W', 'S', 'E'], poly_size = 2.5, pad = 0.1,
         **kwargs):
+
+        super().__init__(**kwargs)
+
+        ## 基类保留键不传给样式表
         kwargs.pop('map_frame', None)
+        kwargs.pop('loc', None)
+
         self._text_style = TextStyles(**kwargs)
         self._texts = tools.keep_iterable(texts)
         self._poly_size = poly_size
         self._pads = tools.IterList(pad)
-        self.mtype = 'compass'
 
     def _get_text_patch_(self, text, fp, loc = (0, 0)):
         '''把文本转为可绘制的路径。'''
         path = tph.TextPath(loc, text, prop = fp)
         return mpath.Path(path.vertices, path.codes)
 
-class CompassNormal1(CompassBase):
-    '''GMA Compass 1.'''
+class CompassArrow(CompassBase):
+    '''A two-tone north arrow: black on one side, white on the other.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
 
@@ -631,8 +701,8 @@ class CompassNormal1(CompassBase):
 
         return t_paths, (p0, p1, p2, p3, p4)
 
-class CompassNormal2(CompassBase):
-    '''GMA Compass 2.'''
+class CompassStar(CompassBase):
+    '''A four point star, one half of every point black and the other white.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
 
@@ -684,8 +754,8 @@ class CompassNormal2(CompassBase):
 
         return t_paths, (p0, p1, p2, p3, p4, p5, p6, p7)
 
-class CompassNormal3(CompassBase):
-    '''GMA Compass 3.'''
+class CompassRose(CompassBase):
+    '''An eight point rose labelled N, W, S and E, four arms black and four white.'''
 
     def __init__(self, texts = ['N', 'W', 'S', 'E'], poly_size = 2.5, pad = 0.2,
         **kwargs):
@@ -982,38 +1052,41 @@ class Composs:
 
     '''
     Catalog of the built-in compass appearances. Every member is an appearance class, so
-    give the member itself (not an instance) to MapFrame.add_appearance. Main entry:
+    give the member itself (not an instance) to MapFrame.add_appearance, or pass the
+    extra parameters through app_kwargs of that method. Main entry:
     from gma.carto import inres.
 
-    Members -------- Normal1: CompassNormal1.
-        A single north arrow labelled 'N'. It is the default compass of a map frame.
+    Members -------- Arrow: CompassArrow.
+        A single north arrow in two tones, black on one side and white on the other,
+        labelled 'N'. It is the default compass of a map frame.
 
-    Normal2: CompassNormal2.
-        Two crossed arrows: the north half is filled black and the other half white.
+        Star: CompassStar.
+        A four point star, labelled 'N'. Every point is black on one side of its axis
+        and white on the other.
 
-    Normal3: CompassNormal3.
-        A four-armed star rose labelled 'N', 'W', 'S' and 'E', one lacquer black, one
-        white per arm.
+        Rose: CompassRose.
+        An eight point rose labelled 'N', 'W', 'S' and 'E', four arms black and four
+        white.
 
-    Optional
-    --------
+    Optional (every member)
+    -----------------------
     texts = str or list. Default 'N'.
-        The direction text painted above the arrows. Normal1 and Normal2 keep the first
-        item only, Normal3 takes four items.
+        The direction text of the compass. Arrow and Star use the first item only, Rose
+        takes four items in the order north, west, south, east.
 
     poly_size = float. Default 2.5.
         Width of the arrow head, as a multiple of the text width.
 
-    pad = float. Default 0.2.
-        The gap between the text and the arrow head.
+    pad = float or list. Default 0.2.
+        The gap between the text and the arrow head, then between the other texts.
 
     **kwargs
         Other parameters passed to TextStyles, such as family, size and color.
     '''
 
-    Normal1 = CompassNormal1
-    Normal2 = CompassNormal2
-    Normal3 = CompassNormal3
+    Arrow = CompassArrow
+    Rose = CompassRose
+    Star = CompassStar
 
 
 @const
@@ -1127,3 +1200,49 @@ MAP_APPS = {app.__name__: app
             for apps in (Composs, ScaleBar)
             for app in (getattr(apps, nm) for nm in dir(apps) if not nm.startswith('_'))
             if isinstance(app, type)}
+
+def register_appearance(*appearances, overwrite = False):
+    '''
+    Register appearance classes, so MapFrame.add_appearance finds them by class name.
+
+    Use it for your own compass or scale bar: subclass MapAppearanceBase, give the class
+    a name, then register it. The class name is the key, the same rule as the built-in
+    catalogs.
+
+    Parameters
+    ----------
+    *appearances: type.
+        The appearance classes. Each one needs a build method, see MapAppearanceBase.
+
+    Optional
+    --------
+    overwrite = bool. Default False.
+        Whether a class may take a name that is already registered. Default(False)
+        raises, so a typo in a class name does not silently shadow a built-in style.
+
+    Returns
+    --------
+    tuple of str. The registered names.
+    '''
+    names = []
+    for app in appearances:
+        if not isinstance(app, type):
+            raise error.ParameterError(f'An appearance needs to be a class, got '
+                                       f'{app!r}.')
+
+        if not callable(getattr(app, 'build', None)):
+            raise error.ParameterError(f'Appearance {app.__name__!r} needs a build '
+                                       'method.')
+
+        name = app.__name__
+        if name in MAP_APPS and MAP_APPS[name] is not app and not overwrite:
+            raise error.ParameterError(f'Appearance name {name!r} is taken by '
+                                       f'{MAP_APPS[name]!r}, pass overwrite = True to '
+                                       'take it over.')
+
+        MAP_APPS[name] = app
+        names.append(name)
+
+    res = tuple(names)
+
+    return res

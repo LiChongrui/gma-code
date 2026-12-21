@@ -27,6 +27,15 @@ All notable changes to this project are documented here. The format follows
   Before, such keywords were silently dropped when a class or a registered name was
   given, and only an instance kept them.
 
+- `gma.carto.appearance` is now a public module and the contract of every decoration.
+  `MapAppearanceBase` holds `mtype`, the two default style tables and `build`, plus the
+  `_frame_span_` helper that turns the footprint of an appearance into frame
+  coordinates; `CompassBase` and `ScaleBarBase` build on it. `register_appearance`
+  adds a class to `MAP_APPS`, so a class name works in `add_appearance` like a built-in
+  one. `MAP_APPS`, `LineCollection`, `PolyCollection` and `PlotText` are exported with
+  them, which is all a custom compass or scale bar needs. The site has a new page
+  `carto/Appearance` with the contract and one worked example of each.
+
 ### Changed
 
 - `ScaleBar.Normal1` renamed `ScaleBar.Ticks`, and the class `ScaleBarNormal1` renamed
@@ -34,6 +43,14 @@ All notable changes to this project are documented here. The format follows
   without the `ScaleBar` prefix. The old name is removed, not deprecated.
 - The scale bar `scale_height` parameter renamed `height`, and the misspelled
   `minor_ticks` key `'hight'` renamed `'height'`.
+- `Composs.Normal1`, `Normal2` and `Normal3` renamed `CompassArrow`, `CompassStar` and
+  `CompassRose`, with the catalog members `Composs.Arrow`, `Star` and `Rose`. Both the
+  classes and the members follow the same rule as the scale bars, the name describes
+  the shape instead of an ordinal. `MapFrame.add_appearance` defaults to `'CompassArrow'`.
+  The old names are removed, not deprecated.
+- `ScaleBarBase` takes `length` rather than `size` for the bar length, so the keyword
+  `size` is free for the font size, as it already was for the compasses. Both families
+  now read the text keywords of `TextStyles` the same way.
 - `Layer.voronoj_diagram` renamed `voronoi_diagram`. The internal `ST_VoronojDiagram`
   is the GEOS function name and keeps its spelling.
 
