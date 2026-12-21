@@ -672,6 +672,76 @@ FAO-56 的 Tetens 式，两者系统差 0.42%，沿链放大到露点 0.12℃、
 `AxesImage`。所以「内置样式」在 3.0.x 里是默认路径而非唯一路径，对比文档那条表述偏保守，
 按原样重构只会重复已有能力。真要补，只剩把「自带 ax 复用」写成站点一页示例。
 
+---
 
+## 二十一、接口卫生盘点（P3）
 
+P3 的原话是「一次性清理接口卫生：双名并存、命名笔误、模块位置迁移，集中到一个不兼容升版里
+处理，并给出迁移脚本」。这轮只做盘点，不动代码——P3 的前提就是「集中到一个升版」，提前
+改反而把成本摊到每次小版本。盘点结果写成 `api-hygiene.md`，配 `api_hygiene.py` 可复跑。
 
+### 21.1 扫描口径
+
+两条独立的线，互补：
+
+- **运行时**：遍历 `gma.*` 的公开模块（最多三层，跳过 `_algos`/`_lib`/`_ffi`），把每个模块的
+  公开类与函数按 `id()` 分组，组内多于一个名字即为「双名并存」。
+- **静态**：AST 扫源码的模块级 `A = B` 赋值（区分「转发 `X = _mod.X`」与「换名」），再按整词
+  匹配找笔误名，避免 `Ellipsis` 误报成 `Ellips`。
+
+### 21.2 五类结果
+
+| 类 | 项数 | 对外 | 能否兼容期内处理 |
+| --- | --- | --- | --- |
+| A 公开名拼写错误 | 2 | 是 | 否，只能进不兼容升版 |
+| B 公开双名，旧名不提示 | 4 | 是 | 是，补 `DeprecationWarning` |
+| C 参数级过渡，已合规 | 1 | 是 | 无需动作 |
+| D 内部死别名 | 3 | 否 | 是，可直接删 |
+| E 常量双名 | 124 | 是 | 否，属兼容层，保留 |
+
+**运行时双名组为 0**。gma 没有 Cartopy 那种 `ax.coastlines` / `ax.add_feature` 的平行入口，
+双名只出现在个别成员上，规模比预估小得多。
+
+### 21.3 核心发现：`Deprecated` 只写在 docstring 里
+
+B 类四项（`Dataset.stats`、`Band.get_statistics`、`Geometry.get_area`、`Geometry.get_length`）
+的 docstring 都写着 `Deprecated alias of X.`，但实测**零运行时提示**：
+
+```python
+with warnings.catch_warnings(record = True) as caught:
+    warnings.simplefilter('always')
+    ds.stats          # caught 为空
+```
+
+「Deprecated」只对读源码的人可见。这比名字拼错更值得修：没有迁移信号，旧名会一直有人用，
+删除时照样是破坏性变更，等于把成本推到最后。
+
+反例是全库唯一合规的一处：`smc.interp.idw(..., search_radius=6)` 发
+`DeprecationWarning`，`stacklevel = 4`。看起来偏大，实测却**正确穿过三层内部调用落回用户行**
+（`_hygiene_probe.py` 第 17 行的调用处）。B 类照这个模板写即可。
+
+### 21.4 死别名
+
+`MapBoundary`（`_algos/geo/crs.py:76`）未对外导出，`gma.crs` 的公开名里没有它。它上面三个旧名：
+
+| 旧名 | 声称的新名 | 新名是否存在 |
+| --- | --- | --- |
+| `targe_bounds` | `target_bounds` | **不存在** |
+| `frame_in_targe` | `frame_in_target` | 存在 |
+| `world_in_targe` | `world_in_target` | 存在 |
+
+`targe_bounds` 的 docstring 说它是 `target_bounds` 的别名，而该类实际成员只有 `frame`、
+`frame_in_crs`、`frame_in_target`、`world`、`world_in_crs`、`world_in_target`——抄的时候把
+新名也一起写错了一位。因为类不对外，三个旧名可以直接删，不需要过渡期。
+
+### 21.5 E 类不动的理由
+
+`gma/const.py` 的 124 个别名（`FiDT_*` 约 54、`GeDT_*` 70）指向短名（`const.LINE`、
+`const.FLOAT16`），是给 GDAL 常量加类型前缀时的兼容层，不是笔误。删掉只会打断所有写短名的
+旧代码，收益仅是 `dir()` 短一点。处理方式是保留，在模块 doc 里注明短名是旧名。
+
+### 21.6 交付与待定
+
+`api-hygiene.md` 含五类的逐项清单、迁移脚本设计（`tokenize` 改写 + dry-run + 只在属性位置
+替换 `get_area` 这类常见词）与三条待定口径；`api_hygiene.py` 可随时复跑，基线为：运行时别名
+0、源码别名 124、deprecation 行 9、笔误 6 处文件命中。
