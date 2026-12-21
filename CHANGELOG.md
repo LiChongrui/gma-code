@@ -59,6 +59,11 @@ All notable changes to this project are documented here. The format follows
   now read the text keywords of `TextStyles` the same way.
 - `Layer.voronoj_diagram` renamed `voronoi_diagram`. The internal `ST_VoronojDiagram`
   is the GEOS function name and keeps its spelling.
+- `ScaleBarAlternating`, `ScaleBarDoubleAlternating`, `ScaleBarHollow`,
+  `ScaleBarStepped`, `ScaleBarDivision` and `ScaleBarDoubleDivision` declare their
+  parameters in `__init__` instead of taking `**kwargs`, so the signature shows what
+  each member accepts. The defaults are unchanged and every keyword that worked before
+  still works.
 
 ### Removed
 

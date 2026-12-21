@@ -53,9 +53,9 @@ class MapAppearanceBase:
 
     build(): dict, or artist
         Called by MapAppearance on every plot. Return group name -> element, where an
-        element is a matplotlib Collection, a PlotText, or a list of them. A bare artist
-        or a bare list of artists is taken as group 'base'. Leave a group out when it has
-        nothing in it; an empty collection breaks the bounds.
+        element is a matplotlib Collection, a PlotText, or a list of them. A bare
+        artist or a bare list of artists is taken as group 'base'. Leave a group out
+        when it has nothing in it; an empty collection breaks the bounds.
 
     _size = float. Default 0.3.
         The footprint of the appearance, as a fraction of the map frame width.
@@ -108,22 +108,30 @@ class MapAppearanceBase:
         return res
 
 class ScaleBarBase(MapAppearanceBase):
-
-    '''
-    Base class of a scale bar: it measures the bar on the map frame and draws the unit.
-
-    The bar length is a fraction of the frame width, so the same bar keeps its size on
-    any map, and the numbers are real distances measured on the frame CRS. A subclass
-    only decides the geometry of the bar.
-
-    A scale bar takes the unit, the decimals, the pad, the length and the text style
-    keywords. Each member declares that set again with its own defaults, so read the
-    member for the list that applies to it.
-    '''
+    '''Base class of a scale bar, measuring the bar and drawing the unit.'''
 
     mtype = 'scale bar'
 
     def __init__(self, unit = 'km', pad = 0.1, length = 0.2, **kwargs):
+        '''
+        Create the shared state of a scale bar.
+
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
+
+        pad = float or list. Default 0.1.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
+
+        length = float. Default 0.2.
+            The bar length, as a fraction of the map frame width.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(**kwargs)
 
@@ -156,43 +164,44 @@ class ScaleBarBase(MapAppearanceBase):
         return res
 
 class ScaleBarTicks(ScaleBarBase):
-
-    '''
-    A scale line with a few ticks on the ends and in between.
-
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
-
-    decimals = int. Default 1.
-        The decimals of the labels.
-
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
-
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
-
-    spindle = float or list. Default 0.5.
-        The positions of the main ticks, as fractions of the bar length. The two ends
-        are always ticked, so 0.5 makes a three step bar.
-
-    height = float. Default 0.12.
-        The tick height, as a fraction of the bar length.
-
-    minor_ticks = dict. Default {'position': [0.25, 0.75], 'height': 0.08}.
-        The positions and the height of the minor ticks. The height is again a
-        fraction of the bar length, and an empty position list drops the minor ticks.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''A scale line with ticks on the ends and in between.'''
 
     def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
                  spindle = 0.5, height = 0.12, minor_ticks = None, **kwargs):
+        '''
+        Create a Ticks scale bar.
+
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
+
+        decimals = int. Default 1.
+            The decimals of the labels.
+
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
+
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
+
+        spindle = float or list. Default 0.5.
+            The positions of the main ticks, as fractions of the bar length. The two
+            ends are always ticked, so 0.5 makes a three step bar.
+
+        height = float. Default 0.12.
+            The tick height, as a fraction of the bar length.
+
+        minor_ticks = dict. Default {'position': [0.25, 0.75], 'height': 0.08}.
+            The positions and the height of the minor ticks. The height is again a
+            fraction of the bar length, and an empty position list drops the minor
+            ticks.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(unit, pad, length, **kwargs)
 
@@ -402,51 +411,56 @@ class _SegmentBar(ScaleBarBase):
         return res
 
 class ScaleBarAlternating(_SegmentBar):
+    '''A bar of alternating blocks, the first division subdivided.'''
 
-    '''
-    A bar of alternating blocks, the first division subdivided.
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.12, divisions = 4, subdivisions = 2,
+                 colors = ('black', 'white'), numbers = 'divisions',
+                 labels = 'above', **kwargs):
+        '''
+        Create an alternating scale bar.
 
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
 
-    decimals = int. Default 1.
-        The decimals of the labels.
+        decimals = int. Default 1.
+            The decimals of the labels.
 
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
 
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
 
-    height = float. Default 0.12.
-        The bar height, as a fraction of the bar length.
+        height = float. Default 0.12.
+            The bar height, as a fraction of the bar length.
 
-    divisions = int. Default 4.
-        The number of divisions of the bar.
+        divisions = int. Default 4.
+            The number of divisions of the bar.
 
-    subdivisions = int. Default 2.
-        The cells the first division is split into, 0 keeps it undivided. Only the
-        first division is ever subdivided, as in most printed maps.
+        subdivisions = int. Default 2.
+            The cells the first division is split into, 0 keeps it undivided. Only the
+            first division is ever subdivided, as in most printed maps.
 
-    colors = tuple of two str. Default ('black', 'white').
-        The fill colors, the first one is used by the first cell.
+        colors = tuple of two str. Default ('black', 'white').
+            The fill colors, the first one is used by the first cell.
 
-    numbers = str. Default 'divisions'.
-        The labels to show, one of 'divisions', 'ends' and 'none'.
+        numbers = str. Default 'divisions'.
+            The labels to show, one of 'divisions', 'ends' and 'none'.
 
-    labels = str. Default 'above'.
-        The side of the labels, one of 'above' and 'below'.
+        labels = str. Default 'above'.
+            The side of the labels, one of 'above' and 'below'.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+        super().__init__(unit, decimals, pad, length, height, divisions,
+                         subdivisions, colors, numbers, labels, **kwargs)
 
         self._def_geom_style = {'fill': dict(edgecolors = 'black',
                                              linewidths = 0.6)}
@@ -475,51 +489,56 @@ class ScaleBarAlternating(_SegmentBar):
         return scale_bar
 
 class ScaleBarDoubleAlternating(_SegmentBar):
+    '''Two rows of alternating blocks, the lower row in reverse colors.'''
 
-    '''
-    Two rows of alternating blocks, the second row in reverse colors.
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.12, divisions = 4, subdivisions = 2,
+                 colors = ('black', 'white'), numbers = 'divisions',
+                 labels = 'above', **kwargs):
+        '''
+        Create a double alternating scale bar.
 
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
 
-    decimals = int. Default 1.
-        The decimals of the labels.
+        decimals = int. Default 1.
+            The decimals of the labels.
 
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
 
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
 
-    height = float. Default 0.12.
-        The total height of the two rows, as a fraction of the bar length.
+        height = float. Default 0.12.
+            The total height of the two rows, as a fraction of the bar length.
 
-    divisions = int. Default 4.
-        The number of divisions of the bar.
+        divisions = int. Default 4.
+            The number of divisions of the bar.
 
-    subdivisions = int. Default 2.
-        The cells the first division is split into, 0 keeps it undivided. Only the
-        first division is ever subdivided, as in most printed maps.
+        subdivisions = int. Default 2.
+            The cells the first division is split into, 0 keeps it undivided. Only the
+            first division is ever subdivided, as in most printed maps.
 
-    colors = tuple of two str. Default ('black', 'white').
-        The fill colors, the first one is used by the first cell.
+        colors = tuple of two str. Default ('black', 'white').
+            The fill colors of the two rows, the upper row starts with the first one.
 
-    numbers = str. Default 'divisions'.
-        The labels to show, one of 'divisions', 'ends' and 'none'.
+        numbers = str. Default 'divisions'.
+            The labels to show, one of 'divisions', 'ends' and 'none'.
 
-    labels = str. Default 'above'.
-        The side of the labels, one of 'above' and 'below'.
+        labels = str. Default 'above'.
+            The side of the labels, one of 'above' and 'below'.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+        super().__init__(unit, decimals, pad, length, height, divisions,
+                         subdivisions, colors, numbers, labels, **kwargs)
 
         self._def_geom_style = {'fill': dict(edgecolors = 'black',
                                              linewidths = 0.6)}
@@ -552,53 +571,55 @@ class ScaleBarDoubleAlternating(_SegmentBar):
         return scale_bar
 
 class ScaleBarHollow(_SegmentBar):
+    '''An outlined bar with no fill, divided at the main divisions.'''
 
-    '''
-    An outlined bar with no fill, divided at the main divisions.
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.12, divisions = 4, subdivisions = 0,
+                 colors = ('white', 'white'), numbers = 'divisions',
+                 labels = 'above', **kwargs):
+        '''
+        Create a hollow scale bar.
 
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
 
-    decimals = int. Default 1.
-        The decimals of the labels.
+        decimals = int. Default 1.
+            The decimals of the labels.
 
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
 
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
 
-    height = float. Default 0.12.
-        The bar height, as a fraction of the bar length.
+        height = float. Default 0.12.
+            The bar height, as a fraction of the bar length.
 
-    divisions = int. Default 4.
-        The number of divisions of the bar.
+        divisions = int. Default 4.
+            The number of divisions of the bar.
 
-    subdivisions = int. Default 0.
-        The cells the first division is split into, 0 keeps it undivided.
+        subdivisions = int. Default 0.
+            The cells the first division is split into, 0 keeps it undivided.
 
-    colors = tuple of two str. Default ('white', 'white').
-        The fill colors. Both are white, so only the outline shows.
+        colors = tuple of two str. Default ('white', 'white').
+            The fill colors. Both are white, so only the outline shows.
 
-    numbers = str. Default 'divisions'.
-        The labels to show, one of 'divisions', 'ends' and 'none'.
+        numbers = str. Default 'divisions'.
+            The labels to show, one of 'divisions', 'ends' and 'none'.
 
-    labels = str. Default 'above'.
-        The side of the labels, one of 'above' and 'below'.
+        labels = str. Default 'above'.
+            The side of the labels, one of 'above' and 'below'.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
-    def __init__(self, **kwargs):
-
-        kwargs.setdefault('subdivisions', 0)
-        kwargs.setdefault('colors', ('white', 'white'))
-        super().__init__(**kwargs)
+        super().__init__(unit, decimals, pad, length, height, divisions,
+                         subdivisions, colors, numbers, labels, **kwargs)
 
         self._def_geom_style = {'fill': dict(edgecolors = 'black',
                                              linewidths = 1.0),
@@ -636,55 +657,58 @@ class ScaleBarHollow(_SegmentBar):
         return scale_bar
 
 class ScaleBarStepped(_SegmentBar):
+    '''One folded line that steps between the full and half bar height.'''
 
-    '''
-    A folded line that steps between the full and half bar height.
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.12, step = 0.5, divisions = 4, subdivisions = 0,
+                 colors = ('black', 'white'), numbers = 'divisions',
+                 labels = 'above', **kwargs):
+        '''
+        Create a stepped scale bar.
 
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
 
-    decimals = int. Default 1.
-        The decimals of the labels.
+        decimals = int. Default 1.
+            The decimals of the labels.
 
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
 
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
 
-    height = float. Default 0.12.
-        The height of the tall cells, as a fraction of the bar length.
+        height = float. Default 0.12.
+            The height of the tall cells, as a fraction of the bar length.
 
-    step = float. Default 0.5.
-        The height of the lowered cells, as a fraction of the bar height.
+        step = float. Default 0.5.
+            The height of the lowered cells, as a fraction of the bar height.
 
-    divisions = int. Default 4.
-        The number of divisions of the bar.
+        divisions = int. Default 4.
+            The number of divisions of the bar.
 
-    subdivisions = int. Default 0.
-        The cells the first division is split into, 0 keeps it undivided.
+        subdivisions = int. Default 0.
+            The cells the first division is split into, 0 keeps it undivided.
 
-    colors = tuple of two str. Default ('black', 'white').
-        The fill colors, the first one is used by the first cell.
+        colors = tuple of two str. Default ('black', 'white').
+            The fill colors, the first one is used by the first cell.
 
-    numbers = str. Default 'divisions'.
-        The labels to show, one of 'divisions', 'ends' and 'none'.
+        numbers = str. Default 'divisions'.
+            The labels to show, one of 'divisions', 'ends' and 'none'.
 
-    labels = str. Default 'above'.
-        The side of the labels, one of 'above' and 'below'.
+        labels = str. Default 'above'.
+            The side of the labels, one of 'above' and 'below'.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
-    def __init__(self, step = 0.5, **kwargs):
-
-        kwargs.setdefault('subdivisions', 0)
-        super().__init__(**kwargs)
+        super().__init__(unit, decimals, pad, length, height, divisions,
+                         subdivisions, colors, numbers, labels, **kwargs)
 
         self._step = step
 
@@ -723,57 +747,64 @@ class ScaleBarStepped(_SegmentBar):
         return scale_bar
 
 class ScaleBarDivision(_SegmentBar):
+    '''A single baseline with marks, the first division subdivided.'''
 
-    '''
-    A single line with marks, the first division subdivided.
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.12, divisions = 4, subdivisions = 2,
+                 colors = ('black', 'white'), numbers = 'divisions',
+                 labels = 'above', marks = None, midpoint = False, **kwargs):
+        '''
+        Create a division scale bar.
 
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
 
-    decimals = int. Default 1.
-        The decimals of the labels.
+        decimals = int. Default 1.
+            The decimals of the labels.
 
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
 
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
 
-    height = float. Default 0.12.
-        The mark height, as a fraction of the bar length.
+        height = float. Default 0.12.
+            The mark height, as a fraction of the bar length.
 
-    divisions = int. Default 4.
-        The number of divisions of the bar.
+        divisions = int. Default 4.
+            The number of divisions of the bar.
 
-    subdivisions = int. Default 2.
-        The cells the first division is split into, 0 keeps it undivided. Only the
-        first division is ever subdivided, as in most printed maps.
+        subdivisions = int. Default 2.
+            The cells the first division is split into, 0 keeps it undivided. Only the
+            first division is ever subdivided, as in most printed maps.
 
-    marks = dict. Default {'division': 1.0, 'subdivision': 0.6}.
-        The mark heights of the main divisions and of the subdivisions, as fractions
-        of the bar height.
+        colors = tuple of two str. Default ('black', 'white').
+            The fill colors, the first one is used by the first cell.
 
-    midpoint = bool. Default False.
-        Whether to draw one extra short mark at the middle of the first division.
+        numbers = str. Default 'divisions'.
+            The labels to show, one of 'divisions', 'ends' and 'none'.
 
-    numbers = str. Default 'divisions'.
-        The labels to show, one of 'divisions', 'ends' and 'none'.
+        labels = str. Default 'above'.
+            The side of the labels, one of 'above' and 'below'.
 
-    labels = str. Default 'above'.
-        The side of the labels, one of 'above' and 'below'.
+        marks = dict. Default {'division': 1.0, 'subdivision': 0.6}.
+            The mark heights of the main divisions and of the subdivisions, as fractions
+            of the bar height.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+        midpoint = bool. Default False.
+            Whether to draw one extra short mark at the middle of the first division.
 
-    def __init__(self, midpoint = False, **kwargs):
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
-        kwargs.setdefault('marks', {'division': 1.0, 'subdivision': 0.6})
-        super().__init__(**kwargs)
+        marks = {'division': 1.0, 'subdivision': 0.6} if marks is None else marks
+        super().__init__(unit, decimals, pad, length, height, divisions,
+                         subdivisions, colors, numbers, labels, marks, **kwargs)
 
         self._midpoint = midpoint
 
@@ -824,55 +855,60 @@ class ScaleBarDivision(_SegmentBar):
         return scale_bar
 
 class ScaleBarDoubleDivision(_SegmentBar):
+    '''Two parallel lines, with the marks drawn between them.'''
 
-    '''
-    Two parallel lines with the marks drawn between them.
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.08, divisions = 4, subdivisions = 0,
+                 colors = ('black', 'white'), numbers = 'divisions',
+                 labels = 'above', marks = None, **kwargs):
+        '''
+        Create a double division scale bar.
 
-    Parameters
-    ----------
-    unit = str. Default 'km'.
-        The distance unit of the bar. It is drawn at the right end, and it also
-        decides how the bar length is measured on the map frame.
+        Optional
+        --------
+        unit = str. Default 'km'.
+            The distance unit. It is drawn at the right end of the bar, and it decides
+            how the bar is measured on the map frame.
 
-    decimals = int. Default 1.
-        The decimals of the labels.
+        decimals = int. Default 1.
+            The decimals of the labels.
 
-    pad = float or list. Default 0.02.
-        The gap between the ticks and their labels, then between the bar and the
-        unit.
+        pad = float or list. Default 0.02.
+            The gap between the ticks and their labels, then between the bar and the
+            unit.
 
-    length = float. Default 0.3.
-        The bar length, as a fraction of the map frame width.
+        length = float. Default 0.3.
+            The bar length, as a fraction of the map frame width.
 
-    height = float. Default 0.08.
-        The gap between the two lines, as a fraction of the bar length.
+        height = float. Default 0.08.
+            The gap between the two lines, as a fraction of the bar length.
 
-    divisions = int. Default 4.
-        The number of divisions of the bar.
+        divisions = int. Default 4.
+            The number of divisions of the bar.
 
-    subdivisions = int. Default 0.
-        The cells the first division is split into, 0 keeps it undivided.
+        subdivisions = int. Default 0.
+            The cells the first division is split into, 0 keeps it undivided.
 
-    marks = dict. Default {'division': 1.0, 'subdivision': 0.5}.
-        The mark heights of the main divisions and of the subdivisions, as fractions
-        of the gap between the lines.
+        colors = tuple of two str. Default ('black', 'white').
+            The fill colors, the first one is used by the first cell.
 
-    numbers = str. Default 'divisions'.
-        The labels to show, one of 'divisions', 'ends' and 'none'.
+        numbers = str. Default 'divisions'.
+            The labels to show, one of 'divisions', 'ends' and 'none'.
 
-    labels = str. Default 'above'.
-        The side of the labels, one of 'above' and 'below'.
+        labels = str. Default 'above'.
+            The side of the labels, one of 'above' and 'below'.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+        marks = dict. Default {'division': 1.0, 'subdivision': 0.5}.
+            The mark heights of the main divisions and of the subdivisions, as fractions
+            of the gap between the lines.
 
-    def __init__(self, **kwargs):
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
-        kwargs.setdefault('height', 0.08)
-        kwargs.setdefault('subdivisions', 0)
-        kwargs.setdefault('marks', {'division': 1.0, 'subdivision': 0.5})
-        super().__init__(**kwargs)
+        marks = {'division': 1.0, 'subdivision': 0.5} if marks is None else marks
+        super().__init__(unit, decimals, pad, length, height, divisions,
+                         subdivisions, colors, numbers, labels, marks, **kwargs)
 
         self._def_geom_style = {'main': dict(edgecolors = 'black',
                                              capstyle = 'projecting'),
@@ -919,23 +955,29 @@ class ScaleBarDoubleDivision(_SegmentBar):
         return scale_bar
 
 class CompassBase(MapAppearanceBase):
-
-    '''
-    Base class of a compass: the direction text and the shape of the label.
-
-    Every member of Composs subclasses it. A subclass only decides the geometry; the
-    label is drawn as a path on the vertical axis of the shape, so a compass never
-    needs a text artist.
-
-    A compass takes the direction text, the shape size, the pad and the text style
-    keywords. Each member declares that set again with its own defaults, so read the
-    member for the list that applies to it.
-    '''
+    '''Base class of a compass, holding the state every member shares.'''
 
     mtype = 'compass'
 
     def __init__(self, texts = ['N', 'W', 'S', 'E'], poly_size = 2.5, pad = 0.1,
         **kwargs):
+        '''
+        Create the shared state of a compass.
+
+        Optional
+        --------
+        texts = str or list. Default ['N', 'W', 'S', 'E'].
+            The direction labels. A member that draws one label uses the first item.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.1.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(**kwargs)
 
@@ -964,28 +1006,26 @@ class CompassBase(MapAppearanceBase):
         return patch
 
 class CompassArrow(CompassBase):
-
-    '''
-    A two-tone north arrow: black on one side, white on the other.
-
-    It is the default compass of a map frame.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''A two-tone north arrow, black on one side and white on the other.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+        '''
+        Create a two-tone north arrow.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
         self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
@@ -1029,26 +1069,26 @@ class CompassArrow(CompassBase):
         return t_paths, (p0, p1, p2, p3, p4)
 
 class CompassStar(CompassBase):
-
-    '''
-    A four point star, one half of every point black and the other white.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''A four point star, every point black on one side and white on the other.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+        '''
+        Create a four point star.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
         self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
@@ -1099,27 +1139,27 @@ class CompassStar(CompassBase):
         return t_paths, (p0, p1, p2, p3, p4, p5, p6, p7)
 
 class CompassRose(CompassBase):
-
-    '''
-    An eight point rose labelled N, W, S and E, four arms black and four white.
-
-    Parameters
-    ----------
-    texts = list of four str. Default ['N', 'W', 'S', 'E'].
-        The four labels, in the order north, west, south and east.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''An eight point rose, labelled north, west, south and east.'''
 
     def __init__(self, texts = ['N', 'W', 'S', 'E'], poly_size = 2.5, pad = 0.2,
         **kwargs):
+        '''
+        Create an eight point rose.
+
+        Optional
+        --------
+        texts = list of four str. Default ['N', 'W', 'S', 'E'].
+            The four labels, in the order north, west, south and east.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         texts = tools.resize_items(texts, 4)
         super().__init__(texts, poly_size, pad, **kwargs)
@@ -1207,28 +1247,26 @@ class CompassRose(CompassBase):
                          p8, p9, p10, p11, p12, p13, p14, p15)
 
 class CompassCross(CompassBase):
-
-    '''
-    Four arrowheads pointing outward, kept apart from the centre by a gap.
-
-    The gap leaves a white cross in the middle.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''Four arrowheads pointing outward, with a white cross left in the middle.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+        '''
+        Create a cross of four arrowheads.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
         self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
@@ -1279,26 +1317,26 @@ class CompassCross(CompassBase):
         return t_paths, (c, y0, ysize, w, gap, half)
 
 class CompassNeedle(CompassBase):
-
-    '''
-    A magnetic needle, black in the north half, with a cross bar at its waist.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''A magnetic needle, with a cross bar at its waist.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+        '''
+        Create a magnetic needle.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
         self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
@@ -1350,30 +1388,30 @@ class CompassNeedle(CompassBase):
         return t_paths, (c, y0, ysize, w, bw, bh)
 
 class CompassBullseye(CompassBase):
-
-    '''
-    Two concentric rings, drawn as outlines, around a solid arrow.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    rings = tuple of two float. Default (1.0, 0.72).
-        The radii of the two rings, as multiples of the outer radius.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''Two concentric rings around a solid arrow.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, rings = (1.0, 0.72),
         **kwargs):
+        '''
+        Create a bullseye compass.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        rings = tuple of two float. Default (1.0, 0.72).
+            The radii of the two rings, as multiples of the outer radius.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
 
@@ -1424,38 +1462,40 @@ class CompassBullseye(CompassBase):
         return t_paths, (cx, cy, R)
 
 class CompassDial(CompassBase):
-
-    '''
-    A thin rim with inward ticks, and a solid arrow in the middle.
-
-    The rim and the arrow form the group 'base', the ticks the group 'mark', so a tick
-    can be styled apart from the dial.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    ticks = int. Default 12.
-        The number of ticks on the rim. It has to be a multiple of 4, so the four
-        cardinal ticks are always drawn.
-
-    tick_size = float. Default 0.18.
-        The length of a tick, as a fraction of the radius. The cardinal ticks are a
-        third longer.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''A rim of inward ticks around a solid arrow.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, ticks = 12,
         tick_size = 0.18, **kwargs):
+        '''
+        Create a dial compass.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        ticks = int. Default 12.
+            The number of ticks on the rim. It has to be a multiple of 4, so the four
+            cardinal ticks are always drawn.
+
+        tick_size = float. Default 0.18.
+            The length of a tick, as a fraction of the radius. The cardinal ticks are a
+            third longer.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+
+        Note
+        --------
+        The rim and the arrow form the group 'base', the ticks the group 'mark'.
+        A tick can therefore be styled apart from the dial.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
 
@@ -1535,26 +1575,26 @@ class CompassDial(CompassBase):
         return t_paths, (cx, cy, R)
 
 class CompassChevron(CompassBase):
-
-    '''
-    A dart shaped arrow, with a V notch cut into its base.
-
-    Parameters
-    ----------
-    texts = str or list. Default 'N'.
-        The direction text. Only the first item is used when a list is given.
-
-    poly_size = float. Default 2.5.
-        The width of the arrow head, as a multiple of the text width.
-
-    pad = float or list. Default 0.2.
-        The gap between the text and the shape, then between the other texts.
-
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
-    '''
+    '''A dart shaped arrow, with a V notch cut into its base.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+        '''
+        Create a chevron arrow.
+
+        Optional
+        --------
+        texts = str or list. Default 'N'.
+            The direction label. Only the first item is used when a list is given.
+
+        poly_size = float. Default 2.5.
+            The width of the arrow head, as a multiple of the text width.
+
+        pad = float or list. Default 0.2.
+            The gap between the text and the shape, then between the other texts.
+
+        **kwargs
+            Other parameters of TextStyles, such as family, size and color.
+        '''
 
         super().__init__(texts, poly_size, pad, **kwargs)
         self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,

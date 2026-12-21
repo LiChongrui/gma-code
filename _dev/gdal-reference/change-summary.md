@@ -1318,3 +1318,19 @@ parameter of its own, see XxxBase」。实际每个类的 `__init__` 都重新�
 | 名表 | 两个名表的收尾句由「CompassBase holds the three shared」改为「Each member documents the whole parameter set it takes, with the defaults of that member」 |
 | 站点 | 重新生成 15 个类页，参数段改为完整清单（公共四项 + 自有参数），名表页只留成员图与链接 |
 | 验证 | `pytest tests -q` **367 passed**；`npm run build` 初始化通过，`CompassRose` 等类页的参数段含 `texts` 的四个默认标签与 `poly_size` |
+
+### 27.12 按 doc-style 约定重排外观类 doc
+
+用户指出「参数有约定，你没按约定做」。查 `_dev/doc-style/README.md`：类 docstring 只留一行，
+参数一律放在 `__init__` 上，且**有默认值的参数属于 `Optional` 段**（`name = type. Default x.`），
+`Parameters` 段只给没有默认值的参数。27.11 把参数的 `Parameters` 段写在类上，两条都违反了。
+
+| 项目 | 结果 |
+| --- | --- |
+| 类 docstring | 17 个类（2 个基类 + 15 个成员）改成单行摘要，句号结尾，与引号齐平 |
+| 参数位置 | 全部参数移进各自的 `__init__`，段落用 `Optional` + 8 条横线，`**kwargs` 独占一行 |
+| `Dial` 的分组说明 | 改用 `Note` 段（8 条横线），不再塞进参数说明里 |
+| 六个分段条的签名 | `Alternating`、`DoubleAlternating`、`Hollow`、`Stepped`、`Division`、`DoubleDivision` 由 `(**kwargs)` 改成显式签名，参数与 `_SegmentBar` 同名同序、默认值沿用 `setdefault` 的实测值；`setdefault` 逻辑随之去掉，转发改为按名传参 |
+| 站点 | 生成器改为直接读 docstring 与 `inspect.signature`：徽标里带真实签名（字符串默认值双引号、默认值着色），摘要取类 docstring 首行，参数段按 `Optional` 渲染，`Note` 段按段落渲染 |
+| 附带修正 | `MapAppearanceBase` docstring 里一行 90 列的超宽行重新折行 |
+| 验证 | `pytest tests -q` **367 passed**；`npm run build` 初始化通过，`ScaleBarHollow` 页的徽标含 `subdivisions = 0`、`colors = ('white', 'white')` 等真实默认值 |
