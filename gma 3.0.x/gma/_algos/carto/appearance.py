@@ -651,9 +651,19 @@ class CompassBase(MapAppearanceBase):
         self._pads = tools.IterList(pad)
 
     def _get_text_patch_(self, text, fp, loc = (0, 0)):
-        '''把文本转为可绘制的路径。'''
+        '''把文本转为可绘制的路径，横向中线对齐到竖直轴线。'''
+
         path = tph.TextPath(loc, text, prop = fp)
-        return mpath.Path(path.vertices, path.codes)
+
+        ## 各图形都以 x = 0 为竖直轴线，字形按自身宽度居中才不会偏到一侧
+        vertices = np.asarray(path.vertices)
+        if len(vertices):
+            vertices = vertices.copy()
+            vertices[:, 0] -= (vertices[:, 0].max() + vertices[:, 0].min()) * 0.5
+
+        patch = mpath.Path(vertices, path.codes)
+
+        return patch
 
 class CompassArrow(CompassBase):
     '''A two-tone north arrow: black on one side, white on the other.'''

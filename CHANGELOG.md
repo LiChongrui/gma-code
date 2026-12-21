@@ -77,6 +77,13 @@ All notable changes to this project are documented here. The format follows
 These four aliases only ever said "Deprecated" in their docstring and never raised a
 warning, so code using them now fails with `AttributeError` instead of drifting along.
 
+### Fixed
+
+- The direction text of every `carto.inres.Composs` member is now centred on the
+  vertical axis of its shape. The glyph path was placed with its left edge on the axis,
+  so `Cross`, `Needle` and `Chevron` carried the label half a character to the right;
+  `Arrow`, `Star`, `Rose`, `Bullseye` and `Dial` already centred it and are unchanged.
+
 ## [3.0.6.2] - 2026-12-20
 
 ### Added

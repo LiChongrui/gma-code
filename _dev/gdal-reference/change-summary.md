@@ -1258,3 +1258,19 @@ base._paths, mark._paths = paths[:n_base], paths[n_base:]
 | 顺带修正 | `Appearance.md` 的 “the three built-in compasses” 改为 “the eight”，`README.md` 表格的成员清单补齐八个 |
 | 验证 | `pytest tests -q` **351 passed**（`test_docs_examples` 按 `GMA_DOCS` 递归扫描，换路径不影响用例收集） |
 | 站点提交 | `4d5b07bb9` |
+
+### 27.8 方位文字居中修正与站点成员图
+
+渲染八个指北针时发现 `Cross`、`Needle`、`Chevron` 的方位文字偏右半个字宽：`CompassBase`
+把 `TextPath` 直接放在原点，而各图形的竖直轴线就是 `x = 0`，于是字形左边缘压在轴上。
+`Arrow`、`Star`、`Rose`、`Bullseye`、`Dial` 用 `corner[0] = (t_xmin + t_xmax) / 2`
+反推轴线，所以看不出问题。
+
+| 项目 | 结果 |
+| --- | --- |
+| 修正位置 | `CompassBase._get_text_patch_`：字形按自身包围盒横向平移到原点居中，一处改动管住全部成员 |
+| 影响面 | `Arrow`/`Star`/`Rose`/`Bullseye`/`Dial` 输出逐字节不变（其几何本就以 `corner[0]` 为轴）；另三个类的轴线与字形同时归位 |
+| 新增用例 | `test_compass_text_centred`：除 `Rose`（四方文字撑开包围盒）外，文字包围盒中心与整体包围盒中心一致 |
+| 站点成员图 | `.vuepress/_make_carto_images.py` 逐路径还原真实输出，出八张 `public/img/carto/compass_<member>.png` |
+| 站点页 | `carto/appearance/Composs.md` 的 Members 段由「成员名 + 类名」清单改成图 + 说明两列表格 |
+| 验证 | `pytest tests -q` **352 passed**（351 → 352） |

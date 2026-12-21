@@ -354,6 +354,23 @@ def test_compass_rose_labels():
     assert len(app.build()._paths) == 6
 
 
+def test_compass_text_centred():
+    """方位文字要落在竖直轴线上，除 Rose 外的图形左右对称。"""
+    from gma.carto import inres
+
+    for name in ("Arrow", "Bullseye", "Chevron", "Cross", "Dial", "Needle", "Star"):
+        norths = getattr(inres.Composs, name)().build()
+        paths = norths._paths if hasattr(norths, "_paths") else norths["base"]._paths
+        verts = np.concatenate([np.asarray(p.vertices) for p in paths])
+        xs = verts[:, 0]
+
+        text = np.asarray(paths[0].vertices)
+        tex = text[:, 0]
+
+        assert abs((tex.max() + tex.min()) / 2
+                   - (xs.max() + xs.min()) / 2) < 1e-9, name
+
+
 def test_appearance_base_is_shared():
     from gma.carto import appearance, inres
     from gma._algos.carto.appearance import ScaleBarBase
