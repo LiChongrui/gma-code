@@ -65,8 +65,9 @@ First alpha of the 3.0.6.3 line, a preview of the appearance work.
   methods, the same shape as `Composs` and `ScaleBar`. `inres.MarkerPath.Heart(size = 2)`
   still returns the shape and `.vertices` still gives `(100, 2)`.
 - `MarkerGear` parameters renamed: `n_teeth`, `outer_r`, `inner_r` and `tooth_depth`
-  are now `teeth`, `radius`, `inner` and `depth`, the last two read as fractions of
-  `radius`. The old names are removed, not deprecated.
+  are now `teeth`, `inner` and `depth`, the last two read as fractions of the ring the
+  teeth sit on. The old names are removed, not deprecated, and so is the ring radius:
+  normalisation divides it out, so it could only ever be a parameter that does nothing.
 - Every marker path is normalised to an extent of `size` from its centre, so the
   members keep their proportions. `size` no longer changes how large a point is drawn,
   since matplotlib resizes a custom marker to the marker box; `pointsizes` does.

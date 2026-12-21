@@ -247,8 +247,7 @@ class MarkerHeart(MarkerPathBase):
 class MarkerGear(MarkerPathBase):
     '''A gear wheel, teeth of a given count around a ring.'''
 
-    def __init__(self, teeth = 8, radius = 1.0, inner = 0.7, depth = 0.2,
-        **kwargs):
+    def __init__(self, teeth = 8, inner = 0.7, depth = 0.2, **kwargs):
         '''
         Create a gear marker.
 
@@ -257,14 +256,12 @@ class MarkerGear(MarkerPathBase):
         teeth = int. Default 8.
             The number of teeth, at least three.
 
-        radius = float. Default 1.0.
-            The radius of the ring that the teeth sit on.
-
         inner = float. Default 0.7.
-            The radius of the tooth root, as a fraction of radius.
+            The radius of the tooth root, as a fraction of the ring the teeth sit
+            on.
 
         depth = float. Default 0.2.
-            The height of a tooth above the ring, as a fraction of radius.
+            The height of a tooth above the ring, as a fraction of that ring.
 
         **kwargs
             Other parameters of MarkerPathBase, such as size and rotate.
@@ -275,7 +272,6 @@ class MarkerGear(MarkerPathBase):
                                        f'{teeth!r}.')
 
         self._teeth = teeth
-        self._radius = radius
         self._inner = inner
         self._depth = depth
 
@@ -283,8 +279,8 @@ class MarkerGear(MarkerPathBase):
 
     def _build_(self):
         '''按齿数在齿根圆与齿尖圆之间往返，得到齿轮轮廓。'''
-        root = self._radius * self._inner
-        tip = self._radius * (1 + self._depth)
+        root = self._inner
+        tip = 1 + self._depth
         step = 2 * np.pi / self._teeth
         vertices = []
 

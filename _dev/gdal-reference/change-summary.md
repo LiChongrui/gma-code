@@ -1366,7 +1366,7 @@ tag 各自正确；cp313 轮子装到独立目录后 `CompassRose` + `ScaleBarSt
 | 结构 | `MarkerPath` 由「实例 + 5 个方法」改为 `@const` 类名表，成员是类：`MarkerFlower` / `MarkerGear` / `MarkerHeart` / `MarkerInfinity` / `MarkerPin` / `MarkerSpiral` / `MarkerStar`；新增 `MarkerPathBase(PlotMarkerStyle)`，`size` / `rotate` 只在基类声明 |
 | 互操作 | 实例本身就是合法 matplotlib marker（`pointmarkers` 直接收），`.vertices` / `.codes` 转发到 `self._path`，旧写法 `inres.MarkerPath.Heart(size = 2).vertices.shape` 仍是 `(100, 2)`；`str` / `repr` 给成员名（`PlotMarkerStyle` 原名取自 `get_marker()`，路径标记会返回 Path 本身，`str()` 会抛 TypeError，这里一并绕开） |
 | 合并口径 | `__eq__` / `__hash__` 按 `(类名, 顶点数组)`，同参数实例在 `GeometryStyles.build_points` 的 `groupby(['pointmarkers', ...])` 里合成一组 |
-| 参数 | `Flower(petals, waist, points)`、`Gear(teeth, radius, inner, depth)`、`Heart(points)`、`Infinity(height, points)`、`Pin(head, points)`、`Spiral(turns, points, start)`、`Star(points, inner)`；`Gear` 旧名 `n_teeth` / `outer_r` / `inner_r` / `tooth_depth` 按用户指示直接去掉，不做弃用期 |
+| 参数 | `Flower(petals, waist, points)`、`Gear(teeth, inner, depth)`、`Heart(points)`、`Infinity(height, points)`、`Pin(head, points)`、`Spiral(turns, points, start)`、`Star(points, inner)`；`Gear` 旧名 `n_teeth` / `outer_r` / `inner_r` / `tooth_depth` 按用户指示直接去掉，不做弃用期；`Gear` 原有的环半径不保留——归一化会把它约掉，留着等于一个不起作用的参数 |
 | 归一化 | 路径先按 `max|v|` 归一到 1，再乘 `size`、按 `rotate` 逆时针旋转；因 matplotlib 把自定义标记缩放到 marker 框，`size` 只作用于顶点数值，实际点径由 `pointsizes` 决定，这一点写进 `size` 的说明 |
 | 几何修正 | `Flower` 原先是六片楔形从圆心展开，填充后是带轮辐的星形，改为余弦玫瑰线（峰为花瓣尖、谷为凹口），小尺寸下才读得出是花 |
 | 登记表 | `MARKERS`（类名 → 形状类，由名表派生）+ `register_marker(*markers, overwrite = False)`，与 `MAP_APPS` / `register_appearance` 同口径；`to_marker_obj` 收到字符串时先查登记表，命中按默认参数构造，未命中落回 matplotlib |
