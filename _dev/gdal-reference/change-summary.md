@@ -1287,3 +1287,18 @@ base._paths, mark._paths = paths[:n_base], paths[n_base:]
 | 输出 | `public/img/carto/scalebar_<member>.png` 七张 |
 | 站点页 | `carto/appearance/ScaleBar.md` 的 Members 段改为图 + 说明两列表格 |
 | 验证 | `pytest tests -q` **352 passed**；`npm run build` 的初始化阶段通过，两个新页的 `<img>` 在 `.temp` 产物里解析正确 |
+
+### 27.10 参数文档从名表迁到具体类
+
+用户指出名表页上的 `Optional (Bullseye)` 这类段落读起来像「通用帮助」，要的是每个类自己
+带参数。于是把参数说明从 `Composs` / `ScaleBar` 两个名表挪到 15 个具体外观类上。
+
+| 项目 | 结果 |
+| --- | --- |
+| 基类 | `CompassBase` / `ScaleBarBase` 的 docstring 改为英文并列出三个公共参数（`texts`/`poly_size`/`pad` 与 `unit`/`decimals`/`pad`/`length`） |
+| 成员类 | 8 个指北针、7 个比例尺各自带 Parameters：无自有参数的类注明「see CompassBase / ScaleBarBase」，有自有参数的（`Bullseye` 的 `rings`、`Dial` 的 `ticks`/`tick_size`、六个分段条的 `decimals`/`height`/`divisions`/`subdivisions`/`colors`/`numbers`/`labels` 等）逐一说明 |
+| 名表 | 两个名表 docstring 只留 Members 与「Each member documents its own parameters, and XxxBase holds the three shared by all of them」 |
+| 站点新增 | `.vuepress/_gen_carto_appearance_pages.py` 生成 15 个类页，每页含该成员的默认参数渲染图、参数表、最短示例（示例代码真实执行、输出块逐字填入） |
+| 站点改写 | `Composs.md` / `ScaleBar.md` 改成链接目录：成员图链到类页，删掉全部 `Optional (...)` 参数段，图注改为「参数在各自页面上」 |
+| 侧边栏 | `appearance` 组保留三页，新增 `compass`（8 页）与 `scale bar`（7 页）两组 |
+| 验证 | `pytest tests -q` **367 passed**（352 → 367，`test_docs_examples` 新增 15 个示例块）；`.temp/internal/routes.js` 出现 16 条新路由，类页的 `<img>`、参数段与目录回链解析正确 |
