@@ -412,12 +412,16 @@ xarray 只在进出时出现。
 xarray 不列入必需依赖：`import gma` 之后 `sys.modules` 里没有 `xarray`，两个入口都在
 函数体内惰性导入，缺失时抛 `GMAError` 并提示 `pip install xarray`。
 
+入口命名跟库的动词分工走：输入侧只有 `open_*`（文件）与 `read_*`（内存对象）两类，
+`read_dataframe` 是同构先例，因此取 `read_xarray`；全库 83 个 `open_`/`read_`/`to_`
+前缀入口中没有 `from_` 先例，最初的 `from_xarray` 已改名。
+
 | 项目 | 内容 |
 | --- | --- |
 | 新增模块 | `_algos/geo/xrio.py`（330 行），导出与导入的全部逻辑都在这里 |
-| 新入口 | `Dataset.to_xarray(bands, mask, band_dim, y_dim, x_dim)`、`gio.from_xarray(obj, variable, crs, geo_transform, nodata, x_dim, y_dim)` |
+| 新入口 | `Dataset.to_xarray(bands, mask, band_dim, y_dim, x_dim)`、`gio.read_xarray(obj, variable, crs, geo_transform, nodata, x_dim, y_dim)` |
 | 转发层 | 两个入口都只做参数转交，不复制逻辑；`gio.py` 新增 `from ._algos.geo import xrio as _xr` |
-| 站点 | 新增 `gio/from_xarray.md`，`gio/Dataset.md` 增 `to_xarray`（插在 `to_file` 与 `write_array` 之间），`sidebar.js` 加 1 行 |
+| 站点 | 新增 `gio/read_xarray.md`，`gio/Dataset.md` 增 `to_xarray`（插在 `to_file` 与 `write_array` 之间），`sidebar.js` 加 1 行 |
 
 导出的形状与坐标：
 
@@ -444,7 +448,7 @@ xarray 不列入必需依赖：`import gma` 之后 `sys.modules` 里没有 `xarr
 
 - 旋转仿射（`xrot` / `yrot` 非零）无法由一维坐标表示，导出只把 6 个系数留在 `transform`
   属性里，坐标按对角项算；导入不接受旋转。
-- 不创建 `spatial_ref` 变量。它会让 `from_xarray` 面对两个变量，收益只是一个与
+- 不创建 `spatial_ref` 变量。它会让 `read_xarray` 面对两个变量，收益只是一个与
   rioxarray 同名的坐标；WKT 放属性已够 `rio.write_crs(ds.attrs['crs_wkt'])` 使用。
 - 不带 `encoding`、不惰性、不分块。全量读进内存，大栅格按窗口自己切。
 - 除上表四项，其余属性不带走，避免把绘图参数写成地理元数据。

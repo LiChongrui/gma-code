@@ -228,10 +228,10 @@ def to_xarray(ds, bands = None, mask = False, band_dim = 'band', y_dim = 'y',
     return res
 
 
-def from_xarray(obj, variable = None, crs = None, geo_transform = None,
+def read_xarray(obj, variable = None, crs = None, geo_transform = None,
                 nodata = None, x_dim = None, y_dim = None):
     '''
-    Create a raster dataset from an xarray.DataArray or xarray.Dataset.
+    Read an xarray.DataArray or xarray.Dataset as a raster dataset.
 
     Parameters
     ----------
@@ -283,7 +283,7 @@ def from_xarray(obj, variable = None, crs = None, geo_transform = None,
     ...                   dims = ('y', 'x'),
     ...                   coords = {'x': [0.5, 1.5, 2.5, 3.5],
     ...                             'y': [2.5, 1.5, 0.5]})
-    >>> ds = gio.from_xarray(da)
+    >>> ds = gio.read_xarray(da)
     >>> print(ds.shape, ds.resolution)
     (1, 3, 4) (1.0, 1.0)
     '''

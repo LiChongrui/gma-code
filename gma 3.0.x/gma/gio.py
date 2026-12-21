@@ -26,7 +26,7 @@ open_file                 Open a raster or vector file as a GeoDatabase.
 open_vector               Open one layer of a vector file.
 open_raster               Open one raster dataset of a raster file.
 read_dataframe            Read a pandas DataFrame as a Layer.
-from_xarray               Create a raster dataset from an xarray object.
+read_xarray               Read an xarray object as a raster dataset.
 
 Examples
 --------
@@ -244,10 +244,10 @@ def read_dataframe(df, geom_col = None, crs = 'WGS84', encoding = 'WKT',
     return _ly.read_dataframe(df, geom_col, crs, encoding, gtype, **kwargs)
 
 
-def from_xarray(obj, variable = None, crs = None, geo_transform = None,
+def read_xarray(obj, variable = None, crs = None, geo_transform = None,
                 nodata = None, x_dim = None, y_dim = None):
     '''
-    Create a raster dataset from an xarray object.
+    Read an xarray object as a raster dataset.
 
     Parameters
     ----------
@@ -299,10 +299,10 @@ def from_xarray(obj, variable = None, crs = None, geo_transform = None,
     ...                   dims = ('y', 'x'),
     ...                   coords = {'x': [0.5, 1.5, 2.5, 3.5],
     ...                             'y': [2.5, 1.5, 0.5]})
-    >>> ds = gio.from_xarray(da)
+    >>> ds = gio.read_xarray(da)
     >>> print(ds.shape, ds.resolution)
     (1, 3, 4) (1.0, 1.0)
     '''
-    return _xr.from_xarray(obj, variable, crs, geo_transform, nodata, x_dim,
+    return _xr.read_xarray(obj, variable, crs, geo_transform, nodata, x_dim,
                            y_dim)
 
