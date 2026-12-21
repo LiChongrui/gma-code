@@ -589,4 +589,89 @@ FAO-56 的 Tetens 式，两者系统差 0.42%，沿链放大到露点 0.12℃、
 该口径本身不干净，已从用例中移除。另有一条：自建的湿球牛顿基准最初把 es（kPa）与
 γ（hPa/℃）直接作差，算出 6.22℃ 的假偏差，统一到 hPa 后归零——**是测试脚本的错，不是库的错**。
 
+---
+
+## 二十、文档示例纳入 pytest
+
+对比评估 P1 的第二条是「把 248 段示例变成回归测试」。原先只有一份跑在会话目录里的脚本
+`_site_run_examples.py`，靠环境变量点页、手工看输出，既不在仓库里也不在 CI 里。这轮把它
+重写成 `tests/test_docs_examples.py`。
+
+### 20.1 做法
+
+- 每个 `python` 块参数化为一个测试，`id` 形如 `climet/thermo/LCL.md#1`，失败即定位到页与块，
+  `-k LCL` 可单跑一页。
+- 块后紧跟的 `text` 块作为期望值；没有 `text` 块则只要求不抛异常。
+- 每块在独立命名空间执行，`__name__` 为 `__main__`，`stdout` 重定向后比对。
+- `import gma` 放在文件最前，早于 `matplotlib.use('Agg')`，与库的导入次序约束一致。
+- 每块结束调 `pyplot.close('all')`（仅当 pyplot 已被示例导入），避免 300 多块累积 figure。
+- 文档根由 `GMA_DOCS` 指定，默认取同级 checkout 的 `../gma/docs/UserGuide`；两者都不存在时
+  整个模块 skip 而不是 fail——站点是独立仓库，只 checkout 代码库时不该红。
+
+### 20.2 顺带发现：此前的「全站通过」是漏测
+
+首次跑出 **329** 块，而旧脚本报的是 251 块。原因是旧脚本用
+`glob.glob(DOCS/**/*.md)` 却**没开 `recursive=True`**，`**` 退化为「任意一级目录」，
+只覆盖了 `docs/UserGuide/<dir>/*.md`：
+
+| 覆盖率 | 块数 | 漏掉的目录 |
+| --- | --- | --- |
+| 旧脚本 `**/*.md` | 251 | 所有两层目录 |
+| 新测试 `os.walk` | 329 | 无 |
+
+78 块的缺口分布在 `climet/{astronomy,diagnosis,et0,index,thermo}`、`math/{correction,evaluation,kernel,prepro,smooth,stretch}`、`smc/{extraction,interp,query}`、`carto/inres`。这些块的输出与代码是一致的（补齐后一次全过），所以没有潜伏缺陷，但「251/251」这个数字此前不足以支撑「全站示例都跑过」的结论。
+
+### 20.3 顺带修：一个一直红着的 smoke 用例
+
+`tests/test_smoke.py::test_dataset_roundtrip` 用的是 `carto.Dataset`，而 3.0.x 把 `Dataset`
+放在 `gma.gio` 下，`gma.carto` 只剩下 `inres` 与 `plot` 两个成员。用例因此报
+`AttributeError: module 'gma.carto' has no attribute 'Dataset'`。改为 `gio.Dataset` 后通过，
+顶部的 `carto` 导入一并去掉。
+
+### 20.4 环境噪音与归属
+
+跑测试时会打印一段 `Windows fatal exception: code 0xc0000139`，栈顶在
+`pandas/compat/pyarrow.py`。排查结论：**本机 anaconda 的 `pyarrow` 自身损坏**，与 gma 无关。
+
+- 干净进程 `import pyarrow` 即失败（`DLL load failed ... 找不到指定的模块`），不需要先 import gma；
+- `gma/_lib` 的 53 个 DLL 与 `pyarrow` 的 10 个同名交集为空，不存在抢库；
+- `import gma; import pandas` 正常，pandas 捕获 `ImportError` 后降级，`Layer.to_pandas` 照常返回
+  DataFrame（实测 6 行）。
+
+所以只在 `CONTRIBUTING.md` 里记一笔，并在需要干净输出时用 `-p no:faulthandler`，不去改库。
+
+### 20.5 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| `pytest tests -q` | 336 passed（329 示例 + 7 smoke） |
+| 耗时 | 10.6 s |
+| 既有回归 | `_api_probe` 237、`_p0_verify` 12、`_p1_verify` 9、`_opt_verify` 27、`_xrio_check` 49、`_block_iter_check` 33、`_thermo_check` 33 |
+
+### 20.6 顺带核实：P1 的另一条其实已经具备
+
+对比评估 P1 的第二条是「样式层与绘制层解耦，让内置样式成为可替换的默认值而不是唯一路径」。
+核实 3.0.x 的实际接口后，这一条**不需要再做**：
+
+| 入口 | 签名 | 外部 ax |
+| --- | --- | --- |
+| `Dataset.plot` | `(ax=None, bands=None, **kwargs)` | 是 |
+| `Layer.plot` | `(ax=None, style=None, **kwargs)` | 是 |
+| `Geometry.plot` / `Feature.plot` | `(ax=None, **kwargs)` | 是 |
+| `CRS.plot` | `(ax=None, **kwargs)` | 是 |
+| `MapFrame` | `(ax=None, crs='WGS84', bounds=None, **kwargs)` | 是 |
+
+- 传入的 `ax` 由 `carto.utils.init_axes` 统一校验，非 `Axes` 给 `ParameterError`，不会拖到 `imshow`
+  才报错；返回的也是同一个 `ax`，不新建 figure。
+- 色表优先取数据自带的 palette，随后 `base_pars.update(kwargs)`，所以 `cmap` / `vmin` / `vmax`
+  都能在调用处覆盖。
+- `inres.Composs` 与 `ScaleBar` 是类表，`MapFrame.add_appearance` 按名引用，新增一种外观只要加类，
+  不改绘制代码。
+
+实测（40×50 单波段、`cmap='viridis'`）：`out is ax` 为 True，figure 数 1→1，`ax.images[0]` 是
+`AxesImage`。所以「内置样式」在 3.0.x 里是默认路径而非唯一路径，对比文档那条表述偏保守，
+按原样重构只会重复已有能力。真要补，只剩把「自带 ax 复用」写成站点一页示例。
+
+
+
 

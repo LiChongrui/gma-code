@@ -118,6 +118,30 @@ skipped when the installed build does not have them.
 If a test needs a raster, build one in a temp directory with
 `gma.carto.Dataset` instead of committing a fixture.
 
+### Documentation examples
+
+`tests/test_docs_examples.py` runs every `python` block of the documentation site
+and compares its stdout with the `text` block that follows. The site is a separate
+repository, so the suite needs to be pointed at it:
+
+```bash
+GMA_DOCS=../gma/docs/UserGuide pytest tests/test_docs_examples.py -q
+```
+
+On Windows PowerShell use `$env:GMA_DOCS='..\gma\docs\UserGuide'` first. Without
+the variable the suite looks for a sibling `gma/docs/UserGuide` checkout and skips
+when there is none.
+
+The block count (329 at the time of writing) makes this the widest interface check
+the project has: a rename or a changed default that misses one page fails here,
+long before a release. Each failure carries the page and the block number
+(`climet/thermo/LCL.md#1`), so `-k` narrows a run to one page.
+
+A `Windows fatal exception: code 0xc0000139` line may appear while `pandas` probes
+`pyarrow`. It is a broken `pyarrow` in the environment, not a `gma` fault — pandas
+falls back and the test passes. `-p no:faulthandler` silences the dump.
+
+
 ## Commits and pull requests
 
 * One topic per commit, imperative mood (`fix: honour bounds in natural_neighbor`).

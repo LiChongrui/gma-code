@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 import gma
-from gma import carto, gio, smc
+from gma import gio, smc
 
 
 def make_points(n=40, seed=0):
@@ -108,7 +108,7 @@ def test_methods_run_in_both_modes():
 def test_dataset_roundtrip(tmp_path):
     points, values = make_points()
     res = smc.interp.idw(points, values, bounds=(100, 30, 110, 40), resolution=0.5, crs=4326)
-    ds = carto.Dataset(res.data, crs=4326, geo_transform=res.geo_transform)
+    ds = gio.Dataset(res.data, crs=4326, geo_transform=res.geo_transform)
 
     out = tmp_path / "idw.tif"
     ds.to_file(str(out))
