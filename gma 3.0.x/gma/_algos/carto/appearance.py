@@ -846,30 +846,27 @@ class CompassRose(CompassBase):
                          p8, p9, p10, p11, p12, p13, p14, p15)
 
 class CompassCross(CompassBase):
-    '''Four pointed arms on the cardinal directions, east and west in white.'''
+    '''Four arrowheads pointing outward, kept apart from the centre by a gap.'''
 
     def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
 
         super().__init__(texts, poly_size, pad, **kwargs)
         self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
-                                             facecolors = ['black', 'white', 'white',
-                                                           'black', 'black'])}
+                                             facecolors = 'black')}
 
     def build(self):
         '''Build element paths. -> list[Path]'''
 
-        t_paths, (c, y0, ysize, w, nh, half, nx) = self._get_style_points_()
+        t_paths, (c, y0, ysize, w, gap, half) = self._get_style_points_()
 
-        e_arm = np.array([[half, y0], [nx, y0 + w], [-nx, y0 + w], [-nx, y0 - w],
-                          [nx, y0 - w], [half, y0]])
-        w_arm = np.array([[-half, y0], [-nx, y0 + w], [nx, y0 + w], [nx, y0 - w],
-                          [-nx, y0 - w], [-half, y0]])
-        n_arm = np.array([[0, c], [w, c - ysize * nh], [w, y0], [-w, y0],
-                          [-w, c - ysize * nh], [0, c]])
-        s_arm = np.array([[0, c - ysize], [w, c - ysize + ysize * nh], [w, y0],
-                          [-w, y0], [-w, c - ysize + ysize * nh], [0, c - ysize]])
+        e_arm = np.array([[half, y0], [gap, y0 + w], [gap, y0 - w], [half, y0]])
+        w_arm = np.array([[-half, y0], [-gap, y0 + w], [-gap, y0 - w], [-half, y0]])
+        n_arm = np.array([[0, c], [w, c - ysize * 0.42], [-w, c - ysize * 0.42],
+                          [0, c]])
+        s_arm = np.array([[0, c - ysize], [w, c - ysize * 0.58],
+                          [-w, c - ysize * 0.58], [0, c - ysize]])
 
-        p_codes = np.array([1, 2, 2, 2, 2, 79])
+        p_codes = np.array([1, 2, 2, 79])
         paths = build_paths(t_paths, [e_arm, w_arm, n_arm, s_arm], [p_codes] * 4)
 
         norths = PolyCollection()
@@ -880,7 +877,7 @@ class CompassCross(CompassBase):
     def _get_style_points_(self):
 
         # 文本
-        '''计算指北针的文本路径与十字臂参数。'''
+        '''计算指北针的文本路径与四向箭头的参数。'''
         fp = self._text_style[0]['font']
         t_paths = [self._get_text_patch_(self._texts[0], fp)]
 
@@ -895,12 +892,11 @@ class CompassCross(CompassBase):
 
         c = corner[1]
         y0 = c - ysize * 0.5
-        w = xsize * 0.085
-        nh = 0.36
+        w = xsize * 0.16
+        gap = xsize * 0.06
         half = xsize * 0.5
-        nx = half * 0.34
 
-        return t_paths, (c, y0, ysize, w, nh, half, nx)
+        return t_paths, (c, y0, ysize, w, gap, half)
 
 class CompassNeedle(CompassBase):
     '''A magnetic needle, black in the north half, with a cross bar at its waist.'''

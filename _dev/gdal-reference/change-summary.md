@@ -1195,7 +1195,7 @@ appearance.register_appearance(*classes, overwrite = False) -> tuple of str
 
 | 类 | 调用点数 | 关键构造 |
 | --- | --- | --- |
-| `CompassCross` | 5（1 文字 + 4 臂） | 等宽尖头臂六点闭合；东西两臂白色且排在前面（下层），南北黑在上层，`facecolors = 黑,白,白,黑,黑` |
+| `CompassCross` | 5（1 文字 + 4 臂） | 四个黑色箭头**离开中心**留白，形成十字准星；每臂只是一条四点闭合三角，没有共用边，中心的白十字由留白自然形成 |
 | `CompassNeedle` | 4 | 上下三角共用腰线 + 横杆矩形，横向宽度取 `xsize * 0.34` |
 | `CompassBullseye` | 4 | 两个 `mpath.Path.circle` 取 `vertices` / `codes` 后交给 `build_paths`，逐路径 `facecolors = none` + `edgecolors = black` |
 | `CompassDial` | 3 + 12 | `{'base': 圆环 + 箭头, 'mark': 刻线}`；两组共用一次 `build_paths`（见 27.3） |
