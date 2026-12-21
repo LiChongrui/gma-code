@@ -1355,3 +1355,22 @@ parameter of its own, see XxxBase」。实际每个类的 `__init__` 都重新�
 （setuptools 75.1.0 太旧），把该环境的 setuptools 升到 84.2.1、`packaging` 升到 26.4 后重编通过。
 四个轮子 `twine check` 全部 PASSED，均为 Metadata 2.4 + `License-Expression: MIT` + `dist-info/licenses/LICENSE`，
 tag 各自正确；cp313 轮子装到独立目录后 `CompassRose` + `ScaleBarStepped` 实绘正常。
+### 27.14 inres.MarkerPath 适应性改造
+
+用户要求「inres.MarkerPath 也可以适应性改造一下，你先出个改造方案」，方案过完后指示「按你推荐的来，
+不需要保留旧名」。要点是把标记形状拉进与 `Composs` / `ScaleBar` 同一套规矩：成员类化、参数进各自的
+`__init__`、doc-style 约定、名表 + 登记表、每形态一页配真实渲染图。
+
+| 项目 | 结果 |
+| --- | --- |
+| 结构 | `MarkerPath` 由「实例 + 5 个方法」改为 `@const` 类名表，成员是类：`MarkerFlower` / `MarkerGear` / `MarkerHeart` / `MarkerInfinity` / `MarkerPin` / `MarkerSpiral` / `MarkerStar`；新增 `MarkerPathBase(PlotMarkerStyle)`，`size` / `rotate` 只在基类声明 |
+| 互操作 | 实例本身就是合法 matplotlib marker（`pointmarkers` 直接收），`.vertices` / `.codes` 转发到 `self._path`，旧写法 `inres.MarkerPath.Heart(size = 2).vertices.shape` 仍是 `(100, 2)`；`str` / `repr` 给成员名（`PlotMarkerStyle` 原名取自 `get_marker()`，路径标记会返回 Path 本身，`str()` 会抛 TypeError，这里一并绕开） |
+| 合并口径 | `__eq__` / `__hash__` 按 `(类名, 顶点数组)`，同参数实例在 `GeometryStyles.build_points` 的 `groupby(['pointmarkers', ...])` 里合成一组 |
+| 参数 | `Flower(petals, waist, points)`、`Gear(teeth, radius, inner, depth)`、`Heart(points)`、`Infinity(height, points)`、`Pin(head, points)`、`Spiral(turns, points, start)`、`Star(points, inner)`；`Gear` 旧名 `n_teeth` / `outer_r` / `inner_r` / `tooth_depth` 按用户指示直接去掉，不做弃用期 |
+| 归一化 | 路径先按 `max|v|` 归一到 1，再乘 `size`、按 `rotate` 逆时针旋转；因 matplotlib 把自定义标记缩放到 marker 框，`size` 只作用于顶点数值，实际点径由 `pointsizes` 决定，这一点写进 `size` 的说明 |
+| 几何修正 | `Flower` 原先是六片楔形从圆心展开，填充后是带轮辐的星形，改为余弦玫瑰线（峰为花瓣尖、谷为凹口），小尺寸下才读得出是花 |
+| 登记表 | `MARKERS`（类名 → 形状类，由名表派生）+ `register_marker(*markers, overwrite = False)`，与 `MAP_APPS` / `register_appearance` 同口径；`to_marker_obj` 收到字符串时先查登记表，命中按默认参数构造，未命中落回 matplotlib |
+| 导出 | `gma.carto.inres` 增加 `MarkerPathBase`、`MARKERS`、`register_marker`；`MarkerPath` 由实例改为名表本体 |
+| 站点 | 生成器 `_gen_carto_marker_pages.py`（同 `_gen_carto_appearance_pages.py` 套路）：`MarkerPath.md` 成名表页（7 张成员图 + 表 + `Shared parameters` + `Custom` 自建形状示例），另生 7 个类页（真实签名徽标、`Optional`、`Attributes`、真跑示例）；配图 `_make_carto_marker_images.py` 用真实 scatter 输出；侧边栏 `inres` 组平铺 10 项（MarkerPath + 7 形态 + WorldLayer + WorldDataset），`carto/README.md` 的成员清单同步 |
+| 测试 | 新增 `tests/test_carto_marker.py`（62 项）：路径合法性、归一化、`size` / `rotate` 变换、名字与 marker 互操作、同参合并、登记表三条拒绝路径、坏参数、doc-style 检查（单行摘要、`Optional` 横线长度、`name = type. Default x.`、参数名集合与签名一致）、`Members` 标题回归 |
+| 验证 | `pytest tests -q` **437 passed**（原 367 + 新增 62 + 新页示例 8）；`npm run build` 通过，`Rendering 175 pages`；`node .vuepress/_check_pages.cjs` **187 页 0 错误**；名表页 7 张图、侧边栏 7 个成员链接均在产物里核对到 |

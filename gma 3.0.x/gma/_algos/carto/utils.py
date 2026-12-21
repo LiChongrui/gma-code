@@ -169,6 +169,14 @@ def to_marker_obj(marker):
     if marker is None:
         marker = plt.rcParams['scatter.marker']
 
+    if isinstance(marker, str):
+        ## 名字先查标记登记表，命中则按默认参数构造，未命中交给 matplotlib
+        from .resources import MARKERS
+        marker_cls = MARKERS.get(marker)
+        if marker_cls is not None:
+            marker_obj = marker_cls()
+            return marker_obj
+
     if isinstance(marker, mk.MarkerStyle):
         ## 就地增强传入的标记样式，避免改动 matplotlib 的全局类
         marker.__class__ = PlotMarkerStyle

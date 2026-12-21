@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 '''
-Built-in cartographic resources: world base layer, marker paths and the table of map
-appearance names.
+Built-in cartographic resources: world base layer, marker shapes and the table of
+map appearance names.
 
 Examples
 --------
@@ -17,6 +17,8 @@ GMA_World_Country_50m 239 MultiPolygon
 (1, 900, 1800)
 >>> print(inres.MarkerPath.Heart(size = 2).vertices.shape)
 (100, 2)
+>>> print(inres.MarkerPath.Star(points = 6).name)
+Star
 '''
 
 from .._algos.carto import resources as _res
@@ -24,7 +26,11 @@ from .._algos.carto import appearance as _ap
 
 WorldLayer = _res.WorldLayer()
 WorldDataset = _res.WorldDataset()
-MarkerPath = _res.MarkerPath()
+
+MarkerPath = _res.MarkerPath
+MarkerPathBase = _res.MarkerPathBase
+MARKERS = _res.MARKERS
+register_marker = _res.register_marker
 
 Composs = _ap.Composs
 ScaleBar = _ap.ScaleBar

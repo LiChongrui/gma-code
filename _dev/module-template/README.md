@@ -504,7 +504,8 @@ gma/
 `carto` 的三处口径补充：
 
 1. **`pixel.zoom_limit` 只在 `env.Carto['raster']` 定义**：`raster.py` 直接取值，不再写 `8000000` 兜底字面值；`geo/dataset.py` 的同名兜底待下一轮收敛；
-2. **`MarkerPath` 是标记形状工厂**：`Flower`、`Spiral`、`Heart`、`Gear`、`Infinity` 为方法而非 `property`，参数含 `size`（`Gear` 用齿数与外/内半径），返回 `matplotlib.path.Path`；
-3. **标记样式不改第三方类**：`to_marker_obj` 返回 `PlotMarkerStyle`（`MarkerStyle` 子类，`str`/`repr` 给出标记名，供样式表分组与图例标签），传入的 `MarkerStyle` 就地改类，不修改 matplotlib 的全局类。
+2. **`MarkerPath` 是标记形状名表**：`Flower`、`Gear`、`Heart`、`Infinity`、`Pin`、`Spiral`、`Star` 为类（各自 `__init__` 收自己的形状参数），名表本身与 `Composs`/`ScaleBar` 同构（`@const` 实例）；形状类继承 `MarkerPathBase`（即 `PlotMarkerStyle` 子类），实例既是合法 matplotlib marker 又暴露 `.vertices`/`.codes`，`str`/`repr` 给出成员名，`__eq__`/`__hash__` 按几何量，故同参数实例在样式表里合并成一组；`size`/`rotate` 在基类，路径按 `max|v|` 归一后乘 `size`、再逆时针旋转，matplotlib 绘制时再缩放到 marker 框；
+3. **`MARKERS` / `register_marker`**：`{"类名": 形状类}`，由名表派生，`to_marker_obj` 认名字时先查它，命中则按默认参数构造，未命中落回 matplotlib；与 `MAP_APPS`/`register_appearance` 同签名口径；
+4. **标记样式不改第三方类**：`to_marker_obj` 返回 `PlotMarkerStyle`（`MarkerStyle` 子类，`str`/`repr` 给出标记名，供样式表分组与图例标签），传入的 `MarkerStyle` 就地改类，不修改 matplotlib 的全局类；`MarkerPathBase` 本身已是 `PlotMarkerStyle`，走首分支直接返回，不会被就地改类。
 
 

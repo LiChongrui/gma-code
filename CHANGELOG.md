@@ -11,6 +11,19 @@ First alpha of the 3.0.6.3 line, a preview of the appearance work.
 
 ### Added
 
+- `carto.inres.MarkerPath` grew `Pin` and `Star` besides the five shapes, and the
+  shapes became classes: `Flower`, `Gear`, `Heart`, `Infinity`, `Pin`, `Spiral` and
+  `Star` each declare their own parameters in `__init__`, over a `MarkerPathBase` that
+  keeps `size` and `rotate`. An instance is a matplotlib marker itself, so
+  `pointmarkers` takes it directly, and it still exposes `.vertices` and `.codes`.
+  `str`/`repr` give the member name, so the style table groups identical shapes and a
+  legend reads `Heart` instead of a path repr.
+
+- `carto.inres.register_marker(*markers, overwrite = False)` and `MARKERS` register a
+  shape written by hand, and `pointmarkers = 'MarkerDiamond'` then resolves the name
+  back to the class. `MarkerPathBase` is exported with them, which is all a custom
+  shape needs.
+
 - `Dataset.to_xarray(chunks = ...)` reads a raster in windows instead of loading it
   whole: the variable becomes a dask array whose blocks are fetched from the file
   only when computed. Sizes may be an int for every dimension, a tuple in variable
@@ -48,6 +61,17 @@ First alpha of the 3.0.6.3 line, a preview of the appearance work.
 
 ### Changed
 
+- `inres.MarkerPath` is a catalog of classes rather than an instance of a factory of
+  methods, the same shape as `Composs` and `ScaleBar`. `inres.MarkerPath.Heart(size = 2)`
+  still returns the shape and `.vertices` still gives `(100, 2)`.
+- `MarkerGear` parameters renamed: `n_teeth`, `outer_r`, `inner_r` and `tooth_depth`
+  are now `teeth`, `radius`, `inner` and `depth`, the last two read as fractions of
+  `radius`. The old names are removed, not deprecated.
+- Every marker path is normalised to an extent of `size` from its centre, so the
+  members keep their proportions. `size` no longer changes how large a point is drawn,
+  since matplotlib resizes a custom marker to the marker box; `pointsizes` does.
+- `MarkerFlower` is a cosine rosette instead of six wedges joined at the centre, so it
+  reads as a flower at map size rather than a star with spokes.
 - `ScaleBar.Normal1` renamed `ScaleBar.Ticks`, and the class `ScaleBarNormal1` renamed
   `ScaleBarTicks`, matching the other members whose catalog name is the class name
   without the `ScaleBar` prefix. The old name is removed, not deprecated.
@@ -92,9 +116,11 @@ warning, so code using them now fails with `AttributeError` instead of drifting 
   vertical axis of its shape. The glyph path was placed with its left edge on the axis,
   so `Cross`, `Needle` and `Chevron` carried the label half a character to the right;
   `Arrow`, `Star`, `Rose`, `Bullseye` and `Dial` already centred it and are unchanged.
-- The `Members` heading of the `carto.inres.Composs` and `carto.inres.ScaleBar`
-  docstrings ran into the first entry on one line, so `help()` showed
-  `Members -------- Arrow: ...`. Both are a heading again, with the entries under it.
+- The `Members` heading of the `carto.inres.Composs`, `carto.inres.ScaleBar`,
+  `carto.inres.MarkerPath`, `WorldLayer` and `WorldDataset` docstrings ran into the
+  first entry on one line, so `help()` showed `Members -------- Arrow: ...`. All five
+  are a heading again, with the entries under it.
+- The `WorldDataset.NaturalEarth` docstring broke a word into `n atural earth`.
 
 ### Packaging
 
