@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 '''Thermodynamic diagnostics: vapor pressure, dew point, relative humidity, wet bulb
-temperature, potential temperature and the lifting condensation level.'''
+temperature, potential temperature and the lifting condensation level.
+
+Private. The public shell ``gma.climet.thermo`` was withdrawn and this module is no
+longer reachable through ``gma.climet``; it is kept for internal reuse only.
+'''
 
 from . import np, to_numeric_array
 

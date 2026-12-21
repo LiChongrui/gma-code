@@ -518,6 +518,8 @@ for (row_off, column_off, rows, columns), ar in ds._iter_array_(
 
 ## 十九、气象热力学诊断量（thermo）
 
+> 本节所述能力已于第二十三节撤下公开接口，gma.climet.thermo 不再存在。
+
 对比评估里 P2 的第一项是「补 5–8 个高频气象诊断量」，点名位温、露点、湿球温度、LCL、
 CAPE/CIN，口径是「只覆盖做干旱与地表通量时常被顺手调用的那几个」。这轮落了 7 个，
 新增子模块 `gma.climet.thermo`。
@@ -802,3 +804,42 @@ with warnings.catch_warnings(record = True) as caught:
 
 `api_hygiene.py` 现在把 `Ellips` 归入 `accepted_typos`，与 `known_typos` 分开输出，这样基线
 能区分「还没修」和「决定不修」。
+## 二十三、撤下 thermo 公开接口
+
+第二十三节的口径来自作者：**「对外接口先去掉，目前还不想有这个内容」**，落地方式选「只撤公开接口，
+实现留私有」——不删算法，只让它在 `gma` 的命名空间里消失。
+
+### 23.1 落地清单
+
+| 位置 | 改动 |
+| --- | --- |
+| `gma/climet/__init__.py` | `from . import astronomy, diagnosis, et0, index`，去掉 `thermo` |
+| `gma/climet/thermo.py` | 删除（228 行公开外壳，7 个入口） |
+| `gma/_algos/climet/thermo.py` | 保留，docstring 注明「Public shell withdrawn, private only」 |
+| 站点 `climet/thermo/` | 7 页 md 整体删除 |
+| 站点 `.vuepress/config/sidebar.js` | 删掉 `thermo` 分组（13 行） |
+| 站点 `climet/README.md` | 删 1 行子模块表 + 7 行接口表；「five submodules」改「four」 |
+| `CONTRIBUTING.md` | 示例路径 `climet/thermo/LCL.md#1` 改 `climet/et0/Hargreaves.md#1`；块计数 329 → 325 |
+| `CHANGELOG.md` | `Removed` 段补 1 条，列出模块与 7 个入口 |
+
+### 23.2 为什么删外壳而不加兼容垫层
+
+「撤下对外接口」与「保留一个 `__getattr__` 转发、只打警告」是两件事：后者仍然是一次公开承诺，
+只是把移除时间往后推。既然目标是「目前不对外提供」，就把名字从 `dir(gma.climet)` 里拿掉，
+让 `hasattr(climet, 'thermo')` 直接 False。破坏性是明确的，也不写进过渡期。
+
+### 23.3 恢复路径
+
+算法层完整保留在 `gma/_algos/climet/thermo.py`（135 行，未改逻辑）。要恢复公开接口，只需
+从 git 取回外壳文件并放回 `climet/__init__.py` 的导入列表——这也是「实现留私有」的实际含义：
+移除的是命名空间里的入口，不是能力本身。
+
+### 23.4 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 命名空间 | `hasattr(gma.climet, 'thermo')` = False；`dir` 只剩 `astronomy / diagnosis / et0 / index` |
+| 文档示例 | 332 → **325** 段（7 页各 1 段） |
+| `pytest tests -q` | **332 passed**（325 示例 + 7 smoke），13 s |
+| 站点残留 | `docs` 全量 grep `thermo|湿球|WetBulb` 命中 0 |
+| 包内残留 | `gma 3.0.x` 的 `.py` 里只剩 `_algos/climet/thermo.py` 与其自述注释 |

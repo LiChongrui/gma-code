@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
 - The misspelled `MapBoundary` members `targe_bounds`, `frame_in_targe` and
   `world_in_targe`. The class was never exported; `target_bounds`, `frame_in_target`
   and `world_in_target` stay.
+- `gma.climet.thermo` and its seven entry points (`SaturationVaporPressure`,
+  `VaporPressure`, `DewPoint`, `RelativeHumidity`, `WetBulbTemperature`,
+  `PotentialTemperature`, `LCL`). The engine under `gma._algos.climet.thermo` is
+  kept as a private module; nothing in `gma.climet` exposes it.
 
 These four aliases only ever said "Deprecated" in their docstring and never raised a
 warning, so code using them now fails with `AttributeError` instead of drifting along.
