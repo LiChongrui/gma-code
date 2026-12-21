@@ -13,8 +13,27 @@ All notable changes to this project are documented here. The format follows
   order, a dict keyed by dimension name, or `'auto'`. dask is imported for this path
   only and stays optional; the eager path is unchanged and still needs xarray alone.
 
+- `carto.inres.ScaleBar` grew six segmented bars besides `Ticks`: `Alternating`,
+  `DoubleAlternating`, `Hollow`, `Stepped`, `Division` and `DoubleDivision`, after the
+  ArcGIS Pro scale bar styles. All six share `height`, `divisions`, `subdivisions`,
+  `colors`, `numbers` and `labels`; `marks` and `midpoint` tune the two line styles and
+  `step` tunes `Stepped`. Only the first division is subdivided, as in most printed
+  maps. `ScaleBarBase` is untouched; the shared segmentation lives in a private
+  `_SegmentBar` base.
+
+- `MapFrame.add_appearance(app_kwargs = ...)` and `MapAppearance(app_kwargs = ...)`
+  pass constructor parameters to the appearance class, so
+  `mf.add_appearance(inres.ScaleBar.Alternating, app_kwargs = {'divisions': 5})` works.
+  Before, such keywords were silently dropped when a class or a registered name was
+  given, and only an instance kept them.
+
 ### Changed
 
+- `ScaleBar.Normal1` renamed `ScaleBar.Ticks`, and the class `ScaleBarNormal1` renamed
+  `ScaleBarTicks`, matching the other members whose catalog name is the class name
+  without the `ScaleBar` prefix. The old name is removed, not deprecated.
+- The scale bar `scale_height` parameter renamed `height`, and the misspelled
+  `minor_ticks` key `'hight'` renamed `'height'`.
 - `Layer.voronoj_diagram` renamed `voronoi_diagram`. The internal `ST_VoronojDiagram`
   is the GEOS function name and keeps its spelling.
 

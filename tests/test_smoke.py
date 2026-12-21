@@ -188,3 +188,94 @@ def test_to_xarray_chunks_rejects_bad_values(tmp_path):
         ds.to_xarray(band_dim="band", y_dim="y", x_dim="x", chunks=0)
     with pytest.raises(Exception):
         ds.to_xarray(band_dim="band", y_dim="y", x_dim="x", chunks=(4, 4))
+
+
+def _stub_frame(left=93.9, bottom=39.4, right=94.4, top=39.65):
+    class _Ax:
+        def get_xlim(self):
+            return (left, right)
+
+        def get_ylim(self):
+            return (bottom, top)
+
+    class _Frame:
+        ax = _Ax()
+        crs = "EPSG:4326"
+
+    return _Frame()
+
+
+BAR_NAMES = ("Ticks", "Alternating", "DoubleAlternating", "Hollow", "Stepped",
+             "Division", "DoubleDivision")
+
+
+def test_scale_bar_catalog_names():
+    from gma.carto import inres
+
+    for name in BAR_NAMES:
+        app = getattr(inres.ScaleBar, name)
+        assert app.__name__ == f"ScaleBar{name}"
+    assert not hasattr(inres.ScaleBar, "Normal1")
+
+
+def test_scale_bar_styles_build():
+    from gma.carto import inres
+
+    for name in BAR_NAMES:
+        app = getattr(inres.ScaleBar, name)(map_frame=_stub_frame())
+        items = app.build()
+        assert items["label"], name
+        assert items["unit"].s == "km", name
+        assert ("main" in items) or ("fill" in items), name
+
+
+def test_scale_bar_divisions_and_labels():
+    from gma.carto import inres
+
+    app = inres.ScaleBar.Alternating(map_frame=_stub_frame(), divisions=4,
+                                     subdivisions=2, decimals=0)
+    items = app.build()
+
+    assert len(items["fill"]._paths) == 5
+    assert len(items["label"]) == 6
+    assert items["label"][0].s == "0"
+    assert float(items["label"][-1].s) == pytest.approx(13, abs = 1)
+
+    app = inres.ScaleBar.Alternating(map_frame=_stub_frame(), divisions=4,
+                                     numbers="ends")
+    assert len(app.build()["label"]) == 2
+
+
+def test_scale_bar_rejects_bad_values():
+    from gma.carto import inres
+
+    for bad in ({"divisions": 0}, {"subdivisions": -1},
+                {"colors": ("black",)}, {"numbers": "all"},
+                {"labels": "top"}):
+        with pytest.raises(Exception):
+            inres.ScaleBar.Alternating(map_frame=_stub_frame(), **bad)
+
+
+def test_scale_bar_skips_empty_collections():
+    from gma.carto import inres
+
+    items = inres.ScaleBar.Hollow(map_frame=_stub_frame(),
+                                  divisions=1).build()
+    assert "main" not in items
+
+    items = inres.ScaleBar.DoubleDivision(map_frame=_stub_frame(),
+                                          divisions=5).build()
+    assert "minor" not in items
+    assert len(items["main"]._paths) == 2 + 6
+
+
+def test_map_appearance_forwards_app_kwargs():
+    from gma.carto import inres
+    from gma._algos.carto.appearance import MapAppearance
+
+    ma = MapAppearance(inres.ScaleBar.Alternating, _stub_frame(), size=0.4,
+                       app_kwargs={"unit": "m", "divisions": 5})
+
+    assert ma._ma._unit == "m"
+    assert ma._ma._divisions == 5
+    assert ma.name == "ScaleBarAlternating"

@@ -940,3 +940,137 @@ with warnings.catch_warnings(record = True) as caught:
 `chunks` 才 import dask，缺失时抛 `error.GMAError('dask is not installed, run "pip install dask" ...')`。
 即时路径的签名、返回值、dtype 与掩膜行为一字未改，老代码不受影响。`read_xarray` 接受惰性对象
 （块在转换时算进内存），所以往返链路不需要额外说明「先 compute」。
+
+---
+
+## 二十五、比例尺内置样式（对照 ArcGIS Pro）
+
+`carto.inres.ScaleBar` 原来只有一个成员 `Normal1`（三段刻度线），比例尺风格实际上只有一种。
+本轮按 ArcGIS Pro 的比例尺样式族补了六个，共七个成员；设计稿（`scalebar-styles-design.html`）
+先把接口事实核清、样式和参数定下来，再落代码。
+
+### 25.1 做之前先核实的接口事实
+
+| 事实 | 结论 |
+| --- | --- |
+| `ScaleBar` 名表成员是谁 | 只有 `Normal1 = ScaleBarNormal1` |
+| 注册表怎么来 | `MAP_APPS` 由 `Composs` 与 `ScaleBar` 的成员自动派生（`{app.__name__: app}`），类名即注册名，新增成员不用手登记 |
+| `build()` 必须返回什么 | 字典，值是 `clt.Collection` / `PlotText` / 它们的 list；`MapAppearance._build_` 按类型自动归组，`plot` 再按组套 `_def_geom_style` / `_def_text_style` 与 `coll_prop_{group}` / `text_prop_{group}` |
+| 长度与间距从哪来 | `ScaleBarBase._get_par_in_mf_()` 返回 `(mcrs, mloc, mpads, mlength)`，`mlength = length * xsize * (1 - pads[-1])`，`mpads` 已按 `length` 缩放过 |
+| 标签数值怎么算 | `SpatialMeasure([p0, p1], mcrs).distance(unit)` 得整条长度，乘分段比例后 `round` 再 `:g` |
+
+**顺带查出一个缺陷**：`MapFrame.add_appearance(cls, **kwargs)` 内部写的是
+`MapAppearance(map_app, self, loc, size)`，`**kwargs` 只转给了 `plot`，构造器一个参数也收不到。
+所以 `mf.add_appearance(inres.ScaleBar.Normal1, unit = 'm')` 会被静默忽略（实测仍是 `km`），
+只有传实例才生效。这条在本轮一并补上（见 25.4）。
+
+### 25.2 七个成员
+
+| 名表成员 | 类 | 几何 |
+| --- | --- | --- |
+| `Ticks` | `ScaleBarTicks` | 原 `Normal1`，底线上加主/次刻度线 |
+| `Alternating` | `ScaleBarAlternating` | 分格色块黑白交替，首格再细分成小格 |
+| `DoubleAlternating` | `ScaleBarDoubleAlternating` | 上下两行色块，下行与上行反相 |
+| `Hollow` | `ScaleBarHollow` | 白底黑框空心块，只在主分割处分隔 |
+| `Stepped` | `ScaleBarStepped` | 单条折线，顶边在满高与半高之间跳变 |
+| `Division` | `ScaleBarDivision` | 单条底线 + 标记，首格用短标记细分 |
+| `DoubleDivision` | `ScaleBarDoubleDivision` | 两条平行线，标记夹在中间 |
+
+命名按用户裁定的口径：名表成员取类名去掉 `ScaleBar` 前缀，`Normal1` 一并改成 `Ticks`，
+旧名直接删除、不做过渡别名——`Normal1` 与 `Ticks` 并存会让「名表成员名 = 类名去前缀」这条
+规律出现例外，而这条规律正是 `MAP_APPS` 自动派生的前提。
+
+### 25.3 共用参数与只属于某几个样式的参数
+
+六个分段样式共用一套参数，`Ticks` 保留它原有的三个：
+
+| 参数 | 默认 | 作用域 | 含义 |
+| --- | --- | --- | --- |
+| `unit` / `decimals` / `pad` / `length` | 七个成员 | `'km'` / `1` / `0.02` / `0.3` | 与原来一致 |
+| `height` | `0.12`（`DoubleDivision` 为 `0.08`） | 全部 | 条高，按条长取比例；原来的 `scale_height` 改名而来 |
+| `divisions` | `4` | 六个分段样式 | 主分割数 |
+| `subdivisions` | `2`（`Hollow`、`Stepped`、`DoubleDivision` 为 `0`） | 同上 | 首格细分格数，`0` 表示不细分 |
+| `colors` | `('black', 'white')` | 同上 | 两色，第一格用第一个 |
+| `numbers` | `'divisions'` | 同上 | `'divisions'` / `'ends'` / `'none'` |
+| `labels` | `'above'` | 同上 | `'above'` / `'below'`，同时决定文字的对齐基准 |
+| `marks` | `{'division': 1.0, 'subdivision': 0.6}` | `Division`、`DoubleDivision` | 两类标记的高度，按条高取比例 |
+| `midpoint` | `False` | `Division` | 是否在首格中线补一根短标记 |
+| `step` | `0.5` | `Stepped` | 低格的高度，按条高取比例 |
+| `spindle` / `minor_ticks` | `0.5` / `{'position': [0.25, 0.75], 'height': 0.08}` | `Ticks` | `minor_ticks` 里拼错的 `'hight'` 一并改成 `'height'` |
+
+`colors`、`numbers`、`labels`、`divisions`、`subdivisions` 五个参数都在构造期校验，越界或
+枚举外一律 `ParameterError`，错误文本用英文并回显收到的值。
+
+### 25.4 内部结构：一个私有基类 + 只写几何的子类
+
+```
+ScaleBarBase
+├── ScaleBarTicks              原 Normal1 改写，不参与分段
+└── _SegmentBar                私有：校验 / 分段 / 数字 / 单位
+    ├── ScaleBarAlternating
+    ├── ScaleBarDoubleAlternating
+    ├── ScaleBarHollow
+    ├── ScaleBarStepped
+    ├── ScaleBarDivision
+    └── ScaleBarDoubleDivision
+```
+
+`_SegmentBar` 只做四件事，子类只负责几何：
+
+| 方法 | 职责 |
+| --- | --- |
+| `_check_()` | 校验上面五个参数 |
+| `_layout_()` | 取 `(mcrs, mloc, mpads, mlength, height)`，算出格子列表与要标数字的位置 |
+| `_distance_()` / `_texts_()` | 整条长度；数字文本（按 `labels` 定符号）与单位文本 |
+| `_cell_box_()` / `_mark_heights_()` | 一格的闭合矩形；每根标记该多高（主分割还是细分，按 1e-9 容差判定，不用浮点相等） |
+
+分段规则只有一条：**首格按 `subdivisions` 等分，其余格不细分**。`subdivisions = 0` 时首格
+退化为整格，与其余格一致。
+
+`app_kwargs` 通道同时加在 `MapFrame.add_appearance` 与 `MapAppearance.__init__` 上，
+合并顺序是 `{**app_kwargs, **kwargs}`（显式关键字优先），传入实例时两者都被忽略：
+
+```python
+mf.add_appearance(inres.ScaleBar.Alternating, loc = (0.66, 0.10), size = 0.30,
+                  app_kwargs = {'divisions': 5, 'unit': 'km'})
+```
+
+### 25.5 渲染验收中修掉的两个缺陷
+
+设计稿给的是手写 SVG，代码落地要过真实渲染。逐个样式出图后修了两处：
+
+1. **色块画成了三角**：`PolyCollection` 的路径码写成 `[1, 2, 2, 79]` 配 4 个顶点，
+   `CLOSEPOLY` 的顶点被忽略，实际只画了两条边就闭合，矩形退化成三角形（渲染图上是一片
+   斜切的楔形）。改成 5 个顶点（首点重复）+ `[1, 2, 2, 2, 79]`。
+2. **单位文本压住最后一个数字**：`DoubleDivision` 最初把单位抬到上线的同一水平，
+   与右端居中的末位数字重叠；改回与其余样式一致的基线位置，并把它自己的 `height`
+   默认值从 `0.045` 提到 `0.08`，两条线在常规尺寸下才分得开。
+3. **空集合让整个外观画不出来**：站点示例用 `DoubleDivision` 时直接崩在
+   `get_paths_bounds(coll._paths)` —— `TypeError: cannot unpack non-iterable NoneType`。
+   根因不是示例写错，而是「没有标记的集合」也进了返回字典：`DoubleDivision` 默认
+   `subdivisions = 0` 后 `minor` 一条路径都没有，`Hollow` 在 `divisions = 1` 时 `main`
+   同样为空，`get_paths_bounds([])` 返回 `None`，边界计算随即解包失败。改法是不把空集合
+   放进结果字典（`Ticks` 的 `minor`、`Hollow` 的 `main`、两个线状样式的 `minor` 都已加判断），
+   并补一个用例锁住这条边界。
+
+### 25.6 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 构造 + `build()` | 七个成员全部返回 `label` / `unit` / 几何，几何路径数与分段数逐项核对 |
+| 分段几何 | `Stepped` 顶点序列实测「高—低—高—低」；`DoubleAlternating` 每格上下两块，共 `2 × 格子数` 条路径 |
+| 参数校验 | `divisions = 0`、`subdivisions = -1`、单色 `colors`、`numbers = 'x'`、`labels = 'x'` 全部 `ParameterError` |
+| 空集合 | `Hollow(divisions = 1)` 无 `main`、`DoubleDivision()` 无 `minor`，两者都能正常出图 |
+| `app_kwargs` | `MapAppearance(... app_kwargs = {'unit': 'm', 'divisions': 5})` 后 `_unit == 'm'`、`_divisions == 5` |
+| 渲染 | 七个样式先各出一张 200 dpi 单图，再拼成一张对照图逐行看过，色块形状、标记高度、单位位置确认 |
+| `pytest tests -q` | **342 passed**（336 → 342，新增 6 个 smoke 用例），12.7 s |
+| 站点 | `carto/inres/ScaleBar.md` 重写为七成员 + 分组参数，示例与输出块一致；`MapFrame.md`、`LayoutPatterns.md`、`carto/README.md` 的旧名同步 |
+
+### 25.7 不做项
+
+| 项 | 原因 |
+| --- | --- |
+| fitting strategy（自动调分段值凑整宽度） | 与 `length` 的语义冲突：一个是「占图框比例」，一个是「凑成整数公里」，同时存在会有两种尺寸来源 |
+| 双单位（英里 + 公里并排） | 需要再造一套「第二单位」参数，`unit` 的语义会分叉；真要双单位，用两个比例尺并排即可 |
+| 按页面物理单位定宽（cm/inch） | `MapAppearance` 的尺寸体系是「占图框宽度比例」，引入物理单位要改整条链路 |
+| 旋转 / 斜放 | `_set_poly_in_sub_axes_` 用轴对齐的子图承载要素，旋转要换成变换矩阵，收益不足 |

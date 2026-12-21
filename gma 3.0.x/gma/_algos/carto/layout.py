@@ -262,12 +262,13 @@ class MapFrame(MapFrameBase):
         22 [85, 100, 115, 130] [25, 35, 45]
         >>> ma = mf.add_appearance(inres.Composs.Normal1,
         ...                        loc = (0.04, 0.86), size = 0.06)
-        >>> sb = mf.add_appearance(inres.ScaleBar.Normal1,
-        ...                        loc = (0.66, 0.10), size = 0.30)
+        >>> sb = mf.add_appearance(inres.ScaleBar.Alternating,
+        ...                        loc = (0.66, 0.10), size = 0.30,
+        ...                        app_kwargs = {'divisions': 5, 'unit': 'km'})
         >>> print(ma)
         <MapAppearance:compass-CompassNormal1>
         >>> print(sb)
-        <MapAppearance:scale bar-ScaleBarNormal1>
+        <MapAppearance:scale bar-ScaleBarAlternating>
         >>> fig = mf.ax.figure
         >>> fig.savefig('country.png', dpi = 300, bbox_inches = 'tight')
         >>> ds = gio.open_raster(sample_data.path('lst'))
@@ -281,7 +282,7 @@ class MapFrame(MapFrameBase):
         super().__init__(ax, crs, bounds, **kwargs)
 
     def add_appearance(self, map_app = 'CompassNormal1', loc = (0, 0), size = None,
-        **kwargs):
+        app_kwargs = None, **kwargs):
         '''
         Add a map appearance to this map frame.
 
@@ -301,6 +302,11 @@ class MapFrame(MapFrameBase):
             The size of the map appearance, given as a fraction of the map frame width.
             Default(None) keep the size defined by the appearance itself.
 
+        app_kwargs = dict or None. Default None.
+            The parameters of the appearance constructor, for example
+            {'unit': 'm', 'divisions': 5} for a scale bar. They are ignored when map_app
+            is an appearance instance.
+
         **kwargs
             Other parameters passed to MapAppearance.plot.
 
@@ -309,7 +315,7 @@ class MapFrame(MapFrameBase):
         MapAppearance.
         '''
 
-        ma = MapAppearance(map_app, self, loc, size)
+        ma = MapAppearance(map_app, self, loc, size, app_kwargs = app_kwargs)
         ma.plot(**kwargs)
 
         self._map_appearances.setdefault(ma.mtype, []).append(ma)

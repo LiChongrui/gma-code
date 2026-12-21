@@ -8,8 +8,8 @@ Examples
 >>> from gma.carto import inres
 >>> print(inres.Composs.Normal1.__name__)
 CompassNormal1
->>> print(inres.ScaleBar.Normal1.__name__)
-ScaleBarNormal1
+>>> print(inres.ScaleBar.Alternating.__name__)
+ScaleBarAlternating
 >>> ly = inres.WorldLayer.Country
 >>> print(ly.name, len(ly), ly.gtype)
 GMA_World_Country_50m 239 MultiPolygon

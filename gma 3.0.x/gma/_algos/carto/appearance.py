@@ -73,18 +73,18 @@ class ScaleBarBase:
 
         return mcrs, (mloc0, mloc1), mpads, mlength
 
-class ScaleBarNormal1(ScaleBarBase):
-    '''GMA ScaleBar 1.'''
+class ScaleBarTicks(ScaleBarBase):
+    '''A scale line with a few ticks on the ends and in between.'''
 
     def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
-        spindle = 0.5,
-                 scale_height = 0.12, minor_ticks = {'position': [0.25, 0.75], 'hight'
-                                                     : 0.08},
-                 **kwargs):
+                 spindle = 0.5, height = 0.12, minor_ticks = None, **kwargs):
 
         super().__init__(unit, pad, length, **kwargs)
 
-        self._scale_height = scale_height
+        if minor_ticks is None:
+            minor_ticks = {'position': [0.25, 0.75], 'height': 0.08}
+
+        self._height = height
         self._spindle = tools.keep_iterable(spindle)
         self._decimals = decimals
         self._minor_ticks = minor_ticks
@@ -92,8 +92,8 @@ class ScaleBarNormal1(ScaleBarBase):
         self._def_text_style = {'unit': dict(ha = 'left', va = 'bottom'),
                                 'label': dict(ha = 'center', va = 'bottom')}
 
-        self._def_geom_style = {'main'
-            : dict(edgecolors = 'black', capstyle = 'projecting'),
+        self._def_geom_style = {'main': dict(edgecolors = 'black',
+                                             capstyle = 'projecting'),
                                 'minor': dict(edgecolors = 'black',
                                               capstyle = 'projecting')}
 
@@ -103,7 +103,7 @@ class ScaleBarNormal1(ScaleBarBase):
         scale_bar = {}
 
         mcrs, mloc, mpads, mlength = self._get_par_in_mf_()
-        height = mlength * self._scale_height
+        height = mlength * self._height
 
         p0 = mloc
         p1 = [p0[0] + mlength, p0[1]]
@@ -136,12 +136,11 @@ class ScaleBarNormal1(ScaleBarBase):
         u_text = PlotText(u_x, u_y, self._unit)
 
         minor_pos = self._minor_ticks.get('position', [])
-        minor_height = self._minor_ticks.get('hight',
-            self._scale_height * 0.5) * mlength
+        minor_height = self._minor_ticks.get('height',
+            self._height * 0.5) * mlength
 
         minor = LineCollection()
         minor_paths = []
-        minor._paths = minor_paths
 
         for pos in minor_pos:
             if pos in spindle or pos <= 0 or pos >= 1:
@@ -154,10 +153,414 @@ class ScaleBarNormal1(ScaleBarBase):
             bar_codes_m = [1, 2]
             minor_paths.append(mpath.Path(bar_vertices_m, bar_codes_m))
 
-        scale_bar['minor'] = minor
+        if minor_paths:
+            minor._paths = minor_paths
+            scale_bar['minor'] = minor
+
         scale_bar['unit'] = u_text
         scale_bar['main'] = main
         scale_bar['label'] = texts
+
+        return scale_bar
+
+class _SegmentBar(ScaleBarBase):
+
+    '''比例尺分段基类：分段、数字与单位文本，子类只管几何。'''
+
+    def __init__(self, unit = 'km', decimals = 1, pad = 0.02, length = 0.3,
+                 height = 0.12, divisions = 4, subdivisions = 2,
+                 colors = ('black', 'white'), numbers = 'divisions',
+                 labels = 'above', marks = None, **kwargs):
+
+        super().__init__(unit, pad, length, **kwargs)
+
+        self._height = height
+        self._decimals = decimals
+        self._divisions = divisions
+        self._subdivisions = subdivisions
+        self._colors = list(colors)
+        self._numbers = numbers
+        self._labels = labels
+        self._marks = {} if marks is None else dict(marks)
+
+        self._check_()
+
+        if self._labels == 'above':
+            self._def_text_style = {'unit': dict(ha = 'left', va = 'bottom'),
+                                    'label': dict(ha = 'center', va = 'bottom')}
+        else:
+            self._def_text_style = {'unit': dict(ha = 'left', va = 'top'),
+                                    'label': dict(ha = 'center', va = 'top')}
+
+    def _check_(self):
+
+        '''校验分段与文本参数。'''
+        if self._divisions < 1:
+            raise error.ParameterError(
+                f'divisions needs a positive int, got {self._divisions}.')
+        if self._subdivisions < 0:
+            raise error.ParameterError(
+                'subdivisions needs a non-negative int, got '
+                f'{self._subdivisions}.')
+        if len(self._colors) != 2:
+            raise error.ParameterError(
+                f'colors needs two entries, got {len(self._colors)}.')
+        if self._numbers not in ('divisions', 'ends', 'none'):
+            raise error.ParameterError(
+                "numbers needs 'divisions', 'ends' or 'none', got "
+                f'{self._numbers!r}.')
+        if self._labels not in ('above', 'below'):
+            raise error.ParameterError(
+                f"labels needs 'above' or 'below', got {self._labels!r}.")
+
+    def _layout_(self):
+
+        '''给出几何参数、分段格子与标签位置。'''
+        mcrs, mloc, mpads, mlength = self._get_par_in_mf_()
+        height = mlength * self._height
+
+        d, sb = self._divisions, self._subdivisions
+        if sb:
+            cells = [(i / (d * sb), (i + 1) / (d * sb)) for i in range(sb)]
+        else:
+            cells = [(0.0, 1 / d)]
+        cells += [(k / d, (k + 1) / d) for k in range(1, d)]
+
+        if self._numbers == 'divisions':
+            ss = {0.0, 1.0} | {cell[0] for cell in cells}
+        elif self._numbers == 'ends':
+            ss = {0.0, 1.0}
+        else:
+            ss = set()
+
+        res = (mcrs, mloc, mpads, mlength, height, cells, sorted(ss))
+
+        return res
+
+    def _distance_(self, mcrs, mloc, mlength):
+
+        '''整条比例尺在指定单位下的真实长度。'''
+        p0 = mloc
+        p1 = [p0[0] + mlength, p0[1]]
+        mis = SpatialMeasure([p0, p1], mcrs)
+        res = mis.distance(self._unit)
+
+        return res
+
+    def _texts_(self, mloc, mpads, mlength, height, ss, dis):
+
+        '''生成刻度的数字与单位文本。'''
+        sign = 1 if self._labels == 'above' else -1
+        y = mloc[1] + sign * (height + mpads[0])
+
+        texts = []
+        for s in ss:
+            x = mloc[0] + mlength * s
+            t = f'{round(s * dis, self._decimals):g}'
+            texts.append(PlotText(x, y, t))
+
+        u_x = mloc[0] + mlength + mpads[1]
+        u_text = PlotText(u_x, mloc[1], self._unit)
+
+        res = (texts, u_text)
+
+        return res
+
+    def _cell_box_(self, mloc, mlength, s0, s1, y0, y1):
+
+        '''一格对应的闭合矩形路径。'''
+        x0 = mloc[0] + mlength * s0
+        x1 = mloc[0] + mlength * s1
+
+        res = [(x0, y0), (x0, y1), (x1, y1), (x1, y0), (x0, y0)]
+
+        return res
+
+    def _mark_heights_(self, cells, d, height):
+
+        '''按主分割与细分给出每根标记的高度。'''
+        h_div = height * self._marks.get('division', 1.0)
+        h_sub = height * self._marks.get('subdivision', 0.6)
+
+        mains = [k / d for k in range(d + 1)]
+        marks = []
+        for s in sorted({cell[0] for cell in cells} | {1.0}):
+            near = min(abs(s - m) for m in mains)
+            marks.append((s, h_div if near < 1e-9 else h_sub))
+
+        res = marks
+
+        return res
+
+class ScaleBarAlternating(_SegmentBar):
+
+    '''A bar of alternating blocks, the first division subdivided.'''
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        self._def_geom_style = {'fill': dict(edgecolors = 'black',
+                                             linewidths = 0.6)}
+
+    def build(self):
+
+        '''生成交替块与文本要素。'''
+        mcrs, mloc, mpads, mlength, height, cells, ss = self._layout_()
+
+        vertices = []
+        facecolors = []
+        for i, (s0, s1) in enumerate(cells):
+            vertices.append(self._cell_box_(mloc, mlength, s0, s1, mloc[1],
+                                            mloc[1] + height))
+            facecolors.append(self._colors[i % 2])
+
+        fill = PolyCollection()
+        fill.set_polygons(vertices, [[1, 2, 2, 2, 79]] * len(vertices))
+        fill.set_facecolor(facecolors)
+
+        dis = self._distance_(mcrs, mloc, mlength)
+        texts, u_text = self._texts_(mloc, mpads, mlength, height, ss, dis)
+
+        scale_bar = {'fill': fill, 'unit': u_text, 'label': texts}
+
+        return scale_bar
+
+class ScaleBarDoubleAlternating(_SegmentBar):
+
+    '''Two rows of alternating blocks, the second row in reverse colors.'''
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        self._def_geom_style = {'fill': dict(edgecolors = 'black',
+                                             linewidths = 0.6)}
+
+    def build(self):
+
+        '''生成上下两行交替块与文本要素。'''
+        mcrs, mloc, mpads, mlength, height, cells, ss = self._layout_()
+
+        row = height / 2
+        vertices = []
+        facecolors = []
+        for i, (s0, s1) in enumerate(cells):
+            top = self._cell_box_(mloc, mlength, s0, s1, mloc[1] + row,
+                                  mloc[1] + height)
+            bottom = self._cell_box_(mloc, mlength, s0, s1, mloc[1],
+                                     mloc[1] + row)
+            vertices += [top, bottom]
+            facecolors += [self._colors[i % 2], self._colors[(i + 1) % 2]]
+
+        fill = PolyCollection()
+        fill.set_polygons(vertices, [[1, 2, 2, 2, 79]] * len(vertices))
+        fill.set_facecolor(facecolors)
+
+        dis = self._distance_(mcrs, mloc, mlength)
+        texts, u_text = self._texts_(mloc, mpads, mlength, height, ss, dis)
+
+        scale_bar = {'fill': fill, 'unit': u_text, 'label': texts}
+
+        return scale_bar
+
+class ScaleBarHollow(_SegmentBar):
+
+    '''An outlined bar with no fill, divided at the main divisions.'''
+
+    def __init__(self, **kwargs):
+
+        kwargs.setdefault('subdivisions', 0)
+        kwargs.setdefault('colors', ('white', 'white'))
+        super().__init__(**kwargs)
+
+        self._def_geom_style = {'fill': dict(edgecolors = 'black',
+                                             linewidths = 1.0),
+                                'main': dict(edgecolors = 'black',
+                                             capstyle = 'projecting')}
+
+    def build(self):
+
+        '''生成空心块、内部分割线与文本要素。'''
+        mcrs, mloc, mpads, mlength, height, cells, ss = self._layout_()
+
+        fill = PolyCollection()
+        fill.set_polygons([self._cell_box_(mloc, mlength, 0.0, 1.0, mloc[1],
+                                          mloc[1] + height)], [[1, 2, 2, 2, 79]])
+        fill.set_facecolor(self._colors[0])
+
+        main = LineCollection()
+        main_paths = []
+        for s, _ in self._mark_heights_(cells, self._divisions, height):
+            if s <= 0 or s >= 1:
+                continue
+            x = mloc[0] + mlength * s
+            main_paths.append(mpath.Path([(x, mloc[1]),
+                                          (x, mloc[1] + height)], [1, 2]))
+
+        dis = self._distance_(mcrs, mloc, mlength)
+        texts, u_text = self._texts_(mloc, mpads, mlength, height, ss, dis)
+
+        scale_bar = {'fill': fill, 'unit': u_text, 'label': texts}
+
+        if main_paths:
+            main._paths = main_paths
+            scale_bar['main'] = main
+
+        return scale_bar
+
+class ScaleBarStepped(_SegmentBar):
+
+    '''A folded line that steps between the full and half bar height.'''
+
+    def __init__(self, step = 0.5, **kwargs):
+
+        kwargs.setdefault('subdivisions', 0)
+        super().__init__(**kwargs)
+
+        self._step = step
+
+        self._def_geom_style = {'main': dict(edgecolors = 'black',
+                                             capstyle = 'projecting')}
+
+    def build(self):
+
+        '''生成阶梯折线与文本要素。'''
+        mcrs, mloc, mpads, mlength, height, cells, ss = self._layout_()
+
+        y0 = mloc[1]
+        step = height * self._step
+
+        points = [(mloc[0], y0), (mloc[0], y0 + height)]
+        top = y0 + height
+        for i, (s0, s1) in enumerate(cells):
+            now = y0 + (height if i % 2 == 0 else step)
+            if now != top:
+                points.append((mloc[0] + mlength * s0, now))
+            points.append((mloc[0] + mlength * s1, now))
+            top = now
+        points.append((mloc[0] + mlength, y0))
+
+        main = LineCollection()
+        main_paths = [mpath.Path(points, [1] + [2] * (len(points) - 1)),
+                      mpath.Path([(mloc[0], y0),
+                                  (mloc[0] + mlength, y0)], [1, 2])]
+        main._paths = main_paths
+
+        dis = self._distance_(mcrs, mloc, mlength)
+        texts, u_text = self._texts_(mloc, mpads, mlength, height, ss, dis)
+
+        scale_bar = {'main': main, 'unit': u_text, 'label': texts}
+
+        return scale_bar
+
+class ScaleBarDivision(_SegmentBar):
+
+    '''A single line with marks, the first division subdivided.'''
+
+    def __init__(self, midpoint = False, **kwargs):
+
+        kwargs.setdefault('marks', {'division': 1.0, 'subdivision': 0.6})
+        super().__init__(**kwargs)
+
+        self._midpoint = midpoint
+
+        self._def_geom_style = {'main': dict(edgecolors = 'black',
+                                             capstyle = 'projecting'),
+                                'minor': dict(edgecolors = 'black',
+                                              capstyle = 'projecting')}
+
+    def build(self):
+
+        '''生成底线、标记与文本要素。'''
+        mcrs, mloc, mpads, mlength, height, cells, ss = self._layout_()
+
+        y0 = mloc[1]
+        main = LineCollection()
+        main_paths = [mpath.Path([(mloc[0], y0), (mloc[0] + mlength, y0)],
+                                 [1, 2])]
+
+        minor = LineCollection()
+        minor_paths = []
+
+        h_div = height * self._marks.get('division', 1.0)
+        for s, mark_height in self._mark_heights_(cells,
+                                                  self._divisions, height):
+            x = mloc[0] + mlength * s
+            path = mpath.Path([(x, y0), (x, y0 + mark_height)], [1, 2])
+            if mark_height == h_div:
+                main_paths.append(path)
+            else:
+                minor_paths.append(path)
+
+        if self._midpoint:
+            x = mloc[0] + mlength / (2 * self._divisions)
+            minor_paths.append(mpath.Path([(x, y0), (x, y0 + h_div * 0.6)],
+                                          [1, 2]))
+
+        main._paths = main_paths
+
+        dis = self._distance_(mcrs, mloc, mlength)
+        texts, u_text = self._texts_(mloc, mpads, mlength, height, ss, dis)
+
+        scale_bar = {'main': main, 'unit': u_text, 'label': texts}
+
+        if minor_paths:
+            minor._paths = minor_paths
+            scale_bar['minor'] = minor
+
+        return scale_bar
+
+class ScaleBarDoubleDivision(_SegmentBar):
+
+    '''Two parallel lines with the marks drawn between them.'''
+
+    def __init__(self, **kwargs):
+
+        kwargs.setdefault('height', 0.08)
+        kwargs.setdefault('subdivisions', 0)
+        kwargs.setdefault('marks', {'division': 1.0, 'subdivision': 0.5})
+        super().__init__(**kwargs)
+
+        self._def_geom_style = {'main': dict(edgecolors = 'black',
+                                             capstyle = 'projecting'),
+                                'minor': dict(edgecolors = 'black',
+                                              capstyle = 'projecting')}
+
+    def build(self):
+
+        '''生成双线、夹线标记与文本要素。'''
+        mcrs, mloc, mpads, mlength, height, cells, ss = self._layout_()
+
+        y0 = mloc[1]
+        y1 = mloc[1] + height
+
+        main = LineCollection()
+        main_paths = [
+            mpath.Path([(mloc[0], y0), (mloc[0] + mlength, y0)], [1, 2]),
+            mpath.Path([(mloc[0], y1), (mloc[0] + mlength, y1)], [1, 2])]
+
+        minor = LineCollection()
+        minor_paths = []
+
+        h_div = height * self._marks.get('division', 1.0)
+        for s, mark_height in self._mark_heights_(cells,
+                                                  self._divisions, height):
+            x = mloc[0] + mlength * s
+            path = mpath.Path([(x, y0), (x, y0 + mark_height)], [1, 2])
+            if mark_height == h_div:
+                main_paths.append(path)
+            else:
+                minor_paths.append(path)
+
+        main._paths = main_paths
+
+        dis = self._distance_(mcrs, mloc, mlength)
+        texts, u_text = self._texts_(mloc, mpads, mlength, height, ss, dis)
+
+        scale_bar = {'main': main, 'unit': u_text, 'label': texts}
+
+        if minor_paths:
+            minor._paths = minor_paths
+            scale_bar['minor'] = minor
 
         return scale_bar
 
@@ -394,14 +797,22 @@ class MapAppearance:
         The size of the map appearance, given as a fraction of the map frame width.
         Default(None) keep the size defined by the appearance itself.
 
+    app_kwargs = dict or None. Default None.
+        The parameters of the appearance constructor. They are ignored when map_app is
+        an appearance instance, and the keywords below take precedence over them.
+
     **kwargs
         Other parameters passed to the appearance constructor.
     '''
 
-    def __init__(self, map_app, map_frame, loc = (0, 0), size = None, **kwargs):
+    def __init__(self, map_app, map_frame, loc = (0, 0), size = None,
+        app_kwargs = None, **kwargs):
 
         self._mf = map_frame
         self._loc = tools.resize_items(loc, 2)
+
+        if app_kwargs:
+            kwargs = {**app_kwargs, **kwargs}
 
         if isinstance(map_app, str):
             app_cls = MAP_APPS.get(map_app)
@@ -610,15 +1021,33 @@ class ScaleBar:
 
     '''
     Catalog of the built-in scale bar appearances. Every member is an appearance class,
-    so give the member itself (not an instance) to MapFrame.add_appearance. Main entry:
+    so give the member itself (not an instance) to MapFrame.add_appearance, or pass the
+    extra parameters through app_kwargs of that method. Main entry:
     from gma.carto import inres.
 
-    Members -------- Normal1: ScaleBarNormal1.
-        A three step bar: two main ticks on the ends, one minor tick in the middle, the
-        distances are measured on the map frame so the labels follow the bounds.
+    Members -------- Ticks: ScaleBarTicks.
+        A scale line with two main ticks on the ends and one minor tick in between.
 
-    Optional
-    --------
+        Alternating: ScaleBarAlternating.
+        Alternating blocks in the colors pair, the first division split into cells.
+
+        DoubleAlternating: ScaleBarDoubleAlternating.
+        Two rows of alternating blocks, the lower row in reverse colors.
+
+        Hollow: ScaleBarHollow.
+        A white block with a black outline, divided at the main divisions.
+
+        Stepped: ScaleBarStepped.
+        One folded line whose top edge steps between the full and half height.
+
+        Division: ScaleBarDivision.
+        A single baseline with marks, the first division split into short marks.
+
+        DoubleDivision: ScaleBarDoubleDivision.
+        Two parallel lines, with the marks drawn between them.
+
+    Optional (every member)
+    -----------------------
     unit = str. Default 'km'.
         The distance unit of the bar. It is drawn at the right end of the bar, and it
         also decides how the bar length is measured on the map frame.
@@ -632,22 +1061,65 @@ class ScaleBar:
     length = float. Default 0.3.
         The bar length, as a fraction of the map frame width.
 
+    **kwargs
+        Other parameters passed to TextStyles, such as family, size and color.
+
+    Optional (Ticks)
+    ----------------
     spindle = float or list. Default 0.5.
         The positions of the main ticks, as fractions of the bar length. The two ends
         are always ticked, so 0.5 makes a three step bar.
 
-    scale_height = float. Default 0.12.
+    height = float. Default 0.12.
         The tick height, as a fraction of the bar length.
 
-    minor_ticks = dict. Default {'position': [0.25, 0.75], 'hight': 0.08}.
+    minor_ticks = dict. Default {'position': [0.25, 0.75], 'height': 0.08}.
         The positions and the height of the minor ticks. Height is again a fraction of
         the bar length.
 
-    **kwargs
-        Other parameters passed to TextStyles, such as family, size and color.
+    Optional (the six block and line members)
+    -----------------------------------------
+    height = float. Default 0.12, or 0.08 for DoubleDivision.
+        The bar height, as a fraction of the bar length.
+
+    divisions = int. Default 4.
+        The number of divisions of the bar.
+
+    subdivisions = int. Default 2, or 0 for Hollow, Stepped and DoubleDivision.
+        The cells the first division is split into, 0 keeps it undivided. Only the
+        first division is ever subdivided, as in most printed maps.
+
+    colors = tuple of two str. Default ('black', 'white').
+        The fill colors, the first one is used by the first cell.
+
+    numbers = str. Default 'divisions'.
+        The labels to show, one of 'divisions', 'ends' and 'none'.
+
+    labels = str. Default 'above'.
+        The side of the labels, one of 'above' and 'below'.
+
+    Optional (Division and DoubleDivision)
+    --------------------------------------
+    marks = dict. Default {'division': 1.0, 'subdivision': 0.6}.
+        The mark heights of the main divisions and of the subdivisions, as fractions of
+        the bar height.
+
+    midpoint = bool. Default False.
+        Whether to draw one extra short mark at the middle of the first division.
+
+    Optional (Stepped)
+    ------------------
+    step = float. Default 0.5.
+        The height of the lowered cells, as a fraction of the bar height.
     '''
 
-    Normal1 = ScaleBarNormal1
+    Alternating = ScaleBarAlternating
+    Division = ScaleBarDivision
+    DoubleAlternating = ScaleBarDoubleAlternating
+    DoubleDivision = ScaleBarDoubleDivision
+    Hollow = ScaleBarHollow
+    Stepped = ScaleBarStepped
+    Ticks = ScaleBarTicks
 
 
 ## 外观登记表：名字 -> 外观类；名字统一取外观类名，由两个名表派生，避免两处维护
