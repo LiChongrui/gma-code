@@ -745,3 +745,60 @@ with warnings.catch_warnings(record = True) as caught:
 `api-hygiene.md` 含五类的逐项清单、迁移脚本设计（`tokenize` 改写 + dry-run + 只在属性位置
 替换 `get_area` 这类常见词）与三条待定口径；`api_hygiene.py` 可随时复跑，基线为：运行时别名
 0、源码别名 124、deprecation 行 9、笔误 6 处文件命中。
+
+---
+
+## 二十二、接口卫生执行
+
+第二十一节的盘点按确认口径落地。四条决定与落地结果：
+
+| 类 | 决定 | 落地 |
+| --- | --- | --- |
+| A | `voronoj_diagram` 改名，`Ellips` 不改 | `Layer.voronoi_diagram`；`crs.Ellips` 原样 |
+| B | 四个公开旧名直接删，不留过渡 | `Dataset.stats`、`Band.get_statistics`、`Geometry.get_area`、`Geometry.get_length` 消失 |
+| D | `MapBoundary` 不导出，其下别名全删 | `targe_bounds`、`frame_in_targe`、`world_in_targe` 消失 |
+| E | 124 个常量别名保留 | `const` 模块 doc 注明短名是旧名 |
+
+### 22.1 `Ellips` 为什么不改
+
+不是「已经写进文档不好改」，而是两个名字语义完全不同：`Ellips` 下全是参数
+字典（`Ellips.WGS_84` 给 `semi_major` 与 `inv_flattening`），`Ellipsoid` 是实例类。
+改成 `Ellipsoids` 后与 `Ellipsoid` 只差一个字母，反而更容易混；现在的 `Ellips` 拼写不完整，
+但与实例类一眼可分。
+
+### 22.2 `ST_VoronojDiagram` 不能跟着改
+
+方法名改正时，`_algos/geo/layer.py` 里传给 `SimpleSQL` 的几何函数名仍是
+`ST_VoronojDiagram`——那是 GEOS 的拼法，改了会直接调不到函数。已加注释说明 Python 侧方法名
+与几何函数名不同源。实测改后仍可用：12 个 Polygon，`edges_only=True` 得 LineString。
+
+### 22.3 纠正一处误判
+
+第二十一节把 `targe_bounds` 判成「指向不存在名字的死别名」，理由是 `dir(MapBoundary)` 里没有
+`target_bounds`。**这个判断是错的**：`target_bounds` 不在类上，而是 `__init__` 里赋值的实例
+属性（`self.target_bounds = _gen_bous_(*bounds)`），`dir(class)` 看不到。实跑
+`hasattr(MapBoundary(), 'target_bounds')` 为 True，三个旧名都是有效别名。
+
+教训：查「某名字是否存在」要用实例，不能用 `dir(类)`；实例属性、`__getattr__` 与类属性在
+`hasattr(cls, ...)` 上是三种不同结果。
+
+### 22.4 为什么直接删而不是补警告
+
+盘点的原始建议是给四个旧名补 `DeprecationWarning`。最终改为直接删，理由是补警告只是把破坏性
+变更推迟一个版本，而 3.0.x 尚未定型；这四个别名从上线起就没发过警告，不存在「用户已被提示、
+需要缓冲期」的情况。代价写进 CHANGELOG：用旧名的代码会直接 `AttributeError`。
+
+### 22.5 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 删除生效 | 7 个旧名 `hasattr` 全 False |
+| 保留项 | `Dataset.statistics`、`Band.statistics`、`Geometry.calculate_area`、`MapBoundary().target_bounds`、`crs.Ellips` 全在 |
+| `voronoi_diagram` | 12 个 Polygon / `edges_only=True` 得 LineString |
+| `pytest tests -q` | 336 passed（329 示例 + 7 smoke） |
+| `_api_probe.py` | 232 条全 OK（原 237，减去删除与改名的 5 个成员） |
+| 其余回归 | `_p0` 12、`_p1` 9、`_opt` 27、`_xrio` 49、`_thermo` 33、`_block_iter` 33 |
+| 扫描基线 | 运行时别名 0、源码别名 124、deprecation 行 2、待修笔误 4 项全为 0、`Ellips` 2 处（预期） |
+
+`api_hygiene.py` 现在把 `Ellips` 归入 `accepted_typos`，与 `known_typos` 分开输出，这样基线
+能区分「还没修」和「决定不修」。

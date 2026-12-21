@@ -34,7 +34,11 @@ SKIP_DIRS = ('__pycache__', '_lib', '_gdal')
 SKIP_PARTS = ('_algos', '_lib', '_ffi', '_gdal')
 
 KNOWN_TYPOS = ('targe_bounds', 'frame_in_targe', 'world_in_targe',
-               'voronoj_diagram', 'Ellips')
+               'voronoj_diagram')
+
+# Misspelled but kept on purpose: the table holds parameter dicts while `Ellipsoid` is an
+# instance class, and the one-letter difference of `Ellipsoids` would invite confusion.
+ACCEPTED = ('Ellips',)
 
 
 def source_files():
@@ -131,14 +135,14 @@ def deprecations():
     return found
 
 
-def known_typos():
-    '''Files that still contain one of the misspelled names as a whole word.'''
+def known_typos(names):
+    '''Files that still contain one of the given names as a whole word.'''
     found = {}
-    for name in KNOWN_TYPOS:
+    for name in names:
         found[name] = []
     for rel, path in source_files():
         text = io.open(path, encoding='utf-8').read()
-        for name in KNOWN_TYPOS:
+        for name in names:
             if re.search(r'\b%s\b' % re.escape(name), text):
                 found[name].append(rel)
     return {k: sorted(set(v)) for k, v in found.items()}
@@ -149,7 +153,8 @@ def main(argv):
         'runtime_aliases': runtime_aliases(),
         'source_aliases': source_aliases(),
         'deprecations': deprecations(),
-        'known_typos': known_typos(),
+        'known_typos': known_typos(KNOWN_TYPOS),
+        'accepted_typos': known_typos(ACCEPTED),
     }
 
     alias_groups = [x for x in report['runtime_aliases'] if 'names' in x]
@@ -158,6 +163,8 @@ def main(argv):
     print('deprecation lines    : %d' % len(report['deprecations']))
     for name, files in report['known_typos'].items():
         print('  %-18s %d files' % (name, len(files)))
+    for name, files in report['accepted_typos'].items():
+        print('  accepted %-9s %d files' % (name, len(files)))
 
     if '--json' in argv:
         out = argv[argv.index('--json') + 1]

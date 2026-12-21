@@ -8,6 +8,10 @@ Naming rule: <prefix><type name> ---------- FiDT_ Field data type FieldDataType(
 code, default) GeDT_ Geometry type GeometryType(name, code) RaDT_ Raster data type
 RasterDataType(name, code, default) RspM_ Resample method GMADataType(name, code)
 
+The prefixed names are the ones to use. The bare names they point to, such as
+`FiDT_String` -> `OBJECT` or `GeDT_LineString` -> `LINE`, are the older GDAL spellings
+kept for existing code; they are not aliases of the same kind of thing.
+
 Examples
 --------
 >>> from gma import const

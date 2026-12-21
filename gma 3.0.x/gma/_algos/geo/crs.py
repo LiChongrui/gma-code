@@ -231,22 +231,6 @@ class MapBoundary:
     def world_in_target(self):
         return self._world_(wtype = 'target')
 
-    ###### 拼写错误的旧名，保留供旧代码引用
-    @property
-    def targe_bounds(self):
-        '''Deprecated alias of `target_bounds`.'''
-        return self.target_bounds
-
-    @property
-    def frame_in_targe(self):
-        '''Deprecated alias of `frame_in_target`.'''
-        return self.frame_in_target
-
-    @property
-    def world_in_targe(self):
-        '''Deprecated alias of `world_in_target`.'''
-        return self.world_in_target
-
     @property
     def frame(self):
         use_frame = getattr(self, '_use_frame', None)

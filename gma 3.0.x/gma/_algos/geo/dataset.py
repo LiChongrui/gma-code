@@ -1646,12 +1646,6 @@ class Dataset(AlgebraicMixin, AnalysisMixin):
         res = {f'Band{i+1}': band.statistics() for i, band in enumerate(self)}
         return res
 
-    @property
-    def stats(self):
-        '''Deprecated alias of `statistics`.'''
-        res = self.statistics
-        return res
-
     def to_numpy(self, row_off = 0, column_off = 0, row_size = None,
                  column_size = None, sel_bands = None, mask_nodata = False):
         '''
@@ -2031,11 +2025,6 @@ class Band:
         if stats is None:
             stats = [0, 0, 0, 0]
         res = dict(zip(['min', 'max', 'mean', 'std'], stats))
-        return res
-
-    def get_statistics(self, approx_ok = True):
-        '''Deprecated alias of `statistics`.'''
-        res = self.statistics(approx_ok)
         return res
 
     @property

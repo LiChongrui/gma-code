@@ -557,11 +557,6 @@ class Geometry:
 
         return area
 
-    def get_area(self, geodesic = False):
-        '''Deprecated alias of `calculate_area`.'''
-        area = self.calculate_area(geodesic)
-        return area
-
     def calculate_length(self, geodesic = False):
         '''
         Compute the length of this geometry.
@@ -581,11 +576,6 @@ class Geometry:
         else:
             length = self._ffi.length()
 
-        return length
-
-    def get_length(self, geodesic = False):
-        '''Deprecated alias of `calculate_length`.'''
-        length = self.calculate_length(geodesic)
         return length
 
     @property

@@ -2005,9 +2005,9 @@ class SpatialiteMixin:
 
         return glayer
 
-    def voronoj_diagram(self, ext_frame_size = 5, edges_only = False, **kwargs):
+    def voronoi_diagram(self, ext_frame_size = 5, edges_only = False, **kwargs):
         '''
-        Return a geometric object representing the Voronoj Diagram corresponding to the
+        Return a geometric object representing the Voronoi Diagram corresponding to the
         input Geometry.
 
         Optional
@@ -2030,6 +2030,7 @@ class SpatialiteMixin:
 
         spl_sql = sql.SimpleSQL(self)
         spl_sql.set_geom_fun('ST_Collect')
+        # 几何函数名取 GEOS 的拼法，与 Python 侧的方法名不同，不可一并更正
         spl_sql.set_geom_fun('ST_VoronojDiagram', [edges_only, ext_frame_size])
 
         kwargs['explode_collections'] = True

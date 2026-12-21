@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- `Layer.voronoj_diagram` renamed `voronoi_diagram`. The internal `ST_VoronojDiagram`
+  is the GEOS function name and keeps its spelling.
+
+### Removed
+
+- `Dataset.stats`, use `Dataset.statistics`.
+- `Band.get_statistics()`, use `Band.statistics()`.
+- `Geometry.get_area()`, use `Geometry.calculate_area()`.
+- `Geometry.get_length()`, use `Geometry.calculate_length()`.
+- The misspelled `MapBoundary` members `targe_bounds`, `frame_in_targe` and
+  `world_in_targe`. The class was never exported; `target_bounds`, `frame_in_target`
+  and `world_in_target` stay.
+
+These four aliases only ever said "Deprecated" in their docstring and never raised a
+warning, so code using them now fails with `AttributeError` instead of drifting along.
+
 ## [3.0.6.2] - 2026-12-20
 
 ### Added
