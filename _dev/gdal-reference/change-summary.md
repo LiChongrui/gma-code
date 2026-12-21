@@ -1274,3 +1274,16 @@ base._paths, mark._paths = paths[:n_base], paths[n_base:]
 | 站点成员图 | `.vuepress/_make_carto_images.py` 逐路径还原真实输出，出八张 `public/img/carto/compass_<member>.png` |
 | 站点页 | `carto/appearance/Composs.md` 的 Members 段由「成员名 + 类名」清单改成图 + 说明两列表格 |
 | 验证 | `pytest tests -q` **352 passed**（351 → 352） |
+
+### 27.9 比例尺成员图
+
+`ScaleBar` 那页的 Members 段与指北针同病：只列 `ScaleBarTicks` 这类类名，看不出形态。照
+27.8 的做法补七张图，渲染器与指北针共用 `.vuepress/_make_carto_images.py`。
+
+| 项目 | 结果 |
+| --- | --- |
+| 渲染前提 | `_mf is None` 时 `_frame_span_` 退回 WGS84 与 `loc`、`_size`，无需真实地图框即可出图 |
+| 两个坑 | 分段类的填充色烘在集合里（`fill.set_facecolor`），不在 `_def_geom_style`，取色要以集合为准、样式表只补边线与线宽；单位与数字在图形之外，得按文本包围盒撑开数据边界，否则 `km` 被裁 |
+| 输出 | `public/img/carto/scalebar_<member>.png` 七张 |
+| 站点页 | `carto/appearance/ScaleBar.md` 的 Members 段改为图 + 说明两列表格 |
+| 验证 | `pytest tests -q` **352 passed**；`npm run build` 的初始化阶段通过，两个新页的 `<img>` 在 `.temp` 产物里解析正确 |
