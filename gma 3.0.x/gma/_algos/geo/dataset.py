@@ -1,19 +1,54 @@
 # -*- coding: utf-8 -*-
 
-from .base import (error, dtypes, gdata, tools, ggdal, env, np, GIOTemporary, get_link,
-                   contour_generate, dataset_io_numpy, band_io_numpy, open_numpy_array, 
-                   call_gdal_fun, mem_temp_path, get_xy_resolution, get_info, get_name, 
-                   dataset_close)
+'''栅格数据集：波段、网格、数值读写与虚拟镶嵌。'''
+
+import itertools
+
+from . import (error, dtypes, gdata, tools, env, np)
+from ._ffi import (ColorTableFfi, BandFfi, DatasetFfi, read_gcp, new_gcp,
+                   contour_generate, dataset_io_numpy, band_io_numpy,
+                   open_numpy_array, dataset_close)
+from .base import (GIOTemporary, mem_temp_path, get_xy_resolution, get_name)
 
 from .crs import CoordinateReferenceSystem, CoordinateTransformation
 from .driver import RasterDriver
 from .warp import GeoTranslate
 
-get_data_type_name = ggdal.GetDataTypeName
 
-def raster_translate(in_src, out_dst = None, driver = None, optional = {},
+def raster_translate(in_src, out_dst = None, driver = None, optional = None,
                      tr_type = 'translate', **kwargs):
-    
+
+    '''
+    Translate a raster dataset into another dataset.
+
+    Parameters
+    ----------
+    in_src: Dataset, str or list.
+        Source dataset or file, or a list of them.
+
+    Optional
+    --------
+    out_dst = Dataset, str or None. Default None.
+        Destination of the result. None for a temporary file.
+
+    driver = str, RasterDriver or None. Default None.
+        Driver of the output file.
+
+    optional = dict. Default {}.
+        Other options of the translation.
+
+    tr_type = str. Default 'translate'.
+        Translation type: 'translate', 'warp' or 'vrt'.
+
+    **kwargs
+        Other options of the translation.
+
+    Returns
+    --------
+    Dataset
+        The result dataset.
+    '''
+    optional = {} if optional is None else optional
     if 'callback' not in kwargs:
         kwargs['callback'] = env.GeoCallBack
 
@@ -23,24 +58,26 @@ def raster_translate(in_src, out_dst = None, driver = None, optional = {},
             kwargs[k] = spat.to_str()
 
     in_bds = []
-    def get_inputs(in_src):     
+    def get_inputs(in_src):
+        '''Collect the source items into the list in_bds.'''
         if tools.is_iterable(in_src):
             for in_s in in_src:
-                get_inputs(in_s)        
+                get_inputs(in_s)
         else:
-            ds = _to_dataset_shadow_(in_src)
+            ds = DatasetFfi(in_src)._h_
             if ds is not None:
                 in_bds.append(ds)
             else:
                 in_bds.append(in_src)
 
     get_inputs(in_src)
-                
+
     linput = len(in_bds)
 
     if tr_type not in ['warp', 'vrt']:
         if linput > 1:
-            raise error.TranslateError('Only "warp" and "vrt" support multiple ({linput}) inputs.')
+            raise error.ParameterError(
+                f'Only "warp" and "vrt" support {linput} inputs.')
         in_bds = in_bds[0]
 
     if tr_type == 'vrt':
@@ -48,7 +85,7 @@ def raster_translate(in_src, out_dst = None, driver = None, optional = {},
     else:
         if not isinstance(driver, RasterDriver):
             if driver is None:
-                driver = env.RasterConfig.get('exchange.format', 'GTiff')   
+                driver = env.RasterConfig.get('exchange.format', 'GTiff')
             ra_driver = RasterDriver(driver)
         else:
             ra_driver = driver
@@ -60,7 +97,10 @@ def raster_translate(in_src, out_dst = None, driver = None, optional = {},
             kwargs['creation_options'] = ra_driver.creation_options
 
         kwargs['creation_options'].update(creation_options)
-        out_bds = mem_temp_path(ra_driver.extension) if out_dst is None else out_dst
+        if out_dst is None:
+            out_bds = mem_temp_path(ra_driver.extension)
+        else:
+            out_bds = out_dst
 
     return_result = optional.pop('return_result', True)
 
@@ -73,45 +113,12 @@ def raster_translate(in_src, out_dst = None, driver = None, optional = {},
 
     return Dataset(new_bds)
 
-def _to_dataset_shadow_(data, exact = False):
-
-    this = getattr(data, '_dataset', None)
-    if this:
-        data = this
-    if 'GDALDatasetShadow *' in data.__repr__():
-        return data
-    else:
-        this = getattr(data, 'this', None)
-        if this:
-            if 'GDALDatasetShadow *' in this.__repr__():
-                return this
-    if exact:
-        raise error.GMAError(f'"{data}" is not a dataset!')
-
-def _to_gma_dataset_(data, exact = False):
-
-    if isinstance(data, Dataset):
-        return data
-    else:
-        this = getattr(data, '_dataset', None)
-        if this:
-            data = this
-
-        elif 'GDALDatasetShadow *' in data.__repr__():
-            return Dataset(data)
-        else:
-            this = getattr(data, 'this', None)
-            if this:
-                if 'GDALDatasetShadow *' in this.__repr__():
-                    return Dataset(this)
-        if exact:
-            raise error.GMAError(f'"{data}" is not a Dataset!')
-        
 def mask_array_nodata(ar, nodata = None):
 
+    '''Mask the nodata values of one array.'''
     if nodata is None: # 空
         return np.ma.masked_array(ar)
-    
+
     np_dt = ar.dtype
     if not np.isfinite(nodata): # 特殊值
         if np_dt.kind not in ['c', 'f']: # 非浮点数类型
@@ -127,17 +134,19 @@ def mask_array_nodata(ar, nodata = None):
             ar = np.ma.masked_values(ar, nodata)
         else:
             ar = np.ma.masked_array(ar)
-  
+
     return ar
 
 def to_ds_array(ar):
+    '''Reshape one array to a 3-dim band-row-col array.'''
     if not isinstance(ar, np.ndarray):
         ar = np.array(ar)
 
     ndim = ar.ndim
     if ndim not in (0, 1, 2, 3):
-        raise error.GeomError('Calculation result must be 0, 1, 2, or 3 dimensional! '
-                              f'Current result is {ndim}.')
+        raise error.GeomError(
+            'Calculation result must be 0, 1, 2, or 3 dimensional! '
+            f'Current result is {ndim}.')
     elif ndim == 0:
         ar = np.atleast_3d(ar)
     elif ndim == 1:
@@ -148,6 +157,7 @@ def to_ds_array(ar):
     return ar
 
 def inin_nodata(nodata, np_dt):
+    '''Get the nodata value used by a raster source.'''
     dtype = dtypes.get_raster_dtype(np_dt)
     if nodata is None:
         return nodata
@@ -155,18 +165,20 @@ def inin_nodata(nodata, np_dt):
         if np_dt.kind in ['f', 'c']:
             return nodata
         else:
-            return abs(dtype.default)     
+            return abs(dtype.default)
     vmin, vmax = dtype.v_range
     if (vmin <= nodata <= vmax):
         return nodata
     else:
         return abs(dtype.default)
 
-class DatasetAlgebraic:
+class AlgebraicMixin:
 
+    '''Mixin of the operations that change a raster dataset.'''
     def _group_table_(self, block = (None, 256, 256), sel_bands = None):
 
         ### 初始化参数
+        '''把分块选择表的行窗口与列窗口合并成读窗口。'''
         bands, rows, columns = self.shape
         if sel_bands is None:
             sel_band = range(1, bands + 1)
@@ -178,11 +190,13 @@ class DatasetAlgebraic:
         block_b = len(sel_band) if block_b is None else int(block_b)
         block_r = rows if block_r is None else int(block_r)
         block_c = columns if block_c is None else int(block_c)
-        
-        overlap_b, overlap_r, overlap_c = (0, 0, 0) # tools.resize_items(Overlap, 3)
+
+        # overlap_b, overlap_r, overlap_c = tools.resize_items(Overlap, 3)
+        overlap_b, overlap_r, overlap_c = (0, 0, 0)
 
         ### 生成分组表
         def get_group(l, block, overlap, all_sels):
+            '''Group one selection into windows of blocks.'''
             sl_g = []
             for s in range(0, l, block):
                 if s == 0:
@@ -190,123 +204,140 @@ class DatasetAlgebraic:
                 else:
                     st, en = s - overlap, s - overlap + block
                 sl_g.append(all_sels[st:en])
-                
+
             return sl_g
-            
+
         sl_b = get_group(len(sel_band), block_b, overlap_b, sel_band)
         sl_r = [st if st == 0 else st - overlap_r for st in range(0, rows, block_r)]
         sl_c = [st if st == 0 else st - overlap_c for st in range(0, columns, block_c)]
 
-        return (sl_b, sl_r, sl_c), (block_b, block_r, block_c), (sel_band, bands, rows, columns)
-    
+        return (
+            (sl_b, sl_r, sl_c), (block_b, block_r, block_c),
+            (sel_band, bands, rows, columns))
+
+    def _iter_blocks_(self, grid, block_sizes):
+        '''按已切好的块网格逐块产出块索引与数据'''
+
+        sl_b, sl_r, sl_c = grid
+        _, block_r, block_c = block_sizes
+
+        positions = itertools.product(
+            range(len(sl_b)), range(len(sl_r)), range(len(sl_c)))
+
+        for b, r, c in positions:
+            ar = self.to_numpy(sl_r[r], sl_c[c], block_r, block_c,
+                               sel_bands = sl_b[b])
+            res = (b, r, c), ar
+            yield res
+
     def _iter_array_(self, block = (None, 256, 256), sel_bands = None):
-        
-        (sl_b, sl_r, sl_c), (block_b, block_r, block_c) = self._group_table_(block, sel_bands)
+
+        '''按分块逐块产出数组与块索引。'''
+        grid, block_sizes, _ = self._group_table_(block, sel_bands)
+
         # 迭代循环
-        import itertools
-        for bands_list, ir, ic in itertools.product(sl_b, sl_r, sl_c):
-            ar = self.to_numpy(ir, ic, block_r, block_c, sel_bands = bands_list)
+        for _, ar in self._iter_blocks_(grid, block_sizes):
             yield ar
 
-    def algebraic(self, agg_fun, block = (None, 2048, 2048), sel_bands = None, 
+    def algebraic(self, agg_fun, block = (None, 2048, 2048), sel_bands = None,
                   scr_nodata = None, dst_nodata = None, **kwargs):
-        
+
         '''
-        Perform algebraic operations on Dataset.
-        
+        Apply an aggregate function to the blocks of this dataset.
+
         Parameters
         ----------
         agg_fun: def.
-            Calculate functions. For Example:
+            Function applied to the arrays of one block, e.g.
 
-            ```  
             def func(in_ar):
                 return in_ar[0] * 2.1
-                
-            agg_fun = func
-            ```
-            
-            in_ar: Input NumPy arrays with block`s shape.
-            
-        **Optional
-        ----------
-        block = tuple. Default (None, 2048, 2048).
-            Block sizes for bands, rows, and columns. Use None to represent all.
-           
-        sel_bands = list or None. Default None.
-           Extract band numbers. Selecting a subset of bands can reduce memory usage. 
-           The default (None) is all bands.
 
-        scr_nodata = float. Default None.
-            Input nodata value. The default is not specified (None).
-           
-        dst_nodata = float. Default None.
-            Output nodata value. The default is scr_nodata (None).
-            
-        **kwargs:
-            Other parameters passed to driver.RasterDriver.create.
+            Its input in_ar holds the arrays of the block.
+
+        Optional
+        --------
+        block = tuple. Default (None, 2048, 2048).
+            Block sizes of bands, rows and columns. None for all of them.
+
+        sel_bands = list or None. Default None.
+            Bands to calculate. None for all bands.
+
+        scr_nodata = float or None. Default None.
+            Nodata value of the source data.
+
+        dst_nodata = float or None. Default None.
+            Nodata value of the result. None for scr_nodata.
+
+        **kwargs
+            Other parameters passed to the creation of the result.
 
         Returns
-        ----------
-        Type: Dataset.        
+        --------
+        Dataset
+            The dataset holding the results.
         '''
-        
+
         if scr_nodata is None:
             scr_nodata = self.nodata
         dst_nodata = scr_nodata if dst_nodata is None else dst_nodata
-        
-        (sl_b, sl_r, sl_c), (block_b, block_r, block_c), infos = self._group_table_(block, sel_bands)
+
+        grid, block_sizes, infos = self._group_table_(block, sel_bands)
+        sl_b, sl_r, sl_c = grid
+        block_b = block_sizes[0]
         sel_band, bands, rows, columns = infos
-        
+
         ### 标准化计算函数
-        def ajd_agg_fun(ar):   
+        def ajd_agg_fun(ar):
+            '''Adjust the dtype and the nodata of one block.'''
             res = agg_fun(ar)
             res = to_ds_array(res)
             return res
 
         def predict_ds(ar, res):
+            '''Create a dataset from the shape and the dtype of one block.'''
             b, r, c = ar.shape
             b0, r0, c0 = res.shape
-    
+
             ##### 2.1 模板仿射变换
             if r == r0 and c == c0:
                 new_geot = self.geo_transform
             else:
                 new_geot = list(self.geo_transform)
                 new_geot[1] = new_geot[1] * c / c0
-                new_geot[-1] = new_geot[-1] * c / r0
-    
-            ##### 2.2 模板形状（bands, rows, columns）    
+                new_geot[-1] = new_geot[-1] * r / r0
+
+            ##### 2.2 模板形状（bands, rows, columns）
             if b == b0:
-                res_b = [list(range(b, b + block_b)) for b in range(1, len(sel_band) + 1, block_b)]
+                res_b = [
+                    list(range(b, b + block_b))
+                    for b in range(1, len(sel_band) + 1, block_b)]
                 res_band_size = len(sel_band)
             else:
-                res_b = [list(range(tb, tb + b0)) for tb in range(1, len(sl_b) + 1)]  
+                res_b = [list(range(tb, tb + b0)) for tb in range(1, len(sl_b) + 1)]
                 res_band_size = b0 * len(sl_b)
-            
+
             if r == r0:
                 res_r, res_r_size = sl_r, rows
             else:
                 res_r = [i * r0 for i in range(len(sl_r))]
                 res_r_size = int((r0 / r) * rows)
-    
+
             if c == c0:
                 res_c, res_c_size = sl_c, columns
             else:
                 res_c = [i * c0 for i in range(len(sl_c))]
                 res_c_size = int((c0 / c) * columns)
-    
-            ##### 2.3 创建一个输出文件
-            if 'driver' in kwargs:
-                driver = kwargs['driver']
-            else:
 
-                dtype = dtypes.get_raster_dtype(res.dtype)
-                driver = env.RasterConfig.get('exchange.format', 'GTiff')   
+            ##### 2.3 创建一个输出文件
+            driver = kwargs.get(
+                'driver', env.RasterConfig.get('exchange.format', 'GTiff'))
+            dtype = dtypes.get_raster_dtype(res.dtype)
             ra_driver = RasterDriver(driver)
 
             out_dst = kwargs.get('out_dst', None)
-            dataset_shadow = ra_driver._create_(out_dst, res_band_size, res_r_size, res_c_size, dtype)
+            dataset_shadow = ra_driver._create_(
+                out_dst, res_band_size, res_r_size, res_c_size, dtype)
             gdataset = Dataset(dataset_shadow)
 
             gdataset.set_nodata(dst_nodata)
@@ -316,22 +347,19 @@ class DatasetAlgebraic:
             return gdataset, (res_b, res_r, res_c)
 
         # 迭代循环
-        import itertools
-        for b, r, c in itertools.product(range(len(sl_b)), range(len(sl_r)), range(len(sl_c))):
-            in_bands_list, ir, ic = sl_b[b], sl_r[r], sl_c[c]
-            
-            ar = self.to_numpy(ir, ic, block_r, block_c, sel_bands = in_bands_list)
+        for (b, r, c), ar in self._iter_blocks_(grid, block_sizes):
+
             ar = mask_array_nodata(ar, scr_nodata)
             mask = ar.mask.copy()
 
             res = ajd_agg_fun(ar)
-            
+
             if b == r == c == 0:
                 #### 1.判断 nodata 值是否超范围，并重新生成掩膜数组
                 if dst_nodata is not None:
                     np_dt = res.dtype
                     dst_nodata = inin_nodata(dst_nodata, np_dt)
-                    
+
                 #### 2.创建输出文件，并写入模版数据
                 gdataset, (res_b, res_r, res_c) = predict_ds(ar, res)
 
@@ -347,20 +375,20 @@ class DatasetAlgebraic:
 
     def clip(self, layer, **kwargs):
         '''
-        Clip off areas that are not covered by the method layer.
-        
+        Clip this dataset by the area of another item.
+
         Parameters
         ----------
         layer: Layer, Feature, Geometry or str.
-            A GMA item use for cliping!
-            
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate
-               
-        Returns
-        ----------
-        Type: Dataset.  
+            The item whose area is kept.
 
+        **kwargs
+            Other parameters of the clipping translation.
+
+        Returns
+        --------
+        Dataset
+            The clipped dataset.
         '''
         from .layer import Layer
         from .feature import Feature
@@ -381,7 +409,7 @@ class DatasetAlgebraic:
 
             if geom.crs != self.crs:
                 geom = geom.to_crs(self.crs)
-            
+
             if not geom.is_valid():
                 geom = geom.make_valid()
 
@@ -390,7 +418,7 @@ class DatasetAlgebraic:
         src_nodata = self.nodata
         if 'src_nodata' not in kwargs:
             kwargs['src_nodata'] = src_nodata
-        
+
         if 'dst_nodata' not in kwargs:
             if src_nodata is None:
                 kwargs['dst_nodata'] = self.dtype.default
@@ -401,43 +429,48 @@ class DatasetAlgebraic:
             kwargs['crop_to_cutline'] = True
 
         gdataset = raster_translate(self, tr_type = 'warp', **kwargs)
-        
+
         return gdataset
-    
+
     def extent(self, **kwargs):
         '''
-        The extent of a geometry is the bounding rectangle.
-        
-        **Optional
-        ----------     
-        **kwargs:
-            Other parameters passed to _aio.Layer.Layer.
+        Bounding rectangle of this dataset as a layer.
+
+        Optional
+        --------
+        **kwargs
+            Other parameters passed to the Layer.
 
         Returns
-        ----------
-        Type: Layer.
+        --------
+        Layer
+            The rectangle as a polygon layer.
         '''
         from .layer import Layer
-        from .base import create_bou
+        from .base import (create_bou)
 
         left, bottom, right, top = self.bounds
         bou = create_bou(left, bottom, right, top)
-        
+
         kwargs['gtype'] = 'Polygon'
         kwargs['crs'] = self.crs
-        glayer = Layer([bou], **kwargs) 
+        glayer = Layer([bou], **kwargs)
 
         return glayer
-    
+
     def gen_lonlat(self, **kwargs):
         '''
-        Generate latitude and longitude raster. 
-        
-        Returns
-        ----------
-        Type: Dataset. 
-            Band 1 is longitude, Band 2 is latitude.
+        Generate the longitude and latitude raster of this dataset.
 
+        Optional
+        --------
+        **kwargs
+            Other parameters of the translation.
+
+        Returns
+        --------
+        Dataset
+            Two bands: longitude and latitude.
         '''
 
         geot = self.geo_transform
@@ -445,9 +478,11 @@ class DatasetAlgebraic:
         _, rows, columns = self.shape
 
         res_ar = np.zeros((2, rows, columns), dtype = np.float32)
-        res_ar[0] = np.atleast_2d(np.arange(columns) * geot[1] + geot[0]).repeat(rows, axis = 0)
-        res_ar[1] = np.atleast_2d(np.arange(rows) * geot[5] + geot[3]).T.repeat(columns, axis = 1)
-        
+        res_ar[0] = np.atleast_2d(
+            np.arange(columns) * geot[1] + geot[0]).repeat(rows, axis = 0)
+        res_ar[1] = np.atleast_2d(
+            np.arange(rows) * geot[5] + geot[3]).T.repeat(columns, axis = 1)
+
         if 'geographic' in crs.type:
             pass
         else: # 进行坐标转换
@@ -461,91 +496,73 @@ class DatasetAlgebraic:
         gdataset.set_geo_transform(geot)
 
         return gdataset
-    
+
     def isopleth(self, interval = 50, base = 0, band = 1, **kwargs):
         '''
-        Generate a smooth curve formed by connecting points with equal quantity index values.
+        Generate isopleths of equal value from one band.
 
-        **Optional
-        ----------
+        Optional
+        --------
         interval = float. Default 50.0.
-            Isopleth interval.
+            Interval between two isopleths.
 
         base = float. Default 0.0.
-            The offset from the zero point of the start of the interval.
+            Offset of the first isopleth from zero.
 
         band = int. Default 1.
-            The number of the band to be calculated starts from 1.
+            Band used for the calculation, starting from 1.
 
-        **kwargs:
-            Other parameters passed to _aio.layer.Layer.
-            
+        **kwargs
+            Other parameters passed to the Layer.
+
         Returns
-        ----------
-        Type: Layer.
-
+        --------
+        Layer
+            The isopleths as a line layer.
         '''
 
         iband = self._get_band_(band)
         from .layer import Layer
 
-        glayer = Layer(name = self.name, crs = self.crs, gtype = 'MultiLine', 
+        glayer = Layer(name = self.name, crs = self.crs, gtype = 'MultiLine',
                        ftypes = [["ID", 0], ["ELEV", 2]], **kwargs)
 
         nodata = self.nodata
         if nodata is None:
             nodata = self.dtype.default
 
-        contour_generate(iband._band, interval, base, [], 1, nodata, glayer._layer, 0, 1, 
-                         callback = env.GeoCallBack) 
-        
+        contour_generate(
+            iband._ffi._h_, interval, base, [], 1, nodata, glayer._ffi._h_, 0, 1,
+            callback = env.GeoCallBack)
+
         return glayer
 
     def reclassify(self, remap, method = 'Range', **kwargs):
         '''
-        Reclassifies (or changes) the values in a raster.
+        Reclassify the values of this dataset.
 
         Parameters
         ----------
         remap: dict.
-            Remap object. Used to remap an input value or range definition to a new value. 
-            The format is {mapping1: value1, mapping2: value2, ...}.
-            
-            Note: Items containing NAN will be rejected directly.
-            
-        **Optional
-        ----------
+            Mapping of the old values or ranges to the new values, e.g. {1000: 1, 2000:
+            2, 3000: 3}. Keys holding nan are rejected.
+
+        Optional
+        --------
         method = str. Default 'Range'.
-            Specifies how to reclassify the values of the input raster. May be: 'Range' or 'Unique'.
-            
-            'Range': The data in the range will be mapped.
-                
-            'Unique': Mapped strictly on a one-to-one basis.
-            
-            For example:
-                Remap = {1000: 1, 2000: 2, 3000: 3}
- 
-                1. ReClaMethod = 'Range'.
-                    Data <= 1000: --> 1
-                    1000 < Data <= 1000: --> 2
-                    2000 < Data <= 3000: --> 3
-                    Data > 3000: --> NoData
-                
-                2. ReClaMethod = 'Unique'.
-                    Data == 1000: --> 1
-                    Data == 2000: --> 2   
-                    Data == 3000: --> 3 
-                    Other values: --> NoData
+            How values are matched: - 'Range': a value maps by the range whose upper
+            bound it falls in. - 'Unique': only values equal to a key are mapped. Values
+            without a mapping become the nodata value.
 
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate
-            
+        **kwargs
+            Other parameters of the translation.
+
         Returns
-        ----------
-        Type: Dataset.
-
+        --------
+        Dataset
+            The reclassified dataset.
         '''
-        def remap_range(remap, method):
+        def _remap_range_(remap, method):
             '''生成分段函数'''
 
             if method == 'Range':
@@ -553,18 +570,21 @@ class DatasetAlgebraic:
             elif method == 'Unique':
                 symbol = '=='
             else:
-                raise error.ParameterError(error =[method], all_sels = ['Range', 'Unique'])
-            
+                raise error.ParameterError(
+                    error = [method], all_sels = ['Range', 'Unique'])
+
             if isinstance(remap, (list, tuple, np.ndarray)):
                 mappings = np.array(remap)
                 m_values = np.arange(1, len(mappings) + 1)
             elif isinstance(remap, dict):
-                mappings, m_values = np.array(list(remap.keys())), np.array(list(remap.values()))
+                mappings = np.array(list(remap.keys()))
+                m_values = np.array(list(remap.values()))
             else:
-                raise error.ParameterError('Remap must be a dict, list, tuple, or ndarray!')
+                raise error.ParameterError(
+                    'Remap must be a dict, list, tuple, or ndarray!')
 
             asel = mappings.argsort()
-            cond_list, values = [], []    
+            cond_list, values = [], []
             for i in asel:
                 r, v = mappings[i], m_values[i]
                 if np.isfinite(r):
@@ -575,13 +595,13 @@ class DatasetAlgebraic:
                     value = str(v)
                 else:
                     value = f'np.{v}'
-        
+
                 cond_list.append(cond)
                 values.append(value)
 
             return cond_list, values, m_values.dtype
-        
-        cond_list, values, _ = remap_range(remap, method)
+
+        cond_list, values, _ = _remap_range_(remap, method)
 
         nodata = kwargs.get('dst_nodata', None)
         if nodata is None:
@@ -591,163 +611,149 @@ class DatasetAlgebraic:
             kwargs['dst_nodata'] = nodata
 
         s_nodata = str(nodata) if np.isfinite(nodata) else f'np.{nodata}'
-        
-        x_str = f'np.select([{",".join(cond_list)}], [{",".join(values)}], {s_nodata})'
+
+        cond_str, value_str = ','.join(cond_list), ','.join(values)
+        x_str = f'np.select([{cond_str}], [{value_str}], {s_nodata})'
 
         def fun(in_ar):
+            '''Map the values of one block by the conditions.'''
             res = eval(x_str)
-            return res 
-        
+            return res
+
         gdataset = self.algebraic(fun, **kwargs)
-        
+
         return gdataset
-    
-    def resample(self, resolution, method = 'Nearest', **kwargs):       
+
+    def resample(self, resolution, method = 'Nearest', **kwargs):
         '''
-        Change the spatial resolution of the Dataset.
+        Change the resolution of this dataset.
 
         Parameters
         ----------
         resolution: float or list.
-            Resampling resolution(X, Y).
-    
-        **Optional
-        ----------
-        method = str. Default 'Nearest'.
-            Resampling method. Supported resampling methods include: 
-                
-            'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
-            'Average', 'RMS', 'Mode'.    
-            
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate
-    
-        Returns
-        ----------
-        Type: Dataset.        
+            Target resolution as (x, y), or one value for both.
 
+        Optional
+        --------
+        method = str. Default 'Nearest'.
+            Resampling method: 'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos',
+            'Average', 'RMS' or 'Mode'.
+
+        **kwargs
+            Other parameters of the translation.
+
+        Returns
+        --------
+        Dataset
+            The resampled dataset.
         '''
         kwargs['xy_res'] = get_xy_resolution(resolution)
         kwargs['resample_alg'] = dtypes.get_resample_method_name(method)
 
-        gdataset = raster_translate(self, tr_type = 'warp', **kwargs) 
-        
+        gdataset = raster_translate(self, tr_type = 'warp', **kwargs)
+
         return gdataset
 
     def shift(self, distance = 1):
         '''
-        Shift a distance of the dataset.
-        
-        **Warining: This method will modify the original data.
-        
-        Parameters
-        ----------
+        Shift this dataset by a distance.
+
+        Warning: this method changes the data in place.
+
+        Optional
+        --------
         distance = float or list. Default 1.
-            X, Y shift distance. If a single value is provided, it is assumed that X = Y.
-            
-        Returns
-        ----------
-        Type: Dataset.
+            Shift distance as (x, y), or one value for both.
         '''
-        
+
         dis_x, dis_y = tools.resize_items(distance, 2)
 
         geot = list(self.geo_transform)
         geot[0] = geot[0] + dis_x
         geot[3] = geot[3] + dis_y
-        
+
         self.set_geo_transform(tuple(geot))
 
         return self
-    
-    def to_crs(self, crs, **kwargs):   
+
+    def to_crs(self, crs, **kwargs):
         '''
-        Reproject to another coordinate system.
-        
+        Reproject this dataset to another coordinate system.
+
         Parameters
         ----------
-        crs: str or int.
-            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters.
-               
-        **Optional
-        ----------
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate
+        crs: str, int or CoordinateReferenceSystem.
+            The target coordinate system.
+
+        **kwargs
+            Other parameters of the translation.
 
         Returns
-        ----------
-        Type: Dataset.
-        
-        '''     
+        --------
+        Dataset
+            The reprojected dataset.
+        '''
 
-        if self.crs == '' or self.geo_transform == (0.0, 1.0, 0.0, 0.0, 0.0, 1.0):
+        if (self.crs == '' or self.geo_transform == (0.0, 1.0, 0.0, 0.0, 0.0, 1.0)):
             kwargs['transformer_options'] = ['SRC_METHOD=NO_GEOTRANSFORM']
 
         kwargs['dst_crs'] = crs
-        gdataset = raster_translate(self, tr_type = 'warp', **kwargs)   
+        gdataset = raster_translate(self, tr_type = 'warp', **kwargs)
 
         return gdataset
-    
+
     def to_dtype(self, dtype, **kwargs):
         '''
-        Convert the data type of raster.
+        Convert the data type of this dataset.
 
         Parameters
         ----------
         dtype: str.
-            A code or string tag for the output raster data type. 
-            Supported data types include:
+            Data type of the result, e.g. 'Byte', 'Int16', 'Float32'.
 
-            'Unknown', 'Byte', 'UInt16', 'Int16', 'UInt32', 'Int32','Float32',
-            'Float64', 'CInt16', 'CInt32', 'CFloat32', 'CFloat64', ...
-
-            for more, see const.RaDT_*.
-
-        **Optional
-        ----------
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate
+        **kwargs
+            Other parameters of the translation.
 
         Returns
-        ----------
-        Type: Dataset.  
-            
+        --------
+        Dataset
+            The converted dataset.
         '''
         kwargs['output_dtype'] = dtypes.get_raster_dtype(dtype).code
-        
+
         gdataset = raster_translate(self, tr_type = 'warp', **kwargs)
         return gdataset
-    
-    def to_layer(self, field = None, band = 1, gtype = 'Polygon', mask = False, **kwargs):
+
+    def to_layer(self, field = None, band = 1, gtype = 'Polygon',
+                 mask = False, **kwargs):
         '''
-        Translate Dataset to Layer!
-        
-        **Optional
-        ----------
-        field = str. Default None.
-            The name of the output vector field. None for band.
-    
+        Convert this dataset into a vector layer.
+
+        Optional
+        --------
+        field = str or None. Default None.
+            Field name of the values. None for band.
+
         band = int. Default 1.
-            Number of the element calculation band. Start with 1.
-            
+            Band used for the values, starting from 1.
+
         gtype = str. Default 'Polygon'.
-            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
-            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
+            Geometry type: 'Point', 'Line', 'Polygon' or a multi type.
 
         mask = bool. Default False.
-            Whether to build mask layer(nodata:0, other:1).
-            
-        **kwargs:
-            Other parameters passed to _algos.geo.layer.Layer.
-        
-        Returns
-        ----------
-        Type: Layer.          
+            Whether to build a mask layer (nodata 0, other 1).
 
+        **kwargs
+            Other parameters passed to the Layer.
+
+        Returns
+        --------
+        Layer
+            The values as a vector layer.
         '''
         if mask:
             def agg_fun(in_ar):
+                '''Turn the valid values of one block into 1.0.'''
                 in_ar[:] = 1.0
                 return in_ar
             gdataset = self.algebraic(agg_fun, sel_bands = band, dst_nodata = 0)
@@ -758,23 +764,23 @@ class DatasetAlgebraic:
             field = f'Band-{band}'
 
         glayer = tran_band.to_layer(field, gtype, **kwargs)
-        
+
         return glayer
 
-class DatasetAnalysis:
+class AnalysisMixin:
 
+    '''Mixin of the analysis of a raster dataset.'''
     def _clear_cache_(self):
         '''清空点位采样的读取缓存'''
-        self._read_cache = []
+        self._ffi.read_cache.clear()
 
     def _read_block_(self, row_off, col_off, row_size, col_size):
         '''按窗口读取数据，已缓存且覆盖该窗口的大块直接切出子块'''
-        if not hasattr(self, '_read_cache'):
-            self._read_cache = []
-        cache = self._read_cache
+        cache = self._ffi.read_cache
         for i, (r0, c0, h, w, data) in enumerate(cache):
             if (r0 <= row_off and c0 <= col_off and
-                    row_off + row_size <= r0 + h and col_off + col_size <= c0 + w):
+                row_off + row_size <= r0 + h
+                and col_off + col_size <= c0 + w):
                 if i:
                     cache.insert(0, cache.pop(i))
                 return data[:, row_off - r0:row_off - r0 + row_size,
@@ -797,27 +803,31 @@ class DatasetAnalysis:
 
     def extract_values(self, points, crs = None):
         '''
-        Extracting data from raster dataset based on point coordinates.
+        Extract the values of this dataset at the given points.
 
         Parameters
         ----------
         points: list, tuple or array.
-            The X (longitude), Y (latitude) coordinates of the point to be transformed. 
+            Coordinates of the points as (x, y) pairs.
 
-        **Optional
-        ----------
+        Optional
+        --------
         crs = str, int or None. Default None.
-            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters. Default(None) is self's crs.
-            
-        Returns
-        ----------
-        Type: np.array.
+            Coordinate system of the points. None for the one of this dataset.
 
+        Rotated geotransforms are currently not supported.
+
+        Returns
+        --------
+        np.ndarray The value of each point on each band.
         '''
         geot = self.geo_transform
-        from ..spmis.meatran import SpatialMeasure
-        from ..spmis.prepare import init_points
+        if geot[2] != 0 or geot[4] != 0:
+            raise error.ParameterError(
+                'Point sampling on rotated datasets is not supported yet!')
+
+        from ..spmis import SpatialMeasure
+        from ..spmis import init_points
         points = init_points(points)
 
         if crs is not None:
@@ -832,7 +842,9 @@ class DatasetAnalysis:
             return out
 
         lon_res, lat_res = geot[1], geot[5]
-        lon_min, lat_max = geot[0] + 0.5 * lon_res, geot[3] + lat_res * 0.5 # 格点的中心坐标
+        # 网格节点的中心坐标
+        lon_min = geot[0] + 0.5 * lon_res
+        lat_max = geot[3] + lat_res * 0.5
 
         column = np.rint((points[:, 0] - lon_min) / lon_res).astype(np.int64)
         row = np.rint((points[:, 1] - lat_max) / lat_res).astype(np.int64)
@@ -888,108 +900,68 @@ class DatasetAnalysis:
 
         return out
 
-class Dataset(DatasetAlgebraic, DatasetAnalysis):
+class Dataset(AlgebraicMixin, AnalysisMixin):
 
-    '''A gma Dataset object.'''
+    '''Raster dataset: bands of one grid with a coordinate system.'''
 
-    def __init__(self, data = None, shape = None, crs = None, geo_transform = None, dtype = None, nodata = None, metadata = {}, **kwargs):
+    def __init__(self, data = None, shape = None, crs = None,
+                 geo_transform = None, dtype = None, nodata = None,
+                 metadata = None, **kwargs):
         '''
-        Create a Dataset object!
+        Create a Dataset object.
 
-        **Optional
-        ----------
-        data = Dataset, ndarray, list, tuple or None. Default None.
-            Input data source. Can be a Dataset object, or a NumPy ndarray, list, tuple.
-            If data is None, a new Dataset will be created according to the shape parameter.  
+        Optional
+        --------
+        data = Dataset, np.ndarray, list, tuple or None. Default None.
+            Input data: an existing dataset, or an array of values. None for a new
+            dataset built from shape.
 
         shape = tuple or None. Default None.
-            Shape of the new Dataset. If shape is a 2-tuple, it represents (rows, columns), 
-            and the number of bands is 1. If shape is a 3-tuple, it represents (bands, rows, columns).
-            If shape is None, data must be set.
+            Shape of a new dataset: (rows, columns) for one band, or (bands, rows,
+            columns). Required when data is None.
 
         crs = str, int or None. Default None.
-            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters. Default(None) no coordinate system!    
+            Coordinate system of the dataset. None for no coordinate system.
 
         geo_transform = tuple or None. Default None.
-            Geo transformation of the output raster. The affine transformation is not 
-            specified by default (None).  
+            Geo transform as (x min, x res, x rot, y max, y rot, y res). None for no geo
+            transform.
 
         dtype = str or None. Default None.
-            A code or string tag for the output raster data type. 
-
-            Supported data types include:
-                'Unknown', 'Byte', 'UInt16', 'Int16', 'UInt32', 'Int32','Float32',
-                'Float64', 'CInt16', 'CInt32', 'CFloat32', 'CFloat64', ...
-
-            For more, see const.RaDT_*.
-
-            If dtype is None, the data type is determined by the data parameter.    
+            Data type of the raster, e.g. 'Byte', 'Int16' or 'Float32'. None for the
+            type of data.
 
         nodata = float or None. Default None.
-            Invalid value for output raster. The default is not specified (None).    
+            Nodata value of the raster.
 
         metadata = dict. Default {}.
-            Metadata to be added.
+            Metadata to add.
 
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate.
-        
+        **kwargs
+            Other parameters of the dataset translation.
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> ds = gio.open_raster(sample_data.path('lst'))
+        >>> print(ds.name, ds.shape, ds.driver.category)
+        grid_lst (1, 120, 120) Raster
         '''
 
+        metadata = {} if metadata is None else metadata
         if shape is None and data is None:
-            raise error.TranslateError('data, shape must be set one!')
+            raise error.ParameterError('Either data or shape must be set.')
+
+        temp_ds = None
         if data is None:
-            driver = kwargs.get('driver', None)
-            out_dst = kwargs.get('out_dst', None)
-            if driver is None:
-                driver = env.RasterConfig.get("exchange.format", 'GPKG')  
-            ra_driver = RasterDriver(driver)
-
-            if len(shape) == 2:
-                bands, ysize, xsize = 1, shape[0], shape[1]
-            if len(shape) == 3:
-                bands, ysize, xsize = shape
-            else:
-                raise error.TranslateError("shape must be a 2, 3 int tuple!")
-            
-            if dtype is None:
-                dtype = 'Float32'
-                
-            self._dataset = ra_driver._create_(out_dst, bands, ysize, xsize, dtype)
+            self._ffi = self._init_new_(shape, dtype, kwargs)
         else:
-            self._dataset = _to_dataset_shadow_(data, False)
-            if self._dataset:
-                if crs or geo_transform or dtype or nodata or metadata:
-                    raise error.TranslateError('If data is a Dataset, crs, geo_transform, dtype, nodata and metadata can not be set!')
-            else:
-                data = to_ds_array(data)
+            self._ffi, temp_ds = self._init_data_(
+                data, crs, geo_transform, dtype, nodata, metadata, kwargs)
 
-                if dtype is not None:
-                    dtype = dtypes.get_raster_dtype(dtype)
-                else:
-                    dtype = dtypes.get_raster_dtype(data.dtype)
-
-                ra_np_dt = dtype.to_np_dtype()
-                np_dt = data.dtype
-                if np_dt != ra_np_dt:
-                    data = data.astype(ra_np_dt)
-
-                if nodata is None:
-                    pass
-                elif not isinstance(nodata, (float, int, complex)):
-                    raise error.GMAError('NaData must be a number.')
-                else:
-                    vmin, vmax = dtypes.get_raster_dtype(data.dtype).v_range
-                    if not (vmin <= nodata <= vmax):
-                        nodata = np.clip(nodata, vmin, vmax)
-
-                ds = open_numpy_array(data, True)
-
-                # kwargs['transformer_options'] = ['SRC_METHOD=NO_GEOTRANSFORM']
-                # ds = raster_translate(ds, tr_type = 'warp', **kwargs)
-                ds = raster_translate(ds, **kwargs)
-                self._dataset = ds._dataset
+        ## 句柄按文件计数释放，临时数据集必须活到本对象的登记表建好之后，
+        ## 否则它析构时会把两边共享的句柄一并关掉
+        self._giot = GIOTemporary(self)
 
         if crs:
             self.set_crs(crs)
@@ -999,13 +971,80 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
             self.set_nodata(nodata)
         if metadata:
             self.set_metadata(metadata)
-        self._giot = GIOTemporary(self)
+
+    def _init_new_(self, shape, dtype, kwargs):
+        '''按形状新建空数据集，返回转发层'''
+
+        driver = kwargs.get('driver', None)
+        out_dst = kwargs.get('out_dst', None)
+        if driver is None:
+            driver = env.RasterConfig.get("exchange.format", 'GPKG')
+        ra_driver = RasterDriver(driver)
+
+        if len(shape) == 2:
+            bands, ysize, xsize = 1, shape[0], shape[1]
+        elif len(shape) == 3:
+            bands, ysize, xsize = shape
+        else:
+            raise error.ParameterError("shape must be a 2, 3 int tuple!")
+
+        if dtype is None:
+            dtype = 'Float32'
+
+        this = ra_driver._create_(out_dst, bands, ysize, xsize, dtype)
+        res = DatasetFfi(this)
+
+        return res
+
+    def _init_data_(self, data, crs, geo_transform, dtype, nodata, metadata,
+                    kwargs):
+        '''由已有数据集或数组建立转发层'''
+
+        res = DatasetFfi(data)
+        if res._h_:
+            if crs or geo_transform or dtype or nodata or metadata:
+                raise error.ParameterError(
+                    'Cannot set crs, geo_transform, dtype, nodata or '
+                    'metadata, since data is a Dataset!')
+            ret = res, None
+            return ret
+
+        data = to_ds_array(data)
+
+        if dtype is not None:
+            dtype = dtypes.get_raster_dtype(dtype)
+        else:
+            dtype = dtypes.get_raster_dtype(data.dtype)
+
+        ra_np_dt = dtype.to_np_dtype()
+        np_dt = data.dtype
+        if np_dt != ra_np_dt:
+            data = data.astype(ra_np_dt)
+
+        if nodata is None:
+            pass
+        elif not isinstance(nodata, (float, int, complex)):
+            raise error.ParameterError('NaData must be a number.')
+        else:
+            vmin, vmax = dtypes.get_raster_dtype(data.dtype).v_range
+            if not (vmin <= nodata <= vmax):
+                nodata = np.clip(nodata, vmin, vmax)
+
+        ds = open_numpy_array(data, True)
+        ds = raster_translate(ds, **kwargs)
+        res = DatasetFfi(ds)
+        ret = res, ds
+
+        return ret
 
     def __del__(self):
-        self._giot.close_opened()
+        '''Close the dataset when it is deleted.'''
+        giot = getattr(self, '_giot', None)
+        if giot is not None:
+            giot.close_opened()
 
     def __getitem__(self, indices):
-        '''Sclice[Bands, Rows, Columns] Dataset. -> Dataset'''
+        '''Get one slice of the dataset as a Dataset.'''
         if isinstance(indices, int):
             return self._get_band_(indices + 1)
 
@@ -1015,21 +1054,25 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         return gdataset
 
     def __iter__(self):
+        '''Iterate over the bands of this dataset.'''
         for i in range(len(self)):
-            band = ggdal.Dataset_GetRasterBand(self._dataset, i + 1)
-            yield Band(band, self._dataset)
+            band = self._ffi.band(i + 1)
+            yield Band(band, self._ffi)
 
     def __len__(self):
-        return ggdal.Dataset_RasterCount_get(self._dataset)
+        '''Number of bands.'''
+        return self._ffi.band_count()
 
     def __repr__(self):
+        '''Readable text of this dataset.'''
         return f'<Dataset:{self.name}({id(self)})>'
 
-    def __str__(self):  
+    def __str__(self):
+        '''Readable text of this dataset.'''
         return f'<Dataset:{self.name}({id(self)})>'
-     
+
     def __setitem__(self, indices, value):
-        '''Update [Bands, Rows, Columns] Dataset. -> Dataset'''
+        '''Write one slice of the dataset.'''
         sel_bands, [x_off, y_off, c_size, r_size] = self._get_slice_(indices)
 
         if not isinstance(value, np.ndarray):
@@ -1038,14 +1081,17 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         if dim == 2:
             value = value[None, :, :]
         elif dim <= 1:
-            value = np.full((len(sel_bands), r_size, c_size), value.flatten()[0], dtype = value.dtype)
+            value = np.full(
+                (len(sel_bands), r_size, c_size), value.flatten()[0],
+                dtype = value.dtype)
         elif dim > 3:
             raise ValueError(f'Too many dimensions({dim}). The maximum allowed is 3.')
-        
+
         shape = value.shape
         if shape != (len(sel_bands), r_size, c_size):
-            if shape[0] > len(sel_bands) or shape[1] > r_size or shape[2] > c_size:
-                raise error.GMAError('Data shape to be written is larger than the slice shape!')
+            if (shape[0] > len(sel_bands) or shape[1] > r_size or shape[2] > c_size):
+                raise error.ParameterError(
+                    'Data shape to be written is larger than the slice!')
 
             shape = value.shape
             pad_b = (0, len(sel_bands)-shape[0])
@@ -1055,63 +1101,58 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
             if not (pad_b == pad_r == pad_c == (0, 0)):
                 value = np.pad(value, (pad_b, pad_r, pad_c), mode = 'edge')
 
-        self.write_array(value, y_off, x_off, sel_bands = sel_bands) 
+        self.write_array(value, y_off, x_off, sel_bands = sel_bands)
 
     def _close_(self):
         ## 走引用计数托管释放，避免与析构重复关闭同一句柄
+        '''关闭底层数据集。'''
         self._giot.close_opened()
 
     def _flush_(self):
-        self._dfun_(ggdal.Dataset_FlushCache)
+        '''把数据集的待写改动写盘。'''
+        self._ffi.flush()
 
-    def _dfun_(self, func, *args, **kwargs):
-        res = call_gdal_fun(func, self._dataset, *args, **kwargs)
-        return res
-    
-    def _dfun_to_dataset_(self, func, *args, **kwargs):
-        res = self._dfun_(func, *args, **kwargs)  
-        res = Dataset(res) 
-        return res
-    
-    def _dfun_to_band_(self, func, *args, **kwargs):
-        res = self._dfun_(func, *args, **kwargs)  
-        res = Band(res, self._dataset) 
-        return res
 
     def _get_band_(self, bid = 1):
-        band = self._dfun_to_band_(ggdal.Dataset_GetRasterBand, bid)
+        '''按波段号取一个波段。'''
+        band = self._ffi.band(bid)
+        band = Band(band, self._ffi)
         return band
 
     def _get_sel_bands_(self, sel_bands, all_bands = None):
 
+        '''把波段选择展开成波段号列表。'''
         if all_bands is None:
             all_bands = self.shape[0]
 
         if sel_bands is None:
             band_list_n = list(range(1, all_bands + 1))
-        else:   
-            sel_bands = tools.keep_iterable(sel_bands) 
+        else:
+            sel_bands = tools.keep_iterable(sel_bands)
             band_list_n = [b for b in sel_bands if (1 <= b <= all_bands)]
             if band_list_n == []:
-                raise error.ParameterError(f'All values are not in the allowed '
-                                           f'frequency band 1~{all_bands}!')
+                raise error.ParameterError(
+                    'All values are not in the allowed '
+                    f'frequency band 1~{all_bands}!')
         return band_list_n
-    
+
     def _get_slice_(self, indices):
+        '''把一维索引拆成波段、行、列的切片。'''
         indices = tools.keep_iterable(indices)
         l = len(indices)
         if not (3 >= l >= 1):
             raise error.ParameterError(f'Slice error! ({indices})')
-        
+
         bands, rows, columns = self.shape
-        
+
         sel_bands = np.atleast_1d(np.arange(1, bands + 1)[indices[0]]).tolist()
 
         def get_s(sli, l):
+            '''Convert one index to a slice of the axis l.'''
 
             if isinstance(sli, slice) is False:
                 raise error.ParameterError(f'{sli} must be slice!')
-            
+
             st = sli.start
             st = 0 if st is None else st
 
@@ -1126,7 +1167,7 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
             start = 0 if st is None else min([st, l])
             stop = l if en is None else min([en, l])
             width = stop - start
-            
+
             return start, width
 
         if l > 1:
@@ -1140,32 +1181,35 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
             x_set, width = 0, columns
 
         return sel_bands, [x_set, y_set, width, height]
-    
+
     def _is_vsi_(self):
-        return self.link.lower().startswith(('/vsi', '/vsicurl', 
-                                             '/vsizip', '/vsimem', 
-                                             '/vsigzip', '/vsitar'))
+        '''链接是否为虚拟文件路径。'''
+        return self.link.lower().startswith(
+            ('/vsi', '/vsicurl', '/vsizip', '/vsimem', '/vsigzip', '/vsitar'))
 
     @property
     def _info(self):
-        '''info.--> dict'''
-        return get_info(self._dataset)
-    
+        '''本数据集的来源信息。'''
+        return self._ffi.info()
+
     @property
     def _jupyter_info(self):
-        
+
+        '''HTML 视图展示的信息表。'''
         crs = self.crs
         crs_name = crs.name
-            
-        return [self.dtype, "%s (Bands) × %s (Rows) × %s (Columns)" % self.shape,
-                crs_name, '', '']
-        
+
+        shape_str = '%s (Bands) × %s (Rows) × %s (Columns)' % self.shape
+        return [self.dtype, shape_str, crs_name, '', '']
+
     def _repr_html_(self):
-        '''HTML style for Jupyter NoteBook.'''
+        '''主要信息的 HTML 表与数据集预览图。'''
 
-        table = gdata.GMAHTMLTable(1, 1, 0, False) 
+        table = gdata.GMAHTMLTable(1, 1, 0, False)
 
-        base_infos = {'Coordinate Reference System':self.crs.name, 'Driver': self.driver.name, 'Bounds': self.bounds}
+        base_infos = {
+            'Coordinate Reference System': self.crs.name,
+            'Driver': self.driver.name, 'Bounds': self.bounds}
         table.set_base_info(base_infos)
         table.add_head(['Items', 'Values'])
 
@@ -1178,32 +1222,30 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
 
         table.add_row(['Geo Transform', self.geo_transform])
         table.add_row(['Compression', self.compression])
-        table.add_row(['Palette', True if self[0]._get_colortable_() else False])  
+        has_palette = True if self[0]._get_colortable_() else False
+        table.add_row(['Palette', has_palette])
 
         return table.to_html()
-    
-    def _to_data_exts_(self, row_off = 0, column_off = 0, row_size = None, column_size = None, sel_bands = None):
-        bands, rows, columns = self.shape
 
-        row_off = min([row_off, rows])
-        column_off = min([column_off, columns])
-        
-        row_size = rows - row_off if row_size is None else row_size
-        row_size = min([row_size, rows - row_off])  
-            
-        column_size = columns - column_off if column_size is None else column_size
-        column_size = min([column_size, columns - column_off])
-               
+    def _to_data_exts_(self, row_off = 0, column_off = 0, row_size = None,
+                       column_size = None, sel_bands = None):
+        '''出图所用的数据范围。'''
+        bands = self.shape[0]
+        extent = _clip_window_(self.shape, row_off, column_off, row_size,
+                               column_size)
+        column_off, row_off, column_size, row_size = extent
         sel_bands = self._get_sel_bands_(sel_bands, bands)
 
         if (len(sel_bands) <= 0) or (row_size <= 0) or (column_size <= 0):
             raise error.ParameterError('Result size is 0!')
 
-        return column_off, row_off, column_size, row_size, sel_bands
-    
+        res = column_off, row_off, column_size, row_size, sel_bands
+        return res
+
     def _to_plot_data_(self):
 
-        plot_data = self.to_numpy(mask_nodata = True)    
+        '''出图所用的数据。'''
+        plot_data = self.to_numpy(mask_nodata = True)
         plot_data = np.transpose(plot_data, [1, 2, 0])
 
         plot_shape = plot_data.shape[-1]
@@ -1213,7 +1255,7 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
                 plot_data = plot_data.astype(np.uint8)
 
             if plot_shape == 3:  # add alpha channel
-                mask_value = plot_data.fill_value  
+                mask_value = plot_data.fill_value
                 plot_data = plot_data.data
                 shape = list(plot_data.shape)[:2] + [1]
                 alpha = np.zeros(shape, dtype = np.uint8)
@@ -1222,12 +1264,14 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
 
         bou = self.bounds
         extent = [bou[0], bou[2], bou[1], bou[3]]
-        
+
         return extent, plot_data
 
     def _to_plot_ds_(self, bands = None, **kwargs):
+        '''出图所用的数据集或波段。'''
         all_bands, rows, columns = self.shape
-        pixel_zoom_limit = env.Carto.get('raster', {}).get('pixel.zoom_limit', 8000000)
+        raster_cfg = env.Carto.get('raster', {})
+        pixel_zoom_limit = raster_cfg.get('pixel.zoom_limit', 8000000)
 
         if columns * rows <= pixel_zoom_limit:
             if 'xy_size' in kwargs:
@@ -1245,7 +1289,7 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
             sel_bands = self._get_sel_bands_(bands)
             kwargs['src_bands'] = sel_bands
             if len(sel_bands) not in [1, 3, 4]:
-                raise error.PlotError('Only support 1, 3, 4 bands!')
+                raise error.ParameterError('Only support 1, 3, 4 bands!')
 
         if kwargs:
             plot_ds = raster_translate(self, tr_type = 'warp', **kwargs)
@@ -1256,36 +1300,36 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
 
     @property
     def bounds(self):
-        '''Bounds.--> tuple'''
+        '''Bounding box as (minx, miny, maxx, maxy).'''
         geot = self.geo_transform
         _, r, c = self.shape
-        bounds = (geot[0], geot[3] + geot[-1] * r,
-                  geot[0] + geot[1] * c, geot[3])
-        
+        bounds = (geot[0], geot[3] + geot[-1] * r, geot[0] + geot[1] * c, geot[3])
+
         return bounds
-    
+
     @property
     def blocks(self):
-        '''Fetch the natural block size of this band. --> list(x and y dimensions of block)'''
+        '''Natural block size as (rows, columns).'''
         return {f'Band{i}':band.block for i, band in enumerate(self, 1)}
-    
+
     @property
     def compression(self):
-        '''Raster compression.--> str'''
+        '''Compression of the raster file.'''
         infos = self._info
-        comp = infos.get('metadata', {}).get('IMAGE_STRUCTURE', {}).get('COMPRESSION', '')
+        meta = infos.get('metadata', {})
+        comp = meta.get('IMAGE_STRUCTURE', {}).get('COMPRESSION', '')
         return comp
-    
+
     @property
     def crs(self):
-        '''Raster coordinate reference system. -> CoordinateReferenceSystem'''
-        spat = self._dfun_(ggdal.Dataset_GetSpatialRef) 
+        '''Coordinate system of this dataset.'''
+        spat = self._ffi.crs()
         return CoordinateReferenceSystem(spat)
 
     @property
     def driver(self):
-        '''Raster driver.--> RasterDriver'''
-        dr = self._dfun_(ggdal.Dataset_GetDriver)
+        '''Driver of this dataset.'''
+        dr = self._ffi.driver()
         if dr:
             return RasterDriver(dr)
         else:
@@ -1293,48 +1337,40 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
 
     @property
     def dtype(self):
-        '''Raster data type.--> str'''
+        '''Data type of the raster.'''
         band = self._get_band_(1)
         return band.dtype
-  
-    @property
-    def gcps(self):  
-        '''Raster GCPs.--> tuple'''
-        def _get_gcp_(gcp):
-            return (ggdal.GDAL_GCP_GCPX_get(gcp),
-                    ggdal.GDAL_GCP_GCPY_get(gcp),
-                    ggdal.GDAL_GCP_GCPZ_get(gcp),
-                    ggdal.GDAL_GCP_GCPPixel_get(gcp),
-                    ggdal.GDAL_GCP_GCPLine_get(gcp),
-                    ggdal.GDAL_GCP_Info_get(gcp),
-                    ggdal.GDAL_GCP_Id_get(gcp))
 
-        gcps_res = [_get_gcp_(gcp) for gcp in self._dfun_(ggdal.Dataset_GetGCPs)]
+    @property
+    def gcps(self):
+        '''Ground control points as a tuple.'''
+        gcps = self._ffi.gcps()
+        gcps_res = [read_gcp(gcp) for gcp in gcps]
 
         return gcps_res
 
     @property
     def geo_transform(self):
-        '''Raster geo transform.--> tuple'''
-        return self._dfun_(ggdal.Dataset_GetGeoTransform)
-    
+        '''Geo transform as a tuple of 6 values.'''
+        return self._ffi.geo_transform()
+
     def get_palette(self, bid = 1):
         '''
-        Get palette of the band.
-    
-        **Optional
-        ----------
-        bid = int. Default 1.
-            Number of the element calculation band. Start with 1.
-        
-        Returns
-        ----------
-        Type: matplotlib.colors.ListedColormap or None.     
+        Get the palette of one band.
 
+        Optional
+        --------
+        bid = int. Default 1.
+            Band of the palette, starting from 1.
+
+        Returns
+        --------
+        matplotlib.colors.ListedColormap or dict The palette, an empty dict when the
+        dataset has no band or the band carries no color table.
         '''
         if len(self) == 0:
             return {}
-        
+
         bid = self._get_sel_bands_(bid)[0]
         bband = self._get_band_(bid)
         color_table = bband.get_colortable()
@@ -1344,64 +1380,63 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         if color_table:
             palette = utils.colortable_to_cmap(color_table)
             return palette
-    
+
+        return {}
+
     @property
     def link(self):
-        '''Layer path link.--> str'''
-        path = get_link(self._dataset)
+        '''Path of this dataset.'''
+        path = self._ffi.path()
         return path
-    
+
     @property
     def metadata(self):
-        '''metadata.--> dict'''
-        # return self._dfun_(ggdal.MajorObject_GetMetadata_Dict)
+        '''Metadata of this dataset.'''
         return self._info.get('metadata', {})
-     
+
     @property
     def name(self):
-        '''Raster Name.--> str'''
+        '''Name of this dataset.'''
         des = self.link.replace('"', '')
         return get_name(des)
 
     @property
     def nodata(self):
-        '''Raster nodata values.--> float'''
+        '''Nodata value of the bands.'''
         if len(self) == 0:
             return self.dtype.default
         band = self._get_band_(1)
 
         return band.nodata
-    
+
     def plot(self, ax = None, bands = None, **kwargs):
         '''
-        Make plots of Dataset.
+        Plot this dataset.
 
-        **Optional
-        ----------
-        ax = None or matplotlib.~.AxesSubplot. Default None.
-            A matplotlib subplot. If None, a default axes will be created. 
+        Optional
+        --------
+        ax = matplotlib.axes.Axes or None. Default None.
+            Axes to draw on. None for a new one.
 
         bands = int, list or None. Default None.
-            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA) bands are
-            supported for selection. Duplicate bands will only keep one. Default is the first four bands.
+            Bands to show: one band, or 3 (RGB) and 4 (RGBA) bands. None for the first
+            four bands.
 
-        **kwargs:
+        **kwargs
             Other parameters passed to matplotlib.image.AxesImage.
-                  
-        Returns
-        -------
-        matplotlib.~.AxesSubplot
 
+        Returns
+        --------
+        matplotlib.axes.Axes The axes with the raster drawn on it.
         '''
         from ..carto import utils
-        if ax is None:
-            ax = utils.init_axes()
+        # 交由 init_axes 统一校验：传入非 Axes 时给 ParameterError，而不是拖到 imshow
+        ax = utils.init_axes(ax)
 
         plot_ds = self._to_plot_ds_(bands)
         extent, plot_data = plot_ds._to_plot_data_()
 
-        base_pars = {'interpolation': 'none', 'resample': False, 
-                     'extent': extent}
+        base_pars = {'interpolation': 'none', 'resample': False, 'extent': extent}
 
         # 2.处理绘制范围
         if len(plot_ds) == 1:
@@ -1412,8 +1447,8 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
                 base_pars['vmax'] = vmax
                 ## 添加色带
                 base_pars['cmap'] = palette
-            
-        if 'vmin' not in base_pars:        
+
+        if 'vmin' not in base_pars:
             vmin, vmax = np.nanmin(plot_data), np.nanmax(plot_data)
             base_pars['vmin'] = vmin
             base_pars['vmax'] = vmax
@@ -1423,164 +1458,173 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         ax.autoscale(tight = True)
 
         return ax
-    
+
     @property
-    def resolution(self):  
-        '''X, Y resolution.--> tuple'''
+    def resolution(self):
+        '''Resolution as (x, y).'''
         geo_transform = self.geo_transform
         return geo_transform[1], abs(geo_transform[-1])
-    
+
     @property
     def shape(self):
-        '''Raster shape.--> tuple(band, rows, columns)'''
-        b = self._dfun_(ggdal.Dataset_RasterCount_get)
-        c = self._dfun_(ggdal.Dataset_RasterXSize_get)
-        r = self._dfun_(ggdal.Dataset_RasterYSize_get)   
-        return b, r, c
-    
+        '''Shape as (bands, rows, columns).'''
+        b = self._ffi.band_count()
+        c = self._ffi.x_size()
+        r = self._ffi.y_size()
+        shape = (b, r, c)
+        return shape
+
     def set_crs(self, crs):
         '''
-        Set dataset's crs!
-        
+        Set the coordinate system of this dataset.
+
         Parameters
         ----------
-        crs: str, int or None.
-            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters.  Default(None) no coordinate system!   
-
+        crs: str, int or CoordinateReferenceSystem.
+            The coordinate system to assign.
         '''
-        spat = CoordinateReferenceSystem(crs)
-        self._dfun_(ggdal.Dataset_SetSpatialRef, spat._crs)
-              
-    def set_gcps(self, gcps = [(0, 0, 0, 0, 0, '', '')], crs = None):  
-        '''
-        Set GCPs.
 
-        **Optional
-        ----------
-        gcps = list[tuple]. Default [(0, 0, 0, 0, 0, '', '')].
-            list(4 foloat + 2str) of gcps values. 
-            format:
-                [(x(float), y(float), z(float), pixel(float), line(float), info(str, opt), id(str, opt)), ...]
-        
+        crs = CoordinateReferenceSystem(crs) if crs is not None else crs
+        self._ffi.set_crs(crs)
+
+    def set_gcps(self, gcps = None, crs = None):
+        '''
+        Set the ground control points of this dataset.
+
+        Optional
+        --------
+        gcps = list of tuple or None. Default None.
+            Control points, each as (x, y, z, pixel, line, info, id).
+
         crs = str, int or None. Default None.
-            The gcps' coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters.  Default(None) no coordinate system!    
-                
+            Coordinate system of the control points. None for no coordinate system.
         '''
 
+        gcps = [(0, 0, 0, 0, 0, '', '')] if gcps is None else gcps
         def _create_gcp_(gcp):
+            '''把一个控制点转成来源需要的格式。'''
             gcp = tools.keep_iterable(gcp)
             gcp[:5] = [float(g) for g in gcp[:5]]
             gcp[5:] = [str(g) for g in gcp[5:]]
 
-            return ggdal.new_GCP(*gcp)
+            return new_gcp(*gcp)
         gcps = [_create_gcp_(gcp) for gcp in gcps]
         if crs is None:
             crs = self.crs
         else:
             crs = CoordinateReferenceSystem(crs)
 
-        self._dfun_(ggdal.Dataset__SetGCPs2, gcps, crs._crs)
-    
+        self._ffi.set_gcps(gcps, crs)
+
     def set_geo_transform(self, geo_transform):
         '''
-        Set dataset's geo transform!
-           
+        Set the geo transform of this dataset.
+
         Parameters
         ----------
         geo_transform: tuple.
-            Geo transformation of the output raster(6 float of tuple). format:
-                [x min, x resolution, x rotation, y max, y rotation, y resolution]
-
+            Geo transform as (x min, x res, x rot, y max, y rot, y res).
         '''
-        self._dfun_(ggdal.Dataset_SetGeoTransform, geo_transform) 
+        self._ffi.set_geo_transform(geo_transform)
 
     def set_metadata(self, metadata):
         '''
-        Set dataset's metadata!
+        Set the metadata of this dataset.
 
         Parameters
-        ----------  
-        metadata: dict. 
-            Metadata to be added. 
+        ----------
+        metadata: dict.
+            Metadata to set, as {name: value} for the default domain, or as
+            {domain: {name: value}} to write into a named domain. An existing name
+            is replaced and the others are kept.
 
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> ds = gio.open_raster(sample_data.path('dem'))
+        >>> ds.set_metadata({'GMA_UNIT': 'meter'})
+        >>> print(ds.metadata['']['GMA_UNIT'])
+        meter
         '''
         if isinstance(metadata, dict) is False:
-            metadata = {'': metadata}
-        for k, v in metadata.items():
-            self._dfun_(ggdal.MajorObject_SetMetadata, v, k)
+            raise error.ParameterError(
+                f'Metadata must be a dict! Set value: {metadata!r}')
+
+        domains = {}
+        for name, value in metadata.items():
+            if isinstance(value, dict):
+                domains.setdefault(name, {}).update(
+                    {str(k): str(v) for k, v in value.items()})
+            else:
+                domains.setdefault('', {})[str(name)] = str(value)
+
+        for domain, values in domains.items():
+            olds = dict(self._info.get('metadata', {}).get(domain, {}))
+            olds.update(values)
+            self._ffi.set_metadata(olds, domain)
 
     def set_nodata(self, nodata, bids = None):
         '''
-        Set dataset's nodata value of band!
-        
+        Set the nodata value of the bands.
+
         Parameters
-        ----------  
-        nodata: float. 
-            Invalid value for output raster.
-
-        **Optional
         ----------
-        bids = int, lint of int or None. Default None.
-            Number of the element calculation band. Start with 1. None for all bands.
+        nodata: float.
+            Nodata value of the raster.
 
+        Optional
+        --------
+        bids = int, list of int or None. Default None.
+            Bands to set, starting from 1. None for all bands.
         '''
         bids = self._get_sel_bands_(None)
         nodatas = tools.resize_items(nodata, len(bids))
 
         for nodata, bid in zip(nodatas, bids):
             iband = self[bid - 1]
-            iband.set_nodata(nodata)  
+            iband.set_nodata(nodata)
 
-    def set_palette(self, palette):
+    def set_palette(self, palette, bids = None):
         '''
-        Set dataset's palette of band!
-        
+        Set the palette of the bands.
+
         Parameters
-        ---------- 
-        palette: dict, matplotlib.~.cmap or a list of them.
-            Palette(color table) of raster bands.
+        ----------
+        palette: dict, matplotlib.colors.Colormap or list of them.
+            Palette of each band, as {value: (R, G, B, A)} or a colormap.
 
-            For example:
-                1.dict({value: (R,G,B,A)}): 
-                    palette = {10:(200,50,100,255), 20:(200,50,100,255)}. 
-
-                2.camp: 
-                    import matplotlib.colors as cor
-                    palette = cor.ListedColormap(['r', 'g', 'b'], N = 256)
-    
-        ''' 
-        # **Optional
-        # ----------
-        # bids = int, lint of int or None. Default None.
-        #     Number of the element calculation band. Start with 1. None for all bands.
-        
-        bids = self._get_sel_bands_(None)
+        Optional
+        --------
+        bids = int, list of int or None. Default None.
+            Bands to set, starting from 1. None for the first band, since a color table
+            can only be set on the first band of most formats.
+        '''
+        bids = [1] if bids is None else self._get_sel_bands_(bids)
         palettes = tools.resize_items(palette, len(bids))
 
         for palette, bid in zip(palettes, bids):
             iband = self[bid - 1]
             if not isinstance(palette, dict):
                 vid = range(palette.N)
-                palette = dict(zip(vid, (palette(vid) * 255).astype(int).tolist()))
+                colors = (palette(vid) * 255).astype(int).tolist()
+                palette = dict(zip(vid, colors))
 
-            iband.set_colortable(palette) 
+            iband.set_colortable(palette)
 
     def set_statistics(self, statistics, bids = None):
         '''
-        Set dataset's statistics of band!
+        Set the statistics of the bands.
 
         Parameters
-        ----------    
-        statistics: None or list of tuple(vmin, vmax, vmean, vstddev).
-            Statistics values. None for automatically compute statistics.
-
-        **Optional
         ----------
-        bids = int, lint of int or None. Default None.
-            Number of the element calculation band. Start with 1. None for all bands.
+        statistics: None or list of tuple.
+            Statistics of each band as (min, max, mean, std). None for statistics
+            computed from the data.
 
+        Optional
+        --------
+        bids = int, list of int or None. Default None.
+            Bands to set, starting from 1. None for all bands.
         '''
         bids = self._get_sel_bands_(bids)
         statistics = tools.resize_items(statistics, len(bids))
@@ -1588,200 +1632,219 @@ class Dataset(DatasetAlgebraic, DatasetAnalysis):
         for stats, bid in zip(statistics, bids):
             iband = self[bid - 1]
             if stats is None:
-                stats = iband.get_statistics(False)
+                stats = iband.statistics(False)
 
             iband.set_statistics(*stats)
 
     @property
-    def stats(self):
-        '''Get stats of all bands. --> dict'''
-        return {f'Band{i+1}': band.get_statistics() for i, band in enumerate(self)}
+    def statistics(self):
+        '''Statistics of the bands as a dict.'''
+        res = {f'Band{i+1}': band.statistics() for i, band in enumerate(self)}
+        return res
 
-    def to_numpy(self, row_off = 0, column_off = 0, row_size = None, column_size = None, sel_bands = None, mask_nodata = False):
+    @property
+    def stats(self):
+        '''Deprecated alias of `statistics`.'''
+        res = self.statistics
+        return res
+
+    def to_numpy(self, row_off = 0, column_off = 0, row_size = None,
+                 column_size = None, sel_bands = None, mask_nodata = False):
         '''
-        Reads the raster dataset as a 3-ndim Numpy array.
-        
-        **Optional
-        ----------
+        Read the raster as a 3-dim array.
+
+        Optional
+        --------
         row_off = int. Default 0.
-            The starting row of the data to be read.
-        
+            First row of the window to read.
+
         column_off = int. Default 0.
-            The starting column of the data to be read.
-        
-        row_size = int. Default None.
-            The number of rows to read from the start row (the row width of the data window). The default (None) is all rows from the start row.
-        
-        column_size = int. Default None.
-            The number of columns to read from the start column (the column width of the data window). Default (None) All columns from the start column.
-        
-        sel_bands = int or list. Default None.
-            The band number or list of band numbers to be read. Default (None) All bands (numbering starts from 1).
+            First column of the window to read.
+
+        row_size = int or None. Default None.
+            Number of rows of the window. None for all rows from row_off.
+
+        column_size = int or None. Default None.
+            Number of columns of the window. None for all columns from column_off.
+
+        sel_bands = int, list or None. Default None.
+            Bands to read, starting from 1. None for all bands.
 
         mask_nodata = bool. Default False.
-            Whether to mask array with nodata value.
-   
+            Whether to mask the nodata values.
+
         Returns
-        ----------
-        Type: array.
-        
+        --------
+        np.ndarray The values as (bands, rows, columns).
         '''
-        column_off, row_off, column_size, row_size, sel_bands = self._to_data_exts_(row_off, column_off, row_size, column_size, sel_bands)
-              
-        dtype = self.dtype              
-        np_dt, buf_type = dtype.to_np_dtype(), dtype.code
+        column_off, row_off, column_size, row_size, sel_bands = (
+            self._to_data_exts_(
+                                row_off, column_off, row_size, column_size, sel_bands))
+
+        np_dt = self.dtype.to_np_dtype()
         buf_array = np.empty((len(sel_bands), row_size, column_size), dtype = np_dt)
-        
-        dataset_io_numpy(self._dataset, 0, column_off, row_off, column_size, 
-                         row_size, buf_array, buf_type, 0, 1, band_list = sel_bands)
-        
+
+        self._ffi.read_into(buf_array, column_off, row_off, column_size,
+                            row_size, band_list = sel_bands)
+
         if mask_nodata:
             buf_array = mask_array_nodata(buf_array, self.nodata)
 
         return buf_array
-    
-    def to_bytearray(self, row_off = 0, column_off = 0, row_size = None, column_size = None, sel_bands = None):
+
+    def to_bytearray(self, row_off = 0, column_off = 0, row_size = None,
+                     column_size = None, sel_bands = None):
         '''
-        Reads the raster dataset as a bytearray.
-        
-        **Optional
-        ----------
+        Read the raster as bytes.
+
+        Optional
+        --------
         row_off = int. Default 0.
-            The starting row of the data to be read.
-        
+            First row of the window to read.
+
         column_off = int. Default 0.
-            The starting column of the data to be read.
-        
-        row_size = int. Default None.
-            The number of rows to read from the start row (the row width of the data window). The default (None) is all rows from the start row.
-        
-        column_size = int. Default None.
-            The number of columns to read from the start column (the column width of the data window). Default (None) All columns from the start column.
-        
-        sel_bands = int or list. Default None.
-            The band number or list of band numbers to be read. Default (None) All bands (numbering starts from 1).
+            First column of the window to read.
+
+        row_size = int or None. Default None.
+            Number of rows of the window. None for all rows from row_off.
+
+        column_size = int or None. Default None.
+            Number of columns of the window. None for all columns from column_off.
+
+        sel_bands = int, list or None. Default None.
+            Bands to read, starting from 1. None for all bands.
 
         Returns
-        ----------
-        Type: bytearray.
-        
-        '''             
-        column_off, row_off, column_size, row_size, sel_bands = self._to_data_exts_(row_off, column_off, row_size, column_size, sel_bands)
-           
-        buf_type = self.dtype.code
+        --------
+        bytearray
+            The values as bytes.
+        '''
+        column_off, row_off, column_size, row_size, sel_bands = (
+            self._to_data_exts_(
+                                row_off, column_off, row_size, column_size, sel_bands))
 
-        return self._dfun_(ggdal.Dataset_ReadRaster1, column_off, row_off, column_size, row_size,
-                           column_size, row_size, buf_type, sel_bands)
-    
+        ar = self.to_numpy(row_off, column_off, row_size, column_size, sel_bands)
+
+        return bytearray(ar.tobytes())
+
     def to_file(self, out_dst, driver = 'GTiff', **kwargs):
         '''
-        Save Dataset as a raster file.
+        Save this dataset as a raster file.
 
         Parameters
         ----------
         out_dst: str.
-            The output raster file path.
-            
-        **Optional
-        ----------
-        driver = str. Default 'GTiff'.
-            Output file driver. For other drivers, see gft.RasterSummary().CreatableFormats.    
-            
-        **kwargs:
-            Other parameters passed to _algos.geo.dataset.raster_translate.
+            Path of the output file.
 
+        Optional
+        --------
+        driver = str. Default 'GTiff'.
+            Driver of the output file.
+
+        **kwargs
+            Other parameters of the translation.
         '''
-        raster_translate(self, out_dst, driver, optional = {'return_result': False}, 
-                         **kwargs)  
+        raster_translate(
+            self, out_dst, driver, optional = {'return_result': False},
+            **kwargs)
 
     def write_array(self, ar, row_off = 0, column_off = 0, sel_bands = None):
         '''
-        Write array to dataset.
-        
+        Write an array into this dataset.
+
         Parameters
         ----------
         ar: np.ndarray.
-            The NumPy array that needs to be set.
+            Values to write, as (bands, rows, columns).
 
-        **Optional
-        ----------
+        Optional
+        --------
         row_off = int. Default 0.
-            The starting row of the data to be read.
-        
-        column_off = int. Default 0.
-            The starting column of the data to be read.
-        
-        sel_bands = int or list. Default None.
-            The band number or list of band numbers to be read. Default (None) All bands (numbering starts from 1).
+            First row of the window to write.
 
+        column_off = int. Default 0.
+            First column of the window to write.
+
+        sel_bands = int, list or None. Default None.
+            Bands to write, starting from 1. None for all bands.
         '''
 
         sel_bands = self._get_sel_bands_(sel_bands)
 
         ar = to_ds_array(ar)
 
-        dtype = self.dtype              
+        dtype = self.dtype
         np_dt, buf_type = dtype.to_np_dtype(), dtype.code
 
         if np_dt != ar.dtype:
             ar = ar.astype(np_dt)
-        
+
         y_size, x_size = ar.shape[1:]
 
-        self._dfun_(dataset_io_numpy, 1, column_off, row_off, x_size, y_size,
-                    ar, buf_type, 0, 1, band_list = sel_bands)#, **kwargs)
-        
+        self._ffi.call_(dataset_io_numpy, 1, column_off, row_off, x_size, y_size,
+                        ar, buf_type, 0, 1, band_list = sel_bands)
+
         self._flush_()
-       
+        self._clear_cache_()
+
 class VirtualRasterDataset(Dataset):
-    '''
-    Virtual raster Dataset object for raster data.
-    '''
+    '''Several raster datasets kept in memory as one dataset.'''
     def __init__(self, gma_dses, **kwargs):
         '''
-        Create a VRT Dataset object!
+        Create a virtual dataset that stacks several raster files.
 
         Parameters
         ----------
         gma_dses: str or list[str/Dataset].
             Datasets or raster file paths.
 
-        **Optional
-        ----------
-        **kwargs:
+        Optional
+        --------
+        **kwargs
             Other parameters passed to _algos.geo.dataset.raster_translate.
-        
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> ds = gio.open_raster(sample_data.path('lst'))
+        >>> vrt = gio.VirtualRasterDataset([ds, ds])
+        >>> print(type(vrt).__name__, vrt.shape)
+        VirtualRasterDataset (2, 120, 120)
         '''
         kwargs['separate'] = True
         kwargs['driver'] = 'VRT'
         gdataset = raster_translate(gma_dses, tr_type = 'vrt', **kwargs)
-        
-        super().__init__(gdataset)  
 
-###############################################################################################
-def _to_band_shadow_(data, exact = False):
+        super().__init__(gdataset)
 
-    this = getattr(data, '_band', None)
+def _clip_window_(shape, row_off = 0, column_off = 0, row_size = None,
+                  column_size = None):
+    '''把读取窗口裁剪到数据范围内。'''
+    rows, columns = shape[-2], shape[-1]
 
-    if this:
-        data = this
-    if 'GDALRasterBandShadow *' in data.__repr__():
-        return data
-    else:
-        this = getattr(data, 'this', None)
-        if this:
-            if 'GDALRasterBandShadow *' in this.__repr__():
-                return this
-    if exact:
-        raise error.GMAError(f'"{data}" is not a band!')
-    
+    row_off = min([row_off, rows])
+    column_off = min([column_off, columns])
+
+    row_size = rows - row_off if row_size is None else row_size
+    row_size = min([row_size, rows - row_off])
+
+    if column_size is None:
+        column_size = columns - column_off
+    column_size = min([column_size, columns - column_off])
+
+    res = column_off, row_off, column_size, row_size
+    return res
+
 def to_band_array(ar):
+    '''Convert one array to the type of a band.'''
     if not isinstance(ar, np.ndarray):
         ar = np.array(ar)
 
     ndim = ar.ndim
     if ndim not in (0, 1, 2):
-        raise error.GeomError(f'Calculation result must be 0, 1, 2 dimensional! Current result is {ndim}.')
+        raise error.GeomError(
+            'Calculation result must be 0, 1, 2 dimensional! '
+            f'Current result is {ndim}.')
     elif ndim == 0:
         ar = np.atleast_2d(ar)
     elif ndim == 1:
@@ -1790,51 +1853,46 @@ def to_band_array(ar):
     return ar
 
 class Band:
-    '''A gma Band object.'''
+    '''One band of a raster dataset.'''
 
     def __init__(self, data, dataset = None):
         '''
-        Create a Dataset object!
+        Create a Band object.
 
         Parameters
         ----------
-        data: Band or GDALRasterBandShadow.
-            A gma Band object.
+        dataset: Dataset.
+            Dataset holding the band.
 
+        bid: int. Default 1.
+            Id of the band, starting from 1.
         '''
-        self._band = _to_band_shadow_(data, False)
-        if self._band is None:
-            self._dataset = ggdal.Band_GetDataset(self._band)
-        else:
-            self._dataset = dataset
+        self._ffi = BandFfi(data, dataset)
 
         self._giot = GIOTemporary(self)
 
     def __del__(self):
-        self._giot.close_opened()
+        '''Close the band when it is deleted.'''
+        giot = getattr(self, '_giot', None)
+        if giot is not None:
+            giot.close_opened()
 
     def __repr__(self):
-        return f'<Band:{self.shape}>'  
-    
-    def __str__(self):  
+        '''Readable text of this band.'''
         return f'<Band:{self.shape}>'
-    
-    def _bfun_(self, func, *args, **kwargs):
 
-        res = call_gdal_fun(func, self._band, *args, **kwargs)
-        return res
-    
-    def _bfun_to_band_(self, func, *args, **kwargs):
+    def __str__(self):
+        '''Readable text of this band.'''
+        return f'<Band:{self.shape}>'
 
-        res = self._bfun_(func, *args, **kwargs)  
-        res = Band(res, self._dataset) 
-        return res
-    
+
     def _get_colortable_(self):
-        return self._bfun_(ggdal.Band_GetColorTable) 
-    
+        '''波段的调色板。'''
+        return self._ffi.colortable()
+
     def _repr_html_(self):
-        
+
+        '''主要信息的 HTML 表与波段预览图。'''
         dl = gdata.GMAHTMLDetails()
 
         base_info = {'Band ID': self.bid, 'DataType': self.dtype, 'Nodata': self.nodata}
@@ -1849,34 +1907,34 @@ class Band:
 
     @property
     def bid(self):
-        '''Band ID. -> int'''
-        return self._bfun_(ggdal.Band_GetBand)
-    
+        '''Id of this band.'''
+        return self._ffi.bid()
+
     @property
     def block(self):
-        '''Fetch the natural block size. --> list(x and y dimensions of block)'''
-        return self._bfun_(ggdal.Band_GetBlockSize)
-    
+        '''Natural block size as (rows, columns).'''
+        return self._ffi.block()
+
     @property
     def crs(self):
-        '''Band coordinate reference system. -> CoordinateReferenceSystem'''
-        bds = Dataset(self._dataset)
+        '''Coordinate system of this band.'''
+        bds = Dataset(self._ffi.ds)
         return bds.crs
 
     @property
     def dtype(self):
-        '''Band data type.--> GMADataType'''
-        code = self._bfun_(ggdal.Band_DataType_get)
+        '''Data type of this band.'''
+        code = self._ffi.type_code()
         return dtypes.get_raster_dtype(code)
-    
+
     def get_colortable(self):
         '''
-        Get color table of the band.
-    
-        Returns
-        ----------
-        Type: dict({value:(r, g, b, /a)}).     
+        Get the palette of this band.
 
+        Returns
+        --------
+        dict
+            Palette as {index: (R, G, B, A)}, empty when the band has none.
         '''
 
         c_table = self._get_colortable_()
@@ -1887,145 +1945,135 @@ class Band:
         table = {i:tuple(c_table.get_color_entry(i)) for i in range(count)}
 
         return table
-    
+
     def get_mask_band(self):
         '''
-        Get mask band of the band.
-    
-        Returns
-        ----------
-        Type: Band.     
+        Get the mask band of this band.
 
+        Returns
+        --------
+        Band
+            The mask band.
         '''
 
-        mask_band = self._bfun_to_band_(ggdal.Band_GetMaskBand)
-        if mask_band._dataset is None:
-            mask_band._dataset = self._dataset
+        mask_sh = self._ffi.mask_band()
+        mask_band = Band(mask_sh, self._ffi.ds)
+
         return mask_band
-    
-    def get_statistics(self, approx_ok = True):
-        '''
-        Get statistics of the band.
 
-        **Optional
-        ----------
+    def statistics(self, approx_ok = True):
+        '''
+        Statistics of this band.
+
+        Optional
+        --------
         approx_ok = bool. Default True.
-            Whether to compute precisely.
-    
-        Returns
-        ----------
-        Type: dict({'min': vmin, 'max': vmax, 'mean': vmean, 'std': vstd}).     
+            Whether the statistics can be computed from a sample of the data.
 
+        Returns
+        --------
+        dict
+            Statistics as {'min': .., 'max': .., 'mean': .., 'std': ..}.
         '''
-        stats = self._bfun_(ggdal.Band_ComputeStatistics, approx_ok) 
+        stats = self._ffi.statistics(approx_ok)
         if stats is None:
             stats = [0, 0, 0, 0]
-        return dict(zip(['min', 'max', 'mean', 'std'], stats))
-    
+        res = dict(zip(['min', 'max', 'mean', 'std'], stats))
+        return res
+
+    def get_statistics(self, approx_ok = True):
+        '''Deprecated alias of `statistics`.'''
+        res = self.statistics(approx_ok)
+        return res
+
     @property
     def is_mask(self):
-        '''Whether it is a mask. -> bool'''
-        return self._bfun_(ggdal.Band_IsMaskBand)
+        '''Whether this band is a mask band.'''
+        return self._ffi.is_mask()
 
     @property
     def link(self):
-        '''Layer path link.--> str'''
-        path = get_link(self._dataset)
+        '''Path of the dataset of this band.'''
+        path = self._ffi.path()
         return path
-    
-    @property    
+
+    @property
     def metadata(self):
-        '''Band metadata.--> dict'''
-        return self._bfun_(ggdal.MajorObject_GetMetadata_Dict)
-    
-    @property    
+        '''Metadata of this band.'''
+        return self._ffi.metadata()
+
+    @property
     def nodata(self):
-        '''Band nodata.--> float'''
-        return self._bfun_(ggdal.Band_GetNoDataValue)
-    
+        '''Nodata value of this band.'''
+        return self._ffi.nodata()
+
     def set_colortable(self, ct, *args):
         '''
-        Set color table of the band.
-    
+        Set the palette of this band.
+
         Parameters
         ----------
         ct: dict.
-            Colortable like {value:(r, g, b, /a)}.    
+            Palette to add to the current one, as {index: (R, G, B, A)}.
 
+        *args
+            Other arguments of the band function.
         '''
         cor_tb = ColorTable()
-        
+
         new_ct = self.get_colortable()
         new_ct.update(ct)
         for k, v in new_ct.items():
             cor_tb.set_color_entry(k, tuple(v))
 
-        self._bfun_(ggdal.Band_SetColorTable, cor_tb._ct, *args)
-        self._bfun_(ggdal.Band_SetRasterColorInterpretation, 2)
+        self._ffi.set_colortable(cor_tb, *args)
+        self._ffi.set_color_interpretation(2)
 
-    def set_nodata(self, nodata):  
+    def set_nodata(self, nodata):
         '''
-        Set nodata of the band.
-    
+        Set the nodata value of this band.
+
         Parameters
         ----------
         nodata: float.
-            Nodata value.    
-
-        ''' 
-        if nodata is None:
-            self._bfun_(ggdal.Band_DeleteNoDataValue)
-        else:
-            self._bfun_(ggdal.Band_SetNoDataValue, nodata)    
-        
-    def set_statistics(self, vmin, vmax, vmean, vstddev):  
+            Nodata value to assign.
         '''
-        Set statistics of the band.
-    
+        if nodata is None:
+            self._ffi.delete_nodata()
+        else:
+            self._ffi.set_nodata(nodata)
+
+    def set_statistics(self, vmin, vmax, vmean, vstddev):
+        '''
+        Set the statistics of this band.
+
         Parameters
         ----------
-        vmin: float.
-            Min value.  
-
-        vmax: float.
-            Max value.    
-
-        vmean: float.
-            Mean value.    
-
-        vstddev: float.
-            Std value.    
-
+        statistics: tuple or None.
+            Statistics as (min, max, mean, std). None for statistics computed from the
+            data.
         '''
-        self._bfun_(ggdal.Band_SetStatistics, vmin, vmax, vmean, vstddev)
+        self._ffi.set_statistics(vmin, vmax, vmean, vstddev)
 
-    @property    
+    @property
     def shape(self):
-        '''Shape of band. -> tuple'''
-        columns = self._bfun_(ggdal.Band_XSize_get)
-        rows = self._bfun_(ggdal.Band_YSize_get)
-        return (rows, columns)
+        '''Shape of this band as (rows, columns).'''
+        columns = self._ffi.x_size()
+        rows = self._ffi.y_size()
+        shape = (rows, columns)
+        return shape
 
     def to_layer(self, field = 'Value', gtype = 'Polygon', **kwargs):
         '''
-        Translate Dataset to Layer!
-        
-        **Optional
-        ----------
-        field = str. Default 'Value'.
-            The name of the output vector field.
-            
-        gtype = str. Default 'Polygon'.
-            Geometry type! Can be 'Point', 'MultiPoint', 'Line', 'MultiLine', 
-            'MultiPolygon' or 'Polygon'. The default (None) is the automatic geometry type.
-            
-        **kwargs:
-            Other parameters passed to _algos.dataio.create.create_layer.
-        
-        Returns
-        ----------
-        Type: Layer.          
+        Convert this band into a vector layer.
 
+        **kwargs
+            Other parameters passed to Layer.
+
+        Returns
+        --------
+        Layer
+            The values as a vector layer.
         '''
         if self.is_mask:
             mask_band = self
@@ -2033,119 +2081,98 @@ class Band:
             mask_band = self.get_mask_band()
 
         from .layer import Layer
-        from .base import polygonize
-        glayer = Layer(crs = self.crs, gtype = gtype, ftypes = [[field, self.dtype]],
-                       **kwargs)
+        from ._ffi import (polygonize)
+        glayer = Layer(
+            crs = self.crs, gtype = gtype, ftypes = [[field, self.dtype]],
+            **kwargs)
 
-        polygonize(self._band, mask_band._band, glayer._layer, 0)
-        
+        polygonize(self._ffi._h_, mask_band._ffi._h_, glayer._ffi._h_, 0)
+
         return glayer
-    
-    def to_numpy(self, row_off = 0, column_off = 0, row_size = None, column_size = None, 
-                 mask_nodata = False):
-        '''
-        Reads the band as a 2-ndim Numpy array.
-        
-        **Optional
-        ----------
-        row_off = int. Default 0.
-            The starting row of the data to be read.
-        
-        column_off = int. Default 0.
-            The starting column of the data to be read.
-        
-        row_size = int. Default None.
-            The number of rows to read from the start row (the row width of the data window). The default (None) is all rows from the start row.
-        
-        column_size = int. Default None.
-            The number of columns to read from the start column (the column width of the data window). Default (None) All columns from the start column.
 
-        mask_nodata = bool. Default False.
-            Whether to mask array with nodata value.
-   
+    def to_numpy(self, row_off = 0, column_off = 0, row_size = None,
+                 column_size = None, mask_nodata = False):
+        '''
+        Read the band as a 2-dim array.
+
+        **kwargs
+            Other parameters of the reading.
+
         Returns
-        ----------
-        Type: array.
-        
+        --------
+        np.ndarray The values as (rows, columns).
         '''
 
-        rows, columns = self.shape
+        extent = _clip_window_(self.shape, row_off, column_off, row_size,
+                               column_size)
+        column_off, row_off, column_size, row_size = extent
 
-        row_off = min([row_off, rows])
-        column_off = min([column_off, columns])
-        
-        row_size = rows - row_off if row_size is None else row_size
-        row_size = min([row_size, rows - row_off])  
-            
-        column_size = columns - column_off if column_size is None else column_size
-        column_size = min([column_size, columns - column_off])
-
-        if  (row_size <= 0) or (column_size <= 0):
+        if (row_size <= 0) or (column_size <= 0):
             raise error.ParameterError('NumPy array size is 0!')
 
-        dtype = self.dtype
-
-        np_dt = dtype.to_np_dtype()
+        np_dt = self.dtype.to_np_dtype()
         buf_array = np.empty((row_size, column_size), dtype = np_dt)
 
-        buf_type = dtype.code
-        band_io_numpy(self._band, 0, column_off, row_off, column_size, row_size, buf_array, 
-                      buf_type, 0)
-        
+        self._ffi.read_into(buf_array, column_off, row_off, column_size,
+                            row_size)
+
         if mask_nodata:
             buf_array = mask_array_nodata(buf_array, self.nodata)
 
         return buf_array
-    
+
     def write_array(self, ar, row_off = 0, column_off = 0):
         '''
-        Write array to band.
-        
+        Write an array into this band.
+
         Parameters
         ----------
         ar: np.ndarray.
-            The NumPy array that needs to be set.
-
-        **Optional
-        ----------
-        row_off = int. Default 0.
-            The starting row of the data to be read.
-        
-        column_off = int. Default 0.
-            The starting column of the data to be read.
-
+            Values to write.
         '''
-        ar = to_band_array(ar)
+        ar = np.asarray(ar)
+        if ar.ndim == 3: # 多波段的输入只取本波段那一层
+            ar = ar[0]
+        elif ar.ndim != 2:
+            ar = to_band_array(ar)
 
         dtype = self.dtype
         npdt = dtype.to_np_dtype()
         if npdt != ar.dtype:
             ar = ar.astype(npdt)
- 
-        y_size, x_size = ar.shape[1:]
-        band_io_numpy(self._band, 1, column_off, row_off, x_size, y_size, ar[0],  
-                      dtype.code, 0)
+
+        y_size, x_size = ar.shape
+        band_io_numpy(
+            self._ffi._h_, 1, column_off, row_off, x_size, y_size, ar,
+            dtype.code, 0, 1)
+
+        self._ffi.flush()
+
+    def _flush_(self):
+        '''把波段的待写改动写盘。'''
+
+        self._ffi.flush()
 
 class ColorTable:
-    """Base Color Table."""
+    '''Color table of a raster band.'''
 
     def __init__(self, data = None):
-        if data is None:
-            self._ct = ggdal.new_ColorTable()
-        else:
-            self._ct = data
+        '''Create a ColorTable object.'''
+        self._ffi = ColorTableFfi(data)
 
     @property
-    def color_count(self, *args):
-        return ggdal.ColorTable_GetCount(self._ct, *args)
+    def color_count(self):
+        '''Number of colors.'''
+        return self._ffi.color_count()
 
     def get_color_entry(self, *args):
-        return ggdal.ColorTable_GetColorEntry(self._ct, *args)
+        '''Get the color entry of one index.'''
+        return self._ffi.get_color_entry(*args)
 
     def set_color_entry(self, *args):
-        ggdal.ColorTable_SetColorEntry(self._ct, *args)
+        '''Set the color entry of one index.'''
+        self._ffi.set_color_entry(*args)
 
     def create_color_ramp(self, *args):
-        ggdal.ColorTable_CreateColorRamp(self._ct, *args)
-
-
+        '''Fill the table with a ramp between two colors.'''
+        self._ffi.create_color_ramp(*args)

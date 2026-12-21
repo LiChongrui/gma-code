@@ -1,31 +1,12 @@
 # -*- coding: utf-8 -*-
-"""历法换算与天文量：日序、赤纬、日地相对距离、时角、大气层外太阳辐射与白昼时数，取自 FAO-56。"""
+'''历法换算与天文量：日序、赤纬、日地相对距离、时角、大气层外太阳辐射与白昼时数，取自 FAO-56。'''
 
 from . import np, to_numeric_array
 
 _DOY_CYCLE = None
 
 def _day_of_year_(StartYear, StartDayOfYear, Length):
-    '''
-    构建从指定日期起逐日递增的日序（day of year）序列。
-
-    日序按 400 年（146097 天）格里历周期查表，闰年规则在周期内完整重复，
-    因此不必依赖日历库，也不受日历库年份范围的限制。
-
-    Parameters
-    ----------
-    StartYear: int.
-        The year of the first day.
-    StartDayOfYear: int.
-        The day of year of the first day.
-    Length: int.
-        The number of days.
-
-    Returns
-    ----------
-    Type: 1D array.
-
-    '''
+    '''构建从指定日期起逐日递增的日序序列，按 400 年格里历周期查表，不依赖日历库。'''
     global _DOY_CYCLE
 
     if _DOY_CYCLE is None:
@@ -71,7 +52,8 @@ class SolarPosition:
         dr = self.earth_sun_relative_distance()
         ws = SolarPosition.time_angle(self, lat)
 
-        return 24 * 60 / np.pi * 0.082 * dr * (ws * np.sin(rad) * np.sin(dec) + np.cos(rad) * np.cos(dec) * np.sin(ws))
+        return 24 * 60 / np.pi * 0.082 * dr * (ws * np.sin(rad) * np.sin(dec) +
+            np.cos(rad) * np.cos(dec) * np.sin(ws))
 
     def day_light_hours(self, lat):
         '''白昼时数。（h）'''

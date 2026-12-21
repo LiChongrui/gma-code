@@ -1,0 +1,404 @@
+# gma `_algos/geo` 改动归类总览
+
+本文把本阶段对 `gma/_algos/geo` 的全部代码改动（含三处目录外调用点）按性质归类。逐条的
+排查过程、证据与验证输出在 `code-review-geo.md`（第一至二十一节），族层重构的设计依据在
+`design-v5.md`，本文只做归纳与索引。
+
+## 0. 范围与实测规模
+
+| 项       | 值                                                            |
+| --- | --- |
+| 改动基线    | `%TEMP%\gma_all_bak_20261220\_algos\geo`（14 个 `.py`，13841 行） |
+| 改动现状    | `site-packages\gma\_algos\geo`（16 个 `.py`，13886 行）           |
+| 差异块     | 1635 块，新增 4897 行，删除 4850 行                                   |
+| 新增文件    | `_ffi.py`（1274 行）、`static.py`（28 行）                          |
+| 目录外同步改动 | `_algos/carto/vector.py`、`etools.py`、`spmis/prepare.py`      |
+
+14 个既有文件净减约 1250 行，新增的两个文件承接约 1300 行，总量基本持平 —— 这是一次搬家，
+不是一次膨胀。
+
+改动分十类，按影响面从大到小排列。每类的规模都取自基线快照与现状的逐行比对，不是估数；
+口径差异（文件行数按行尾计、diff 按块计）会有 1–2 行的出入。
+
+---
+
+## 一、结构性改动：族层（`_ffi`）的建立
+
+本阶段最大的一项。原来每个业务类各自拿底层句柄、各自包错误检查，句柄的生命周期散落在
+业务层；现在全部收进 `_ffi.py` 的「一族一层」结构。
+
+| 编号  | 改动                                                                                                                                                             | 落点                     |
+| --- | --- | --- |
+| 1.1 | 新增 `_ffi.py`：句柄工具（`call` / `call_handle` / `call_ogr` / `gdal_fun_decorator` / `open_dataset` / `get_link` / `get_info` / `to_handle`）、`FfiBase`、12 个族类、3 个读取器 | `_ffi.py` 全文           |
+| 1.2 | `base.py` 减重：`gdal_fun_decorator`（32 行）移入族层；`geom_error_info` 改名 `ogr_error_info` 后移入；`open_ex`、`get_sel`、`get_indices`、`get_name` 等模块级函数就地改写                  | `base.py` 395 → 279 行  |
+| 1.3 | 新增 `static.py`：边界内缩量、默认世界边界、行星半径、随机名字符集                                                                                                                        | `static.py` 全文         |
+| 1.4 | 读缓存与 flush 的归属从 `Dataset` 实例迁到 `DatasetFfi` / `BandFfi`                                                                                                        | `_ffi.py`、`dataset.py` |
+| 1.5 | `__init__.py` 补 `__all__` 并注明用途                                                                                                                                | `__init__.py` 3 → 25 行 |
+
+12 个族类：`DriverFfi`、`ColorTableFfi`、`FeatureDefnFfi`、`FieldDefnFfi`、`FeatureFfi`、
+`BandFfi`、`DatasetFfi`、`GeoDatabaseFfi`、`LayerFfi`、`SpatialReferenceFfi`、
+`CoordinateTransformationFfi`、`GeometryFfi`。
+
+族层是内部实现，业务层只经私有的 `self._ffi` 访问，因此族层 doc 用中文、族层保留
+`flush` / `close` / `path` 等不带下划线的转发方法 —— 这两点与业务层的规范相反，是设计使然。
+
+---
+
+## 二、功能缺陷修复（P0，5 条，全部修复）
+
+| 编号   | 缺陷                                                      | 改动                                       |
+| --- | --- | --- |
+| P0-1 | `Dataset.algebraic(driver=...)` 必定抛 `UnboundLocalError` | `driver` 改用 `kwargs.get`，`dtype` 提到分支外   |
+| P0-2 | `algebraic` 输出栅格的 y 分辨率算错，地理范围只剩一半                      | y 分辨率改用行数                                |
+| P0-3 | `Dataset._iter_array_` 元组解包数量不匹配，方法完全不可用                | 补上第三段解包                                  |
+| P0-4 | `extract_values` 读到写入前的过期缓存                             | 读缓存下沉到 `DatasetFfi.read_cache`           |
+| P0-5 | `Band.write_array` 写完不落盘，业务层没有 flush /close             | `BandFfi` 增 `_owner_`，`flush()` 转发到所属数据集 |
+
+P0-4 与 P0-5 是同一处结构：`BandFfi` 把传入的 `DatasetFfi` 记在 `_owner_` 上，读缓存容器
+随之从 `Dataset` 实例移到 Ffi 层。于是 `Band` 写入既能清掉所属数据集的缓存，也能落盘，
+业务层不必再自己摸句柄。
+
+---
+
+## 三、风险点修复（P1，4 条，全部修复）
+
+| 编号   | 风险                                     | 改动                                |
+| --- | --- | --- |
+| P1-6 | `extract_values([])` 与空输入判断自相矛盾        | `init_points` 对空输入返回 `(0, 2)` 空数组 |
+| P1-7 | `extract_values` 忽略仿射变换的旋转项            | 旋转项非零时抛 `ParameterError`，doc 写明限制 |
+| P1-8 | `to_dataset` 用用户传入的字段名原文拼 `ATTRIBUTE=` | 循环里记下 `ftype.name`，`ATTRIBUTE` 用它 |
+| P1-9 | SQL 拼接不加标识符引号                          | 新增 `_quote_name`，引用表名、字段名、统计字段与别名 |
+
+P1-9 有边界：`_build_select_items_` 是基类方法，`SimpleSQL` 传纯字段名、`NormalizeSQL` 传
+`a0."NAME"` 这种已限定表达式，若在基类统一包裹，后者会变成 `"a0.""NAME"""`。因此引用只做
+在生成字段列表的那一处与 `NormalizeSQL` 拼 `a{i}."字段"` 的地方。`where` 与 `group by`
+保持原样 —— 调用方传的是表达式而不是标识符，加引号会破坏语义。
+
+---
+
+## 四、对外接口：实现与声明对齐（4 项）
+
+| 编号  | 问题                                                                                         | 处理                     |
+| --- | --- | --- |
+| 4.1 | 多行 SQL 在 OGR VRT 上解析失败：含换行且 WHERE 里有 SQL 函数、且结果为空时必挂（`interior_ring`、`find_overlaps` 稳定复现） | `build_sql` 拼成单行       |
+| 4.2 | `Dataset.get_palette` 有波段但无调色板时隐式返回 `None`                                                 | 末尾补 `return {}`，doc 同步 |
+| 4.3 | `Geometry.bounds` 声明 `list of float` 实返 tuple；`Layer.gtype` 声明 `str` 实返 `GeometryType`     | 只改 doc                 |
+| 4.4 | 色表仅支持 Byte/UInt16、已归属图层的 `FieldTypes` 是 sealed                                             | 写进 docstring，不改代码      |
+
+4.1 是全阶段唯一一个「调用必然失败」的实现缺陷，根因在 SQL 串的换行，不在语句内容 ——
+同一段 SQL 交给 `ly.query(...)` 跑是正常的。
+
+---
+
+## 五、绘图入口加固（2 处）
+
+| 编号  | 问题                                                                               | 改动                               |
+| --- | --- | --- |
+| 5.1 | `Geometry.plot` / `Layer.plot` 绕过 `init_axes` 的 ax 类型校验，传错时报 `transData` 之类的无关错误 | 分支收敛成 `ax = utils.init_axes(ax)` |
+| 5.2 | `crs.plot` 在非地球体分支把调用方传入的 ax 置 `None`，调用方画布作废                                    | 删掉 `else: ax = None`，ax 原样下传     |
+
+出图基线 `(547, 1547, 4)` / 非白 `0.4992` 逐像素未变，说明只影响「传错」和「传了画布」的
+路径，正常出图路径一个像素没动。
+
+---
+
+## 六、性能优化
+
+### 6.1 矢量赋值：0.70 s → 0.045 s（约 15 倍）
+
+改法是「每行重建要素 + 每行落盘」换成「每行只改字段、末尾统一落盘」：首 FID 提到循环外、
+要素从 `self._ffi.feature(sel_num)` 直取、`iterrows` 换 `fill_values.tolist()`、`_flush_`
+改末尾一次。2000 要素 0.702 → 0.047 s，10000 要素 3.5 → 0.22 s，线性度 21.6 µs / 行 / 字段。
+
+换掉 `iterrows` 踩到两个坑，都记在报告 20.4：numpy 标量进 `SetField` 被拒绝（需 `.item()`）、
+字符串列 dtype 为 `<U2` 触发未定义类型（归一到 `object`）。
+
+### 6.2 切片：测过，不动
+
+全量取 2000 要素 0.04–0.08 s，单要素微秒级，`_get_slice_` 只有一次列表切片，没有可省的
+循环。按「不动已合理的地方」保留原样。
+
+### 6.3 栅格：三条优化路径实测否掉
+
+| 方向              | 实测                                          | 结论                 |
+| --- | --- | --- |
+| 去掉 `_flush_`    | 400 块 5.37 → 0.06 s，但数据真的丢（重开 `max_diff≈1`） | flush 是正确性前提       |
+| 改 band 级 flush  | 2.846 vs 2.747 s                            | GDAL 内部转发到 dataset |
+| 改 `binterleave` | 0.76–1.10 倍且方向不一致                           | 不采用                |
+
+一次赋值已是一次 `DatasetIONumPy`，Python 层开销不到 2%。杠杆在建文件时的布局：默认
+`INTERLEAVE=PIXEL` 下写单波段要读 - 改 - 写整块像素的所有波段，换 `BAND` 后分块写快 4.3 倍、
+逐波段快 4.4 倍，代价是整幅一次写 27 → 56 ms。**默认值未改动**，只作为建议记录。
+
+---
+
+## 七、命名统一与私有化
+
+### 7.1 公开方法改名，旧名保留为 deprecated 别名
+
+| 旧名                    | 新名                 | 落点            |
+| --- | --- | --- |
+| `Geometry.get_area`   | `calculate_area`   | `geometry.py` |
+| `Geometry.get_length` | `calculate_length` | `geometry.py` |
+| `Dataset.stats`       | `statistics`       | `dataset.py`  |
+| `Band.get_statistics` | `statistics`       | `dataset.py`  |
+
+别名形态统一为 `'''Deprecated alias of x.'''` + 先算后返，老代码不报错、不警告、行为不变。
+
+两条 `Geometry` 方法保持方法形态而不改 property：带 `geodesic` 开关，改成 property 就得拆成
+两个名。
+
+### 7.2 属性私有化
+
+`crs_bounds` → `_crs_bounds`；业务层的 `flush` / `close` / `get` 类内部工具一律收成
+`_flush_` / `_close_` / `_get_`，生命周期入口对外不再公开，收尾交给 `giot` 托管。
+
+### 7.3 `LayerSpatialite` → `SpatialiteMixin`
+
+原来 `class Layer(LayerSpatialite)`（第 3054 行），现在 `class SpatialiteMixin`（第 217 行）+
+`class Layer(SpatialiteMixin)`（第 2684 行）。类名与顺序变了，类体 55 个方法逐个落在差异清单
+里，属改名而非重写。
+
+### 7.4 私有名与局部变量笔误
+
+| 位置             | 原                                           | 改                                        |
+| --- | --- | --- |
+| `crs.py`       | `_world_in_targettt_` / `_world_in_targett` | `_world_in_target_` / `_world_in_target` |
+| `layer.py` 3 组 | `muilt_gtype`                               | `multi_gtype`                            |
+
+### 7.5 公开名笔误：不动
+
+`targe_bounds` / `frame_in_targe` / `world_in_targe`（已标 deprecated 别名）、
+`voronoj_diagram`、`Ellips` 属公开接口，改名即破坏兼容，留到不兼容升版。
+
+---
+
+## 八、文档
+
+| 编号  | 改动                           | 规模         |
+| --- | --- | --- |
+| 8.1 | 公有 doc 中文改英文                 | 6 处        |
+| 8.2 | 私有 doc 英文改中文单行               | 58 处       |
+| 8.3 | 与实现不符的公有 doc 订正              | 4 条        |
+| 8.4 | `__init__` 的 doc 不开例外，保持英文多行 | 45 处，代码零改动 |
+
+8.3 的四条：`boundary` 抄了 `buffer` 的文案、`scale` 抄了 `select` 的文案、`shift` 的
+`Shilf` 拼写、两处 `Returns a of LinearRings` 缺词。
+
+8.4 的判定依据：`__init__` 是对外构造入口，其 doc 有首句摘要 + 参数表 + `Returns`，与
+`Layer.buffer` 这类公有方法同构，不是私有实现的随手注释。压成单行会丢掉参数默认值与类型。
+
+---
+
+## 九、代码风格与可读性
+
+| 编号  | 改动                                                                                                                                        | 规模                   |
+| --- | --- | --- |
+| 9.1 | 长函数拆分：`Dataset.__init__` 拆出 `_init_new_` / `_init_data_`；`vector_translate` 拆出 `_init_in_bds_` / `_init_out_bds_` / `_fill_tran_options_` | 2 个函数                |
+| 9.2 | 可提升的函数内 import 提取到模块级                                                                                                                     | 3 处（余 40 处有环依赖或延迟理由） |
+| 9.3 | 变量跨语义复用改名                                                                                                                                 | 2 处                  |
+| 9.4 | 死注释删除                                                                                                                                     | 6 组 10 行             |
+| 9.5 | 注释掉的旧实现删除                                                                                                                                 | 4 组 66 行             |
+| 9.6 | property 重复构造消除（提到局部变量）                                                                                                                   | 4 处                  |
+
+9.1 踩到一个坑：`Dataset.__init__` 走数组分支时，`raster_translate` 返回的临时数据集与新建
+对象共用 `temporary` 计数表，拆开后临时对象提前一帧释放，`Dataset_Close` 把句柄关了，
+表现是「有形状没波段」。修法是让 `_init_data_` 把临时数据集一并返回，由 `__init__` 持有到
+`GIOTemporary(self)` 建好之后。
+
+9.5 删除过程中出过一次误删：先做增行替换、再按旧行号删行，行号已偏移，把 `geometry.py` 的
+`plot` 尾 `return ax` 与 `point_on_surface` 方法头一起删掉，导致 `crs._repr_html_` 报
+`'Geometry' object has no attribute 'get_figure'`。从备份恢复后改用整块字符串匹配重做。
+
+流程教训：同文件里既有增行又有删行时，删行一律用字符串匹配，不用行号。
+
+9.6 的四处：`geometry.py:_norm_geom_`、`layer.py:_norm_feature_`、`layer.py:_norm_mlayer_`、
+`feature.py:_repr_html_`。前三处是所有叠加与投影的入口，调用频次最高。
+
+---
+
+## 十、明确不改的（口径留档）
+
+| 项                                                                     | 结论                                               |
+| --- | --- |
+| 第十四节的收敛方案（提取公共方法消除重复、模板化 overlay 与几何方法）                               | 已明确拒绝，不改接口、不收敛                                   |
+| 209 处 `return <表达式>`                                                  | 存量风格，新增与改写的代码已按规范执行                              |
+| 40 处函数内 import                                                        | 环依赖（`layer` / `dataset` / `geometry` 互引）与延迟导入，保留 |
+| `if not points` 类「Pythonic 化」7 处                                      | `dataset.points` 是 ndarray，改成真值判断会抛歧义异常          |
+| `voronoj_diagram` / `Ellips` / 三个 `targe_*` 别名                        | 公开接口，随不兼容升版处理                                    |
+| `Dataset.statistics` 读 dict of dict、`set_statistics` 只收 list of tuple | 形态不对称，留档不改                                       |
+| `gen_grid` 默认 `size=1`                                                | 是否按图层范围自动估算属行为变更，未动                              |
+| 栅格 GTiff 默认 `INTERLEAVE`                                              | 改动会影响所有新建文件，未动                                   |
+
+---
+
+## 十一、文件级改动总表
+
+| 文件               | 原行   | 现行   | 差异块 | 新增行  | 删除行  | 主要改动类别                    |
+| --- | --- | --- | --- | --- | --- | --- |
+| `layer.py`       | 4310 | 3928 | 544 | 1478 | 1860 | 族层下沉、Mixin 改名、赋值优化、doc、拆分 |
+| `_ffi.py`        | —    | 1274 | 新增  | 1274 | —    | 族层新建                      |
+| `dataset.py`     | 2286 | 2176 | 249 | 604  | 714  | 族层下沉、P0、doc、赋值、栅格         |
+| `crs.py`         | 2281 | 2158 | 193 | 249  | 372  | 私有化、命名、常量迁出、plot 加固       |
+| `geometry.py`    | 1447 | 1123 | 179 | 350  | 674  | 族层下沉、旧实现删除、改名             |
+| `sql.py`         | 282  | 314  | 63  | 143  | 111  | 标识符引号、单行 SQL、doc          |
+| `geodatabase.py` | 722  | 621  | 68  | 133  | 234  | 族层下沉、doc                  |
+| `driver.py`      | 654  | 570  | 107 | 186  | 270  | 族层下沉、精简                   |
+| `field.py`       | 309  | 253  | 49  | 101  | 157  | 族层下沉、`_get_` 私有化          |
+| `feature.py`     | 321  | 286  | 39  | 66   | 101  | 族层下沉、property 提局部         |
+| `base.py`        | 395  | 279  | 31  | 71   | 187  | 函数迁往 `_ffi`、就地改写          |
+| `warp.py`        | 375  | 378  | 41  | 71   | 68   | 格式与 doc                   |
+| `vrt.py`         | 293  | 302  | 50  | 83   | 74   | 格式与 doc                   |
+| `_deps.py`       | 163  | 171  | 20  | 36   | 28   | doc 中文单行、格式               |
+| `static.py`      | —    | 28   | 新增  | 28   | —    | 常量抽出                      |
+| `__init__.py`    | 3    | 25   | 2   | 22   | 0    | `__all__`                 |
+
+目录外同步 3 处：`_algos/carto/vector.py`（`get_area` / `get_length` 调用点 3 处）、
+`etools.py`（6 处 doc 示例 `ds.stats` → `ds.statistics`）、`spmis/prepare.py`（P1-6）。
+
+---
+
+## 十二、改动最集中的方法（供复查定位）
+
+差异行数最多的 15 个方法。位置表只说明「改动集中在哪里」，不表示每个方法都被重写，实际分三类：
+
+| 文件           | 方法                                     | 差异块 | 新增 | 删除  |
+| --- | --- | --- | --- | --- |
+| `dataset.py` | `Dataset.__init__`                     | 13  | 88 | 67  |
+| `layer.py`   | `SpatialiteMixin.calculate_statistics` | 23  | 44 | 96  |
+| `layer.py`   | `read_dataframe`                       | 4   | 5  | 106 |
+| `layer.py`   | `Layer.interpolation`                  | 9   | 46 | 53  |
+| `layer.py`   | `SpatialiteMixin.calculate_geometry`   | 16  | 41 | 51  |
+| `layer.py`   | `SpatialiteMixin.join`                 | 15  | 39 | 50  |
+| `layer.py`   | `Layer.to_dataset`                     | 12  | 31 | 42  |
+| `layer.py`   | `Layer.__init__`                       | 8   | 26 | 42  |
+| `layer.py`   | `Layer.__setitem__`                    | 8   | 42 | 18  |
+| `layer.py`   | `_fill_tran_options_`                  | 2   | 52 | 2   |
+| `driver.py`  | `RasterDriver.create`                  | 8   | 26 | 31  |
+| `base.py`    | `open_ex`                              | 5   | 6  | 49  |
+| `sql.py`     | `NormalizeSQL._sql_items_`             | 14  | 27 | 22  |
+| `dataset.py` | `raster_translate`                     | 9   | 22 | 23  |
+| `dataset.py` | `AnalysisMixin.extract_values`         | 9   | 22 | 21  |
+
+这张表只说明「改动集中在哪里」，不表示每个方法都被重写。实际分三类：
+
+* 族层下沉：`SpatialiteMixin.*`、`Dataset.__init__`、`raster_translate` 这类，是把「自己取句柄」
+
+  改成「走 `self._ffi`」，逻辑不变。
+
+* doc 压缩：`read_dataframe` 的 106 行几乎全在 doc 上 ——70 行英文参数表压成一行，实现只是逐句紧凑化。
+
+* 拆分成新函数：`_fill_tran_options_` 是 `vector_translate` 拆出来的，所以只有新增没有删除。
+
+另有一处读 diff 时的陷阱：`base.open_ex` 标着删 49 行，其实里面混进了紧邻它的两个模块级函数
+（`geom_error_info` 移走、`get_indices` 改写），方法本身没有删这么多。
+
+---
+
+## 十三、验证与基线
+
+| 验证                                   | 结果                                 |
+| --- | --- |
+| 对外接口全量探针 `_api_probe.py`             | **237 / 237 OK**（7 个公开类、全部公开成员）    |
+| `_gio_regress.py`                    | 25 / 25                            |
+| `_p0_verify.py`                      | 12 / 12                            |
+| `_p1_verify.py`                      | 9 / 9                              |
+| `_opt_verify.py`                     | 27 / 27                            |
+| `_smoke_geo.py`                      | 53 项，其中 26 项异常均为脚本有意探测的缺失入口        |
+| `_band_probe.py` / `_layer_probe.py` | `pass ok`                          |
+| `_vec_setitem_verify.py`             | 31 / 31                            |
+| 出图基线 `_ffi_plot_check.py`            | `(547, 1547, 4)`，非白 `0.4992`，逐像素未变 |
+| `compileall` / `pyflakes` / 行长 88 列  | 全绿 / 零输出 / 0 处                     |
+
+237 项探针是按 `dir(type(obj))` 穷举公开成员逐个调用，不是挑点验 —— 上一轮 `crs.plot`
+的报错恰好落在挑点验没覆盖的组合上，才改成穷举。
+
+---
+
+## 十四、备份与回滚
+
+改动分批进行，每批改动前的原文件留在 `%TEMP%`，共 36 个备份目录（1 份完整快照 + 35 个
+分批）。按用途索引最常用的几个：
+
+| 目录                                                 | 内容                                    |
+| --- | --- |
+| `gma_all_bak_20261220`                             | **本阶段改动前的完整快照**（14 个 `.py`），整体回滚用这个   |
+| `gma_bak_p0_20261221` / `gma_bak_p1_20261221`      | P0 / P1 修复前                           |
+| `gma_bak_read_20261221` / `gma_bak_split_20261221` | 可读性清理、长函数拆分前                          |
+| `gma_bak_opt_20261221`                             | 可优化四条落地前                              |
+| `gma_bak_naming_20261221`                          | 命名统一与旧实现删除前                           |
+| `gma_bak_plot_20261221`                            | 绘图三处加固前（`geometry` / `layer` / `crs`） |
+| `gma_bak_close2_20261221`                          | `Dataset.plot` 与 `_get_slice_` 修复前    |
+| `gma_bak_setperf_20261221`                         | 矢量赋值优化前（`layer.py`）                   |
+| `gma_bak_sqlfmt_20261221`                          | `build_sql` 单行化前（`sql.py`）            |
+
+整体回退：把 `gma_all_bak_20261220\_algos\geo` 下的 14 个文件覆盖回去，并删掉
+`_ffi.py`、`static.py`。
+
+---
+
+## 十五、落盘到代码仓库
+
+改动已同步进 `D:\github\gma-code\gma 3.0.x\gma`，工作区改动未提交。
+
+| 范围 | 文件数 | 说明 |
+| --- | --- | --- |
+| `_algos/geo/` | 16 | 全量替换，含新增 `_ffi.py`、`static.py` |
+| `_algos/core/` | 7 | `__init__` / `dtypes` / `env` / `error` / `gdata` / `tools` / `units`，新版 geo 的导入与错误类依赖 |
+| `_algos/carto/` | 2 | `__init__.py` 导出 `to_bytes_io`；`utils.py` 锁定 `fig = ax.get_figure()` |
+| `driver.py`（顶层） | 1 | `DriveStatistics` → `DriverStatistics` |
+
+合计 24 个文件修改、2 个文件新增，`6152 insertions(+) / 5797 deletions(-)`。
+
+落盘范围不是按目录拍的，是在临时装配包上试出来的依赖闭包：只补 `core` 与 `carto`
+两处之后，仓库原有子包在新版 geo 下仍可导入，`carto` / `climet` / `etools` / `math` /
+`rsvi` / `smc` / `sensors` 等 15 个入口全部通过。落盘后在仓库包本身上跑 34 项功能
+测试全部通过，含 `crs._repr_html_()`（91043 字符、内嵌图正常）、矢量读写回读、
+栅格读取与出图。
+
+`_algos/core/sdata.py` 只存在于本地安装版且没有任何模块引用它，没有放进仓库。
+
+geo 之外仍有 70 个文件与本地安装版不同（`gio.py` 12 vs 242 行、`climet/index.py`
+803 vs 1595 行等），属仓库原有落后，不是本次改动产生，未动。
+
+验证时临时用过 `_core.pyd` 与指向本地安装版的 `_lib` 目录联接，测完已清理。
+
+备份：`%TEMP%\gma_repo_bak_20261221`（25 个文件，落盘前原样）。回滚把这 25 个文件
+覆盖回原位、删掉 `_ffi.py` 与 `static.py` 即可。
+
+## 十六、文档站同步与三处缺陷修复
+
+站点 `D:\github\gma` 是 VuePress 工程，页面在 `docs/UserGuide/`，正文由 docstring、
+手工示例与公式混合而成，全量重生成会丢掉手工内容，因此按签名比对做精准修补。
+
+| 项目 | 内容 |
+| --- | --- |
+| 改动页面 | 19 个 md 修改、1 个改名、1 个新增 |
+| 签名对齐 | 8 处，含可变默认值改 `None` 后页面未跟、`add_field` 补 `width` 与 `precision` |
+| 旧名替换 | `get_area`→`calculate_area` 6 处、`get_length`→`calculate_length` 3 处、`ds.stats`→`ds.statistics` 9 处 |
+| 类名改名 | `DriveStatistics` → `DriverStatistics`，页面 7 处、README 4 处、`sidebar.js` 1 处 |
+| 示例输出校正 | 5 处按当前样例数据重算 |
+| 验证 | 全站 248 个示例块全部通过，签名差异 0 |
+
+三处缺陷是站点示例跑出来的，属重构漏项，已在安装版与仓库两处同步修复：
+
+| 缺陷 | 表现 | 原因 | 修法 |
+| --- | --- | --- | --- |
+| `Dataset.set_crs` 静默失效 | `set_crs('WGS84')`、`set_crs(4326)` 之后 `ds.crs` 仍是空 | 业务层没有把 `str` / `int` 归一成 `CoordinateReferenceSystem`，转发层 `to_handle(..., 'crs', True)` 取不到句柄返回 `None`，`Dataset_SetSpatialRef(ds, NULL)` 直接把坐标系清空；`_HANDLE_ERRORS` 又没有 `crs` 条目，`exact=True` 也不报错 | `set_crs` 先 `CoordinateReferenceSystem(crs)` 归一，`None` 直通 |
+| `ProjMethodUtil.pars` 丢失 | 站点 35 个投影方法示例全部 `AttributeError: no attribute 'pars'` | 重建时参数容器改名为 `_pars`，没有留公共只读入口 | 补 `@property pars` 返回 `_pars` |
+| `base.xet` 缺失 | `etools.pansharpen` 报 `module 'gma._algos.geo.base' has no attribute 'xet'` | `geo/__init__.py` 已导出 `xet`，`base.py` 的汇总导入行漏写该名字，而 `etools.py` 用 `_bs.xet` 建 VRT 节点 | `base.py` 导入行补 `xet` |
+
+按当前样例数据校正的示例输出：`etools.read` 的字节数 22104→45192（`grid_dem.tif` 实际
+45192 字节）、`etools.pansharpen` 的 `(3, 120, 120)`→`(3, 123, 123)`（随多光谱影像尺寸）、
+`smc.extraction.extract_values` 的三个采样值、`driver.VectorDriver` 的 `open_options`
+默认值 `{'ENCODING': 'UTF-8'}`→`{}`、`driver.RasterDriver` 的拒绝异常 `FormatError`→
+`DriverError`（`FormatError` 已随错误类重构移除）。
+
+回归：`_api_probe.py` 237/237、`_p0_verify.py` 12/12、`_p1_verify.py` 9/9、
+`_opt_verify.py` 27/27，站点示例 248/248、签名差异 0。`_smoke_geo.py` 的 53 项里有
+26 项异常，是脚本有意探测的缺失入口与参数校验（`ly.shape`、`g.area`、`crs.to_crs` 等
+3.0.x 已改名或未实现的旧名，其中 `transform_points` 在 3.0.0 里也挂在
+`CoordinateTransformation` 上），不是库回归。
+
+备份：`%TEMP%\gma_site_bak_20261221`（151 个文件）。回滚把它覆盖回 `docs/`、
+`.vuepress/config/` 与 `code/*.py` 即可。

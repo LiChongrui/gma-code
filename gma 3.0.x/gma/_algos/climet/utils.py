@@ -8,9 +8,9 @@ from .static import (
 )
 
 def is_leap(Year):
-    """判断是否为闰年。"""
+    '''判断是否为闰年。'''
     if isinstance(Year, int) is False:
-        raise error.ClimetError('The year should be an integer!')
+        raise error.ParameterError('The year should be an integer!')
     return Year % 4 == 0 and (Year % 100 != 0 or Year % 400 == 0)
 
 class DataPreparation:
@@ -21,7 +21,7 @@ class DataPreparation:
         self._data, self._axis = axis_init(data, axis)
         if self._data.dtype.kind not in ['f']:
             self._data = self._data.astype(np.float32)
-        
+
     def sum_scale(self, scale = 1):
         '''对水分平衡进行尺度累积'''
         if scale == 1:
@@ -31,41 +31,43 @@ class DataPreparation:
         if shape[self._axis] < scale:
             return np.full(shape, np.nan)
         else:
-            shape = self._data.ndim * [1] 
+            shape = self._data.ndim * [1]
             shape[self._axis] = scale
 
         # 离散卷积求和。锁 direct：auto 在长序列上会切 FFT，而 FFT 的频谱是
         # 全序列耦合的，一个缺测会把整段输出染成缺失，而不是只影响所在窗口
-        sliding_sums = signal.convolve(self._data, np.ones(shape), mode = "valid", method = "direct")
+        sliding_sums = signal.convolve(self._data, np.ones(shape), mode = "valid",
+            method = "direct")
 
         p_width = self._data.ndim * [(0,0)]
         p_width[self._axis] = (scale - 1, 0)
-        
-        return np.pad(sliding_sums, p_width, mode = "constant", constant_values = np.nan)
-    
+
+        return np.pad(sliding_sums, p_width, mode = "constant",
+            constant_values = np.nan)
+
     def convolve(self, con, method = 'direct', fit_constant = np.nan):
         '''对水分平衡进行尺度累积'''
-        
+
         ### 可优化
         if con.ndim < self._data.ndim:
             con = np.expand_dims(con, list(range(1, self._data.ndim - con.ndim + 1)))
             con = con.swapaxes(0, self._axis)
-            
+
         elif con.ndim > self._data.ndim:
             con = eval(f'con[{",".join(["0"] * (con.ndim - self._data.ndim))}]')
-        
+
         # 离散卷积求和
         sliding_sums = signal.convolve(self._data, con, mode = "valid", method = method)
 
         p_width = self._data.ndim * [(0,0)]
         p_width[self._axis] = (con.shape[self._axis] - 1, 0)
-        
-        return np.pad(sliding_sums, p_width, mode = "constant", constant_values = fit_constant)
-    
+
+        return np.pad(sliding_sums, p_width, mode = "constant",
+            constant_values = fit_constant)
+
 #######################################################################################
 class DistributionBase:
     '''参数分布：拟合与累积概率
-
     新增分布只需继承本类，声明 name/criteria/scipy_name/scipy_order，并实现：
         _fit_<准则>_(solver)：该准则下的参数估计，返回 2 或 3 个参数
         cdf(x, pars, pro_of_zero)：参数 -> 累积概率
@@ -106,13 +108,23 @@ class DistributionBase:
 
     @classmethod
     def get(cls, name):
-        '''对外名称 -> 分布类'''
+        '''对外名称或分布类 -> 分布类'''
+
+        ## 直接给具名分布类时原样返回，与按名称解析等价
+        if isinstance(name, type):
+            if issubclass(name, cls) and name.name is not None:
+                return name
+
+            raise error.ParameterError(
+                f"'{getattr(name, '__name__', name)}' is not a named distribution. ",
+                                    all_sels = cls._registry_().keys())
+
         registry = cls._registry_()
 
         if name in registry:
             return registry[name]
 
-        raise error.ClimetError(errors = name, all_sels = registry.keys())
+        raise error.ParameterError(errors = name, all_sels = registry.keys())
 
     @classmethod
     def resolve_solver(cls, criterion = 'MLE', solver = 'auto'):
@@ -123,16 +135,16 @@ class DistributionBase:
         solvers = cls.criteria.get(criterion, None)
 
         if solvers is None:
-            raise error.ClimetError(f"Unsupported fit criterion '{criterion}' for distribution '{cls.name}'. ",
-                                    all_sels = cls.criteria.keys())
+            raise error.ParameterError(f"Unsupported fit criterion '{criterion}' for "
+                f"distribution '{cls.name}'. ", all_sels = cls.criteria.keys())
 
         ## 'auto' 优先使用闭式反演，该准则没有闭式解时转为数值优化
         if solver == 'auto':
             return 'closed' if 'closed' in solvers else 'numerical'
 
         if solver not in solvers:
-            raise error.ClimetError(f"Unsupported solver '{solver}' for criterion '{criterion}' "
-                                    f"of distribution '{cls.name}'. ", all_sels = solvers)
+            raise error.ParameterError(f"Unsupported solver '{solver}' for criterion "
+                f"'{criterion}' " f"of distribution '{cls.name}'. ", all_sels = solvers)
 
         return solver
 
@@ -194,7 +206,8 @@ class DistributionBase:
 
         s0 = np.nanmean(values, axis = self._axis, keepdims = True)
         s1 = np.nansum(vrange * values, axis = self._axis, keepdims = True)
-        s2 = np.nansum((vrange - 1) * vrange * values, axis = self._axis, keepdims = True)
+        s2 = np.nansum((vrange - 1) * vrange * values, axis = self._axis,
+            keepdims = True)
 
         il = np.count_nonzero(~np.isnan(values), axis = self._axis, keepdims = True)
 
@@ -249,7 +262,8 @@ class Gamma(DistributionBase):
     '''Gamma 分布'''
 
     name = 'Gamma'
-    criteria = {'MLE': ('closed', 'numerical'), 'MM': ('closed',), 'GMLE': ('numerical',)}
+    criteria = {'MLE': ('closed', 'numerical'), 'MM': ('closed',), 'GMLE'
+        : ('numerical',)}
     scipy_name, scipy_order = 'gamma', (0, 2, 1)
 
     def fit(self, criterion = 'MLE', solver = 'auto'):
@@ -282,12 +296,13 @@ class Gamma(DistributionBase):
 
     def _moment_(self):
         '''矩估计（闭式反演）拟合 a, Scale, Loc 参数！'''
-        # Use explicit formulas for mm (gh-19884)
+        # 毫米值按显式公式计算
         vmean = np.nanmean(self._data, axis = self._axis, keepdims = True)
 
         vvar = np.nanvar(self._data, axis = self._axis, keepdims = True)
 
-        vmean3 = np.nanmean((self._data - vmean) ** 3, axis = self._axis, keepdims = True)
+        vmean3 = np.nanmean((self._data - vmean) ** 3, axis = self._axis,
+            keepdims = True)
 
         scale = vmean3 / (2 * vvar)
         a = vvar / (scale ** 2)
@@ -326,7 +341,8 @@ class Gamma(DistributionBase):
 
             def nll(alpha):
                 scale = vmean / alpha
-                lik = n * (alpha * np.log(scale) + special.gammaln(alpha)) - (alpha - 1) * vsum_log + n * vmean / scale
+                lik = n * (alpha * np.log(scale) + special.gammaln(alpha)) - (alpha -
+                    1) * vsum_log + n * vmean / scale
                 return lik - (beta - 1) * np.log(alpha)
 
             res = optimize.minimize_scalar(nll, bounds = FIT_SCALE_BOUNDS,
@@ -350,11 +366,11 @@ class Gamma(DistributionBase):
 
         pro = stats.gamma.cdf(self._shifted_(x), a = alpha, scale = beta, loc = loc)
 
-        return self._finish_(np.where(is_zero & np.isfinite(pro), 0.0, pro), pro_of_zero)
+        return self._finish_(np.where(is_zero & np.isfinite(pro), 0.0, pro),
+            pro_of_zero)
 
 class Fisk(DistributionBase):
     '''Fisk 分布（三参数 Log-Logistic）
-
     F(x) = 1 / (1 + (alpha / (x - gamma1)) ** beta)，等价于 scipy 的 fisk，
     是广义逻辑分布 GLO 在形状参数 k = -1/beta 上的特例，无法表达另一侧偏度。
     '''
@@ -379,7 +395,8 @@ class Fisk(DistributionBase):
 
         def _ld_(p):
             ld = (1 - (i - 0.35) / n) ** p
-            new_ld = np.nanmean(ld * pwd, axis = self._axis, dtype = self._data.dtype, keepdims = True)
+            new_ld = np.nanmean(ld * pwd, axis = self._axis, dtype = self._data.dtype,
+                keepdims = True)
             return new_ld
 
         return [_ld_(p) for p in range(3)]
@@ -388,8 +405,11 @@ class Fisk(DistributionBase):
         w0, w1, w2 = self._pwd_()
 
         beta = (2 * w1 - w0) / (6 * w1 - w0 - 6 * w2)
-        alpha = (w0 - 2 * w1) * beta / (special.gamma(1 + (1 / beta)) * special.gamma(1 - (1 / beta)))
-        gamma1 = w0 - alpha * (special.gamma(1 + ( 1 / beta)) * special.gamma(1 - (1 / beta)))
+        alpha = (w0 -
+            2 * w1) * beta / (special.gamma(1 + (1 / beta)) *
+            special.gamma(1 - (1 / beta)))
+        gamma1 = w0 - alpha * (special.gamma(1 + ( 1 / beta)) *
+            special.gamma(1 - (1 / beta)))
 
         return alpha, beta, gamma1
 
@@ -410,7 +430,6 @@ class Fisk(DistributionBase):
 
 class GLO(DistributionBase):
     '''广义逻辑分布（Generalized Logistic，Hosking 1997）
-
     分位数：x(F) = xi + alpha / k * (1 - ((1 - F) / F) ** k)，k = 0 时退化为 Logistic；
     Fisk 是本分布在 k = -1/beta、xi = gamma1 + alpha 上的特例，只能表达一侧偏度。
     scipy 没有本分布的实现，极大似然由本类自行优化。
@@ -425,11 +444,7 @@ class GLO(DistributionBase):
 
     @staticmethod
     def _glo_lmom_(l1, l2, t3):
-        '''Hosking 的 L-矩反演，返回 (shape, scale, loc)
-
-        k = -t3，alpha = l2 * sin(pi k) / (pi k)，
-        xi = l1 - alpha * (1 / k - pi / sin(pi k))
-        '''
+        '''Hosking 的 L-矩反演 -> (shape, scale, loc)，其中 k = -t3。'''
         l1, l2, t3 = np.broadcast_arrays(np.asarray(l1, dtype = float),
                                          np.asarray(l2, dtype = float),
                                          np.asarray(t3, dtype = float))
@@ -581,11 +596,13 @@ class Pearson3(DistributionBase):
 
         l3 = t3 >= P3_T3_SPLIT
         t_l3 = 1 - t3[l3]
-        alpha[l3] = t_l3 * (D1 + (t_l3 * (D2 + (t_l3 * D3)))) / (1.0 + (t_l3 * (D4 + (t_l3 * (D5 + (t_l3 * D6))))))
+        alpha[l3] = t_l3 * (D1 + (t_l3 * (D2 + (t_l3 * D3)))) / (1.0 +
+            (t_l3 * (D4 + (t_l3 * (D5 + (t_l3 * D6))))))
 
         l = t3 >= 1e-6
         alpha_root = np.sqrt(alpha[l])
-        beta = np.sqrt(np.pi) * lm_fits[1][l] * np.exp(special.loggamma(alpha[l]) - special.loggamma(alpha[l] + 0.5))
+        beta = np.sqrt(np.pi) * lm_fits[1][l] * np.exp(special.loggamma(alpha[l]) -
+            special.loggamma(alpha[l] + 0.5))
         scale[l] = beta * alpha_root
         skew[l] = 2.0 / alpha_root
         skew[lm_fits[2] < 0] = -skew[lm_fits[2] < 0]
@@ -641,7 +658,8 @@ class GEV(DistributionBase):
         ## t3 <= 0 的分支：有理逼近给初值，-0.97 以下用闭式
         shape = (A0 + t3 * (A1 + t3 * (A2 + t3 * (A3 + t3 * A4)))) / \
                 (1 + t3 * (B1 + t3 * (B2 + t3 * B3)))
-        shape = np.where(t3 <= -0.97, 1 - np.log1p(np.clip(t3, -0.999999, None)) / LN2, shape)
+        shape = np.where(t3 <= -0.97, 1 - np.log1p(np.clip(t3, -0.999999, None)) / LN2,
+            shape)
 
         ## -0.97 < t3 < -0.8 之间需要牛顿迭代
         need = (t3 <= 0) & (t3 < -0.8) & (t3 > -0.97)
@@ -723,7 +741,8 @@ class Weibull(GEV):
         beta = scale / safe
         gamma1 = -loc - beta
 
-        return np.where(valid, c, np.nan), np.where(valid, beta, np.nan), np.where(valid, gamma1, np.nan)
+        return np.where(valid, c, np.nan), np.where(valid, beta,
+            np.nan), np.where(valid, gamma1, np.nan)
 
     def cdf(self, x, pars, pro_of_zero = 0.0):
         shape, scale, loc = pars
@@ -770,7 +789,8 @@ class Lognormal(DistributionBase):
             hi = np.where(low, hi, mid)
 
         ## 左偏（tau3 <= 0）或 tau3 触到上界 1，lognormal 都无法匹配
-        valid = np.isfinite(t3) & (t3 > 0) & (t3 < self._ln3_tau3_(np.array([8.0]), nodes, weights))
+        valid = np.isfinite(t3) & (t3 > 0) & (t3 <
+            self._ln3_tau3_(np.array([8.0]), nodes, weights))
 
         return np.where(valid, 0.5 * (lo + hi), np.nan)
 

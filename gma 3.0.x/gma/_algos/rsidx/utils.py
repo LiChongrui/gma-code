@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""rsidx 的共用件：除零保护与植被指数数据准备底座。"""
+'''rsidx 的共用件：除零保护与植被指数数据准备底座。'''
 
 from . import np, error, to_num_arrays_with_same_shape, _unmask_values_
 from .static import NODATA
@@ -21,11 +21,12 @@ class VIDataPreparationBase:
     '''植被指数数据准备底座：掩膜转缺测、输入对齐与模板方法。'''
 
     def _prepare_(self, *args):
-        '''按同一形状对齐各波段输入，形状不符转成 RSVIError。'''
+        '''按同一形状对齐各波段输入，形状不符转成 ParameterError。'''
         try:
-            datas = to_num_arrays_with_same_shape(*[_unmask_values_(data) for data in args])
-        except error.ArrmtError as E:
-            raise error.RSVIError(str(E)) from E
+            datas = to_num_arrays_with_same_shape(
+                *[_unmask_values_(data) for data in args])
+        except error.ParameterError as E:
+            raise error.ParameterError(str(E)) from E
 
         return [data.astype(float) for data in datas]
 

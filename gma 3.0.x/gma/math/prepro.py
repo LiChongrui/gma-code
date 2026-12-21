@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-数据预处理：数值化与缺失值插补。
-"""
+'''
+Data preprocessing: numeric coercion and missing value filling.
+'''
 
 from .._algos.arrmt import arrays as _ar
 from .._algos.arrmt import prepro as _pp
@@ -9,8 +9,7 @@ from .._algos.arrmt import prepro as _pp
 
 def to_numeric_array(data):
     '''
-    Forces the input data to be converted to a numeric array, values that cannot
-    be converted will be modified to nan.
+    Force the input into a numeric array, unconvertible values become nan.
 
     Parameters
     ----------
@@ -18,9 +17,18 @@ def to_numeric_array(data):
         Data that needs to be transformed.
 
     Returns
-    ----------
-    Type: array.
+    --------
+    array
+        The result.
 
+    Examples
+    --------
+    >>> from gma.math import prepro
+
+    >>> data = ['12.5', '8', '20.75']
+    >>> arr = prepro.to_numeric_array(data)
+    >>> print(arr)
+    [12.5   8.   20.75]
     '''
 
     return _ar.to_numeric_array(data)
@@ -34,35 +42,43 @@ def fill_nodata(data, nodatas = None, method = 'linear', axis = None, **kwargs):
     data: list, tuple, Series, DataFrame or array.
         Data to be filled.
 
-    **Optional
-    ----------
+    Optional
+    --------
     nodatas = float or list. Default None.
-        Flags missing values that need to be filled. Can be a number (float) or a list of numbers (list).
-        Default(None) is equivalent to +inf.
-
-        Note: 1. When nodatas is a list, all values in the list will be interpolated.
-        2. The original NAN, INF, strings that cannot be converted into numbers and other abnormal values
-        in the data will also be interpolated.
+        Flags missing values that need to be filled. Can be a number (float) or a list
+        of numbers (list). Default(None) is equivalent to +inf. When a list is given,
+        every value in it is interpolated; NaN, INF, unconvertible strings and other
+        abnormal values are interpolated as well.
 
     method = str. Default 'linear'.
         Interpolation method. Supported methods include:
 
-        'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'spline',
-        'barycentric', 'polynomial', 'from_derivatives', 'krogh', 'piecewise_polynomial','pchip', 'akima',
-        'cubicspline', 'linear'.
+        'index', 'values', 'pad', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic',
+        'spline', 'barycentric', 'polynomial', 'from_derivatives', 'krogh',
+        'piecewise_polynomial','pchip', 'akima', 'cubicspline', 'linear'.
 
     axis = int or list. Default None.
         Axis used for data interpolation. None expands to all axes, which are then
         interpolated one after another.
 
-    **kwargs. Additional arguments to pass to the interpolation function.
-        For example: method is 'polynomial' or 'spline', you need to set order (order), the default order is 3.
+    **kwargs
+        Additional arguments to pass to the interpolation function. For example: method
+        is 'polynomial' or 'spline', you need to set order (order), the default order is
+        3.
 
     Returns
-    ----------
-    Type: array. Cells still missing at the edges are filled by the nearest valid
-        value, so the output holds no nan unless a whole column is empty.
+    --------
+    array. Cells still missing at the edges are filled by the nearest valid value, so
+    the output holds no nan unless a whole column is empty.
 
+    Examples
+    --------
+    >>> from gma.math import prepro
+
+    >>> data = [12.0, -9999, 18.5, 20.0, -9999, 25.5]
+    >>> filled = prepro.fill_nodata(data, nodatas = -9999)
+    >>> print(filled.round(2))
+    [12.   15.25 18.5  20.   22.75 25.5 ]
     '''
 
     return _pp.FillValues(data, nodatas, method, axis, **kwargs).fill()

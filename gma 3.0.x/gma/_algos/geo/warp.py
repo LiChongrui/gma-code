@@ -1,20 +1,15 @@
 # -*- coding: utf-8 -*-
-from .base import error, dtypes, env, ggdal, open_ex, gdal_fun_decorator
 
-warp_to_ds = gdal_fun_decorator(ggdal.wrapper_GDALWarpDestDS)
-warp_to_file = gdal_fun_decorator(ggdal.wrapper_GDALWarpDestName)
-translate_internal = gdal_fun_decorator(ggdal.TranslateInternal)
-vector_translate_to_ds = gdal_fun_decorator(ggdal.wrapper_GDALVectorTranslateDestDS)
-vector_translate_to_file = gdal_fun_decorator(ggdal.wrapper_GDALVectorTranslateDestName)
-raster_vrt_internal_ds = gdal_fun_decorator(ggdal.BuildVRTInternalObjects)
-raster_vrt_internal_file = gdal_fun_decorator(ggdal.BuildVRTInternalNames)
-dem_processing_internal = gdal_fun_decorator(ggdal.DEMProcessingInternal)
+'''重投影与重采样：栅格与矢量的坐标系转换。'''
 
-new_vector_translate_options = gdal_fun_decorator(ggdal.new_GDALVectorTranslateOptions)
-new_warp_options = gdal_fun_decorator(ggdal.new_GDALWarpAppOptions)
-new_translate_options = gdal_fun_decorator(ggdal.new_GDALTranslateOptions)
-new_build_vrt_options = gdal_fun_decorator(ggdal.new_GDALBuildVRTOptions)
-new_dem_processing_options = gdal_fun_decorator(ggdal.new_GDALDEMProcessingOptions)
+from . import (error, dtypes, env)
+from .base import (open_ex)
+from ._ffi import (warp_to_ds, warp_to_file, translate_internal,
+                   vector_translate_to_ds, vector_translate_to_file,
+                   raster_vrt_internal_ds, raster_vrt_internal_file,
+                   dem_processing_internal, new_vector_translate_options,
+                   new_warp_options, new_translate_options, new_build_vrt_options,
+                   new_dem_processing_options)
 
 raster_warp_opts = dict(src_bands = ['-srcband', 'opt'],
                         dst_bands = ['-dstband', 'opt'],
@@ -32,7 +27,7 @@ raster_warp_opts = dict(src_bands = ['-srcband', 'opt'],
                         src_alpha = ['-srcalpha', None],
                         dst_alpha = ['-dstalpha', None],
                         warp_options = ['-wo', 'opt'],
-                        error_threshold = ['-et', 'strf'],            
+                        error_threshold = ['-et', 'strf'],
                         resample_alg = ['-r', 'ralg'],
                         memory_limit = ['-wm', 'nor'],
                         creation_options = ['-co', 'opt'],
@@ -42,10 +37,10 @@ raster_warp_opts = dict(src_bands = ['-srcband', 'opt'],
                         tps = ['-tps', None],
                         rpc = ['-rpc', None],
                         geoloc = ['-geoloc', None],
-                        polynomial_order = ['-order', 'nor'],  
+                        polynomial_order = ['-order', 'nor'],
                         transformer_options = ['-to', 'opt'],
                         cutline = ['-cutline', 'nor'],
-                        cutline_crs = ['-cutline_srs', 'nor'], 
+                        cutline_crs = ['-cutline_srs', 'nor'],
                         cutline_layer = ['-cl', 'nor'],
                         cutline_where = ['-cwhere', 'nor'],
                         cutline_sql = ['-csql', 'nor'],
@@ -57,17 +52,19 @@ raster_warp_opts = dict(src_bands = ['-srcband', 'opt'],
                         overview_level = ['-ovr', 'ovr']
                        )
 
+# listf_sub / listf_all 的展开：list_sub = [[2, 3], [4, 5]] -> -scale 2 3 -scale 4 5
+# list_all = [2, 4] 展开为 -exponent 2 -exponent 4
 raster_translate_opts = dict(driver = ['-of', 'nor'],
                              output_dtype = ['-ot', 'dtype'],
                              mask_band = ['-mask', 'nor'],
                              band_list = ['-b', 'opt'],
-                             xy_size = ['-outsize', 'listf'], 
+                             xy_size = ['-outsize', 'listf'],
                              creation_options = ['-co', 'opt'],
                              src_win = ['-srcwin', 'listf'],
                              strict = ['-strict', None],
                              unscale = ['-unscale', None],
-                             scale_params = ['-scale', 'listf_sub'], # list_sub = [[2,3], [4,5]] ==> ['-scale', '2', '3', '-scale', '4', '5']
-                             exponents = ['-exponent', 'listf_all'], # list_all = [2, 4] ==> ['-exponent', '2', '-exponent', '4']
+                             scale_params = ['-scale', 'listf_sub'],
+                             exponents = ['-exponent', 'listf_all'],
                              output_bounds = ['-a_ullr', 'listf'],
                              output_geotransform = ['-a_gt', 'listf'],
                              metadata_options = ['-mo', 'opt'],
@@ -134,7 +131,8 @@ raster_vrt_opts = dict(resolution = ['-resolution', 'nor'],
                        add_alpha = ['-addalpha', None],
                        resample_alg = ['-r', 'ralg'],
                        output_crs = ['-a_srs', 'nor'],
-                       allow_projection_difference = ['-allow_projection_difference', None],
+                       allow_projection_difference = ['-allow_projection_difference',
+                                                      None],
                        src_nodata = ['-srcnodata', 'nor'],
                        vrt_nodata = ['-vrtnodata', 'nor'],
                        hidenodata = ['-hidenodata', None],
@@ -145,7 +143,7 @@ raster_dem_opts = dict(driver = ['-f', 'nor'],
                        compute_edges = ['-compute_edges', None],
                        algos = ['-alg', 'nor'],
                        band = ['-b', 'opt'],
-                       z_factor = ['-z', 'nor'], 
+                       z_factor = ['-z', 'nor'],
                        scale = ['-s', 'nor'],
                        azimuth = ['-az', 'nor'],
                        altitude = ['-alt', 'nor'],
@@ -162,13 +160,14 @@ raster_dem_opts = dict(driver = ['-f', 'nor'],
 to_strf = lambda x:f'{x:.18g}'if isinstance(x, (float, int)) else str(x)
 
 class GeoTranslate:
-    def __init__(self, tr_type = 'raster_warp', callback = None, callback_data = None, **kwargs):
+    def __init__(self, tr_type = 'raster_warp', callback = None, callback_data = None,
+        **kwargs):
         self._options = []
         self._callback = callback
         self._callback_data = callback_data
 
         if tr_type == 'raster_warp':
-            self._pars_info = raster_warp_opts 
+            self._pars_info = raster_warp_opts
             self._gdal_options_ = new_warp_options
             self._tr_fun_ = self._raster_warp_
             def_pars = env.RasterConfig.get('process.wrap', {}).copy()
@@ -180,7 +179,7 @@ class GeoTranslate:
         elif tr_type == 'vector_translate':
             self._pars_info = vector_translate_opts
             self._gdal_options_ = new_vector_translate_options
-            self._tr_fun_ = self._vecotor_translate_
+            self._tr_fun_ = self._vector_translate_
             def_pars = env.VectorConfig.get('process.translate', {}).copy()
         elif tr_type == 'raster_vrt':
             self._pars_info = raster_vrt_opts
@@ -193,8 +192,8 @@ class GeoTranslate:
             self._tr_fun_ = self._raster_dem_
             def_pars = env.RasterConfig.get('process.dem', {}).copy()
         else:
-            raise error.TranslateError(f'Unknown translate type: {tr_type}')
-        
+            raise error.ParameterError(f'Unknown translate type: {tr_type}')
+
         def_pars.update(kwargs)
         for name, value in def_pars.items():
             self._add_options_(name, value)
@@ -220,22 +219,23 @@ class GeoTranslate:
                 self._options += [gdal_opt, dtypes.get_gtype(v).base_type]
         else:
             self._options += [gdal_opt, dtypes.get_gtype(value).base_type]
-        
+
     def _add_name_(self, gdal_opt, value):
         if isinstance(value, (list, tuple)):
             self._options += [str(v) for v in value]
         else:
             self._options += [str(value)]
-            
+
     def _add_str_field_dtype_(self, gdal_opt, value):
         if isinstance(value, (list, tuple)):
-            self._options += [gdal_opt, ','.join([dtypes.get_field_dtype(v).name for v in value])]
+            self._options += [gdal_opt, ','
+                .join([dtypes.get_field_dtype(v).name for v in value])]
         else:
             self._options += [gdal_opt, dtypes.get_field_dtype(value).name]
-            
+
     def _add_str_field_(self, gdal_opt, value):
         self._options += [gdal_opt, ','.join([f'"{v}"' for v in value])]
-        
+
     def _add_oval_(self, gdal_opt, value):
         self._options += [f'-{value}']
 
@@ -245,15 +245,15 @@ class GeoTranslate:
         elif isinstance(value, (list, tuple)):
             value = ' '.join([str(v) for v in value])
         else:
-            value = str(value)  
+            value = str(value)
         self._options += [gdal_opt, value]
 
     def _add_ralg_(self, gdal_opt, value):
         self._options += [gdal_opt, dtypes.get_resample_method_name(value)]
-        
+
     def _add_nor_(self, gdal_opt, value):
         self._options += [gdal_opt, str(value)]
-        
+
     def _add_dtype_(self, gdal_opt, value):
         self._options += [gdal_opt, dtypes.get_raster_dtype(value).name]
 
@@ -264,10 +264,10 @@ class GeoTranslate:
     def _add_listf_sub_(self, gdal_opt, value):
         for vs in value:
             self._options += [gdal_opt] + [to_strf(v) for v in vs]
-      
+
     def _add_listf_(self, gdal_opt, value):
         self._options += [gdal_opt] + [to_strf(v) for v in value]
-        
+
     def _add_lists_(self, gdal_opt, value):
         self._options += [gdal_opt] + [str(v) for v in value]
 
@@ -277,15 +277,15 @@ class GeoTranslate:
                 self._options += [gdal_opt, f'{k}={v}']
         elif isinstance(value, (list, tuple)):
             for opt in value:
-                self._options += [gdal_opt, str(opt)] 
+                self._options += [gdal_opt, str(opt)]
         else:
             self._options += [gdal_opt, str(value)]
-            
+
     def _add_strf_(self, gdal_opt, value):
         self._options += [gdal_opt, to_strf(value)]
 
     def _raster_warp_(self, in_src, out_dst, **kwargs):
-        
+
         if isinstance(in_src, str):
             src_ds = [open_ex(in_src)]
         elif isinstance(in_src, (list, tuple)):
@@ -293,22 +293,23 @@ class GeoTranslate:
         else:
             src_ds = [in_src]
 
-        opts = self._gdal_options_(self._options) 
+        opts = self._gdal_options_(self._options)
         warp_fun = warp_to_file if isinstance(out_dst, str) else warp_to_ds
 
         return warp_fun(out_dst, src_ds, opts, self._callback, self._callback_data)
 
     def _raster_translate_(self, in_src, out_dst, **kwargs):
-        
+
         if isinstance(in_src, str):
             in_src = open_ex(in_src)
-            
-        opts = self._gdal_options_(self._options) 
-        
-        return translate_internal(out_dst, in_src, opts, self._callback, self._callback_data)
-        
-    def _vecotor_translate_(self, in_src, out_dst, **kwargs): 
-        
+
+        opts = self._gdal_options_(self._options)
+
+        return translate_internal(out_dst, in_src, opts, self._callback,
+            self._callback_data)
+
+    def _vector_translate_(self, in_src, out_dst, **kwargs):
+
         if isinstance(in_src, str):
             in_src = open_ex(in_src, 4)
 
@@ -316,15 +317,16 @@ class GeoTranslate:
             if '-progress' not in self._options:
                 self._options += ['-progress']
 
-        opts = self._gdal_options_(self._options) 
-        tr_fun = vector_translate_to_file if isinstance(out_dst, str) else vector_translate_to_ds
+        opts = self._gdal_options_(self._options)
+        tr_fun = vector_translate_to_file if isinstance(out_dst,
+            str) else vector_translate_to_ds
 
         ds = tr_fun(out_dst, in_src, opts, self._callback, self._callback_data)
 
         return ds
 
-    def _raster_vrt_(self, in_src, out_dst, **kwargs): 
-        
+    def _raster_vrt_(self, in_src, out_dst, **kwargs):
+
         if isinstance(in_src, str):
             src_file, scr_ds = [str(in_src)], []
         elif isinstance(in_src, (list, tuple)):
@@ -334,24 +336,25 @@ class GeoTranslate:
                     src_file.append(elt)
                 else:
                     scr_ds.append(elt)
-                    
+
             if src_file and scr_ds:
-                raise error.TranslateError('Mix of names and dataset objects not supported')
+                raise error.ParameterError('Mix of names and dataset objects not '
+                    'supported')
         else:
             src_file, scr_ds = [], [in_src]
-            
-        opts = self._gdal_options_(self._options) 
-        if src_file:
-            return raster_vrt_internal_file(out_dst, src_file, opts, self._callback, self._callback_data)
-        else:
-            return raster_vrt_internal_ds(out_dst, scr_ds, opts, self._callback, self._callback_data)
 
-    def _raster_dem_(self, in_src, out_dst, processing = "hillshade", color_file_name = None, **kwargs):
-        '''
-        processing:
-            one of "hillshade", "slope", "aspect", "color-relief", "TRI", "TPI", "Roughness"
-        '''
-    
+        opts = self._gdal_options_(self._options)
+        if src_file:
+            return raster_vrt_internal_file(out_dst, src_file, opts, self._callback,
+                self._callback_data)
+        else:
+            return raster_vrt_internal_ds(out_dst, scr_ds, opts, self._callback,
+                self._callback_data)
+
+    def _raster_dem_(self, in_src, out_dst, processing = "hillshade",
+        color_file_name = None, **kwargs):
+        '''按 processing 的算子处理 DEM，color-relief 时可给配色文件。'''
+
         if isinstance(in_src, str):
             in_src = open_ex(in_src)
 
@@ -360,8 +363,9 @@ class GeoTranslate:
         elif not isinstance(color_file_name, str):
             color_file_name = str(color_file_name)
 
-        opts = self._gdal_options_(self._options) 
-        return dem_processing_internal(out_dst, in_src, processing, color_file_name, opts, self._callback, self._callback_data)
+        opts = self._gdal_options_(self._options)
+        return dem_processing_internal(out_dst, in_src, processing, color_file_name,
+            opts, self._callback, self._callback_data)
 
     def tran(self, in_src, out_dst, **kwargs):
 
@@ -372,4 +376,3 @@ class GeoTranslate:
             return ds
         else:
             return out_dst
-

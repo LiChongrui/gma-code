@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
+'''
 数据增强：拉伸与数据矫正。
-"""
+'''
 
 from . import np, error
 
@@ -17,7 +17,7 @@ class EnhanceBase:
                 self._data = np.ma.masked_invalid(data)
             else:
                 self._data = np.ma.masked_values(data, ignore_value)
-                
+
             self._ignore_value = ignore_value
 
         self._dtype = self._data.dtype
@@ -46,7 +46,7 @@ class Stretch(EnhanceBase):
     def __init__(self, data, min_label = None, max_label = None, ignore_value = None):
 
         super().__init__(data, ignore_value)
-            
+
         vmin, vmax = self._minmax_()
 
         if max_label is None:
@@ -58,24 +58,26 @@ class Stretch(EnhanceBase):
             self._min_label = vmin
         else:
             self._min_label = min_label
-        
+
     def _linear_(self, vmin, vmax):
         '''线性拉伸'''
         # 拉伸端点无效（如全部缺失）或退化（常量影像）时保持原值
         if not (np.isfinite(vmin) and np.isfinite(vmax)) or vmax == vmin:
             return self._data.data.copy().astype(self._dtype)
 
-        out = (self._data - vmin) / (vmax - vmin) * (self._max_label - self._min_label) + self._min_label
+        out = (self._data - vmin) / (vmax - vmin) * (self._max_label -
+            self._min_label) + self._min_label
 
         out = np.clip(out, self._min_label, self._max_label)
 
         return self._restore_(out).astype(self._dtype)
-        
+
     def percentage(self, min_per = 5, max_per = 95):
         '''百分比截断。'''
 
         if not 0 <= min_per <= max_per <= 100:
-            raise error.ArrmtError(f'The percentage must satisfy 0 <= min_per <= max_per <= 100! Set value: {min_per}, {max_per}!')
+            raise error.ParameterError(f'The percentage must satisfy 0 <= min_per <= '
+                f'max_per <= 100! Set value: ' f'{min_per}, {max_per}!')
 
         sel_d = self._valid_data_()
 
@@ -84,13 +86,15 @@ class Stretch(EnhanceBase):
 
         vmin = np.nanpercentile(sel_d, min_per)
         vmax = np.nanpercentile(sel_d, max_per)
-        
+
         return self._linear_(vmin, vmax)
-    
+
     def std(self, num_of_std = 2):
         '''标准差拉伸'''
-        if isinstance(num_of_std, (int, float, np.integer, np.floating)) is False or num_of_std < 0:
-            raise error.ArrmtError(f'The number of standard deviations must be a non-negative real number! Set value: {num_of_std}!')
+        if isinstance(num_of_std,
+            (int, float, np.integer, np.floating)) is False or num_of_std < 0:
+            raise error.ParameterError(f'The number of standard deviations must be a '
+                f'non-negative real number! Set ' f'value: {num_of_std}!')
 
         valid = self._valid_data_()
         if valid.size == 0:
@@ -100,20 +104,22 @@ class Stretch(EnhanceBase):
         vstd = np.nanstd(valid)
 
         return self._linear_(vmean - vstd * num_of_std, vmean + vstd * num_of_std)
-    
+
     def max_min(self, vmin = None, vmax = None):
         '''最大值最小值。'''
         dmin, dmax = self._minmax_()
         vmin = dmin if vmin is None else vmin
 
         vmax = dmax if vmax is None else vmax
-  
+
         return self._linear_(vmin, vmax)
-    
+
     def hist_equalize(self, bins = 256):
         '''直方图均衡化。'''
         if isinstance(bins, (int, np.integer)) is False or bins < 1:
-            raise error.ArrmtError(f'The histogram bins must be a positive integer! Set value: {bins}!')
+            raise error.ParameterError(
+                f'The histogram bins must be a positive integer! '
+                f'Set value: {bins}!')
 
         mask = np.ma.getmaskarray(self._data)
         data = self._data.data[~mask]
@@ -139,52 +145,62 @@ class Stretch(EnhanceBase):
         out[~mask] = out_temp[~mask]
 
         return out.astype(self._dtype)
-    
+
 class Correction(EnhanceBase):
     '''数据矫正。'''
-    
-    def __init__(self, data, constant = 1, ignore_value = None):    
+
+    def __init__(self, data, constant = 1, ignore_value = None):
 
         super().__init__(data, ignore_value)
 
         self._constant = constant
 
         self._vmin, self._vmax = self._minmax_()
-        
+
         self._vrange = self._vmax - self._vmin
-    
+
     def gamma(self, gamma_v = 1):
         '''伽马变换。'''
-        
+
         if self._dtype == np.uint8:
             # uint8 走 0 ~ 255 的查表路径，超出部分截断
             lut = (255 * self._constant * (np.linspace(0, 1, 256) ** gamma_v))
             lut = np.minimum(lut, 255).astype('uint8')
             out = lut[np.ma.getdata(self._data)]
         else:
-            out = (self._constant * np.power((self._data - self._vmin) / self._vrange, gamma_v) * self._vrange + self._vmin)
+            out = (self._constant *
+                np.power((self._data - self._vmin) / self._vrange, gamma_v) *
+                self._vrange + self._vmin)
 
         return self._restore_(out).astype(self._dtype)
-    
+
     def log(self, inverse = False):
         '''对数变换。'''
 
         if inverse:
             # 前向变换的解析反函数
-            out = (2 ** ((self._data - self._vmin) / (self._vrange * self._constant)) - 1) * self._vrange + self._vmin
+            out = (2 ** ((self._data - self._vmin) / (self._vrange * self._constant)) -
+                1) * self._vrange + self._vmin
         else:
-            out = np.log2(1 + (self._data - self._vmin) / self._vrange) * self._vrange * self._constant + self._vmin
+            out = np.log2(1 +
+                (self._data - self._vmin) /
+                self._vrange) * self._vrange * self._constant + self._vmin
 
         return self._restore_(out).astype(self._dtype)
-    
+
     def sigmoid(self, inverse = False, cutoff = 0.5):
         '''S型曲线函数变换。'''
 
         if inverse:
             # 前向变换的解析反函数
             y = np.clip((self._data - self._vmin) / self._vrange, 1e-12, 1 - 1e-12)
-            out = (cutoff - np.log(1 / y - 1) / self._constant) * self._vrange + self._vmin
+            out = (cutoff -
+                np.log(1 / y - 1) / self._constant) * self._vrange + self._vmin
         else:
-            out = (1 / (1 + np.exp(self._constant * (cutoff - (self._data - self._vmin) / self._vrange)))) * self._vrange + self._vmin
+            out = (1 /
+                (1 +
+                np.exp(self._constant *
+                (cutoff -
+                (self._data - self._vmin) / self._vrange)))) * self._vrange + self._vmin
 
         return self._restore_(out).astype(self._dtype)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""空间数据提取与分区统计。"""
+'''空间数据提取与分区统计。'''
 
 from . import pd, np, env, error, init_points, Dataset, Layer, Feature, Geometry
 
@@ -11,7 +11,8 @@ def extract_values(points, in_ds, crs = None):
     '''按点提取栅格值，返回 X、Y 与各波段构成的表'''
 
     if isinstance(in_ds, Dataset) is False:
-        raise error.SpmisError(f'in_ds must be a gma Dataset! Got {type(in_ds).__name__}.')
+        raise error.LayerError(f'in_ds must be a gma Dataset! Got '
+            f'{type(in_ds).__name__}.')
 
     env.AlgorithmProgress(0)
     values = in_ds.extract_values(points, crs)
@@ -30,11 +31,12 @@ def zonal_statistics(in_ly, in_ds, agg_fun = DEFAULT_AGG):
     if isinstance(in_ly, (Feature, Geometry)):
         in_ly = [in_ly]
     elif isinstance(in_ly, Layer) is False:
-        raise error.SpmisError(f'in_ly must be a gma Layer, Feature or Geometry! '
-                               f'Got {type(in_ly).__name__}.')
+        raise error.LayerError(f'in_ly must be a gma Layer, Feature or Geometry! '
+            f'Got {type(in_ly).__name__}.')
 
     if isinstance(in_ds, Dataset) is False:
-        raise error.SpmisError(f'in_ds must be a gma Dataset! Got {type(in_ds).__name__}.')
+        raise error.LayerError(f'in_ds must be a gma Dataset! Got '
+            f'{type(in_ds).__name__}.')
 
     l = len(in_ly)
     if not l:

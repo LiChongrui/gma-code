@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""样式表：几何与文本样式的轮换与图例句柄。"""
+'''样式表：几何与文本样式的轮换与图例句柄。'''
 
 from . import tools, plt, pd, np, ftm
 
@@ -34,11 +34,13 @@ class HandleStyles:
         self.info = style.info
         self._kwargs = style._kwargs
         self._ax = style._ax
-        self._columns = {'polygon': ['facecolors', 'edgecolors', 'hatchs', 'hatchs_linewidths', 
-                                     'linewidths', 'linestyles'], 
-                         'line': ['edgecolors', 'linewidths', 'linestyles'], 
-                         'point': ['facecolors', 'edgecolors', 'pointmarkers', 'pointsizes', 
-                                   'linewidths', 'linestyles'], 
+        self._columns = {'polygon'
+            : ['facecolors', 'edgecolors', 'hatchs', 'hatchs_linewidths',
+               'linewidths', 'linestyles'],
+                         'line': ['edgecolors', 'linewidths', 'linestyles'],
+                         'point': ['facecolors', 'edgecolors', 'pointmarkers',
+                                   'pointsizes',
+                                   'linewidths', 'linestyles'],
                         }
 
     def _build_handles_(self, func, gtype = 'polygon'):
@@ -84,22 +86,26 @@ class HandleStyles:
             '''生成单个图例句柄。'''
             size = kwargs.pop("pointsizes")
             marker = kwargs.pop("pointmarkers")
-            handle = PointCollection(ax = self._ax, sizes = size, marker = marker, **kwargs)
+            handle = PointCollection(ax = self._ax, sizes = size, marker = marker,
+                **kwargs)
             return handle
         return self._build_handles_(build_handle, gtype = 'point')
-    
+
 class StylesBase:
-    
+
     '''样式表基类：多边形、线与线型的样式组合。'''
-    def __init__(self, facecolors = '#BED2FF', edgecolors = '#B2B2B2', hatchs = None, hatchs_linewidths = None, 
+    def __init__(self, facecolors = '#BED2FF', edgecolors = '#B2B2B2', hatchs = None,
+        hatchs_linewidths = None,
                  linewidths = None, linestyles = 'solid', **kwargs):
-        
-        self.info = self._gen_style_df_(facecolors, edgecolors, hatchs, hatchs_linewidths, 
+
+        self.info = self._gen_style_df_(facecolors, edgecolors, hatchs,
+            hatchs_linewidths,
                                         linewidths, linestyles)
-        
+
         self._kwargs = kwargs
 
-    def _gen_style_df_(self, facecolors = None, edgecolors = None, hatchs = None, hatchs_linewidths = None,
+    def _gen_style_df_(self, facecolors = None, edgecolors = None, hatchs = None,
+        hatchs_linewidths = None,
                        linewidths = None, linestyles = 'solid'):
 
         # 多边形/线
@@ -117,7 +123,8 @@ class StylesBase:
         if linestyles is None:
             linestyles = plt.rcParams['lines.linestyle']
 
-        polygon_kwargs = {'facecolors':facecolors, 'edgecolors':edgecolors, 'linewidths':linewidths, 'linestyles': linestyles}
+        polygon_kwargs = {'facecolors':facecolors, 'edgecolors':edgecolors, 'linewidths'
+            :linewidths, 'linestyles': linestyles}
 
         coll_base = PolyCollection(**polygon_kwargs)
 
@@ -129,11 +136,12 @@ class StylesBase:
         hatchs = tools.keep_iterable(hatchs)
         hatchs_linewidths = to_linewidths(hatchs_linewidths)
 
-        l0, l1, l2, l3 = len(facecolors), len(edgecolors), len(linewidths), len(linestyles)
+        l0, l1, l2, l3 = len(facecolors), len(edgecolors), len(linewidths), len(
+            linestyles)
 
         l4 = len(hatchs)
         l5 = l4
-    
+
         l = max([l0, l1, l2, l3, l4, l5])
 
         if l0 != l:
@@ -143,16 +151,17 @@ class StylesBase:
         if l2 != l:
             linewidths = tools.resize_items(linewidths, l, True)
         if l3 != l:
-            linestyles = tools.resize_items(linestyles, l, True)                  
+            linestyles = tools.resize_items(linestyles, l, True)
         if l4 != l:
             hatchs = tools.resize_items(hatchs, l, True)
         if l5 != l:
             hatchs_linewidths = tools.resize_items(hatchs_linewidths, l, True)
 
-        GEOM_STYPE_NAME = ["facecolors", "edgecolors", "hatchs", 'hatchs_linewidths', 
+        GEOM_STYPE_NAME = ["facecolors", "edgecolors", "hatchs", 'hatchs_linewidths',
                            "linewidths", "linestyles"]
-        
-        info = pd.DataFrame(index = range(l), columns = GEOM_STYPE_NAME, dtype = 'object')
+
+        info = pd.DataFrame(index = range(l), columns = GEOM_STYPE_NAME,
+            dtype = 'object')
         info.loc[:, "facecolors"] = facecolors
         info.loc[:, "edgecolors"] = edgecolors
         info.loc[:, "hatchs"] = hatchs
@@ -161,7 +170,7 @@ class StylesBase:
         info.loc[:, "linestyles"] = linestyles
 
         return info
-    
+
     def _get_line_stype_(self, i):
         '''取第 i 组线型参数。'''
         return _row_pars_(self, i, ["edgecolors", "linewidths", "linestyles"])
@@ -172,15 +181,88 @@ class StylesBase:
 
 class GeometryStyles(StylesBase):
 
-    '''Style table for legend handles: polygons, lines and points.'''
+    '''
+    Style table of vector geometries: polygons, lines and points.
+    '''
 
     def __init__(self, pointmarkers = 'o', pointsizes = None, ax = None, **kwargs):
-        
+        '''
+        Main entry: from gma.carto.plot import GeometryStyles.
+
+        Optional
+        --------
+        facecolors = str, tuple, list or None. Default '#BED2FF'.
+            Polygon fill color. Only for 'Polygon' or 'Point' geometries. If it is a
+            list, assign a different color to each style. For more, matplotlib.colors.
+
+        edgecolors = str, tuple, list or None. Default '#B2B2B2'.
+            The edge or line color. If it is a list, assign a different color to each
+            style. For more, matplotlib.colors.
+
+        hatchs = str, list or None. Default None.
+            Polygon fill style. Only for 'Polygon' geometries. May be {'/', '\', '|',
+            '-', '+', 'x', 'o', 'O', '.', '*'} or a combination thereof. If it is a
+            list, assign a different hatch to each style. For more, matplotlib.hatch.
+
+        hatchs_linewidths = float, list or None. Default None.
+            Hatch line width. Only for 'Polygon' geometries. If it is a list, assign a
+            different line width to each hatch.
+
+        linewidths = float or list. Default None.
+            The edge or line width. If it is a list, assign a different line width to
+            each style. Default(None) matplotlib.pyplot.rcParams['lines.linewidth'].
+
+        linestyles = str, list or tuple. Default 'solid'.
+            The edge or line style. Only for 'Polygon' or 'Line' geometries. May be
+            {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}. If it is a list,
+            assign a different line style to each style. For more,
+            matplotlib.lines.lineStyles.
+
+        pointmarkers = str, list or None. Default 'o'.
+            The point marker. Only for 'Point' geometries. If it is a list, assign a
+            different marker to each style. For more, matplotlib.lines.lineMarkers.
+
+        pointsizes = float, list or None. Default None.
+            The point size. Only for 'Point' geometries. If it is a list, assign a
+            different size to each style.
+
+        ax = matplotlib.axes.Axes or None. Default None.
+            A matplotlib subplot that points are measured on. If None, take the subplot
+            of the map frame when the style is plotted.
+
+        **kwargs
+            Other parameters passed to matplotlib.collections.Collection.
+
+        Attributes
+        ----------
+        info: pandas.DataFrame.
+            One row per style group, with the columns facecolors, edgecolors, hatchs,
+            hatchs_linewidths, linewidths, linestyles, pointmarkers, pointsizes, plus
+            the key columns polygon_keys, line_keys and point_keys filled by the
+            builders.
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> from gma.carto.plot import GeometryStyles, MapFrame
+        >>> ly = gio.open_vector(sample_data.path('counties'))
+        >>> mf = MapFrame(bounds = [93.9, 39.4, 94.1, 39.6])
+        >>> pv = mf.add_vector(ly)
+        >>> style = GeometryStyles(facecolors = ['#BED2FF', '#FFE3C6'],
+        ...                        hatchs = ['', '//'], linewidths = 0.5)
+        >>> print(len(style.info), style.info['hatchs'].to_list())
+        2 ['', '//']
+        >>> colls = pv.plot(style)
+        >>> print(len(colls), type(colls[0]).__name__)
+        2 PolyCollection
+        >>> mf.ax.figure.savefig('counties.png', dpi = 300, bbox_inches = 'tight')
+        '''
+
         super().__init__(**kwargs)
         self._add_style_df_(pointmarkers, pointsizes)
 
         self._ax = ax
-    
+
     def _add_style_df_(self, pointmarkers = 'o', pointsizes = None):
 
         '''补充点标记与点大小的样式列。'''
@@ -204,30 +286,32 @@ class GeometryStyles(StylesBase):
             self.info = pd.concat([self.info] * reps, ignore_index = True).iloc[:l]
 
         if l6 != l:
-            pointmarkers = tools.resize_items(pointmarkers, l, True)                  
+            pointmarkers = tools.resize_items(pointmarkers, l, True)
         if l7 != l:
             pointsizes = tools.resize_items(pointsizes, l, True)
 
         self.info.loc[:, "pointmarkers"] = pointmarkers
         self.info.loc[:, "pointsizes"] = pointsizes
 
-        self.info = drop_duplicates(self.info) 
+        self.info = drop_duplicates(self.info)
 
         self.info.loc[:, 'polygon_keys'] = ''
         self.info.loc[:, 'line_keys'] = ''
-        self.info.loc[:, 'point_keys'] = '' 
+        self.info.loc[:, 'point_keys'] = ''
 
     def build_polygons(self):
         '''构建多边形图例句柄。'''
 
         polygons = {}
 
-        for i, ((ht, htlw, ec), data) in enumerate(self.info.groupby(["hatchs", "hatchs_linewidths", 'edgecolors'], 
-                                                                      sort = False)):
-            polygon_kwargs = {'facecolors': data['facecolors'].to_list(), 
+        for i, ((ht, htlw, ec),
+            data) in enumerate(
+            self.info.groupby(["hatchs", "hatchs_linewidths", 'edgecolors'],
+                              sort = False)):
+            polygon_kwargs = {'facecolors': data['facecolors'].to_list(),
                               'linewidths': data['linewidths'].to_list(),
                               'linestyles': data['linestyles'].to_list()}
-            
+
             polygon_kwargs.update(self._kwargs)
             polygon_coll = PolyCollection(**polygon_kwargs)
             polygon_coll.set_edgecolor(ec)
@@ -237,14 +321,14 @@ class GeometryStyles(StylesBase):
 
             polygons[f'{i}'] = polygon_coll
             self.info.loc[data.index, 'polygon_keys'] = f'{i}'
-        
+
         return polygons
-    
+
     def build_lines(self):
         '''构建线图例句柄。'''
 
         lines = {}
-        line_kwargs = {'edgecolors': self.info['edgecolors'].to_list(), 
+        line_kwargs = {'edgecolors': self.info['edgecolors'].to_list(),
                        'linewidths': self.info['linewidths'].to_list(),
                        'linestyles': self.info['linestyles'].to_list()}
         line_kwargs.update(self._kwargs)
@@ -257,9 +341,11 @@ class GeometryStyles(StylesBase):
         '''构建点图例句柄。'''
         points = {}
 
-        for i, ((mk, fc, ec), data) in enumerate(self.info.groupby(['pointmarkers', 'facecolors', 'edgecolors'], 
-                                                 sort = False)):
-            
+        for i, ((mk, fc, ec),
+            data) in enumerate(
+            self.info.groupby(['pointmarkers', 'facecolors', 'edgecolors'],
+                              sort = False)):
+
             point_kwargs = {'sizes': data["pointsizes"].to_list(),
                             'linewidths': data['linewidths'].to_list(),
                             'linestyles': data['linestyles'].to_list()}
@@ -277,9 +363,79 @@ class GeometryStyles(StylesBase):
 
 class TextStyles:
 
-    '''Style table for texts: font, color, size and position.'''
+    '''
+    Style table of texts: font, color, size and position.
+    '''
 
     def __init__(self, **kwargs):
+        '''
+        Main entry: from gma.carto.plot import TextStyles.
+
+        Optional
+        --------
+        family = str, list or None. Default None.
+            The font family. If it is a list, assign a different family to each style.
+            Default(None) matplotlib.pyplot.rcParams['font.family'].
+
+        color = str, tuple, list or None. Default None.
+            The text color. If it is a list, assign a different color to each style.
+            Default(None) matplotlib.pyplot.rcParams['text.color'].
+
+        style = str, list or None. Default None.
+            The font style, 'normal', 'italic' or 'oblique'. If it is a list, assign a
+            different style to each style. Default(None) 'normal'.
+
+        variant = str, list or None. Default None.
+            The font variant, 'normal' or 'small-caps'. If it is a list, assign a
+            different variant to each style. Default(None) 'normal'.
+
+        weight = str, int, list or None. Default None.
+            The font weight, a value in the range 0-1000 or one of 'ultralight',
+            'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold',
+            'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'. If it is a list,
+            assign a different weight to each style. Default(None)
+            matplotlib.pyplot.rcParams['font.weight'].
+
+        stretch = str, int, list or None. Default None.
+            The font stretch, a value in the range 0-1000 or one of 'ultra-condensed',
+            'condensed', 'normal', 'expanded', 'ultra-expanded'. If it is a list, assign
+            a different stretch to each style. Default(None) 'normal'.
+
+        size = float, list or None. Default None.
+            The font size. If it is a list, assign a different size to each style.
+            Default(None) matplotlib.pyplot.rcParams['font.size'].
+
+        fname = str, list or None. Default None.
+            The path of a font file to load. If it is a list, assign a different font
+            file to each style.
+
+        math_fontfamily = str, list or None. Default None.
+            The font family of math texts, such as 'dejavusans', 'stix' or 'cm'.
+            Default(None) matplotlib.pyplot.rcParams['mathtext.fontset'].
+
+        **kwargs
+            Other text parameters, such as xytext for the label offset or ha and va for
+            the anchor, kept in the style table and passed to the labels.
+
+        Attributes
+        ----------
+        info: pandas.DataFrame.
+            One row per style group, with the columns font (a
+            matplotlib.font_manager.FontProperties) and color, plus one column per
+            keyword argument passed in.
+
+        Used by PlotVector.add_labels to style the labels of a layer.
+
+        Examples
+        --------
+        >>> from gma.carto.plot import TextStyles
+        >>> ts = TextStyles(family = 'serif', color = 'black',
+        ...                 size = 8, xytext = (2, 2))
+        >>> print(len(ts.info), list(ts.info.columns))
+        1 ['font', 'color', 'xytext']
+        >>> print(ts[0]['color'], ts[0]['xytext'].tolist())
+        #000000ff [2, 2]
+        '''
 
         self.info = self._add_style_df_(**kwargs)
 
@@ -305,10 +461,10 @@ class TextStyles:
 
         return pars
 
-    def _add_style_df_(self, family = None, color = None, style = None, variant = None, 
-                       weight = None, stretch = None, size = None, fname = None, 
+    def _add_style_df_(self, family = None, color = None, style = None, variant = None,
+                       weight = None, stretch = None, size = None, fname = None,
                        math_fontfamily = None, **kwargs):
-        
+
         '''按字体参数生成文本样式表。'''
         if color is None:
             color = [plt.rcParams['text.color']]
@@ -326,7 +482,7 @@ class TextStyles:
 
         par_lengths = [len(color), len(family), len(style), len(variant), len(weight),
                        len(stretch), len(size), len(fname), len(math_fontfamily)]
-        
+
         for k, v in kwargs.items():
             if k == 'xytext':
                 v = self._init_xytext_like_(v)
@@ -341,11 +497,12 @@ class TextStyles:
 
         sfonts = []
         for c, f, stl, vt, wt, stt, s, fn, mff \
-            in zip(color, family, style, variant, weight, stretch, size, fname, math_fontfamily):
+            in zip(color, family, style, variant, weight, stretch, size, fname,
+                math_fontfamily):
 
-            sfont = ftm.FontProperties(family = f, style = stl, variant = vt, weight = wt, 
-                                       stretch = stt, size = s, fname = fn, math_fontfamily = mff)
-            
+            sfont = ftm.FontProperties(family = f, style = stl, variant = vt,
+                weight = wt, stretch = stt, size = s, fname = fn, math_fontfamily = mff)
+
             sfonts.append([sfont, c])
 
         info = pd.DataFrame(sfonts, columns = ['font', 'color'])
@@ -355,7 +512,7 @@ class TextStyles:
             info.loc[:, k] = v
 
         return info
-    
+
     def __getitem__(self, indices):
         return _row_pars_(self, indices)
-    
+

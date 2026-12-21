@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Palmer 干旱指数的旱涝期状态递推，pdi.f 与 Wells 两条路线各自保留。"""
+'''Palmer 干旱指数的旱涝期状态递推，pdi.f 与 Wells 两条路线各自保留。'''
 
 import math
 
@@ -8,14 +8,10 @@ from .. import np, error
 from .static import EFFECTIVE_MOISTURE, PALMER_P, PALMER_Q, SPELL_THRESHOLD
 
 class _Factors:
-    '''一套持续因子
+    '''一套持续因子，权重写法由 wells 开关在 pdi.f 与 Wells 两种等价形式间选择。'''
 
-    两条路线的权重写法不同：pdi.f 用 c = b / (m + b)，Wells 用 c = 1 - m / (m + b)，
-    精确算术下等价、逐位不等，故由 wells 开关选其一。Wells 的干季权重还交叉用湿季
-    截距，这种不对称是公开流程的定义，不是笔误。
-    '''
-
-    __slots__ = ("wetm", "wetb", "drym", "dryb", "wet_denominator", "dry_denominator", "wetc", "dryc", "dry_spell_c")
+    __slots__ = ("wetm", "wetb", "drym", "dryb", "wet_denominator", "dry_denominator",
+        "wetc", "dryc", "dry_spell_c")
 
     def __init__(self, wetm, wetb, drym, dryb, wells = False):
         self.wetm = float(wetm)
@@ -32,30 +28,32 @@ class _Factors:
             ("dry", self.dry_denominator),
         ):
             if not math.isfinite(value) or value <= 0.0:
-                raise error.ClimetError(
-                    "Invalid %s duration factors: slope and intercept must sum to a positive value." % name
-                )
+                raise error.ParameterError("Invalid %s duration factors: slope and "
+                    "intercept must sum to a positive value." % name)
 
         if wells:
             if not math.isfinite(cross) or cross == 0.0:
-                raise error.ClimetError("Invalid duration factors: the dry coefficient denominator must not vanish.")
+                raise error.ParameterError(
+                    "Invalid duration factors: the dry coefficient "
+                    "denominator must not vanish.")
 
             self.wetc = 1.0 - self.wetm / self.wet_denominator
             self.dryc = 1.0 - self.drym / cross
             self.dry_spell_c = 1.0 - self.drym / self.dry_denominator
 
-            for name, value in (("wetc", self.wetc), ("dryc", self.dryc), ("dry_spell_c", self.dry_spell_c)):
+            for name, value in (("wetc", self.wetc), ("dryc", self.dryc),
+                ("dry_spell_c", self.dry_spell_c)):
                 if not math.isfinite(value) or abs(value) >= 1.0:
-                    raise error.ClimetError("Invalid duration factors: the %s coefficient is not a contraction." % name)
+                    raise error.ParameterError("Invalid duration factors: the %s "
+                        "coefficient is not a contraction." % name)
         else:
             self.wetc = self.wetb / self.wet_denominator
             self.dryc = self.dryb / self.dry_denominator
             self.dry_spell_c = self.dryc
 
             if abs(self.wetc) >= 1.0 or abs(self.dryc) >= 1.0:
-                raise error.ClimetError(
-                    "Invalid duration factors: the weighting fraction must be smaller than one in magnitude."
-                )
+                raise error.ParameterError("Invalid duration factors: the weighting "
+                    "fraction must be smaller than " "one in magnitude.")
 
 def palmer_factors(p = None, q = None):
     '''Palmer（1965）的固定全国持续因子'''
@@ -100,13 +98,13 @@ def pdi_recursion_block(z, factors):
     z = np.asarray(z, dtype = float)
 
     if z.ndim != 2:
-        raise error.ClimetError("The Z block must be two-dimensional.")
+        raise error.ParameterError("The Z block must be two-dimensional.")
 
     if np.any(np.isinf(z)):
-        raise error.ClimetError("The Z series must not contain infinite values.")
+        raise error.FieldError("The Z series must not contain infinite values.")
 
     if np.any(~np.isfinite(z)):
-        raise error.ClimetError("The Z series must not contain missing values.")
+        raise error.FieldError("The Z series must not contain missing values.")
 
     n, cells = z.shape
 
@@ -151,7 +149,8 @@ def pdi_recursion_block(z, factors):
         dry_side = st_x3 < -SPELL_THRESHOLD
         upward = (st_x3 > 0.0) | (st_x3 != st_x3)
 
-        m210 = closed & ((wet_side & (zk >= EFFECTIVE_MOISTURE)) | (dry_side & (zk <= -EFFECTIVE_MOISTURE)))
+        m210 = closed & ((wet_side & (zk >= EFFECTIVE_MOISTURE)) |
+            (dry_side & (zk <= -EFFECTIVE_MOISTURE)))
         m170 = (closed & wet_side & (zk < EFFECTIVE_MOISTURE)) | (~closed & upward)
         m180 = (closed & dry_side & (zk > -EFFECTIVE_MOISTURE)) | (~closed & ~upward)
         m200 = closed & near
@@ -167,25 +166,32 @@ def pdi_recursion_block(z, factors):
         keep_190 = (m170 & (pv_170 < 0.0)) | (m180 & (pv_180 > 0.0))
 
         ## 200 这一支把有效水分与结束概率一并清零
-        pv_now = np.where(m210, 0.0, np.where(m170, pv_170, np.where(m180, pv_180, 0.0)))
+        pv_now = np.where(m210, 0.0,
+            np.where(m170, pv_170, np.where(m180, pv_180, 0.0)))
 
-        ze = np.where(m170, -wetb * st_x3 + 0.5 * wet_den, -dryb * st_x3 - 0.5 * dry_den)
+        ze = np.where(m170, -wetb * st_x3 + 0.5 * wet_den,
+            -dryb * st_x3 - 0.5 * dry_den)
         q = np.where(st_pro == 100.0, ze, ze + st_v)
 
         with np.errstate(divide = "ignore", invalid = "ignore"):
             prob_190 = (pv_now / q) * 100.0
 
-        moved_x3 = np.where(st_x3 >= 0.0, wetc * st_x3 + zk / wet_den, dryc * st_x3 + zk / dry_den)
+        moved_x3 = np.where(st_x3 >= 0.0, wetc * st_x3 + zk / wet_den,
+            dryc * st_x3 + zk / dry_den)
         done_190 = keep_190 & (prob_190 >= 100.0)
 
-        t_prob = np.where(m200 | m210, 0.0, np.where(keep_190, np.where(done_190, 100.0, prob_190), st_pro))
+        t_prob = np.where(m200 | m210, 0.0,
+            np.where(keep_190, np.where(done_190, 100.0, prob_190), st_pro))
         t_x3 = np.where(
             m200, 0.0,
-            np.where(m210, moved_x3, np.where(keep_190, np.where(done_190, 0.0, moved_x3), st_x3)),
+            np.where(m210, moved_x3,
+                     np.where(keep_190, np.where(done_190, 0.0, moved_x3), st_x3)),
         )
 
-        px1_now = np.where(wetc * st_x1 + zk / wet_den > 0.0, wetc * st_x1 + zk / wet_den, 0.0)
-        px2_now = np.where(dryc * st_x2 + zk / dry_den < 0.0, dryc * st_x2 + zk / dry_den, 0.0)
+        px1_now = np.where(wetc * st_x1 + zk / wet_den > 0.0,
+            wetc * st_x1 + zk / wet_den, 0.0)
+        px2_now = np.where(dryc * st_x2 + zk / dry_den < 0.0,
+            dryc * st_x2 + zk / dry_den, 0.0)
 
         ## 200：两个萌生候选量各自被夹在本符号一侧，达到一即确立，湿侧优先
         active = ~m210
@@ -311,7 +317,7 @@ def _spread_(factors, cells):
         factors = [factors] * cells
 
     if len(factors) != cells:
-        raise error.ClimetError("The duration factors must cover every location.")
+        raise error.ParameterError("The duration factors must cover every location.")
 
     names = {
         "wetc": "wetc", "wetm": "wetm", "wetb": "wetb", "wet_den": "wet_denominator",
@@ -319,11 +325,12 @@ def _spread_(factors, cells):
         "dry_spell_c": "dry_spell_c",
     }
 
-    return {key: np.array([getattr(item, source) for item in factors], dtype = float) for key, source in names.items()}
+    return {
+        key: np.array([getattr(item, source) for item in factors],
+        dtype = float) for key, source in names.items()}
 
 def wells_recursion_block(z, factors, trace = True):
     '''Wells, Goddard 与 Hayes（2004）的旱涝期递推，按站点维一次推进
-
     factors 可以是一套 _Factors（各站共用），也可以是逐站的一串，自校准的每站
     持续因子不同，正是靠这一点整块推进。
     '''
@@ -332,13 +339,13 @@ def wells_recursion_block(z, factors, trace = True):
     z = np.asarray(z, dtype = float)
 
     if z.ndim != 2:
-        raise error.ClimetError("The Z block must be two-dimensional.")
+        raise error.ParameterError("The Z block must be two-dimensional.")
 
     if np.any(np.isinf(z)):
-        raise error.ClimetError("The Z series must not contain infinite values.")
+        raise error.FieldError("The Z series must not contain infinite values.")
 
     if np.any(~np.isfinite(z)):
-        raise error.ClimetError("The Z series must not contain missing values.")
+        raise error.FieldError("The Z series must not contain missing values.")
 
     n, cells = z.shape
     p = _spread_(factors, cells)
@@ -413,14 +420,16 @@ def wells_recursion_block(z, factors, trace = True):
         carry = np.where(wet_spell, np.minimum(v, 0.0), np.maximum(v, 0.0))
         new_v = zk - direction * abatement_z + carry
 
-        renew = spell & ((~abating & (direction * zk >= abatement_z)) | (direction * new_v >= 0.0))
+        renew = spell & ((~abating & (direction * zk >= abatement_z)) |
+            (direction * new_v >= 0.0))
         abate = spell & ~renew
 
         ze = direction * SPELL_THRESHOLD * (slope + own_intercept) - own_intercept * x3
         q = np.where(prob >= 100.0, ze, ze + v)
 
         if np.any(abate & ((q == 0.0) | ~np.isfinite(q))):
-            raise error.ClimetError("The Wells recursion could not compute an abatement probability.")
+            raise error.FieldError("The Wells recursion could not compute an "
+                "abatement probability.")
 
         with np.errstate(divide = "ignore", invalid = "ignore"):
             new_prob = (new_v / q) * 100.0
@@ -509,10 +518,12 @@ def wells_recursion_block(z, factors, trace = True):
 
                     to_one = state == 2
                     pdsi[indexk[i, ac], ac] = np.where(
-                        to_one, np.where(v2 == 0.0, v1, v2), np.where(v1 == 0.0, v2, v1),
+                        to_one, np.where(v2 == 0.0, v1, v2), np.where(v1 == 0.0, v2,
+                                                                      v1),
                     )
                     cur[act] = np.where(
-                        to_one & (v2 == 0.0), 1, np.where((~to_one) & (v1 == 0.0), 2, state),
+                        to_one & (v2 == 0.0), 1, np.where((~to_one) & (v1 == 0.0), 2,
+                                                          state),
                     )
 
                 selection[bcols] = cur
@@ -541,5 +552,6 @@ def wells_recursion_block(z, factors, trace = True):
     if not trace:
         return pdsi, None, None
 
-    return pdsi, _phdi_of_(pdsi, x3_values), _pmdi_of_(pdsi, x1_values, x2_values, x3_values, prob_values)
+    return pdsi, _phdi_of_(pdsi, x3_values), _pmdi_of_(pdsi, x1_values, x2_values,
+        x3_values, prob_values)
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""两层桶的水量平衡：逐元素把降水与潜在蒸散灌入表层与底层，输出 Palmer (1965) 的八个通量。"""
+'''两层桶的水量平衡：逐元素把降水与潜在蒸散灌入表层与底层，输出 Palmer (1965) 的八个通量。'''
 
 from .. import np
 
@@ -7,14 +7,12 @@ from .static import AWC_SURFACE
 
 def bottom_capacity(awc):
     '''底层可利用水量（英寸）
-
     总容量不足一个表层时，底层为空，而不是报错。
     '''
     return np.maximum(np.asarray(awc, dtype = float) - AWC_SURFACE, 0.0)
 
 def recharge(p, pet, ss, su, awc, bot = None):
     '''把一个月降水与需求灌过桶（英寸）
-
     返回 (pl, et, tl, r, ro, sss, ssu)，即潜在失水、实际蒸散、总损失、补充、
     径流与月末的表层、底层含水量。两个分支对每个元素都算一遍再用 where 合并，
     使标量站点与空间块走同一条算术。
@@ -31,7 +29,8 @@ def recharge(p, pet, ss, su, awc, bot = None):
     zeros = np.zeros_like(p)
 
     ## 潜在失水：表层够就全给，不够按两层容量比例排干
-    pl = np.where(ss >= pet, pet, np.minimum(ss + su, ((pet - ss) * su) / capacity + ss))
+    pl = np.where(ss >= pet, pet,
+        np.minimum(ss + su, ((pet - ss) * su) / capacity + ss))
 
     ## 降水超过潜在蒸散：先补表层，余水下渗，超出剖面容量的部分产流
     excess = p - pet
@@ -71,7 +70,6 @@ def recharge(p, pet, ss, su, awc, bot = None):
 
 def recharge_one(p, pet, ss, su, bot):
     '''单站一个月的水量平衡
-
     与 recharge 逐条对应；两处改动须同步。单站走标量，是因为逐月的 numpy 调用
     固定开销远大于运算本身。
     '''

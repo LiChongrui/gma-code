@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
+'''
 气象指数。
-"""
+'''
 
 from . import np, to_numeric_array, to_num_arrays_with_same_shape, error
 
@@ -32,7 +32,8 @@ class MoistureIndexBase:
 class CropWaterDeficit(MoistureIndexBase):
     ''' 作物缺水指数（CWDI） '''
 
-    def __init__(self, pre, et0, axis = None, weights = [0.1, 0.15, 0.2, 0.25, 0.3], duration_per_weight = 10):
+    def __init__(self, pre, et0, axis = None, weights = [0.1, 0.15, 0.2, 0.25, 0.3],
+        duration_per_weight = 10):
 
         self._pre, self._et0, self._base_axis = self._prepare_(pre, et0, axis)
         self._shape = self._pre.shape
@@ -44,33 +45,39 @@ class CropWaterDeficit(MoistureIndexBase):
 
     def _check_(self):
         '''检查权重与统计时长，并确定每个计算单元所需的数据长度'''
-        if isinstance(self._duration_per_weight, (int, np.integer)) is False or self._duration_per_weight < 1:
-            raise error.ClimetError('The duration per weight should be a positive integer!')
+        if isinstance(self._duration_per_weight,
+            (int, np.integer)) is False or self._duration_per_weight < 1:
+            raise error.ParameterError('The duration per weight should be a positive '
+                'integer!')
 
         if self._weights.size == 0:
-            raise error.ClimetError('At least one weight is required!')
+            raise error.ParameterError('At least one weight is required!')
 
         if not np.isfinite(self._weights).all():
-            raise error.ClimetError('The weights should be finite numbers!')
+            raise error.ParameterError('The weights should be finite numbers!')
 
         if (self._weights < 0).any():
-            raise error.ClimetError('The weights should not be negative!')
+            raise error.ParameterError('The weights should not be negative!')
 
         if not np.isclose(self._weights.sum(), 1):
-            raise error.ClimetError('The sum of weights should be 1, but %s was given!' % self._weights.sum())
+            raise error.ParameterError(
+                'The sum of weights should be 1, but %s was given!'
+                % self._weights.sum())
 
         ## 每个计算单元所需的数据长度（0轴上）
         self._x_len = self._weights.size * self._duration_per_weight
 
         # 一个计算单元都用不满时全部结果都是缺口，直接拦下而不是静默返回空值
         if self._x_len > self._shape[0]:
-            raise error.ClimetError('CWDI requires at least %d values along the calculated axis, but only %d were provided!'
-                                    % (self._x_len, self._shape[0]))
+            raise error.FieldError('CWDI requires at least %d values along the '
+                'calculated axis, but only %d were provided!' % (self._x_len,
+                                                                 self._shape[0]))
 
     def _group_sum_(self, arr, i, d_end):
         '''把 [i, d_end) 段按统计时长分组求和'''
         seg = arr[i:d_end]
-        shp = (seg.shape[0] // self._duration_per_weight, self._duration_per_weight, *seg.shape[1:])
+        shp = (seg.shape[0] // self._duration_per_weight, self._duration_per_weight,
+            *seg.shape[1:])
 
         return seg.reshape(shp).sum(axis = 1)
 

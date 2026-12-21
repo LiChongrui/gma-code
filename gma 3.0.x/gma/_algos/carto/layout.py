@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""地图框：范围、底框与要素装配。"""
+'''地图框：范围、底框与要素装配。'''
 
 from . import (env, CoordinateReferenceSystem, MapBoundary)
 
@@ -12,7 +12,7 @@ from .vector import PlotVector
 
 
 class MapFrameBase:
-    
+
     '''地图框基类：投影、范围与底框。'''
     def __init__(self, ax = None, crs = 'WGS84', bounds = None, **kwargs):
         '''初始化子图。'''
@@ -22,7 +22,7 @@ class MapFrameBase:
 
         # 初始化子图
         self.ax = init_axes(ax, **kwargs)
-        
+
         # 绘图项信息
         self._map_layers = {}
         self._map_appearances = {}
@@ -42,18 +42,18 @@ class MapFrameBase:
             bounds = getattr(item, 'bounds', None)
             if not bounds:
                 return
-            
+
             left, bottom, right, top = bounds
             if left == right or bottom == top:
                 return
-            
+
             xs.extend([left, right])
             ys.extend([bottom, top])
 
         for _, items in self._map_grids.items():
             for grat in items:
                 set_bounds(grat)
-   
+
         for _, item in self._map_layers.items():
             for _, pl in item.items():
                 set_bounds(pl)
@@ -128,13 +128,13 @@ class MapFrameBase:
         sub_ax.axis('off')
 
         return sub_ax
-    
+
     def __repr__(self):
         return self.__str__()
-      
-    def __str__(self):  
+
+    def __str__(self):
         return f'<{self.__class__.__name__}:{self.crs.name}>'
-    
+
     def _get_frame_points_(self):
 
         '''取地图框的四角坐标。'''
@@ -146,23 +146,22 @@ class MapFrameBase:
             self._map_frame['verts and codes'] = verts, codes
 
         return verts, codes
-  
+
     def set_border(self, color = 'black', **kwargs):
         '''
         Set map frame's border properties.
-        
-        **Optional
-        ----------
+
+        Optional
+        --------
         color = str, tuplt, list. Default 'black'.
             The border line color. For more, matplotlib.colors.
- 
-        **kwargs:
+
+        **kwargs
             Other parameters passed to matplotlib.collections.Collections.
 
         Returns
-        ----------
-        ~.utils.LineCollection
-        
+        --------
+        matplotlib.collections.LineCollection
         '''
         border = self._map_frame.get('border', None)
         kwargs['edgecolor'] = color
@@ -183,23 +182,22 @@ class MapFrameBase:
         self._autoscale_()
 
         return border
-    
+
     def set_background(self, color = 'none', **kwargs):
         '''
         Set map frame's background properties.
-        
-        **Optional
-        ----------
+
+        Optional
+        --------
         color = str, tuplt, list. Default 'none'.
             The background color. For more, matplotlib.colors.
- 
-        **kwargs:
+
+        **kwargs
             Other parameters passed to matplotlib.collections.Collections.
 
         Returns
-        ----------
-        ~.utils.LineCollection
-        
+        --------
+        matplotlib.collections.LineCollection
         '''
         background = self._map_frame.get('background', None)
         kwargs['facecolor'] = color
@@ -207,7 +205,7 @@ class MapFrameBase:
         if background:
             background.set(**kwargs)
             return background
-        
+
         verts, codes = self._get_frame_points_()
         base_pars = env.Carto.get('background', {}).copy()
         base_pars.update(kwargs)
@@ -222,57 +220,93 @@ class MapFrameBase:
 
 class MapFrame(MapFrameBase):
     '''
-    Like ArcGIS, create a map frame to draw a map.
+    Main entry of cartography: from gma.carto.plot import MapFrame.
     '''
-    
+
     def __init__(self, ax = None, crs = 'WGS84', bounds = None, **kwargs):
         '''
-        Initialize a map frame for plotting a map!
+        Create a map frame that holds the axes, the layers and the styles.
 
-        **Optional
-        ----------
-        ax = None or matplotlib.~.AxesSubplot. Default None.
-            A matplotlib subplot. If None, a default axes will be created. 
+        Optional
+        --------
+        ax = None or matplotlib.axes.Axes. Default None.
+            A matplotlib subplot. If None, a default axes will be created.
 
         crs = str, int or a class of SpatRef/SpatialReference. Default 'WGS84'.
-            Base map coordinate system. All data that added to this frame will be reprojected
-            to this coordinate system. Can be EPSG, WKT, Proj4 and other types of coordinate
-            characters or SpatRef/SpatialReference class.
+            Base map coordinate system. All data that added to this frame will be
+            reprojected to this coordinate system. Can be EPSG, WKT, Proj4 and other
+            types of coordinate characters or SpatRef/SpatialReference class.
 
         bounds = list or None. Default None.
-            Plot [left, bottom, right, top] extent(In WGS84). All data that added to this map
-            frame will be clipped to this extent. Default(None) is the maximum extent supported
-            by the base map coordinate system.
+            Plot [left, bottom, right, top] extent(In WGS84). All data that added to
+            this map frame will be clipped to this extent. Default(None) is the maximum
+            extent supported by the base map coordinate system.
 
+        **kwargs
+            Other parameters passed to matplotlib.pyplot.subplots.
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> from gma.carto import inres
+        >>> from gma.carto.plot import MapFrame
+        >>> mf = MapFrame(bounds = [72, 16, 136, 54])
+        >>> print(mf, [round(v) for v in mf.bounds])
+        <MapFrame:WGS 84> [72, 16, 136, 54]
+        >>> pv = mf.add_vector(inres.WorldLayer.Country)
+        >>> gl = mf.add_graticule(lon_range = range(70, 140, 15),
+        ...                       lat_range = range(15, 60, 10))
+        >>> tk = gl.set_ticks()
+        >>> lb = gl.set_labels()
+        >>> print(len(pv.info), sorted(tk['bottom']), sorted(lb['left']))
+        22 [85, 100, 115, 130] [25, 35, 45]
+        >>> ma = mf.add_appearance(inres.Composs.Normal1,
+        ...                        loc = (0.04, 0.86), size = 0.06)
+        >>> sb = mf.add_appearance(inres.ScaleBar.Normal1,
+        ...                        loc = (0.66, 0.10), size = 0.30)
+        >>> print(ma)
+        <MapAppearance:compass-CompassNormal1>
+        >>> print(sb)
+        <MapAppearance:scale bar-ScaleBarNormal1>
+        >>> fig = mf.ax.figure
+        >>> fig.savefig('country.png', dpi = 300, bbox_inches = 'tight')
+        >>> ds = gio.open_raster(sample_data.path('lst'))
+        >>> mf = MapFrame(bounds = [93.975, 39.478, 94.025, 39.522])
+        >>> pr = mf.add_raster(ds, cmap = 'Spectral_r')
+        >>> lgd = pr.add_legend(loc = (0.74, 0.06), title = 'LST (K)')
+        >>> print(pr, [round(v, 3) for v in mf.bounds])
+        <PlotRaster:grid_lst> [93.975, 39.478, 94.025, 39.522]
+        >>> lgd.ax.figure.savefig('lst.png', dpi = 300, bbox_inches = 'tight')
         '''
         super().__init__(ax, crs, bounds, **kwargs)
 
-    def add_appearance(self, map_app = 'CompassNormal1', loc = (0, 0), size = None, **kwargs):
+    def add_appearance(self, map_app = 'CompassNormal1', loc = (0, 0), size = None,
+        **kwargs):
         '''
         Add a map appearance to this map frame.
 
-        **Optional
-        ----------
+        Optional
+        --------
         map_app = str, type or object. Default 'CompassNormal1'.
-            Map appearance, given as a registered name (see MAP_APPS in 
-            ~.appearance), an appearance class (for example inres.Composs.Normal1), 
-            or an appearance instance.
+            Map appearance, given as a registered name (see MAP_APPS in ~.appearance),
+            an appearance class (for example inres.Composs.Normal1), or an appearance
+            instance.
 
         loc = tuple. Default (0, 0).
-            The relative position (0 ~ 1) of the lower left corner of the map appearance within the map frame axes.
-            loc = (0, 0) aligns it with the lower left corner of the map frame.
+            The relative position (0 ~ 1) of the lower left corner of the map appearance
+            within the map frame axes. loc = (0, 0) aligns it with the lower left corner
+            of the map frame.
 
         size = float or None. Default None.
             The size of the map appearance, given as a fraction of the map frame width.
             Default(None) keep the size defined by the appearance itself.
 
         **kwargs
-            Other parameters passed to ~.appearance.MapAppearance.plot.
-        
+            Other parameters passed to MapAppearance.plot.
+
         Returns
-        ----------
-        ~.appearance.MapAppearance.
-        
+        --------
+        MapAppearance.
         '''
 
         ma = MapAppearance(map_app, self, loc, size)
@@ -282,15 +316,16 @@ class MapFrame(MapFrameBase):
 
         return ma
 
-    def add_graticule(self, lon_range = range(-180, 180, 30), lat_range = range(-90, 90, 15), **kwargs):
+    def add_graticule(self, lon_range = range(-180, 180, 30),
+        lat_range = range(-90, 90, 15), **kwargs):
         '''
         Add longitude and latitude grid.
-        
-        **Optional
-        ----------
+
+        Optional
+        --------
         lon_range = list or range. Default range(-180, 180, 30).
             Grid longitude value.
-        
+
         lat_range = list or range. Default range(-90, 90, 15).
             Grid latitude value.
 
@@ -298,9 +333,8 @@ class MapFrame(MapFrameBase):
             Other parameters passed to matplotlib.collections.Collections.
 
         Returns
-        ----------
+        --------
         ~appearances.Graticule.
-        
         '''
         gl = Graticule(self)
         gl.set_grid_lines(lon_range, lat_range, **kwargs)
@@ -311,8 +345,8 @@ class MapFrame(MapFrameBase):
         return gl
 
     def add_vector(self, vector, facecolors = None, edgecolors = None, hatchs = None,
-                   hatchs_linewidths = None, linewidths = None, linestyles = 'solid', 
-                   pointmarkers = 'o', pointsizes = None, field = None, method = None, 
+                   hatchs_linewidths = None, linewidths = None, linestyles = 'solid',
+                   pointmarkers = 'o', pointsizes = None, field = None, method = None,
                    k = None, cmap = None, **kwargs):
         '''
         Add a map vector(Layer/Feature/Geometry) to this map frame.
@@ -322,68 +356,77 @@ class MapFrame(MapFrameBase):
         vector: Layer, Feature or Geometry.
             A vector object to be added to this map frame.
 
-        **Optional
-        ----------
+        Optional
+        --------
         facecolors = str, tuplt, list or None. Default None.
-            Polygon fill color. Only for 'Polygon' or 'Point' geometries. If it is a list, 
-            assign a different color to each feature's geometry. For more, matplotlib.colors.
-            Default(None) take the default by geometry type from env.Carto['vector'].
+            Polygon fill color. Only for 'Polygon' or 'Point' geometries. If it is a
+            list, assign a different color to each feature's geometry. For more,
+            matplotlib.colors. Default(None) take the default by geometry type from
+            env.Carto['vector'].
 
         edgecolors = str, tuplt, list or None. Default None.
-            The edge or line color. If it is a list, assign a different color to each feature's geometry. 
-            For more, matplotlib.colors.
-            Default(None) take the default by geometry type from env.Carto['vector'].
+            The edge or line color. If it is a list, assign a different color to each
+            feature's geometry. For more, matplotlib.colors. Default(None) take the
+            default by geometry type from env.Carto['vector'].
 
         hatchs = str, list or None. Default None.
-            Polygon fill style. Only for 'Polygon' geometries. May be {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}
-            or a combination thereof. Default(None) no filling style. If it is a list, assign a different hatch to 
-            each feature. For more, see matplotlib.hatch.
+            Polygon fill style. Only for 'Polygon' geometries. May be {'/', '', '|',
+            '-', '+', 'x', 'o', 'O', '.', '*'} or a combination thereof. Default(None)
+            no filling style. If it is a list, assign a different hatch to each feature.
+            For more, see matplotlib.hatch.
 
         hatchs_linewidths = str, list or None. Default None.
-            Hatch line width. Only for 'Polygon' geometries. If it is a list, assign a different line width to each hatch. 
+            Hatch line width. Only for 'Polygon' geometries. If it is a list, assign a
+            different line width to each hatch.
 
         linewidths = float or list. Default None.
-            The edge or line width. If it is a list, assign a different line width to each feature's geometry. 
+            The edge or line width. If it is a list, assign a different line width to
+            each feature's geometry.
 
         linestyles = str, list or tuple. Default 'solid'.
-            The edge or line style. Only for 'Polygon' or 'Line' geometries. May be {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}. If it is a list,
-            assign a different line style to each feature's geometry. For more, see matplotlib.lines.lineStyles.
-     
+            The edge or line style. Only for 'Polygon' or 'Line' geometries. May be
+            {'-', '--', '-.', ':', '', (offset, on-off-seq), ...}. If it is a list,
+            assign a different line style to each feature's geometry. For more, see
+            matplotlib.lines.lineStyles.
+
         pointmarkers = str, list. Default 'o'.
-            The point marker. Only for 'Point' geometries. May be {'.', ',', 'o', 'v', '^', '<', '>', '1', '2',
-            '3', '4', '8', 's', 'p', 'P', '*', 'h', 'H', '+', 'x', 'X', 'D', 'd', '|', '_', 0, 1, 2, 3, 4,
-            5, 6, 7, 8, 9, 10, 11, 'None', ' ', '', '$...$', Path, ...}. If it is a list, assign a different
-            marker to each feature's geometry. For more, see matplotlib.lines.lineMarkers.
+            The point marker. Only for 'Point' geometries. May be {'.', ',', 'o', 'v',
+            '^', '<', '>', '1', '2', '3', '4', '8', 's', 'p', 'P', '*', 'h', 'H', '+',
+            'x', 'X', 'D', 'd', '|', '_', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 'None',
+            ' ', '', '$...$', Path, ...}. If it is a list, assign a different marker to
+            each feature's geometry. For more, see matplotlib.lines.lineMarkers.
 
         pointsizes = float, list or None. Default None.
-            The point size. Only for 'Point' geometries. If it is a list, assign a different size to each feature's geometry.       
+            The point size. Only for 'Point' geometries. If it is a list, assign a
+            different size to each feature's geometry.
 
         field = str or None. Default None.
-            Vector field used to color the features by classes. Once it is set, 'facecolors' 
-            is ignored and each feature takes the color of the class it falls in. Call 
-            'add_legend' afterwards to place the class intervals. A text field is also 
-            accepted: with method='unique' each distinct value becomes one class.
+            Vector field used to color the features by classes. Once it is set,
+            'facecolors' is ignored and each feature takes the color of the class it
+            falls in. Call 'add_legend' afterwards to place the class intervals. A text
+            field is also accepted: with method='unique' each distinct value becomes one
+            class.
 
         method = str or None. Default None.
-            Classification method: 'quantile' (equal count), 'equal' (equal interval) or 
-            'jenks' (natural breaks). Use 'unique' on a text field to take each distinct 
-            value as one class, where 'k' does not apply. 
-            Default(None) take env.Carto['vector']['classed.method'].
+            Classification method: 'quantile' (equal count), 'equal' (equal interval) or
+            'jenks' (natural breaks). Use 'unique' on a text field to take each distinct
+            value as one class, where 'k' does not apply. Default(None) take
+            env.Carto['vector']['classed.method'].
 
         k = int or None. Default None.
-            Number of classes, at least 1. Default(None) take env.Carto['vector']['classed.k'].
+            Number of classes, at least 1. Default(None) take
+            env.Carto['vector']['classed.k'].
 
         cmap = str or None. Default None.
-            Name of the matplotlib colormap used to color the classes. 
-            Default(None) take env.Carto['vector']['classed.cmap'].
-        
+            Name of the matplotlib colormap used to color the classes. Default(None)
+            take env.Carto['vector']['classed.cmap'].
+
         **kwargs
             Other parameters passed to matplotlib.collections.Collections.
 
         Returns
-        ----------
-        ~.vector.PlotVector.
-
+        --------
+        PlotVector
         '''
         map_layer = PlotVector(vector, self)
 
@@ -397,15 +440,16 @@ class MapFrame(MapFrameBase):
 
         ### 与要素数等长的列表按要素逐条取色（样式表按行去重后会错位）
         n_ft = len(map_layer.info)
-        for column, colors in (('feature_facecolors', facecolors), 
+        for column, colors in (('feature_facecolors', facecolors),
                                ('feature_edgecolors', edgecolors)):
-            if not isinstance(colors, str) and hasattr(colors, '__len__') and len(colors) == n_ft:
+            if not isinstance(colors, str) and hasattr(colors, '__len__'
+                ) and len(colors) == n_ft:
                 map_layer.info.loc[:, column] = list(colors)
 
-        style = GeometryStyles(pointmarkers, pointsizes, ax = self.ax, 
-                               facecolors = facecolors, edgecolors = edgecolors, 
-                               hatchs = hatchs, hatchs_linewidths = hatchs_linewidths, 
-                               linewidths = linewidths, linestyles = linestyles, 
+        style = GeometryStyles(pointmarkers, pointsizes, ax = self.ax,
+                               facecolors = facecolors, edgecolors = edgecolors,
+                               hatchs = hatchs, hatchs_linewidths = hatchs_linewidths,
+                               linewidths = linewidths, linestyles = linestyles,
                                **kwargs)
 
         map_layer.plot(style)
@@ -414,7 +458,7 @@ class MapFrame(MapFrameBase):
         self._autoscale_()
 
         return map_layer
-    
+
     def add_raster(self, raster, bands = None, cmap = None, **kwargs):
         '''
         Add a discrete dataset to the map frame.
@@ -424,27 +468,28 @@ class MapFrame(MapFrameBase):
         raster: A gma Dataset.
             A raster object to be added to this map frame.
 
-        **Optional
-        ----------
+        Optional
+        --------
         bands = int, list or None. Default None.
-            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA) bands are
-            supported for selection. Duplicate bands will only keep one. Default is the first four bands.
+            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4
+            (RGBA) bands are supported for selection. Duplicate bands will only keep
+            one. Default is the first four bands.
 
         cmap = str, list, matplotlib.color.Colormap or None. Default None.
-            color map. For more, see matplotlib.color.Colormap.
-            *Note:
-                1. If CMap is a list, the list must be in the format (R, G, B),(R, G, B, A) or HEX colors!
+            color map. For more, see matplotlib.color.Colormap. Note:
+                1. If CMap is a list, the list must be in the format (R, G, B),(R, G, B,
+                A) or HEX colors!
                     Otherwise, create your own matplotlib cmap!
-                2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
-                    color table will be ignored. Color priority: CMap > ColorTable.
+                2. If the input dataset has a color table, do not configure CMap,
+                otherwise the dataset color table will be ignored. Color priority: CMap
+                > ColorTable.
 
-        **kwargs:
+        **kwargs
             Other parameters passed to matplotlib.image.AxesImage.
 
         Returns
-        ----------
-        ~.raster.PlotRaster.
-
+        --------
+        PlotRaster
         '''
         map_layer = PlotRaster(raster, self, bands)
         map_layer.plot(cmap, **kwargs)
@@ -454,7 +499,6 @@ class MapFrame(MapFrameBase):
         self._autoscale_()
 
         return map_layer
-    
 
-        
- 
+
+

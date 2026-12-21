@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""空间插值：四种基类、九种方法与按方法名调度的统一入口。"""
+'''空间插值：四种基类、九种方法与按方法名调度的统一入口。'''
 
 import warnings
 
-from . import (np, partial, env, namedtuple, spatial, linalg, optimize, interpolate, error,
-               CoordinateReferenceSystem, Dataset, VirtualRasterDataset, to_numeric_array,
-               init_points_and_values, init_boundary, get_xy_resolution)
+from . import (np, partial, env, namedtuple, spatial, linalg, optimize, interpolate,
+    error, CoordinateReferenceSystem, Dataset, VirtualRasterDataset, to_numeric_array,
+    init_points_and_values, init_boundary, get_xy_resolution)
 from .static import _MB, _FLOAT_BYTES, _VAR_WT_LOGIT, _VAR_WT_CENTER, _VAR_WT_WIDTH
 from .meatran import adjust_anisotropy, geo_to_cartesian
 # poly_exponents/poly_basis 是多项式基，与 TPS 的 T 矩阵共用
@@ -22,7 +22,7 @@ def _take_n_neighbors_(n_neighbors, kwargs):
     '''取出旧的 search_radius 参数（已弃用），返回近邻个数'''
     old = kwargs.pop('search_radius', None)
     if old is not None:
-        warnings.warn("'search_radius' is deprecated, use 'n_neighbors' instead.", 
+        warnings.warn("'search_radius' is deprecated, use 'n_neighbors' instead.",
                       DeprecationWarning, stacklevel = 4)
         n_neighbors = old
     return n_neighbors
@@ -36,7 +36,7 @@ def _sphere_center_(points):
 
 
 def _laea_(xys, lon0, lat0, r):
-    '''球面等面积方位投影（LAEA）--> 以站点中心为原点的平面坐标，单位与地球半径一致'''
+    '''球面等面积方位投影（LAEA），以站点中心为原点 -> 平面坐标.'''
 
     lon0, lat0 = np.radians(lon0), np.radians(lat0)
     lam, phi = np.radians(xys[:, 0]), np.radians(xys[:, 1])
@@ -85,28 +85,29 @@ class XYSPreparation:
 
         ## 边界
         self._left, self._bottom, self._right, self._top = init_boundary(bounds)
-  
+
         ## 分辨率
         if resolution is None:
             res_ratio = env.Interp.get('res_ratio', 0.1)
-            resolution = np.min([self._right - self._left, self._top - self._bottom]) * res_ratio
+            resolution = np.min(
+                [self._right - self._left, self._top - self._bottom]) * res_ratio
             self._resolution = [resolution, resolution]
         else:
-            self._resolution = get_xy_resolution(resolution)     
-            
+            self._resolution = get_xy_resolution(resolution)
+
         ## x, y 数量
         if min(self._resolution) <= 0:
-            raise error.SpmisError('resolution must be positive!')
+            raise error.ParameterError('resolution must be positive!')
 
         self._xlon = int(np.ceil((self._right - self._left) / self._resolution[0]))
         self._ylat = int(np.ceil((self._top - self._bottom) / self._resolution[1]))
-        
+
         ## 创建仿射变换
         self._geo_transform = (self._left, self._resolution[0], 0,
                                self._top, 0, -self._resolution[1])
-        
+
     def _iter_xy_grid_(self):
-        '''从 x, y 数组迭代 xy 网格 --> 2维 x 网格，2维 y 网格，（当前序号，总长度）'''
+        '''从 x、y 数组迭代 xy 网格 -> (x 网格, y 网格, (当前序号, 总长度)).'''
         h_xres = self._resolution[0] * 0.5
         h_yres = self._resolution[1] * 0.5
 
@@ -124,7 +125,7 @@ class XYSPreparation:
             yield lon_grid, lat_grid, (i, l), (st, en)
 
     def _iter_xys_(self):
-        '''从 x, y 数组迭代 xy 点  --> 2维 xy 坐标点，（当前序号，总长度）'''
+        '''从 x、y 数组迭代 xy 点 -> (2 维 xy 坐标点, (当前序号, 总长度)).'''
         for lon_grid, lat_grid, (i, l), (st, en) in self._iter_xy_grid_():
             xys = np.column_stack((lon_grid.ravel(), lat_grid.ravel()))
             yield xys, (i, l), (st, en)
@@ -154,16 +155,17 @@ class InterpolationBase:
     def _init_crs_(self, crs):
         if crs is None:
             crs = 3857
-        self._crs = CoordinateReferenceSystem(crs)   
-        self._spatial_mode = 'PLANAR' if 'projected' in self._crs.type.lower() else 'SPHERICAL'
+        self._crs = CoordinateReferenceSystem(crs)
+        projected = 'projected' in self._crs.type.lower()
+        self._spatial_mode = 'PLANAR' if projected else 'SPHERICAL'
 
     def _init_n_neighbors_(self, n_neighbors):
         '''近邻数校验，且不超过样本点数'''
         n_neighbors = int(n_neighbors)
 
         if n_neighbors < 1:
-            raise error.SpmisError(f'n_neighbors must be no less than 1! '
-                                   f'Set value: {n_neighbors}.')
+            raise error.ParameterError(f'n_neighbors must be no less than 1! '
+                f'Set value: {n_neighbors}.')
 
         return min(n_neighbors, len(self._points))
 
@@ -174,7 +176,7 @@ class InterpolationBase:
         return left, bottom, right, top
 
     def _init_point_func_(self):
-        '''模式 --> 坐标变换：平面用原坐标，球面转地球半径尺度的三维笛卡尔'''
+        '''按模式给出坐标变换：平面用原坐标，球面转地球半径尺度的三维笛卡尔.'''
         if self._spatial_mode == 'PLANAR':
             self._point_func = lambda points:points
         else:
@@ -182,7 +184,7 @@ class InterpolationBase:
             self._point_func = partial(geo_to_cartesian, r = r)
 
     def _init_pf_(self):
-        '''模式 --> 坐标变换：平面用原坐标，球面投到站点中心的等面积切平面（LAEA）'''
+        '''按模式给出坐标变换：平面用原坐标，球面投到站点中心的等面积切平面（LAEA）.'''
         if self._spatial_mode == 'PLANAR':
             self._pf = lambda xys: xys
         else:
@@ -202,7 +204,7 @@ class InterpolationBase:
         bounds = self._bounds if bounds is None else bounds
         self._xp = XYSPreparation(bounds, resolution)
         return self._xp
-    
+
     def _fit_(self):
         '''需要自定义'''
         raise NotImplementedError
@@ -214,12 +216,12 @@ class InterpolationBase:
 
         self._fit_fun = fit_fun
         return fit_fun
-        
+
     def _iter_predict_(self, xy_iter):
         '''主迭代运算...'''
         fit_fun = self._get_fit_fun_() # 使用拟合返回的函数计算每一个 xys 预测值
         env.AlgorithmProgress(0)
-        for xys, (i, l), _ in xy_iter: 
+        for xys, (i, l), _ in xy_iter:
             res = fit_fun(xys)
             env.AlgorithmProgress(i / l)
             yield res
@@ -229,7 +231,8 @@ class InterpolationBase:
         result = [res for res in self._iter_predict_(xy_iter)]
 
         if not result:
-            raise error.SpmisError('No grid point was generated, check bounds and resolution!')
+            raise error.ParameterError('No grid point was generated, check bounds and '
+                'resolution!')
 
         data_names = self._ipn.get('data', [])
         if not isinstance(result[0], tuple):
@@ -256,10 +259,10 @@ class InterpolationBase:
         results = [None if res is None else np.reshape(res, (xp._ylat, xp._xlon))
                    for res in results]
 
-        res = xp._build_nt_(self._ipn['name'], results, data_names, 
+        res = xp._build_nt_(self._ipn['name'], results, data_names,
                             addl = self._addl_data)
-        
-        return res 
+
+        return res
 
 
 class DistanceInterpolationBase(InterpolationBase):
@@ -273,7 +276,7 @@ class DistanceInterpolationBase(InterpolationBase):
         points = self._point_func(self._points)
         tree = spatial.KDTree(points)
         return tree
-    
+
     def _fit_(self):
         ## 包装一个函数，使其可以直接 预测 xys 的结果
         tree = self._get_kdtree_()
@@ -281,7 +284,7 @@ class DistanceInterpolationBase(InterpolationBase):
             xys = self._point_func(xys)
             res = self._cal_(tree, xys, **self._kwargs)
             return res
-        
+
         self._fit_fun = partial(cal_xys, tree)
         return self._fit_fun
 
@@ -302,7 +305,8 @@ class ScipyInterpolationBase(InterpolationBase):
 # --------------------------------------------------------------------------- #
 class InverseDistanceWeighting(DistanceInterpolationBase):
     '''反距离权重插值'''
-    def __init__(self, points, values, crs = None, n_neighbors = 12, power = 2, **kwargs):
+    def __init__(self, points, values, crs = None, n_neighbors = 12, power = 2,
+        **kwargs):
         n_neighbors = _take_n_neighbors_(n_neighbors, kwargs)
         super().__init__(points, values, crs, **kwargs)
         self._n_neighbors = self._init_n_neighbors_(n_neighbors)
@@ -323,7 +327,7 @@ class InverseDistanceWeighting(DistanceInterpolationBase):
         indices = np.where(miss, 0, indices) # 占位下标，其权重被 inf 距离压成 0
 
         values = self._values[indices.T].T
-        
+
         ### 0 值计算负指数有问题，这里对 0 重新赋值
         distances[distances == 0] = self._zero_distance
 
@@ -370,9 +374,11 @@ class NaturalNeighbor(InterpolationBase):
         self._ipn = {'name': 'NaturalNeighbor', 'data': ['data']}
 
     def _circumcenters_(self, points, simplices):
-        '''批量三角形外心 --> 外心数组'''
+        '''批量求三角形外心 -> 外心数组.'''
 
-        a, b, c = points[simplices[:, 0]], points[simplices[:, 1]], points[simplices[:, 2]]
+        a = points[simplices[:, 0]]
+        b = points[simplices[:, 1]]
+        c = points[simplices[:, 2]]
         ax, ay, bx, by, cx, cy = a[:, 0], a[:, 1], b[:, 0], b[:, 1], c[:, 0], c[:, 1]
 
         d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
@@ -386,7 +392,7 @@ class NaturalNeighbor(InterpolationBase):
 
     @staticmethod
     def _ring_(found, simplices):
-        '''邻域三角形的外边界 --> 邻点环（出现两次的边在内部，异或消去；不闭合返回 None）'''
+        '''邻域三角形的外边界，出现两次的边异或消去，不闭合返回 None -> 邻点环.'''
 
         edges = set()
         for t in found:
@@ -412,7 +418,7 @@ class NaturalNeighbor(InterpolationBase):
 
     @staticmethod
     def _nn_ring_table_(neighbors, depth = 4):
-        '''三角形邻接环 --> 邻域候选表（外接圆含查询点的三角形落在种子的有限环内）'''
+        '''三角形邻接环，外接圆含查询点的三角形落在种子的有限环内 -> 邻域候选表.'''
 
         nt = len(neighbors)
         rows = []
@@ -436,18 +442,19 @@ class NaturalNeighbor(InterpolationBase):
         return table
 
     def _init_nn_(self, points):
-        '''准备数据 --> Delaunay 三角网（顶点、邻接、外心、外接圆半径平方）'''
+        '''准备数据 -> Delaunay 三角网的顶点、邻接、外心与外接圆半径平方.'''
 
         tri = spatial.Delaunay(points)
         simplices, neighbors = tri.simplices, tri.neighbors
         centers = self._circumcenters_(points, simplices)
-        radii2 = np.max(((points[simplices] - centers[:, None, :]) ** 2).sum(axis = -1), axis = -1)
+        radii2 = np.max(((points[simplices] - centers[:, None, :]) ** 2).sum(axis = -1),
+            axis = -1)
 
         return tri, simplices, neighbors, centers, radii2
 
-    ###########################################################################################
+    ####################################################################################
     def _nn_rings_(self, xys, simp, simplices, cx, cy, radii2, table, memo):
-        '''按候选表整批判定自然邻域 --> 邻点环与各邻点所在三角形（退化点为 None）'''
+        '''按候选表整批判定自然邻域 -> 邻点环与各邻点所在三角形（退化点为 None）.'''
 
         # 1. 候选三角形整批取外接圆，命中情况即邻域的指纹
         cand = table[simp]
@@ -485,7 +492,8 @@ class NaturalNeighbor(InterpolationBase):
             solved.append(memo[key])
 
         # 4. 组合上补齐槽位，再按组合序号整批展开，省去逐点装配
-        m_u = np.fromiter((len(r) if r else 0 for r, _ in solved), np.int32, len(solved))
+        m_u = np.fromiter((len(r) if r else 0 for r, _ in solved), np.int32,
+            len(solved))
         m_max = max(int(m_u.max()), 1)
         f_max = max((len(f) for _, fs in solved if fs for f in fs), default = 1)
 
@@ -503,7 +511,7 @@ class NaturalNeighbor(InterpolationBase):
         return ring_u[inv], fan_u[inv], num_u[inv], m_u[inv]
 
     def _nn_values_(self, xys, points, centers, ring_arr, fan_arr, num_arr, m_arr):
-        '''补槽邻点环 --> 逐点 Sibson 加权（按邻点数分组，退化点为无值）'''
+        '''补槽邻点环，按邻点数分组做 Sibson 加权 -> 逐点插值（退化点为无值）.'''
 
         res = np.full(len(xys), np.nan)
 
@@ -529,7 +537,7 @@ class NaturalNeighbor(InterpolationBase):
         return res
 
     def _nn_group_(self, xys, points, centers, rings, fans, nums, m):
-        '''单一邻点数批量 --> 逐点 Sibson 加权'''
+        '''单一邻点数批量做 Sibson 加权 -> 逐点插值.'''
 
         slot = np.arange(m)[None, :]
         f_max = fans.shape[2]
@@ -582,7 +590,7 @@ class NaturalNeighbor(InterpolationBase):
         return res
 
     def _cal_(self, xys, points, tri, simplices, neighbors, centers, radii2):
-        '''主算法 --> 逐点 Sibson 加权（凸包外与退化点为无值）'''
+        '''主算法 -> 逐点 Sibson 加权插值（凸包外与退化点为无值）.'''
 
         res = np.full(len(xys), np.nan)
 
@@ -605,13 +613,13 @@ class NaturalNeighbor(InterpolationBase):
         chunk = env.Interp.get('nn.chunk', 10000)
         for st in range(0, len(xys), chunk):
             en = min(st + chunk, len(xys))
-            ring_arr, fan_arr, num_arr, m_arr = self._nn_rings_(xys[st:en], simp[st:en], simplices,
-                                                                cx, cy, radii2, table, memo)
+            ring_arr, fan_arr, num_arr, m_arr = self._nn_rings_(xys[st:en], simp[st:en],
+                simplices, cx, cy, radii2, table, memo)
             res[xloc[st:en]] = self._nn_values_(xys[st:en], points, centers,
                                                 ring_arr, fan_arr, num_arr, m_arr)
 
         return res
-    
+
     def _fit_(self):
 
         points = self._pf(self._points)
@@ -627,7 +635,7 @@ class NaturalNeighbor(InterpolationBase):
             if same.any(): # 查询点即站点，直接取站点值
                 res[same] = self._values[near[same]]
             return res
-        
+
         self._fit_fun = cal_xys
 
         return self._fit_fun
@@ -698,23 +706,24 @@ class BSpline(ScipyInterpolationBase):
         weight = to_numeric_array(self._weights).flatten()
 
         if (np.isfinite(weight).all() and (weight > 0).all()) is False:
-            raise error.SpmisError("Weight must be a positive real number!")
+            raise error.ParameterError("Weight must be a positive real number!")
 
-        w = np.pad(weight, (0, np.max([0, len(self._values) - weight.size])), mode = 'edge')
+        w = np.pad(weight, (0, np.max([0, len(self._values) - weight.size])),
+            mode = 'edge')
         self._kwargs['w'] = w
 
         k = 2 if (9 <= w.size < 16) else 1 if w.size < 9 else 3
         if 'kx' not in self._kwargs:
             self._kwargs['kx'] = k
         if 'ky' not in self._kwargs:
-            self._kwargs['ky'] = k      
+            self._kwargs['ky'] = k
 
         # 双变量样条要求样本数不少于系数数，否则 bisplrep 会抛 TypeError
         kx, ky = self._kwargs['kx'], self._kwargs['ky']
         if w.size < (kx + 1) * (ky + 1):
-            raise error.SpmisError(
-                f'B 样条至少需要 {(kx + 1) * (ky + 1)} 个样本点（kx={kx}, ky={ky}），'
-                f'当前仅 {w.size} 个')
+            raise error.FieldError(
+                f'b_spline needs at least {(kx + 1) * (ky + 1)} sample points '
+                f'(kx={kx}, ky={ky}), got {w.size}')
 
     def _fit_(self):
         '''主迭代运算...'''
@@ -754,7 +763,7 @@ class RadialBasisFunction(ScipyInterpolationBase):
             xys = self._point_func(xys)
             res = rbf_int(xys)
             return res
-        
+
         self._fit_fun = cal_xys
         return self._fit_fun
 
@@ -771,14 +780,16 @@ class RadialBasisFunction(ScipyInterpolationBase):
 
     # def piecewise_linear(self, **kwargs):
     #     '''分段线性插值'''
-    #     pl_int = interpolate.LinearNDInterpolator(self._points, self._values, **kwargs)
+    #     pl_int = interpolate.LinearNDInterpolator(
+    #         self._points, self._values, **kwargs)
     #     pl_results = pl_int(self._lon_grid, self._lat_grid)
 
     #     return self._build_nt_('PiecewiseLinear', [pl_results])
 
     # def clough_tocher(self, **kwargs):
     #     '''clough tocher插值'''
-    #     ct_int = interpolate.CloughTocher2DInterpolator(self._points, self._values, **kwargs)
+    #     ct_int = interpolate.CloughTocher2DInterpolator(
+    #         self._points, self._values, **kwargs)
     #     ct_results = ct_int(self._lon_grid, self._lat_grid)
 
     #     return self._build_nt_('CloughTocher', [ct_results])
@@ -791,7 +802,7 @@ class Anusplin(InterpolationBase):
                  order = 2, n_knots = None, rho = None, rho0 = None,
                  coord_scale = 'auto', x_transform = None, z_transform = None,
                  se = False, **kwargs):
-        
+
         super().__init__(points, values, crs, **kwargs)
         self._order = self._init_order_(order)
         self._se = self._init_se_(se)
@@ -808,7 +819,7 @@ class Anusplin(InterpolationBase):
     def _init_order_(self, order):
         '''阶数校验，薄板样条至少 2 阶，与 TPSFit 保持一致'''
         if order < 2:
-            raise error.SpmisError('order must be at least 2')
+            raise error.ParameterError('order must be at least 2')
         return order
 
     def _init_se_(self, se):
@@ -817,14 +828,10 @@ class Anusplin(InterpolationBase):
             return se
         if se in ('observed', 'fitted'):
             return se
-        raise error.SpmisError("se must be False, True, 'observed' or 'fitted'")
+        raise error.ParameterError("se must be False, True, 'observed' or 'fitted'")
 
     def _init_coord_scale_(self, coord_scale):
-        '''一次给出坐标管道、核、零空间、尺度与量纲换算。
-
-        平面：原坐标 + 欧氏径向基 + 多项式零空间，核量纲 L^(2m-2)；
-        球面：单位球坐标 + 球面薄板样条核 + 常数零空间，核尺度无关。
-        '''
+        '''一次给出坐标管道、核、零空间、尺度与量纲换算，平面与球面各一套。'''
         m = self._order
 
         if self._spatial_mode == 'PLANAR':
@@ -832,16 +839,17 @@ class Anusplin(InterpolationBase):
             kernel = exps = None
             rho_pow = 2 * m - 2
             if coord_scale is None:
-                raise error.SpmisError("coord_scale must be 'auto' or a positive number")
+                raise error.ParameterError(
+                    "coord_scale must be 'auto' or a positive number")
             if isinstance(coord_scale, str):
                 if coord_scale != 'auto':
-                    raise error.SpmisError(
+                    raise error.ParameterError(
                         "coord_scale must be 'auto' or a positive number")
                 scale = np.max(self._points.std(axis = 0, ddof = 1))
             else:
                 scale = coord_scale
             if not np.isfinite(scale) or scale <= 0:
-                raise error.SpmisError('coord_scale must be positive and finite')
+                raise error.ParameterError('coord_scale must be positive and finite')
             rho0_base = env.Interp.get('anusplin.rho0_2d', 1.0)
         else:
             coord_func = partial(geo_to_cartesian, r = 1.0)
@@ -872,7 +880,7 @@ class Anusplin(InterpolationBase):
     def _init_rho_(self, rho):
         '''平滑参数：None 交给 GCV 求解，给值时必须为正'''
         if rho is not None and rho <= 0:
-            raise error.SpmisError('rho must be positive')
+            raise error.ParameterError('rho must be positive')
         return rho
 
     def _init_rho0_(self, rho0):
@@ -880,34 +888,35 @@ class Anusplin(InterpolationBase):
         if rho0 is None:
             rho0 = self._rho0_base * self._unit
         if rho0 <= 0:
-            raise error.SpmisError('rho0 must be positive')
+            raise error.ParameterError('rho0 must be positive')
         return rho0
 
     def _init_cov_(self, cov_in, cov_out_ds):
         '''初始化协变量：输入点协变量转为列并校验，输出点栅格按波段展开且列数对齐'''
         if cov_in is None:
             if cov_out_ds is not None:
-                raise error.SpmisError('cov_out_ds needs cov_in')
+                raise error.ParameterError('cov_out_ds needs cov_in')
             return None, None
 
         if cov_out_ds is None:
-            raise error.SpmisError('cov_in needs cov_out_ds')
+            raise error.ParameterError('cov_in needs cov_out_ds')
 
         cov_in = to_numeric_array(cov_in)
         if cov_in.ndim == 1:
             cov_in = cov_in[:, None]
         if cov_in.shape[0] != len(self._values):
-            raise error.SpmisError('cov_in must have one row per point and value')
+            raise error.ParameterError('cov_in must have one row per point and value')
         if not np.isfinite(cov_in).all():
-            raise error.SpmisError('cov_in must be finite')
+            raise error.FieldError('cov_in must be finite')
 
         if isinstance(cov_out_ds, Dataset):
             datasets = cov_out_ds
         else:
             datasets = VirtualRasterDataset(cov_out_ds)
-        
+
         if datasets.shape[0] != cov_in.shape[1]:
-            raise error.SpmisError('cov_out_ds band count must equal covariate count')
+            raise error.ParameterError(
+                'cov_out_ds band count must equal covariate count')
 
         return cov_in, datasets
 
@@ -916,7 +925,7 @@ class Anusplin(InterpolationBase):
         if self._cov_out_ds is None:
             return None
         cov_new = self._cov_out_ds.extract_values(points, self._crs)
-        return cov_new 
+        return cov_new
 
     def _fit_(self):
 
@@ -942,8 +951,8 @@ class Anusplin(InterpolationBase):
                 points, z, knots = knots, rho = rho, cov = cov, knot_cov = knot_cov)
 
         if not np.isfinite(fit._rho):
-            raise error.SpmisError('GCV failed to give a finite rho, '
-                                   'check coord_scale or give rho explicitly')
+            raise error.FieldError('GCV failed to give a finite rho, '
+                'check coord_scale or give rho ' 'explicitly')
 
         if self._cov_out_ds:
             dtype = self._cov_out_ds.dtype
@@ -952,8 +961,8 @@ class Anusplin(InterpolationBase):
         else:
             x_nodata = None
 
-        self._addl_data = {'rho': fit._rho * self._unit, 'edf': fit.trace, 'n_knots': fit.q,
-                           'n_cov': 0 if cov is None else cov.shape[1], 'nodata': x_nodata}
+        self._addl_data = {'rho': fit._rho * self._unit, 'edf': fit.trace, 'n_knots'
+            : fit.q, 'n_cov': 0 if cov is None else cov.shape[1], 'nodata': x_nodata}
 
         def cal_xys(xys):
 
@@ -1011,7 +1020,8 @@ class KrigingBase(InterpolationBase):
         if method == 'Ordinary':
             return OrdinaryKriging
 
-        raise error.SpmisError(errors = method, all_sels = ['Universal', 'Ordinary'])
+        raise error.ParameterError(
+            errors = method, all_sels = ['Universal', 'Ordinary'])
 
     def __init__(self, points, values, crs = None, variogram_model = 'Linear',
                  variogram_parameters = None, n_neighbors = 12,
@@ -1029,8 +1039,8 @@ class KrigingBase(InterpolationBase):
     def _init_var_max_points_(self, var_max_points):
         '''实验变差函数参与拟合的样本点数上限，None 表示用全部样本。'''
         if var_max_points is not None and var_max_points < 2:
-            raise error.SpmisError(f'var_max_points must not be less than 2! '
-                                   f'Set value: {var_max_points}.')
+            raise error.ParameterError(f'var_max_points must not be less than 2! '
+                f'Set value: {var_max_points}.')
 
         return var_max_points
 
@@ -1068,7 +1078,8 @@ class KrigingBase(InterpolationBase):
 
     def _init_var_infos_(self, variogram_model, variogram_parameters):
         '''变差函数模型与参数，未配置参数时由实验变差函数拟合。'''
-        var_pars = variogram.init_variogram_parameters(variogram_model, variogram_parameters)
+        var_pars = variogram.init_variogram_parameters(variogram_model,
+            variogram_parameters)
         self._var_model, self._var_fun, self._var_par_list = var_pars
 
         if self._var_par_list is None:
@@ -1092,7 +1103,7 @@ class KrigingBase(InterpolationBase):
 
         d = spatial.distance.pdist(fit_points)
         lags, semi = variogram.init_variogram_model(d, fit_values, n_lags)
-        
+
         # Range 上界取设定倍数的最远 lag，避免真实变程被截断。
         range_upper = env.Interp.get('krige.range_upper', 2.0) * np.max(lags)
 
@@ -1106,29 +1117,27 @@ class KrigingBase(InterpolationBase):
         else:
             x0 = [np.ptp(semi), 0.25 * np.max(lags),  np.min(semi)]
             bou = ([0.0, 0.0, 0.0], [10.0 * np.max(semi), range_upper, np.max(semi)])
-        
+
         # 最小二乘法求解默认参数
         def _variogram_residuals_(pars, x, y, wt):
             if wt:
                 span = np.ptp(x)
                 wt = 1.0 / (1.0 + np.exp(-_VAR_WT_LOGIT / (_VAR_WT_WIDTH * span)
-                                          * (_VAR_WT_CENTER * span + np.min(x) - x))) + 1 
+                                         * (_VAR_WT_CENTER * span + np.min(x) -
+                                            x))) + 1
             else:
                 wt = 1
             return (self._var_fun(x, *pars) - y) * wt
 
-        res = optimize.least_squares(_variogram_residuals_, x0, bounds = bou, loss = "soft_l1",
+        res = optimize.least_squares(_variogram_residuals_, x0, bounds = bou,
+            loss = "soft_l1",
                                      args = (lags, semi, weight))
-                            
+
         return res.x
 
-    
-    def _init_gamma_source_(self):
-        """初始化 γ 子块数据源，供 Ordinary/Universal 共用。
 
-        n 小时预构造全局 -Γ 矩阵并置对角线为 0；n 大时只保留坐标，
-        由 _get_gamma_ 从邻居坐标局部重算。
-        """
+    def _init_gamma_source_(self):
+        '''初始化 γ 子块数据源：n 小时预构造全局 -Γ 矩阵，n 大时按邻居坐标局部重算。'''
         adj_points = self._adj_points
         if len(adj_points) <= env.Interp.get('krige.gamma_global_n', 2000):
             d = spatial.distance.cdist(adj_points, adj_points)
@@ -1140,13 +1149,14 @@ class KrigingBase(InterpolationBase):
             self._gamma_points = adj_points
 
     def _get_gamma_(self, ids):
-        """取 ids 指定邻居间的 γ 子块，形状 (c, k, k)、对角线为 0。"""
+        '''取 ids 指定邻居间的 γ 子块，形状 (c, k, k)、对角线为 0。'''
         if self._gamma_global is not None:
             return self._gamma_global[ids[:, :, None], ids[:, None, :]]
 
         nb = self._gamma_points[ids]                      # (c, k, d)
         sq = np.einsum("cid,cid->ci", nb, nb)             # (c, k)
-        d2 = sq[:, :, None] + sq[:, None, :] - 2.0 * np.matmul(nb, nb.transpose(0, 2, 1))
+        d2 = sq[:, :, None] + sq[:, None, :] - 2.0 * np.matmul(nb,
+            nb.transpose(0, 2, 1))
         np.maximum(d2, 0.0, out = d2)                     # 数值误差可能使对角线略负
         gamma = -self._var_fun(np.sqrt(d2), *self._var_par_list)
         diag = np.arange(gamma.shape[1])
@@ -1155,13 +1165,14 @@ class KrigingBase(InterpolationBase):
 
 
 class UniversalKriging(KrigingBase):
-    """通用克里金求解（一阶漂移 + 局部搜索）"""
+    '''通用克里金求解（一阶漂移 + 局部搜索）'''
     def __init__(self, points, values, crs = None, variogram_model = 'Linear',
                  variogram_parameters = None, n_neighbors = 12,
                  var_max_points = None, **kwargs):
         super().__init__(points, values, crs, variogram_model, variogram_parameters,
                          n_neighbors, var_max_points, **kwargs)
-        self._ipn = {'name': 'UniversalKriging', 'data': ['data', 'sigma_sq']}  # 具名元组名称和标准输出
+        # 具名元组名称和标准输出
+        self._ipn = {'name': 'UniversalKriging', 'data': ['data', 'sigma_sq']}
 
     def _fit_(self):
         '''主迭代运算...'''
@@ -1172,7 +1183,8 @@ class UniversalKriging(KrigingBase):
         # 一阶漂移 f = [1, x, y]，坐标按空间口径取。
         # 中心化并按极差归一化。
         # 平面时漂移坐标即工作坐标。
-        drift_src = adj_points if self._fit_func is self._work_func else self._fit_func(self._points)
+        drift_src = adj_points if self._fit_func is self._work_func else self._fit_func(
+            self._points)
         d_center = drift_src.mean(axis = 0)
         d_scale = np.max(drift_src, axis = 0) - np.min(drift_src, axis = 0)
         d_scale[d_scale <= self._eps] = 1.0
@@ -1185,17 +1197,18 @@ class UniversalKriging(KrigingBase):
         def cal_xys(xys):
             adj_xys = self._work_func(xys)
             # 平面时漂移坐标即工作坐标。
-            pred_src = adj_xys if self._fit_func is self._work_func else self._fit_func(xys)
+            pred_src = adj_xys if self._fit_func is self._work_func else self._fit_func(
+                xys)
             drift_pred = np.concatenate(
                 [np.ones((len(xys), 1)), (pred_src - d_center) / d_scale], axis = 1)
             res = self._cal_(adj_xys, drift_train, drift_pred, tree, k)
             return res
-  
+
         self._fit_fun = cal_xys
         return self._fit_fun
 
     def _gen_sys_(self, ids, fts):
-        """组装 UK 方程左侧 [[-Γ, F], [Fᵀ, 0]]，形状 (c, k+p, k+p)。"""
+        '''组装 UK 方程左侧 [[-Γ, F], [Fᵀ, 0]]，形状 (c, k+p, k+p)。'''
         c, k, p = fts.shape
         a = np.zeros((c, k + p, k + p))
         a[:, :k, :k] = self._get_gamma_(ids)
@@ -1215,7 +1228,8 @@ class UniversalKriging(KrigingBase):
         # 邻域覆盖全部样本时左侧与查询点无关，只分解一次，逐批回代。
         if k >= n:
             k = n
-            lu = linalg.lu_factor(self._gen_sys_(np.arange(k)[None], drift_train[None])[0],
+            lu = linalg.lu_factor(
+                self._gen_sys_(np.arange(k)[None], drift_train[None])[0],
                                   check_finite = False)
             # 单批距离矩阵约 krige.chunk_mb 指定大小。
             chunk = _chunk_rows_(m, k + p)
@@ -1258,13 +1272,14 @@ class UniversalKriging(KrigingBase):
 
 
 class OrdinaryKriging(KrigingBase):
-    """普通克里金求解"""
+    '''普通克里金求解'''
     def __init__(self, points, values, crs = None, variogram_model = 'Linear',
                  variogram_parameters = None, n_neighbors = 12,
                  var_max_points = None, **kwargs):
         super().__init__(points, values, crs, variogram_model, variogram_parameters,
                          n_neighbors, var_max_points, **kwargs)
-        self._ipn = {'name': 'OrdinaryKriging', 'data': ['data', 'sigma_sq']} # 具名元组名称和标准输出
+        # 具名元组名称和标准输出
+        self._ipn = {'name': 'OrdinaryKriging', 'data': ['data', 'sigma_sq']}
 
     def _fit_(self):
         '''主迭代运算...'''
@@ -1278,7 +1293,7 @@ class OrdinaryKriging(KrigingBase):
             xys = self._work_func(xys)
             res = self._cal_(xys, tree)
             return res
-        
+
         self._fit_fun = cal_xys
         return self._fit_fun
 
@@ -1305,7 +1320,7 @@ class OrdinaryKriging(KrigingBase):
             a0[:, :k, :k] = self._get_gamma_(ids)
             a0[:, k, k] = 0.0
 
-            x = np.linalg.solve(a0, bs[..., None])[..., 0] 
+            x = np.linalg.solve(a0, bs[..., None])[..., 0]
             vals = self._values[ids]
             res[0, s:e] = np.einsum("ij,ij->i", x[:, :k], vals)
             res[1, s:e] = -np.einsum("ij,ij->i", x, bs)
@@ -1316,7 +1331,8 @@ class OrdinaryKriging(KrigingBase):
 # --------------------------------------------------------------------------- #
 # 调度
 # --------------------------------------------------------------------------- #
-def interpolate_by(points, values, ip_method, bounds = None, resolution = None, crs = None, **kwargs):
+def interpolate_by(points, values, ip_method, bounds = None, resolution = None,
+    crs = None, **kwargs):
     '''按方法名调度插值类，供 gma 内部调用；对外接口见 gma.smc.interp'''
     methods = {'b_spline': BSpline,
                'idw': InverseDistanceWeighting,
@@ -1331,6 +1347,7 @@ def interpolate_by(points, values, ip_method, bounds = None, resolution = None, 
     elif ip_method in methods:
         cls = methods[ip_method]
     else:
-        raise error.SpmisError(errors = ip_method, all_sels = list(methods) + ['kriging'])
+        raise error.ParameterError(errors = ip_method,
+            all_sels = list(methods) + ['kriging'])
 
     return cls(points, values, crs, **kwargs).predict_region(bounds, resolution)

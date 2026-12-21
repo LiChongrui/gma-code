@@ -1,16 +1,13 @@
 # -*- coding: utf-8 -*-
 
-from ..core import (os, np, json, io, os, re, xet, sqlite3, glob, warnings, GMA_Data, 
-                    tools, error, gdata, dtypes, env)
+'''地理数据文件的基础操作：驱动调用、临时路径与功能名解析。'''
 
-try:
-    from . import _core as ggdal
-except ImportError as _error:
-    from ._deps import _explain_dll_error_
-
-    raise _explain_dll_error_(_error) from None
-
-from ..core.tools import init_data, is_iterable
+from . import (os, np, glob, xet, tools, error, env, is_iterable)
+from ._ffi import (dataset_close, read_dir_recursive, read_dir, vsi_fwrite_l,
+                   vsi_fclose_l, vsi_fopen_l, vsi_ftell_l, vsi_fseek_l,
+                   vsi_fread_l, remove_file, open_dataset, set_config_option,
+                   push_quiet_error_handler)
+from .static import CHARACTERS
 
 ###########################################################################
 temporary = {}
@@ -20,34 +17,43 @@ class GIOTemporary:
         self._closed = False
         self._init_shadow_(item)
         self._add_to_opened_()
-    
+
     def _init_shadow_(self, item):
- 
+
         shadows = []
 
-        ## 栅格数据集合数据库
-        for s_name in ['_dataset', '_geodatabase']:
-            i_shadow = getattr(item, s_name, '')
-            if i_shadow:
-                i_shadow_id = id(i_shadow)
-                shadows.append([i_shadow, i_shadow_id])
+        ## 句柄交给转发层保管的对象，按自持或所属的数据集登记起来，
+        ## 靠它挡住所属数据集被提前关闭
+        ffi = getattr(item, '_ffi', None)
+        kind = getattr(ffi, '_kind_', '')
+        if kind in ('dataset', 'geodatabase'):
+            i_shadow = ffi._h_
+        elif kind == 'layer':
+            i_shadow = ffi.gdb
+        elif kind == 'band':
+            i_shadow = ffi.ds
+        else:
+            i_shadow = None
 
-        self.link = item.link
-        self.shadows = shadows
-        self._file_item = temporary.setdefault(self.link, {})
-    
+        if i_shadow:
+            shadows.append([i_shadow, id(i_shadow)])
+
+        self._link = item.link
+        self._shadows = shadows
+        self._file_item = temporary.setdefault(self._link, {})
+
     def _add_to_opened_(self):
-        for _, sdow_id in self.shadows:
+        for _, sdow_id in self._shadows:
             self._file_item.setdefault(sdow_id, 0)
             self._file_item[sdow_id] += 1
         return self._file_item
-      
+
     def _unlink_(self):
 
         if not self._file_item:
-            unlink(self.link)
-            temporary.pop(self.link)
- 
+            unlink(self._link)
+            temporary.pop(self._link)
+
     def _close_(self, sdow):
         dataset_close(sdow)
 
@@ -57,7 +63,7 @@ class GIOTemporary:
             return self._file_item
         self._closed = True
 
-        for sdow, sdow_id in self.shadows:
+        for sdow, sdow_id in self._shadows:
             ## 已被其他实例释放，跳过
             if sdow_id not in self._file_item:
                 continue
@@ -76,48 +82,10 @@ class GIOTemporary:
 
 ###########################################################################
 
-def gdal_fun_decorator(func):
-    def wrapper(*args, **kwargs):
-        return call_gdal_fun(func, *args, **kwargs)
-    return wrapper
-
-dataset_io_numpy = gdal_fun_decorator(ggdal.DatasetIONumPy)
-band_io_numpy = gdal_fun_decorator(ggdal.BandRasterIONumPy)
-open_numpy_array = gdal_fun_decorator(ggdal.OpenNumPyArray)
-polygonize = gdal_fun_decorator(ggdal.FPolygonize)
-rasterize = gdal_fun_decorator(ggdal.RasterizeLayer)
-build_overviews = gdal_fun_decorator(ggdal.Dataset_BuildOverviews)
-contour_generate = gdal_fun_decorator(ggdal.ContourGenerate)
-file_from_mem_buffer = gdal_fun_decorator(ggdal.FileFromMemBuffer)
-dataset_close = gdal_fun_decorator(ggdal.Dataset_Close)
-
-term_progress = ggdal.TermProgress_nocb
-# unlink = ggdal.Unlink
-get_driver_by_name = ggdal.GetDriverByName
-get_last_error_msg = ggdal.GetLastErrorMsg
-get_last_error_code = ggdal.GetLastErrorType
-error_reset = ggdal.ErrorReset
-
-read_dir_recursive = ggdal.ReadDirRecursive
-read_dir = ggdal.ReadDir
-
-vsi_fwrite_l = ggdal.VSIFWriteL
-vsi_fclose_l = ggdal.VSIFCloseL
-vsi_fopen_l = ggdal.VSIFOpenL
-vsi_ftell_l = ggdal.VSIFTellL
-vsi_fseek_l = ggdal.VSIFSeekL
-vsi_fread_l = ggdal.VSIFReadL
-
 def unlink(in_path):
     works = env.WorkSpace.lower()
     if in_path.lower().startswith(works):
-        ggdal.Unlink(in_path)
-
-def get_link(shadown):
-    path = ggdal.MajorObject_GetDescription(shadown)
-    if path is None:
-        return ''
-    return os.path.normpath(path).replace('\\', '/')
+        remove_file(in_path)
 
 def write_bstr(output, bstr, mode = 'w'):
     vsi_file = vsi_fopen_l(output, mode)
@@ -125,17 +93,17 @@ def write_bstr(output, bstr, mode = 'w'):
     vsi_fclose_l(vsi_file)
 
 def create_bou(left, bottom, right, top):
-    
-    bou = np.linspace([[left, top], [left, bottom], [right, bottom], [right, top]], 
-                      [[left, bottom], [right, bottom], [right, top], [left, top]], 
-                      env.IntPointNumber, 
+
+    bou = np.linspace([[left, top], [left, bottom], [right, bottom], [right, top]],
+                      [[left, bottom], [right, bottom], [right, top], [left, top]],
+                      env.IntPointNumber,
                       endpoint = False, axis = 1)
-    
+
     bou = np.concatenate(bou).tolist() # 可以配置精度
     bou.append(bou[0])
 
     return bou
-    
+
 def list_dir(in_path, recursive = False, **kwargs):
 
     if os.path.isfile(in_path):
@@ -145,7 +113,7 @@ def list_dir(in_path, recursive = False, **kwargs):
         if recursive:
             items = read_dir_recursive(in_path, **kwargs)
         else:
-            items = read_dir(in_path)  
+            items = read_dir(in_path)
         if not items:
             items = []
         else:
@@ -154,7 +122,7 @@ def list_dir(in_path, recursive = False, **kwargs):
         if recursive:
             items = glob.glob(f'{in_path}/**/*', recursive = True)
         else:
-            items = glob.glob(f'{in_path}/*')      
+            items = glob.glob(f'{in_path}/*')
 
     return items
 
@@ -167,7 +135,7 @@ def vsi_read(virtual_csv_path, mode = 'r'):
 
     atio = vsi_fread_l(1, file_size, virtual_csv_file)
     vsi_fclose_l(virtual_csv_file)
-    
+
     return atio
 
 def get_xy_resolution(res):
@@ -178,71 +146,29 @@ def get_xy_resolution(res):
             raise ValueError(f'Incorrect resolution:{res}!')
     return res_xy
 
-def open_ex(in_src, flags = 0, allowed_drivers = [], open_options = [], sibling_files = []):
+def open_ex(in_src, flags = 0, allowed_drivers = None, open_options = None,
+    sibling_files = None):
 
+    allowed_drivers = [] if allowed_drivers is None else allowed_drivers
+    open_options = [] if open_options is None else open_options
+    sibling_files = [] if sibling_files is None else sibling_files
     if not is_iterable(flags):
         flags = [flags]
 
     for flag in flags:
-        bds = ggdal.OpenEx(in_src, flag, allowed_drivers, open_options, sibling_files)
+        bds = open_dataset(in_src, flag, allowed_drivers, open_options, sibling_files)
         if bds is not None:
             return bds
-        # bds = call_gdal_fun(ggdal.OpenEx, in_src, flag, allowed_drivers, open_options, sibling_files)
-    # if bds is not None:
-    #     return bds
-    raise error.GMAError(f'Unable to open {in_src}!')
+    raise error.DriverError(f'Unable to open {in_src}!')
 
-geom_error_info = {1:'Insufficient data to construct or process geometry.', # 'NOT_ENOUGH_DATA', 
-                   2:'Memory allocation failed during geometry operation.', # 'NOT_ENOUGH_MEMORY',
-                   3:'Specified geometry type is not supported.', # 'UNSUPPORTED_GEOMETRY_TYPE',
-                   4:'Requested operation is invalid for this geometry.', # 'UNSUPPORTED_OPERATION',
-                   5:'Geometry data is corrupted or malformed.', # 'CORRUPT_DATA',
-                   6:'General operation failure without specific error code.', # 'FAILURE',
-                   7:'Spatial reference system is not supported.', # 'UNSUPPORTED_SRS',
-                   8:'Invalid geometry or feature handle.', # 'INVALID_HANDLE',
-                   9:'Referenced feature does not exist.', # 'NON_EXISTING_FEATURE'
-                   }
-
-vector_tranlate_info = {2:'The operation completed, but there were non-critical issues.', 
-                        3:'The operation failed to complete successfully.', 
-                        4:'The operation failed and cannot be recovered (most severe).'
-                   }
-
-#############################################################################################
-
-def call_gdal_fun(fun, *args, **kwargs):
-    error_reset()
-    try:
-        res = fun(*args, **kwargs)
-    except Exception as e:
-        error_info = str(e)
-        if 'in method' in error_info:
-            er_args = error_info.split(",")[-1].split('of')[0].strip()
-            error_info = f"An error occurred during translating({er_args} error)!"
-        raise error.TranslateError(error_info) from None
-    
-    er = get_last_error_msg()
-    code = get_last_error_code()
-    error_reset()
-
-    if code in (3, 4):  # 处理错误
-        raise error.TranslateError(er)
-
-    if env.UseGDALWarnings:
-        if er:
-            warnings.warn(er) 
-
-    return res
-
-CHARACTERS = list('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ')
 ############################################## 随机名称
-def randint_name(size = 6): 
+def randint_name(size = 6):
 
     # 随机选择6个字符
     random_chars = np.random.choice(CHARACTERS, size = size)
     # 将结果转换为字符串
     result = ''.join(random_chars)
-    
+
     return result
 
 def mem_temp_path(ext = ''):
@@ -265,7 +191,7 @@ def get_sel(count_x, max_l):
     else:
         l = count_x
         sels = [(0, count_x), (0, 0)]
-    return sels, l 
+    return sels, l
 
 def get_sel_from_list(sel_range, all_sel):
     sel = all_sel[slice(*sel_range[0])]
@@ -294,45 +220,9 @@ def get_indices(indices):
             raise ValueError(f'Invalid indices type: {type0}!')
         errors = [i for i in ind if not isinstance(i, type0)]
         if errors:
-            raise error.GeomError('The data types are different for all items!') 
-        
+            raise error.GeomError('The data types are different for all items!')
+
     return ind, type0
-
-def get_info(ds, show_gcps = True, show_metadata = True, show_rat = False, show_colortable = False,
-             show_nodata = True, show_mask = False, list_mdd = False, show_file_list = True, all_metadata = False, 
-             ooptions = []):
-    
-    new_options = ['-json']
-    if not show_gcps:
-        new_options += ['-nogcp']
-    if not show_metadata:
-        new_options += ['-nomd']
-
-    if not show_rat:
-        new_options += ['-norat']
-    if not show_colortable:
-        new_options += ['-noct']
-    if not show_nodata:
-        new_options += ['-nonodata']
-    if not show_mask:
-        new_options += ['-nomask']
-    if list_mdd:
-        new_options += ['-listmdd']
-    if not show_file_list:
-        new_options += ['-nofl']
-    if all_metadata:
-        new_options += ['-mdd', 'all']
-    new_options += ooptions
-
-    me_str = ggdal.InfoInternal(ds, ggdal.new_GDALInfoOptions(new_options))
-
-    if isinstance(me_str, str):
-        import json
-        json_dict = json.loads(me_str)
-    else:
-        json_dict = {}
-
-    return json_dict
 
 def get_name(des):
 
@@ -370,26 +260,20 @@ def get_name(des):
 # ggdal.GDALDEMProcessingOptions_swigregister(GDALDEMProcessingOptions)
 
 ###########################################################################
-ggdal.PushErrorHandler('CPLQuietErrorHandler')
-ggdal.SetConfigOption('TIFF_USE_OVR', 'YES')
-ggdal.SetConfigOption('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
-ggdal.SetConfigOption('GDAL_NUM_THREADS', 'ALL_CPUS')
-ggdal.SetConfigOption('GTIFF_DIRECT_IO', 'YES')
-ggdal.SetConfigOption('OGR_GPKG_NUM_THREADS', '4')
+push_quiet_error_handler()
+set_config_option('TIFF_USE_OVR', 'YES')
+set_config_option('GTIFF_VIRTUAL_MEM_IO', 'IF_ENOUGH_RAM')
+set_config_option('GDAL_NUM_THREADS', 'ALL_CPUS')
+set_config_option('GTIFF_DIRECT_IO', 'YES')
+set_config_option('OGR_GPKG_NUM_THREADS', '4')
 
-ggdal.SetConfigOption('CPL_DEBUG', 'OFF')
-ggdal.SetConfigOption('CPL_LOG_ERRORS', 'OFF')
+set_config_option('CPL_DEBUG', 'OFF')
+set_config_option('CPL_LOG_ERRORS', 'OFF')
 
-ggdal.SetConfigOption('OGR_ENABLE_PARTIAL_REPROJECTION', 'TRUE')
-ggdal.SetConfigOption('OGR_SQLITE_SYNCHRONOUS', 'OFF')
-ggdal.SetConfigOption('SQLITE_USE_OGR_VFS', 'YES')
-ggdal.SetConfigOption('GDAL_CONTINUE_ON_ERROR', 'YES')  # 尝试让GDAL在遇到错误时继续执行
-ggdal.SetConfigOption('GDAL_VRT_ENABLE_PYTHON', 'YES')
-ggdal.SetConfigOption('GDAL_ARRAY_OPEN_BY_FILENAME', 'TRUE')
-ggdal.SetConfigOption('OGR_ORGANIZE_POLYGONS', 'SKIP')
-
-
-
-
-
-
+set_config_option('OGR_ENABLE_PARTIAL_REPROJECTION', 'TRUE')
+set_config_option('OGR_SQLITE_SYNCHRONOUS', 'OFF')
+set_config_option('SQLITE_USE_OGR_VFS', 'YES')
+set_config_option('GDAL_CONTINUE_ON_ERROR', 'YES')  # 尝试让GDAL在遇到错误时继续执行
+set_config_option('GDAL_VRT_ENABLE_PYTHON', 'YES')
+set_config_option('GDAL_ARRAY_OPEN_BY_FILENAME', 'TRUE')
+set_config_option('OGR_ORGANIZE_POLYGONS', 'SKIP')

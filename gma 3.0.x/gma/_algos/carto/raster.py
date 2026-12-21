@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""栅格绘制：裁剪、重采样与调色板。"""
+'''栅格绘制：裁剪、重采样与调色板。'''
 
-from . import (warnings, Dataset, np, plt, cor, env, error, tools, dtypes, 
+from . import (warnings, Dataset, np, plt, cor, env, error, tools, dtypes,
                raster_translate)
 ## 备查：同 vector.py 的 VECTOR_STYPE_NAME 与 VECTOR_DATA_NAME，
 ##       同一常量只在一处定义，此处保留原写法备查
 # VECTOR_STYPE_NAME = ["features", "labels"]
-# VECTOR_DATA_NAME = ['polygons', 'lines', 'points', 
+# VECTOR_DATA_NAME = ['polygons', 'lines', 'points',
 #                     'polygon_keys', 'line_keys', 'point_keys']
 
 
@@ -29,7 +29,8 @@ class PlotRasterBase:
             self.image.remove()
             self.image = None
 
-    def _set_resample_xy_size_(self, vf_pars, x_size, y_size, win_bounds = None, win_crs = None):
+    def _set_resample_xy_size_(self, vf_pars, x_size, y_size, win_bounds = None,
+        win_crs = None):
 
         '''把绘制范围收到交集窗口，窗口自身超限时才按比例缩小。'''
         ### 只画窗口时先限制输出范围，避免整幅重采样后再裁掉大半
@@ -61,9 +62,9 @@ class PlotRasterBase:
             sel_bands = item._get_sel_bands_(bands)
             vf_pars['src_bands'] = sel_bands
             if len(sel_bands) not in [1, 3, 4]:
-                raise error.PlotError(f'Only 1, 3 or 4 bands can be plotted as an image. '
-                                      f'Got {len(sel_bands)} band(s) after selection. '
-                                      'Select 1, 3 or 4 bands with the `bands` parameter.')
+                raise error.ParameterError(f'Only 1, 3 or 4 bands can be plotted as an '
+                    f'image. ' f'Got {len(sel_bands)} band(s) ' f'after selection. '
+                    'Select 1, 3 or 4 bands with ' 'the `bands` parameter.')
 
         it_crs = item.crs
         if it_crs == '':
@@ -82,28 +83,29 @@ class PlotRasterBase:
             else:
                 d_world = self._mf._world.to_crs(it_crs)
                 vf_pars['dst_crs'] = mf_crs
-                
+
             d_plot_bou = ext_bou.intersection(d_world)
             if d_plot_bou.is_empty():
-                raise error.PlotError('The raster has no data within the plotting range. '
-                                      'Its extent does not overlap the map frame bounds. '
-                                      'Enlarge the map frame bounds or use another raster.')
+                raise error.ParameterError('The raster has no data within the plotting '
+                    'range. ' 'Its extent does not overlap ' 'the map frame bounds. '
+                    'Enlarge the map frame bounds ' 'or use another raster.')
 
             # 2 裁剪
             if not d_world.contains(ext_bou):
                 pars['cutline'] = d_plot_bou.to_str()
-                pars['cutline_crs'] = it_crs       
+                pars['cutline_crs'] = it_crs
                 pars['crop_to_cutline'] = True
 
             nodata = item.nodata
             if nodata is None:
-                vf_pars['dst_nodata'] = dtypes.get_numpy_dtype_range(item.dtype.to_np_dtype())[0]
+                vf_pars['dst_nodata'] = dtypes.get_numpy_dtype_range(
+                    item.dtype.to_np_dtype())[0]
             else:
                 vf_pars['src_nodata'] = nodata
                 vf_pars['dst_nodata'] = nodata
-    
+
             # 3 重采样
-            ## 3.1 确定绘制范围内数据量是否超限 
+            ## 3.1 确定绘制范围内数据量是否超限
             ##     整幅入框时按整幅行列数判断；只画窗口时先收到窗口范围，按窗口原生行列数判断
             if d_world.contains(ext_bou):
                 self._set_resample_xy_size_(vf_pars, columns, rows)
@@ -115,10 +117,15 @@ class PlotRasterBase:
                     win_r = rows * (win_b[3] - win_b[1]) / (ext_b[3] - ext_b[1])
                 else:
                     win_c, win_r = columns, rows
-                self._set_resample_xy_size_(vf_pars, win_c, win_r, win_b, it_crs)
+                ### 输出范围按目标坐标系给出：-te 本就以目标坐标系解释，
+                ### 用源坐标系的窗口在带本初子午线偏移的坐标系里会绕圈，
+                ### 被 GDAL 缩成一列
+                self._set_resample_xy_size_(vf_pars, win_c, win_r,
+                    self._mf._frame.bounds, mf_crs)
 
             if vf_pars:
-                temp_ds = raster_translate(item, driver = 'VRT', tr_type = 'warp', **vf_pars)
+                temp_ds = raster_translate(item, driver = 'VRT', tr_type = 'warp',
+                    **vf_pars)
                 item = raster_translate(temp_ds, tr_type = 'warp', **pars)
 
         return item
@@ -135,7 +142,8 @@ class PlotRasterBase:
                 cmap = plt.rcParams['image.cmap']
                 palette = plt.get_cmap(cmap)
             else:
-                vmin, vmax = dtypes.get_numpy_dtype_range(self._raster.dtype.to_np_dtype())
+                vmin, vmax = dtypes.get_numpy_dtype_range(
+                    self._raster.dtype.to_np_dtype())
                 pars['vmin'] = vmin
                 pars['vmax'] = vmax
                 palette = cmap
@@ -150,13 +158,13 @@ class PlotRasterBase:
         pars['cmap'] = palette
 
         return pars
-    
+
     def __repr__(self):
-        return self.__str__()   
-    
+        return self.__str__()
+
     def __str__(self):
         return f'<{self.__class__.__name__}:{self.name}>'
-    
+
 class PlotRaster(PlotRasterBase):
     '''An object for plotting raster.'''
 
@@ -172,21 +180,21 @@ class PlotRaster(PlotRasterBase):
         map_frame: A gma MapFrame.
             A MapFrame object to plot.
 
-        **Optional
-        ----------
+        Optional
+        --------
         bands = int, list or None. Default None.
-            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4 (RGBA) bands are
-            supported for selection. Duplicate bands will only keep one. Default is the first four bands.
-
+            The band ID to be plotted. For multi-band data, only 1, 3 (RGB), and 4
+            (RGBA) bands are supported for selection. Duplicate bands will only keep
+            one. Default is the first four bands.
         '''
         super().__init__(map_frame)
 
         if isinstance(raster, Dataset):
-            pass 
+            pass
         else:
-            raise error.PlotError(f'Only a gma Dataset can be added as a raster layer. '
-                                  f'Got {type(raster).__name__}. '
-                                  'Open the raster into a gma Dataset before plotting.')
+            raise error.LayerError(f'Only a gma Dataset can be added as a raster '
+                f'layer. ' f'Got {type(raster).__name__}. '
+                'Open the raster into a gma ' 'Dataset before plotting.')
         self.name = raster.name
         self._raster = self._gen_plot_item_(raster, bands)
         self.bounds = self._raster.bounds
@@ -196,23 +204,23 @@ class PlotRaster(PlotRasterBase):
         '''
         Plot the raster onto the map frame.
 
-        **Optional
-        ----------
+        Optional
+        --------
         cmap = str, list, matplotlib.color.Colormap or None. Default None.
-            color map. For more, see matplotlib.color.Colormap.
-            *Note:
-                1. If CMap is a list, the list must be in the format (R, G, B),(R, G, B, A) or HEX colors!
+            color map. For more, see matplotlib.color.Colormap. Note:
+                1. If CMap is a list, the list must be in the format (R, G, B),(R, G, B,
+                A) or HEX colors!
                     Otherwise, create your own matplotlib cmap!
-                2. If the input dataset has a color table, do not configure CMap, otherwise the dataset
-                    color table will be ignored. Color priority: CMap > ColorTable.
+                2. If the input dataset has a color table, do not configure CMap,
+                otherwise the dataset color table will be ignored. Color priority: CMap
+                > ColorTable.
 
-        **kwargs:
+        **kwargs
             Other parameters passed to matplotlib.image.AxesImage.
 
         Returns
-        ----------
+        --------
         matplotlib.image.AxesImage.
-
         '''
 
         extent, plot_data = self._raster._to_plot_data_()
@@ -234,19 +242,20 @@ class PlotRaster(PlotRasterBase):
         self.image = self._mf.ax.imshow(plot_data, **base_pars)
 
         return self.image
-    
-    def add_legend(self, loc = (0, 0), xsize = 0.1, ysize = 0.4, title = None, **kwargs):
+
+    def add_legend(self, loc = (0, 0), xsize = 0.1, ysize = 0.4, title = None,
+        **kwargs):
         '''
         Place a legend of the raster on the map frame.
 
-        **Optional
-        ----------
+        Optional
+        --------
         loc = tuple of float. Default (0, 0).
             Legend location in map frame, (x, y) ranging from 0 to 1
-        
+
         xsize = float. Default 0.1.
             Legend width in map frame.
-        
+
         ysize = float. Default 0.4.
             Legend height in map frame.
 
@@ -255,16 +264,15 @@ class PlotRaster(PlotRasterBase):
 
         **kwargs
             Other parameters passed to matplotlib.colorbar.Colorbar.
-        
+
         Returns
-        -------
+        --------
         matplotlib.colorbar.Colorbar
-        
         '''
         if self.image is None or self._raster.shape[0] in [3, 4]:
-            warnings.warn('Only single band raster can add legend!') 
-            return 
-        
+            warnings.warn('Only single band raster can add legend!')
+            return
+
         legend_ax = self._mf._inset_axes_(bounds = (loc[0], loc[1], xsize, ysize))
         legend_ax.set_axis_on()
 
@@ -274,8 +282,8 @@ class PlotRaster(PlotRasterBase):
 
         if title is None:
             title = self.name
-        
+
         legend_ax.set_title(title)
 
         return cbar
-    
+

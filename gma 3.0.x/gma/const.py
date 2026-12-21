@@ -1,4 +1,23 @@
 # -*- coding: utf-8 -*-
+'''
+Typed constants of field, geometry, raster data types and resample methods. Every name
+is a constant object rather than a plain int, so it keeps its own name and code and can
+be passed to gma functions directly.
+
+Naming rule: <prefix><type name> ---------- FiDT_ Field data type FieldDataType(name,
+code, default) GeDT_ Geometry type GeometryType(name, code) RaDT_ Raster data type
+RasterDataType(name, code, default) RspM_ Resample method GMADataType(name, code)
+
+Examples
+--------
+>>> from gma import const
+>>> const.RaDT_Float32.name, const.RaDT_Float32.code
+('Float32', 6)
+>>> const.GeDT_3DPoint.dim, const.GeDT_3DPoint.level
+('XYZ', 1)
+>>> const.FiDT_String.is_str()
+True
+'''
 
 from ._algos.core import dtypes as _gdt
 

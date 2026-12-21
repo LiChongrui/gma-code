@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Palmer 干旱指数族：PDSI、PHDI、PMDI、Z 与自校准的 scPDSI，按逐月水量平衡与旱涝期递推计算。"""
+'''Palmer 干旱指数族：PDSI、PHDI、PMDI、Z 与自校准的 scPDSI，按逐月水量平衡与旱涝期递推计算。'''
 
 from .. import np, namedtuple, error
 
@@ -15,7 +15,6 @@ from .static import (
 
 class PalmerBase:
     '''Palmer 两族的共同准备
-
     校验并对齐输入、毫米换英寸、折叠成整年、跑水量平衡、在标定期拟合 CAFEC
     系数与气候特征量、构造 Z 序列。
     '''
@@ -25,20 +24,20 @@ class PalmerBase:
         pet = np.asarray(pet, dtype = float)
 
         if pre.shape != pet.shape:
-            raise error.ClimetError(
-                "Precipitation and potential evapotranspiration must have the same shape. "
-                "Input shape: %s and %s." % (pre.shape, pet.shape)
-            )
+            raise error.ParameterError("Precipitation and potential evapotranspiration "
+                "must have the same shape. " "Input shape: %s and %s." % (pre.shape,
+                                                                          pet.shape))
 
         if np.any(np.isinf(pre)) or np.any(np.isinf(pet)):
-            raise error.ClimetError("Precipitation and potential evapotranspiration must not contain infinite values.")
+            raise error.FieldError("Precipitation and potential evapotranspiration "
+                "must not contain infinite values.")
 
         ## 递推把土壤含水量逐月向后传，缺口无法续算，也不做截断补救
         if np.any(~np.isfinite(pre)) or np.any(~np.isfinite(pet)):
-            raise error.ClimetError(
-                "Precipitation and potential evapotranspiration must not contain missing values: "
-                "the Palmer recursion carries soil moisture from month to month, so a gap breaks "
-                "the series. Fill the gaps, or drop the gap years, before calling.")
+            raise error.FieldError("Precipitation and potential evapotranspiration "
+                "must not contain missing values: " "the Palmer recursion carries "
+                "soil moisture from month to " "month, so a gap breaks "
+                "the series. Fill the gaps, or " "drop the gap years, before calling.")
 
         self._axis = 0 if axis is None else axis
 
@@ -46,7 +45,8 @@ class PalmerBase:
             self._axis += pre.ndim
 
         if not 0 <= self._axis < max(pre.ndim, 1):
-            raise error.ClimetError("Axis index is out of range! Set value: %s!" % axis)
+            raise error.ParameterError(
+                "Axis index is out of range! Set value: %s!" % axis)
 
         if pre.ndim == 0:
             pre = pre.reshape(1)
@@ -69,13 +69,14 @@ class PalmerBase:
         try:
             awc = np.broadcast_to(awc, (self._flat_cells,)).astype(float)
         except ValueError:
-            raise error.ClimetError(
+            raise error.ParameterError(
                 "Available water capacity must be a scalar or match the non-time axes "
                 "of the input. Input shape: %s." % (awc.shape,)
             ) from None
 
         if np.any(~np.isfinite(awc)) or np.any(awc <= 0.0):
-            raise error.ClimetError("Available water capacity must be finite and positive, in millimetres.")
+            raise error.ParameterError("Available water capacity must be finite and "
+                "positive, in millimetres.")
 
         ## 算法以英寸定义，全程只在此处换算一次
         self._awc = awc / MM_PER_INCH
@@ -84,8 +85,10 @@ class PalmerBase:
         self._pad = self._n_years * 12 - self._n_months
 
         pad_width = [(0, self._pad)] + [(0, 0)] * len(self._cell_shape)
-        self._pre = np.pad(pre, pad_width, mode = "constant", constant_values = np.nan) / MM_PER_INCH
-        self._pet = np.pad(pet, pad_width, mode = "constant", constant_values = np.nan) / MM_PER_INCH
+        self._pre = np.pad(pre, pad_width, mode = "constant",
+            constant_values = np.nan) / MM_PER_INCH
+        self._pet = np.pad(pet, pad_width, mode = "constant",
+            constant_values = np.nan) / MM_PER_INCH
 
         self._pre = self._pre.reshape(self._n_years, 12, self._flat_cells)
         self._pet = self._pet.reshape(self._n_years, 12, self._flat_cells)
@@ -100,24 +103,18 @@ class PalmerBase:
         self._cal_last = min((self._cal_end + 1) * 12, self._n_months)
 
         if self._cal_start > self._cal_end:
-            raise error.ClimetError("The calibration period must not be empty.")
+            raise error.ParameterError("The calibration period must not be empty.")
 
         self._water_balance_()
 
     def _resolve_calibration_(self, calibration):
-        '''把标定期请求折叠到年轴上
-
-        序列被折成整年，标定期就是这条年轴上的闭区间，与标准化指数已有的约定
-        一致。标定期必须结束在 12 月：系数是年均值，被截断的末年会让每一个系数
-        都悄悄偏移。
-        '''
+        '''把标定期请求折叠到整年轴上的闭区间，标定期必须结束在 12 月。'''
         full_years = self._n_months // 12
         if calibration is None:
             if full_years == 0:
-                raise error.ClimetError(
-                    "The Palmer indices need at least one complete year of monthly data, "
-                    "but only %d months were given." % self._n_months
-                )
+                raise error.FieldError("The Palmer indices need at least one complete "
+                    "year of monthly data, "
+                    "but only %d months were given." % self._n_months)
             return 0, full_years - 1
         if isinstance(calibration, slice):
             start = 0 if calibration.start is None else calibration.start
@@ -126,32 +123,26 @@ class PalmerBase:
         try:
             start, stop = calibration
         except (TypeError, ValueError):
-            raise error.ClimetError(
-                "The calibration period must be a pair of year indices, both inclusive, "
-                "or a slice over the folded year axis."
-            ) from None
+            raise error.ParameterError("The calibration period must be a pair of year "
+                "indices, both inclusive, " "or a slice over the folded year axis."
+                    ) from None
         start = int(start)
         stop = full_years - 1 if stop is None else int(stop)
         if start < 0 or stop >= self._n_years:
-            raise error.ClimetError(
+            raise error.FieldError(
                 "The calibration period %d..%d exceeds the record's %d whole years."
                 % (start, stop, self._n_years)
             )
         if (stop + 1) * 12 > self._n_months:
-            raise error.ClimetError(
-                "The calibration period ends inside an incomplete year: the record ends at "
-                "month index %d, and calibrating needs complete years. End the calibration "
-                "period at year %d or earlier." % (self._n_months - 1, full_years - 1)
-            )
+            raise error.FieldError("The calibration period ends inside an incomplete "
+                "year: the record ends at " "month index %d, and "
+                "calibrating needs complete years. End the calibration "
+                "period at year %d or earlier." % (self._n_months - 1,
+                                                   full_years - 1))
         return start, stop
 
     def _water_balance_(self):
-        '''逐月跑两层桶
-
-        月份严格串行（土壤含水量向后传递），所以这是模块里唯一的循环。站点维在
-        循环内保持向量化；单站改走标量，并把结果收在 Python 容器里，省掉逐月上百
-        次 numpy 写入的固定开销。
-        '''
+        '''逐月串行跑两层桶（模块里唯一的循环），站点维在循环内保持向量化。'''
         single = self._flat_cells == 1
         cells = self._flat_cells
         months = self._n_years * 12
@@ -216,25 +207,23 @@ class PalmerBase:
         ]
 
         self._fit_coefficients_({
-            name: np.asarray(sums[index]).reshape(12, cells) for index, name in enumerate(SUMMED_FLUXES)
+            name: np.asarray(sums[index]).reshape(12,
+            cells) for index, name in enumerate(SUMMED_FLUXES)
         })
 
     def _fit_coefficients_(self, sums):
         '''由各通量的日历月合计拟合 CAFEC 系数与水热比'''
         self._cal_years = self._cal_end - self._cal_start + 1
-        self._alpha, self._beta, self._gamma, self._delta = coefficients.cafec_coefficients(
-            sums["et"], sums["pet"], sums["r"], sums["pr"], sums["ro"], sums["sp"], sums["tl"], sums["pl"]
-        )
+        coeffs = coefficients.cafec_coefficients(
+            sums["et"], sums["pet"], sums["r"], sums["pr"], sums["ro"],
+            sums["sp"], sums["tl"], sums["pl"])
+        self._alpha, self._beta, self._gamma, self._delta = coeffs
         self._trat = coefficients.moisture_demand_ratio(
             sums["pet"], sums["r"], sums["ro"], sums["pre"], sums["tl"]
         )
 
     def _z_series_(self, normalize):
-        '''构造 Z 序列
-
-        normalize 为真时把气候特征量归一成 K（标准族所用）；scPDSI 用未归一化的
-        K'，因为它的持续因子正是在这个尺度上拟合的。
-        '''
+        '''构造 Z 序列，normalize 为真时归一成 K，scPDSI 用未归一化的 K'。'''
         ## 系数只有日历月一维，前置一个长度 1 的轴即可一次性广播到所有年份
         cafec = coefficients.cafec_precipitation(
             self._alpha[None, ...], self._beta[None, ...], self._gamma[None, ...],
@@ -252,7 +241,8 @@ class PalmerBase:
         in_calibration[self._cal_start:self._cal_end + 1] = True
 
         dep_flat = departure.reshape(self._n_years * 12, self._flat_cells)
-        selected = real.reshape(-1) & in_calibration[np.repeat(np.arange(self._n_years), 12)]
+        selected = real.reshape(
+            -1) & in_calibration[np.repeat(np.arange(self._n_years), 12)]
         month_of = np.tile(np.arange(12), self._n_years)
 
         dbar = np.full((12, self._flat_cells), np.nan)
@@ -279,7 +269,8 @@ class PalmerBase:
     def _restore_(self, values):
         '''还原年份折叠，并恢复调用方的轴顺序'''
         values = values[:self._n_months]
-        values = values.reshape((values.shape[0],) + self._cell_shape) if self._cell_shape else values.reshape(-1)
+        values = values.reshape((values.shape[0],) +
+            self._cell_shape) if self._cell_shape else values.reshape(-1)
         values = np.swapaxes(values, 0, self._axis)
 
         return values
@@ -295,12 +286,12 @@ class PalmerBase:
 
 class Palmers(PalmerBase):
     '''标准族：PDSI、PHDI、PMDI 与 Z
-
     Palmer 的固定全国持续因子使这三个指数只差在递推报出哪一条状态线，因此一次
     递推同时得到三者。
     '''
 
-    def __init__(self, pre, pet, awc, axis = None, calibration = None, p = None, q = None):
+    def __init__(self, pre, pet, awc, axis = None, calibration = None, p = None,
+        q = None):
         self._p = p
         self._q = q
 
@@ -324,13 +315,13 @@ class Palmers(PalmerBase):
 
 class Scpdsi(PalmerBase):
     '''自校准族：scPDSI
-
     持续因子由站点自身标定期的 Z 序列拟合，再以所得指数的低、高分位为锚点把 Z
     归一三趟。三趟是固定的，不迭代到不动点。
     '''
 
     def _calc_(self):
-        return self._calc_block_(self._z_series_(False).reshape(-1, self._flat_cells)[:self._n_months])
+        return self._calc_block_(
+            self._z_series_(False).reshape(-1, self._flat_cells)[:self._n_months])
 
     def _calc_block_(self, z_flat):
         '''站点整块自校准：逐站拟合持续因子，递推与三趟重标整块推进'''

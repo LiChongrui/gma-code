@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""绘图基础件：坐标轴、路径与集合底座。"""
+'''绘图基础件：坐标轴、路径与集合底座。'''
 
 from . import (base64, BytesIO, plt, mk, clt, axes, proj, mtransforms, ptc, np,
                error, cor, to_numeric_array, base_geom_to_points)
@@ -20,13 +20,13 @@ def polygon_list_to_points(geoms, ndim = 2, node = False):
 
         codes = np.full(ps_len_sum, 2)
         codes[geom_p_len - 1] = 79
-        codes[geom_p_len - ps_len] = 1 
+        codes[geom_p_len - ps_len] = 1
 
         points = np.concatenate(points)
         return points, codes
     else:
         return points
-    
+
 def line_list_to_points(geoms, ndim = 2, node = False):
     '''取线列表的所有顶点。'''
 
@@ -63,19 +63,20 @@ def point_list_to_points(geoms, ndim = 2, node = False):
         return points, codes
     else:
         return points
-    
+
 class GeoAxes(axes.Axes):
 
     '''地理投影的坐标轴。'''
     name = 'geo_axes'
-    
+
     def __init__(self, *args, **kwargs):
         # 调用父类初始化
         super().__init__(*args, **kwargs)
 
 proj.register_projection(GeoAxes)
 
-def to_bytes_io(ax, format = 'png', transparent = True, bbox_inches = 'tight', **kwargs):
+def to_bytes_io(ax, format = 'png', transparent = True, bbox_inches = 'tight',
+    **kwargs):
 
     '''把图保存为 base64 编码的字节流。'''
     bio = BytesIO()
@@ -134,7 +135,7 @@ def colortable_to_cmap(color_table):
         cmap = cor.ListedColormap(colors)
     else:
         cmap = None
-        
+
     return cmap
 
 def to_hex_list(colors):
@@ -187,14 +188,14 @@ def to_linewidths(lw):
 #         self._codes = path._codes
 #         self._interpolation_steps = path._interpolation_steps
 #         self._readonly = path._readonly
-#         
+#
 #     def _compare_(self, other, op):
-# 
+#
 #         if isinstance(other, (mk.Path, self)):
 #             return op(id(self), id(other))
-# 
+#
 #         return False
-#             
+#
 #     __lt__ = lambda self, x: self._compare_(x, operator.lt)
 #     __le__ = lambda self, x: self._compare_(x, operator.le)
 #     __gt__ = lambda self, x: self._compare_(x, operator.gt)
@@ -212,11 +213,6 @@ def init_axes(ax = None, **kwargs):
     '''初始化绘图轴。'''
 
     if ax is None:
-        # 字体与负号的全局设置曾在此统一改写，现交由调用方自行控制
-        # par = {'font.sans-serif': 'Times New Roman',
-        #        'axes.unicode_minus': False,
-        #        }
-        # plt.rcParams.update(par)
         if 'projection' not in kwargs:
             kwargs['projection'] = 'geo_axes'
 
@@ -225,14 +221,14 @@ def init_axes(ax = None, **kwargs):
         ax = fig.add_subplot(1, 1, 1, **kwargs)
 
     elif isinstance(ax, axes._axes.Axes) is False:
-        raise error.PlotError(f'Only a matplotlib axes can be used to plot. '
-                              f'Got {type(ax).__name__}. '
-                              'Pass ax=None to create a new axes, or pass a matplotlib.axes.Axes.')
+        raise error.ParameterError(f'Only a matplotlib axes can be used to plot. '
+            f'Got {type(ax).__name__}. ' 'Pass ax=None to create a new '
+            'axes, or pass a matplotlib.axes.Axes.')
 
     ax.tick_params(top = True, right = True, labeltop = True, labelright = True)
     ax.set_aspect('equal')
     ax.set_axis_off()
- 
+
     return ax
 
 
@@ -244,24 +240,25 @@ class CollectionBase:
         '''集合内所有路径的总边界。'''
 
         return get_paths_bounds(self._paths)
-   
+
 ## 用以绘制点的集合
 class PointCollection(clt.PathCollection, CollectionBase):
- 
+
     '''点集合。'''
-    def __init__(self, paths = None, points = [[]], sizes = None, marker = None, ax = None, **kwargs):
+    def __init__(self, paths = None, points = [[]], sizes = None, marker = None,
+        ax = None, **kwargs):
         '''初始化点集合。'''
 
-        if paths is None: 
+        if paths is None:
             marker_obj = to_marker_obj(marker)
 
-            path = marker_obj.get_path().transformed(marker_obj.get_transform())   
+            path = marker_obj.get_path().transformed(marker_obj.get_transform())
             paths = (path,)
-            
+
         if ax is not None:
             kwargs['offset_transform'] = kwargs.pop('transform', ax.transData)
         else:
-            kwargs['offset_transform'] = None 
+            kwargs['offset_transform'] = None
 
         if sizes is not None:
             sizes = to_numeric_array(sizes)
@@ -300,10 +297,11 @@ class LineCollection(clt.LineCollection, CollectionBase):
             return
 
         if codes is not None:
-            paths = [ptc.Path(vert, code) for vert, code in zip(vertices, codes) if len(vert) != 0]
+            paths = [ptc.Path(vert, code) for vert,
+                code in zip(vertices, codes) if len(vert) != 0]
         else:
             paths = [ptc.Path(vert) for vert in vertices]
-            
+
         self._paths = paths
 
 ## 用以绘制多边形的集合
@@ -314,18 +312,19 @@ class PolyCollection(clt.PolyCollection, CollectionBase):
         '''初始化多边形集合。'''
         super().__init__([], **kwargs)
         self.set_polygons(vertices, codes)
-        
+
     def set_polygons(self, vertices, codes = None):
 
         '''设置多边形的路径。'''
         if len(vertices) == 0:
             return
-        
+
         if codes is not None:
-            paths = [ptc.Path(vert, code) for vert, code in zip(vertices, codes) if len(vert) != 0]
+            paths = [ptc.Path(vert, code) for vert,
+                code in zip(vertices, codes) if len(vert) != 0]
         else:
             paths = [ptc.Path(vert) for vert in vertices]
-            
+
         self._paths = paths
 
 def drop_duplicates(df):

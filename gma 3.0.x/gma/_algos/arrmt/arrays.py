@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
+'''
 数组底座：数值化、掩膜处理、形状校验与轴序号解析。
-"""
+'''
 
 from . import np, error, keep_iterable, pd
 
@@ -52,15 +52,15 @@ def to_arrays(*args):
 
 def to_num_arrays_with_same_shape(*args):
     '''初始化数组数据：校验形状一致后沿第 0 轴堆叠。
-
     返回的是形如 (n_arrays, ...) 的单个数组，可直接按行解包，
     因此调用方应写成 real, pred = to_num_arrays_with_same_shape(real, pred)。
     '''
     datas = [to_numeric_array(d) for d in args]
     shapes = [d.shape for d in datas]
     if len(set(shapes)) != 1:
-        raise error.ArrmtError(f'The data involved in the calculation must have the same shape! '
-                               f'Input shape: {shapes}!')
+        raise error.ParameterError(
+            f'The data involved in the calculation must have the '
+            f'same shape! ' f'Input shape: {shapes}!')
     return np.array(datas)
 
 
@@ -72,11 +72,12 @@ def axis_init(data, axis):
         return data.flatten(), 0
 
     if isinstance(axis, (int, np.integer)) is False:
-        raise error.ArrmtError(f'Only a single axis is supported! Set value: {axis}!')
+        raise error.ParameterError(
+            f'Only a single axis is supported! Set value: {axis}!')
 
     axis = int(axis)
     if (-data.ndim <= axis < data.ndim) is False:
-        raise error.ArrmtError(f'Axis index is out of range! Set value: {axis}!')
+        raise error.ParameterError(f'Axis index is out of range! Set value: {axis}!')
 
     return data, axis
 
@@ -91,13 +92,13 @@ def axes_init(data, axis):
     items = keep_iterable(axis)
     for item in items:
         if isinstance(item, (int, np.integer)) is False:
-            raise error.ArrmtError(f'Axis must be an integer! Set value: {item}!')
+            raise error.ParameterError(f'Axis must be an integer! Set value: {item}!')
 
     axes = np.unique(np.asarray(items).astype(np.int32))
     ax_ranges = np.arange(-data.ndim, data.ndim)
     errors = [int(ax) for ax in axes if ax not in ax_ranges]
     if errors:
-        raise error.ArrmtError(errors = errors, all_sels = ax_ranges.tolist())
+        raise error.ParameterError(errors = errors, all_sels = ax_ranges.tolist())
 
     # 负轴序号统一改为正序
     return data, np.where(axes < 0, axes + data.ndim, axes)

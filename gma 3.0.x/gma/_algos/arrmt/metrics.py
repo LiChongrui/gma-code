@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""
+'''
 精度评估：误差指标与相关系数。
-"""
+'''
 
-from . import (np, namedtuple, error, stats, to_numeric_array, to_num_arrays_with_same_shape,
+from . import (np, namedtuple, error, stats, to_numeric_array,
+    to_num_arrays_with_same_shape,
                axis_init, _unmask_values_)
 
 
@@ -42,14 +43,15 @@ class EvaluationBase:
 
     def _get_corr_method_(self, method = 'pearson'):
 
-        all_method = {'pearson': 'pearsonr', 
-                      'kendall': 'kendalltau', 
+        all_method = {'pearson': 'pearsonr',
+                      'kendall': 'kendalltau',
                       'spearman': 'spearmanr'}
         m = all_method.get(method, None)
         if m:
             return getattr(stats, m)
         else:
-            raise error.ArrmtError(errors = method, all_sels = list(all_method.keys()))
+            raise error.ParameterError(
+                errors = method, all_sels = list(all_method.keys()))
 
 class Evaluation(EvaluationBase):
     '''数据评估。'''
@@ -68,18 +70,19 @@ class Evaluation(EvaluationBase):
         '''D指标'''
         d_up = self._sum_((self._pred - self._real)**2)
         mavg = np.expand_dims(self._mean_(self._real), self._axis)
-        d_down = self._sum_((np.absolute(self._pred - mavg) + np.absolute(self._real - mavg))**2)
+        d_down = self._sum_(
+            (np.absolute(self._pred - mavg) + np.absolute(self._real - mavg))**2)
         return 1 - d_up / d_down
 
     def corrcoef(self, method = 'pearson'):
         '''相关系数和显著性水平。'''
         stats_fun = self._get_corr_method_(method)
-        
+
         shape = list(self._shape)
         shape[self._axis] = 1
         out_corr = np.zeros(shape)
         our_p = np.zeros(shape)
-        
+
         for index in np.ndindex(*shape):
             slice_loc = list(index)
             slice_loc[self._axis] = slice(self._shape[self._axis])
@@ -90,16 +93,18 @@ class Evaluation(EvaluationBase):
             valid = np.isfinite(d_real) & np.isfinite(d_pred)
             d_real, d_pred = d_real[valid], d_pred[valid]
 
-            if d_real.size < 2 or len(np.unique(d_real)) == 1 or len(np.unique(d_pred)) == 1:
+            if d_real.size < 2 or len(np.unique(d_real)) == 1 or len(
+                np.unique(d_pred)) == 1:
                 out_corr[index], our_p[index] = np.nan, np.nan
             else:
                 out_corr[index], our_p[index] = stats_fun(d_real, d_pred)
-        
+
         res = namedtuple('corrcoef', ['value', 'p'])
 
         # 沿计算轴保留维度语义，不做 squeeze
-        return res(np.take(out_corr, 0, axis = self._axis), np.take(our_p, 0, axis = self._axis))
-            
+        return res(np.take(out_corr, 0, axis = self._axis),
+            np.take(our_p, 0, axis = self._axis))
+
     def r2(self):
         '''决定系数'''
         sse = self._sum_((self._pred - self._real)**2)
@@ -116,4 +121,4 @@ class Evaluation(EvaluationBase):
     def mae(self):
         '''平均绝对误差'''
         return self._mean_(np.absolute(self._real - self._pred))
-    
+

@@ -84,7 +84,7 @@ from .._algos.climet import palmer as _pm
 | 模块文件 | 小写，主题词，可多词拼接 | `clindex.py`、`meindex.py`、`norvi.py` |
 | 基类 | 带 `Base` 后缀 | `IndicesBase`、`MoistureIndexBase`、`ET0Base`、`PalmerBase`、`FilterBase` |
 | 具体类 | 不带 `Base`、不带下划线 | `Percentage`、`CropWaterDeficit`、`Palmers`、`Scpdsi` |
-| 模板方法 | `calculate()`（见 §十一 偏差 1） | `IndicesBase.calculate` |
+| 模板方法 | `calculate()`（见 §十二 偏差 1） | `IndicesBase.calculate` |
 | 私有方法 | `_x_`，首尾下划线 | `_calc_`、`_check_`、`_prepare_`、`_resolve_calibration_` |
 | 私有属性 | `_x`，单下划线 | `self._data`、`self._axis`、`self._datas` |
 | 常量 | 全大写 | `SHIFT_LOWER_BOUND`、`P3_LMOM_C`、`NODATA` |
@@ -95,6 +95,7 @@ from .._algos.climet import palmer as _pm
 - 死代码保留为注释（写明"备查"），不删；
 - 参数默认值两侧留空格：`axis = None`、`delta = 0.01`；
 - `Base` 只给"定义流程、子类只实现 `_calc_`"的抽象基类（`IndicesBase`、`DistributionBase`、`PalmerBase`）。可实例化、可继承复用但不定义流程的工具类不带 `Base`——`DataPreparation` 只有 `__init__`/`sum_scale`/`convolve`，`ET0Base` 只是实例化它、不继承，属此类。
+- 混入类用 `XxxMixin` 后缀：不单独实例化、不定义流程，只给宿主类补一组方法（`AlgebraicMixin`、`AnalysisMixin`、`SpatialiteMixin`）。
 
 ---
 
@@ -256,7 +257,109 @@ def PAP(pre, axis = None, scale = 1, periodicity = 12):
 
 ---
 
-## 十、改造流程与验收
+## 十、IO 与数据结构型包的口径
+
+`geo`（公开入口 `gio`、`driver`）不属于数值算法包：对外单位是类（`Layer`、
+`Dataset`、`GeoDatabase`），内部是驱动封装与数据访问，没有"输入数组 → 输出数组"
+的形态。§四、§五、§九 的形态假定，以及 §十一 的数值回归，对它是空的，
+按以下五条替代；其余各节（§一 分层、§二 导入、§三 命名、§六 常量、
+§七 错误、§八 文档）照常执行。
+
+### 十.1 类模板替代
+
+| 环节 | 数值包（§四） | IO / 数据结构包 |
+|---|---|---|
+| 构造 | `__init__` 收全部计算参数 | 收全部句柄与配置参数，构造内完成打开 |
+| 校验 | `_check_()` | 同名保留，只校验参数与句柄 |
+| 模板方法 | `_calc_` + `calculate()` | 不设；每个对外方法自带前置校验 |
+| 写操作 | — | 写前判可写，不可写抛异常（§十.4） |
+| 资源释放 | — | `_close_()` + `__del__`；临时资源交 `XxxTemporary` 登记 |
+
+```python
+class XxxBase:
+    '''一句话：本类提供的公共框架。'''
+
+    def __init__(self, src, mode = 'r', **options):
+        self._src = src
+        self._mode = mode
+        self._options = options
+
+        self._handle = self._open_()
+        self._check_()
+
+    def _open_(self):
+        '''打开句柄，失败抛 GeoError。'''
+        raise NotImplementedError
+
+    def _check_(self):
+        '''参数与句柄校验，非法输入抛 GeoError 子类。'''
+```
+
+要点：构造不吞异常、不返回半初始化对象（基类属性必须全部初始化，不能留给子类
+补——`SQLBuilder` 早期版本是反例，现已改为在 `__init__` 里全量初始化）；读写
+分离，读方法不加 `_check_` 之外的副作用。
+
+### 十.2 公开层是"类单位"
+
+§九 的"只做构造 → `calculate`"针对函数型包。以类为对外单位的包（`carto`、
+`gio`、`driver`）允许公开层再导出类，但必须别名导入，禁止
+`from ._algos.geo.layer import Layer` 这种直导：
+
+```python
+from ._algos.geo import dataset as _ds
+from ._algos.geo import geodatabase as _gd
+from ._algos.geo import layer as _ly
+
+Layer = _ly.Layer
+Dataset = _ds.Dataset
+```
+
+工厂函数（`open_file`、`open_vector`、`open_raster`、`read_dataframe`）在公开层
+写薄壳，只为把 `__module__` 与帮助文档归位到 `gma.gio`：
+
+```python
+def open_raster(src, open_options = None):
+    '''四段文档写在这里，不写在算法层。'''
+    return _gd.open_raster(src, open_options = open_options)
+```
+
+薄壳内不得出现计算、分支与校验。重导出与薄壳同时存在时，类走别名赋值、函数走
+薄壳，二者不混用（`__module__` 一致性是这条的目的）。
+
+### 十.3 常量与配置
+
+- 数据模型表进 `static.py`：几何类型表、椭球与基准面表、行星半径、默认边界偏移、
+  字段类型宽度上限。每节一句注释写用途与出处。
+- 驱动默认值进 `env.<Pkg>Config`，且 `open.options` 与 `creation.options` 必须
+  分开：打开时的默认选项不得复用创建表（gio 现状违反，见
+  `_dev/gio-audit/README.md` C4）。
+- 临时目录、内存驱动名这类运行期路径由 `env` 提供，不在函数里拼字面量。
+
+### 十.4 错误与可写性
+
+- 每包一个基类：`GeoError(GMAError)`，`FormatError`、`GeomError`、`LayerError`、
+  `FieldError`、`TranslateError`、`ParameterError`、`SpatRefError` 继承它；
+  外部只需 `except GeoError`。
+- 写不进去必须报错：只读句柄上的 `set_metadata`、`set_nodata`、`add_field`、
+  `add_feature` 一律抛 `GeoError` 子类，禁止静默返回。
+- 读失败不得返回假值：`bounds` 在空图层上返回 `None` 或全 `nan`，不用
+  `(0, 0, 1, 1)` 顶替；确需兜底的地方，异常体里必须写清"哪种输入会走到这里"。
+
+### 十.5 验收（替代 §十一 的数值回归一条）
+
+- **读写一致性**：`to_file(out)` → 重新 `open` → 逐值、逐字段、逐 CRS 比对。
+- **连调一致性**：同一方法连续调两次（换 `gtype`、换 `dtype`），第二次不得受
+  第一次影响——可变默认参数一个不留。
+- **只读源**：对只读数据集调用四个写方法，必须抛异常。
+- **边界**：空图层、空数据集、0 要素、无 CRS 四种输入都要有定义好的结果。
+- **`pyflakes` 无新增告警**：公开层按 §十.2 的别名写法，重导出告警应清零。
+
+`geo` 的现状与本节的差距逐条列在 `_dev/gio-audit/README.md`（A 档 9 条、
+B 档 7 条、C 档 10 条），改造按那份报告的第七节顺序推进。
+
+---
+
+## 十一、改造流程与验收
 
 分三档推进，每档单独验证、单独交付：
 
@@ -277,13 +380,14 @@ def PAP(pre, axis = None, scale = 1, periodicity = 12):
 - [ ] 异常类型与文案符合 §七
 - [ ] 公开函数为薄函数，文档四段齐全
 - [ ] 数值回归逐位一致（rtol=0，atol ≤ 1e-15 量级）
+- [ ] IO / 数据结构型包改用 §十.5 的清单：读写一致性、连调一致性、只读源、边界
 - [ ] 缺陷复测逐条通过
 - [ ] `py_compile` 通过、`pyflakes` 无新增告警、`BOM=False`、`CRLF=0`
 - [ ] 不留备份文件、不留临时脚本
 
 ---
 
-## 十一、climet 自身偏差（已闭合，2026-12-19）
+## 十二、climet 自身偏差（已闭合，2026-12-19）
 
 1. **模板方法名统一为 `calculate()`**：`et0`（`ET0Base`、`ETPenmanMonteith`）与 `meindex`（`MoistureIndexBase`）的 `cal()` 已改名，公开层 `climet/et0.py`、`climet/index.py` 的调用点同步。
 2. **`ETPenmanMonteith` 改为继承 `ET0Base`**：复用 `_calc_` + `calculate` 模板，`__init__` 仍走自己的广播对齐 `_align_()`，不调用 `ET0Base._prepare_`——PM 没有计算轴参数，轴向准备与二维展开对它不适用。
@@ -295,16 +399,17 @@ def PAP(pre, axis = None, scale = 1, periodicity = 12):
 
 ---
 
-## 十二、按本模板待改造的包
+## 十三、按本模板待改造的包
 
 | 包 | 现状 | 差距 |
 |---|---|---|
 | `arrmt` | 已整理（`arrays.py` 底座、依赖入口、一句话说明） | 无 `static.py`（常量已进 `env.Arrmt`）；类已有 `Base` |
-| `climet` | 参照实现（§十一 5 处偏差已闭合） | 无 |
+| `climet` | 参照实现（§十二 5 处偏差已闭合） | 无 |
 | `spmis` | 函数为主，`variogram.py` 吸收了 `krige/`、`poly.py`；A/B/C 三档已闭合（缺陷与异常文案、模块说明一句话、`SpatialMeasure`、`GCV` 具名元组、公开层文档四段与 `Returns` 对齐、`static.py` 收数值常数、跨包深导入归口到包入口） | 无类模板：插值的模板方法是 `_fit_` 对应 `_calc_`、`predict_region`/`predict_xys` 对应 `calculate`；数值常数进 `static.py`、运行期可调进 `env.Interp`；`MODELS` 保留在 `variogram.py`（函数登记表而非数值常数，移出会与模型函数循环导入）；`meatran` 的旧名兼容壳已随 `carto` 改造删除 |
 | `interp` | 函数为主 | 同上 |
 | `rsidx` | 已按 §一~§九 改造：`static.py`/`utils.py` 拆分、公开层改包 `gma/rsvi/`、17 个指数公开并按标准定义去重 | 无 |
 | `carto` | 制图核心全部下沉 `_algos/carto`，公开层只留 `inres`、`plot` 两个入口；A/B/C 三档已闭合（`raster` 两处失效 `dtypes` 引用、`eval` 换 `MAP_APPS` 登记表、`PlotError` 三段式、`exPath` 比较改 `operator`、4 处文档失效指向改指 matplotlib、公共类补英文文档） | 无类模板（绘制参数不设 `static.py`）；两处登记例外见下 |
+| `geo` | 驱动封装与数据访问，公开入口 `gio`、`driver`；按 §十 的 IO 口径审计完毕 | 依赖入口在 `base.py` 而非包入口；无 `static.py`；无 `GeoError` 基类；`tran_opts = {}` 被写入 `dim`（实测污染）；公开层直导类名。逐条见 `_dev/gio-audit/README.md` |
 
 `rsidx` 的落地结构：
 

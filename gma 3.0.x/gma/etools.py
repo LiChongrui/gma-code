@@ -12,33 +12,66 @@ def _open_raster_(in_src):
     return _gdb.open_raster(in_src)
 
 def progress_fun(x1, *args, **kwargs):
+    '''
+    Show the progress of a given ratio in one line.
+
+    Parameters
+    ----------
+    x1: float.
+        The progress ratio, a number between 0 and 1.
+
+    *args
+        Accepted and ignored, so the function fits a callback slot.
+
+    **kwargs
+        Accepted and ignored, so the function fits a callback slot.
+
+    Returns
+    --------
+    None
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools
+    >>> etools.progress_fun(0.4)  # doctest: +SKIP
+    ████████████████████□□□□□□□□□□□□□□□□□□□□□□□□□□□□□□ 40%
+    '''
     print('{:□<50s}'.format("█" * int((x1 * 50))) + '{:>3d}%'.format(int(x1 * 100)),
           end = '\r')
 
 def list_dir(in_path, recursive = False):
     '''
-    List all files or dirs (include memory path)!
+    List all files or dirs (include memory path).
 
     Parameters
     ----------
     in_path: str.
         The input file path.
 
-    **Optional
-    ----------
+    Optional
+    --------
     recursive = bool. Default False.
         Whether match any files and zero or more directories and subdirectories.
 
     Returns
-    ----------
-    Type: bytes.
-        
+    --------
+    list
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> files = etools.list_dir(dem)
+    >>> print(len(files), files[0].split('')[-1])
+    1 grid_dem.tif
     '''
     return _bs.list_dir(in_path, recursive)
 
 def read(in_path):
     '''
-    Read data file (include memory files) as bytes!
+    Read data file (include memory files) as bytes.
 
     Parameters
     ----------
@@ -46,9 +79,17 @@ def read(in_path):
         The input file path.
 
     Returns
-    ----------
-    Type: bytes.
-        
+    --------
+    bytearray
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> data = etools.read(dem)
+    >>> print(len(data))
+    45192
     '''
     mode = 'r'
     atio = _bs.vsi_read(in_path, mode)
@@ -58,38 +99,46 @@ def read(in_path):
 
 def translate(in_src, out_dst = None, tr_type = 'warp', **kwargs):
     '''
-    Geographic data translate!
+    Geographic data translate.
 
     Parameters
     ----------
     in_src: str or list.
         The input raster path or path collection.
 
-    **Optional
-    ----------
+    Optional
+    --------
     out_dst = str or None. Default None.
         The output raster file path. If not set (None), a memory file is created.
 
     tr_type = str. Default 'warp'.
         The type of geographic data translation. Supported types include:
 
-        'warp',  'translate', 'vrt', 'dem' - Raster data translate.
-        'vector' - Vector data translate.   
+        'warp', 'translate', 'vrt', 'dem' - Raster data translate. 'vector' - Vector
+        data translate.
 
-    **kwargs:
-        Other parameters passed to ._algos.geo.dataset.raster_translate or ._algos.geo.layer.vector_translate.   
+    **kwargs
+        Other parameters passed to ._algos.geo.dataset.raster_translate or
+        ._algos.geo.layer.vector_translate.
 
     Returns
-    ----------
-    Type: DataSet('warp', 'translate', 'vrt', 'dem') / Layer('vector').
-        
+    --------
+    DataSet('warp', 'translate', 'vrt', 'dem') / Layer('vector') The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.translate(dem, 'dem_60m.tif', xy_res = [60, 60])
+    >>> print(ds.shape)
+    (1, 60, 60)
     '''
 
     kwargs['out_dst'] = out_dst
     if 'vector' in tr_type:
         res = _ly.vector_translate(in_src, **kwargs)
     else:
-        kwargs['tr_type'] = tr_type 
+        kwargs['tr_type'] = tr_type
         res = _ds.raster_translate(in_src, **kwargs)
 
     return res
@@ -106,15 +155,27 @@ def mosaic(in_src, out_dst, **kwargs):
     out_dst: str.
         The output raster file path.
 
-    **Optional
-    ----------
-    **kwargs:
-        Other parameters passed to translate.   
+    Optional
+    --------
+    **kwargs
+        Other parameters passed to translate.
 
     Returns
-    ----------
-    Type: DataSet.
-        
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> wbox = (584180, 4370940, 585980, 4374540)
+    >>> ebox = (585980, 4370940, 587780, 4374540)
+    >>> west = etools.translate(dem, 'west.tif', output_bounds = wbox)
+    >>> east = etools.translate(dem, 'east.tif', output_bounds = ebox)
+    >>> ds = etools.mosaic([west, east], 'mosaic.tif')
+    >>> print(ds.shape)
+    (1, 120, 120)
     '''
 
     kwargs['tr_type'] = 'warp'
@@ -134,21 +195,31 @@ def orthorectification(in_src, out_dst, dem = None, **kwargs):
     out_dst: str.
         The output raster file path.
 
-    **Optional
-    ----------
+    Optional
+    --------
     dem = float, str or None. Default None.
         The name of the fixed height or DEM file used for RPC calculations. Default is
         not set (None).
 
-    **kwargs:
+    **kwargs
         Other parameters passed to translate.
-        
-    Returns
-    ----------
-    Type: DataSet.
 
+    Returns
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> try:
+    ...     etools.orthorectification(dem, 'dem_ortho.tif')
+    ... except Exception as e:
+    ...     print(type(e).__name__)
+    ParameterError
     '''
-       
+
     if dem is None:
         tfo = ''
     elif isinstance(dem, str):
@@ -156,15 +227,17 @@ def orthorectification(in_src, out_dst, dem = None, **kwargs):
     elif isinstance(dem, (int, float)):
         tfo = f'RPC_HEIGHT={dem}'
     else:
-        raise _bs.error.TranslateError(f'DEM({dem}) must be a number or a raster file path.')
+        raise _bs.error.ParameterError(f'DEM({dem}) must be a number or a raster file '
+            f'path.')
 
     ds = _open_raster_(in_src)
     mata = ds.metadata
 
     if 'RPC' not in mata and 'rpc' not in mata:
-        raise _bs.error.TranslateError('RPC (Rational Polynomial Coefficients) metadata for the input raster not found! '
-                                       'The input raster must have an internal RPC or an external .rpb or _RPC.txt file '
-                                       'describing the RPC in the same path.')
+        raise _bs.error.FieldError('RPC (Rational Polynomial Coefficients) '
+            'metadata for the input raster ' 'not found! '
+            'The input raster must have an ' 'internal RPC or an external '
+            '.rpb or _RPC.txt file ' 'describing the RPC in the same path.')
 
     kwargs['tr_type'] = 'warp'
     kwargs['out_dst'] = out_dst
@@ -180,16 +253,17 @@ def orthorectification(in_src, out_dst, dem = None, **kwargs):
 
     if tfo:
         tr_opt.append(tfo)
-    
+
     kwargs['transformer_options'] = tr_opt
-    
+
     return translate(ds, **kwargs)
-  
-def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Union', bands = None,
+
+def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Union',
+    bands = None,
                threads = None, bit_depth = None, **kwargs):
     '''
     Fusion of panchromatic and multispectral images based on Pansharpen method.
-    
+
     Parameters
     ----------
     in_pan: str.
@@ -201,40 +275,49 @@ def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Uni
     out_dst: str.
         The output raster file path.
 
-    **Optional
-    ----------
-    resample: str. Default 'Cubic'.
+    Optional
+    --------
+    resample = str. Default 'Cubic'.
         Resampling method. Supported resampling methods include:
 
         'Nearest', 'Bilinear', 'Cubic', 'CubicSpline', 'Lanczos', 'Average'.
 
-    spat_adjust: str. Default 'Union'.
-        Space coordinate system adjustment. Supported adjustments methods include:    
+    spat_adjust = str. Default 'Union'.
+        Space coordinate system adjustment. Supported adjustments methods include:
         'Union', 'Intersection', 'None', 'NoneWithoutWarning'.
 
     bands = list. Default None.
-        List of fused multispectral bands. For example [1,2...], the band count starts at 1. 
-        The default is to fuse all bands of the input multispectral data (None).
+        List of fused multispectral bands. For example [1,2...], the band count starts
+        at 1. The default is to fuse all bands of the input multispectral data (None).
 
-        ***The weight value ('weights') for each band is the same, determined by the 
+        ***The weight value ('weights') for each band is the same, determined by the
         number of Bands, which is 1 / len(Bands).
-    
-    threads = int, 'ALL_CPUS' or None. Default None. 
-        The number of threads that converge on the computer's CPU. Multithreading is 
-        not used by default (None).
-        
+
+    threads = int, 'ALL_CPUS' or None. Default None.
+        The number of threads that converge on the computer's CPU. Multithreading is not
+        used by default (None).
+
     bit_depth = int. Default None.
         The amount of information used to represent each pixel or sample.
 
-    **kwargs:
+    **kwargs
         Other parameters passed to translate.
- 
-    Returns
-    ----------
-    Type: DataSet.
 
+    Returns
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> pan = sample_data.path('dem')
+    >>> ms = sample_data.path('ms')
+    >>> ds = etools.pansharpen(pan, ms, 'pansharp.tif', bands = [1, 2, 3])
+    >>> print(ds.shape)
+    (3, 123, 123)
     '''
-   
+
     if resample is not None:
         resample = str(resample)
 
@@ -245,7 +328,7 @@ def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Uni
         sel_bands = multi._get_sel_bands_(bands)
     else:
         sel_bands = list(range(1, len(multi) + 1))
-    
+
     # 根节点
     root = _bs.xet.Element('VRTDataset')
     root.set('subClass',"VRTPansharpenedDataset")
@@ -257,39 +340,39 @@ def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Uni
     algorithm = _bs.xet.SubElement(opts, "AlgorithmOptions")
     weights = _bs.xet.SubElement(algorithm, "Weights")
     weights.text = ','.join([str(1 / len(sel_bands)) for b in sel_bands])
-    
+
     ### 重采样
     if resample is not None:
         rem = _bs.xet.SubElement(opts, "Resampling")
         rem.text = resample
-        
+
     ### 多线程
     if threads is not None:
         num_t = _bs.xet.SubElement(opts, "NumThreads")
-        num_t.text = str(threads)            
-        
+        num_t.text = str(threads)
+
     ### 位深
     if bit_depth in range(1, 32):
         bit_d = _bs.xet.SubElement(opts, "BitDepth")
         bit_d.text = str(bit_depth)
-        
+
     # ### 无效值
     # if in_nodata is not None:
     #     out_d = _bs.xet.SubElement(opts, "NoData")
-    #     out_d.text = str(in_nodata)   
-        
+    #     out_d.text = str(in_nodata)
+
     ### 无效值
     if len(multi) > 1:
         nodata = multi[0].nodata
         if nodata is not None:
             out_d = _bs.xet.SubElement(opts, "NoData")
-            out_d.text = str(nodata)            
-    
+            out_d.text = str(nodata)
+
     ### 空间坐标系调整
     if spat_adjust is not None:
         spat_a = _bs.xet.SubElement(opts, "SpatialExtentAdjustment")
-        spat_a.text = str(spat_adjust)   
-        
+        spat_a.text = str(spat_adjust)
+
     ### 全色影像
     pan_opt = _bs.xet.SubElement(opts, "PanchroBand")
 
@@ -300,8 +383,8 @@ def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Uni
     pan_source_file.text = pan.link
 
     pan_source_band = _bs.xet.SubElement(pan_opt, "SourceBand")
-    pan_source_band.text = '1'   
-    
+    pan_source_band.text = '1'
+
     ### 多光谱影像
     for i, b in enumerate(sel_bands):
         spectral_b = _bs.xet.SubElement(opts, "SpectralBand")
@@ -323,8 +406,8 @@ def pansharpen(in_pan, in_multi, out_dst, resample = 'Cubic', spat_adjust = 'Uni
 
 def roughness(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
     '''
-    Calculate roughness from any supported DEM raster file!
-    
+    Calculate roughness from any supported DEM raster file.
+
     Parameters
     ----------
     in_src: str.
@@ -333,22 +416,30 @@ def roughness(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
     out_dst: str.
         The output raster file path.
 
-    **Optional
-    ----------
+    Optional
+    --------
     compute_edges = bool. Default True.
-        Whether to compute raster edge data and data near no data values. 
-        Setting values that are not True are treated as False.
-    
+        Whether to compute raster edge data and data near no data values. Setting values
+        that are not True are treated as False.
+
     band = int. Default 1.
         Number of the element calculation band. Start with 1.
 
-    **kwargs:
+    **kwargs
         Other parameters passed to translate.
 
     Returns
-    ----------
-    Type: DataSet.
+    --------
+    DataSet
+        The result.
 
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.roughness(dem, 'roughness.tif')
+    >>> print(ds.shape, round(ds.statistics['Band1']['max'], 1))
+    (1, 120, 120) 6.0
     '''
     kwargs['tr_type'] = 'dem'
     kwargs['out_dst'] = out_dst
@@ -358,10 +449,11 @@ def roughness(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
 
     return translate(in_src, **kwargs)
 
-def hillshade(in_src, out_dst, compute_edges = None, band = 1, z_factor = 1.0, scale = 1.0, azimuth = 315.0, 
-               altitude = 45.0, combined = False, algos = 'Horn', **kwargs):
+def hillshade(in_src, out_dst, compute_edges = None, band = 1, z_factor = 1.0,
+    scale = 1.0, azimuth = 315.0,
+              altitude = 45.0, combined = False, algos = 'Horn', **kwargs):
     '''
-    Calculate hillshade from any supported DEM raster file!
+    Calculate hillshade from any supported DEM raster file.
 
     Parameters
     ----------
@@ -371,45 +463,51 @@ def hillshade(in_src, out_dst, compute_edges = None, band = 1, z_factor = 1.0, s
     out_dst: str.
         The output raster file path.
 
-    **Optional
-    ----------
+    Optional
+    --------
     compute_edges = bool. Default True.
-        Whether to compute raster edge data and data near no data values. 
-        Setting values that are not True are treated as False.
-    
+        Whether to compute raster edge data and data near no data values. Setting values
+        that are not True are treated as False.
+
     band = int. Default 1.
         Number of the element calculation band. Start with 1.
 
     z_factor = float. Default 1.0.
         Vertical exaggeration.
-    
+
     scale = float. Default 1.0.
-        The ratio of vertical units to horizontal. If the vertical unit is m 
-        and the horizontal unit is °, you can set Scale = 111120.
+        The ratio of vertical units to horizontal. If the vertical unit is m and the
+        horizontal unit is °, you can set Scale = 111120.
 
     azimuth = float. Default 315.0.
         Azimuth of the light(°).
-   
+
     altitude = float. Default 45.0.
         Altitude of the light(°).
-    
+
     combined = bool. Default False.
-        Whether to compute blended shadows. Setting values that are not True 
-        are treated as False.
-    
+        Whether to compute blended shadows. Setting values that are not True are treated
+        as False.
+
     algos = str. Default 'Horn'.
         Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
 
-    OutFormat = str or a class of gma RasterFormat. Default 'GTiff'.
-        Output file format. For more, see rasp.Basic.ToOtherFormat.
-
-    **kwargs:
+    **kwargs
         Other parameters passed to translate.
-   
+
     Returns
-    ----------
-    Type: DataSet. 
-   
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.hillshade(dem, 'hillshade.tif',
+    ...                       azimuth = 300, altitude = 40)
+    >>> print(ds.shape, round(ds.statistics['Band1']['max'], 1))
+    (1, 120, 120) 175.0
     '''
 
     kwargs['tr_type'] = 'dem'
@@ -426,10 +524,11 @@ def hillshade(in_src, out_dst, compute_edges = None, band = 1, z_factor = 1.0, s
 
     return translate(in_src, **kwargs)
 
-def slope(in_src, out_dst, compute_edges = None, band = 1, scale = 1.0, use_degree = True, 
+def slope(in_src, out_dst, compute_edges = None, band = 1, scale = 1.0,
+    use_degree = True,
           algos = 'Horn', **kwargs):
     '''
-    Calculate slope from any supported DEM raster file!
+    Calculate slope from any supported DEM raster file.
 
     Parameters
     ----------
@@ -438,35 +537,43 @@ def slope(in_src, out_dst, compute_edges = None, band = 1, scale = 1.0, use_degr
 
     out_dst: str.
         The output raster file path.
-        
-    **Optional
-    ----------
+
+    Optional
+    --------
     compute_edges = bool. Default True.
-        Whether to compute raster edge data and data near no data values. 
-        Setting values that are not True are treated as False.
-    
+        Whether to compute raster edge data and data near no data values. Setting values
+        that are not True are treated as False.
+
     band = int. Default 1.
         Number of the element calculation band. Start with 1.
-    
+
     scale = float. Default 1.0.
-        The ratio of vertical units to horizontal. If the vertical unit is m 
-        and the horizontal unit is °, you can set Scale = 111120.
+        The ratio of vertical units to horizontal. If the vertical unit is m and the
+        horizontal unit is °, you can set Scale = 111120.
 
     use_degree = bool. Default True.
         Whether to use degrees (°) for slope. If false (False), the slope is expressed
         as a percentage (%).
-    
+
     algos = str. Default 'Horn'.
         Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
-        
-    **kwargs:
+
+    **kwargs
         Other parameters passed to translate.
-        
+
     Returns
-    ----------
-    Type: DataSet.
-   
-    '''  
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.slope(dem, 'slope.tif')
+    >>> print(ds.shape, round(ds.statistics['Band1']['max'], 1))
+    (1, 120, 120) 4.6
+    '''
 
     kwargs['tr_type'] = 'dem'
     kwargs['out_dst'] = out_dst
@@ -475,14 +582,14 @@ def slope(in_src, out_dst, compute_edges = None, band = 1, scale = 1.0, use_degr
     kwargs['algos'] = algos
     kwargs['band'] = band
     kwargs['optional'] = dict(processing = "slope")
-    kwargs['slope_percent'] = False if use_degree else True 
+    kwargs['slope_percent'] = False if use_degree else True
 
     return translate(in_src, **kwargs)
 
-def aspect(in_src, out_dst, compute_edges = None, band = 1, trigonometric = False, 
+def aspect(in_src, out_dst, compute_edges = None, band = 1, trigonometric = False,
            zero_for_flat = False, algos = 'Horn',  **kwargs):
     '''
-    Calculate aspect from any supported DEM raster file!
+    Calculate aspect from any supported DEM raster file.
 
     Parameters
     ----------
@@ -491,40 +598,48 @@ def aspect(in_src, out_dst, compute_edges = None, band = 1, trigonometric = Fals
 
     out_dst: str.
         The output raster file path.
-        
-    **Optional
-    ----------
+
+    Optional
+    --------
     compute_edges = bool. Default True.
-        Whether to compute raster edge data and data near no data values. 
-        Setting values that are not True are treated as False.
-    
+        Whether to compute raster edge data and data near no data values. Setting values
+        that are not True are treated as False.
+
     band = int. Default 1.
         Number of the element calculation band. Start with 1.
-    
+
     trigonometric = bool. Default False.
-        Whether to use (triangular) angles instead of azimuths. Setting values that 
-        are not True are treated as False.
-    
-        Azimuth angle: take the true north direction as 0°, and the horizontal included 
+        Whether to use (triangular) angles instead of azimuths. Setting values that are
+        not True are treated as False.
+
+        Azimuth angle: take the true north direction as 0°, and the horizontal included
         angle between the clockwise direction and the target direction line.
-        
-        (Triangular) angle: 0° from due east. The horizontal angle between the 
+
+        (Triangular) angle: 0° from due east. The horizontal angle between the
         counterclockwise direction and the target direction line.
-        
+
     zero_for_flat = bool. Default False.
-        Whether to assign 0 to areas with 0° aspect. The default (False) assignment is -9999.
-        Setting values that are not True are treated as False.
-    
+        Whether to assign 0 to areas with 0° aspect. The default (False) assignment is
+        -9999. Setting values that are not True are treated as False.
+
     algos = str. Default 'Horn'.
         Surface algorithm. May be 'Horn' or 'ZevenbergenThorne'.
-        
-    **kwargs:
+
+    **kwargs
         Other parameters passed to translate.
-        
+
     Returns
-    ----------
-    Type: DataSet.
-   
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.aspect(dem, 'aspect.tif', zero_for_flat = True)
+    >>> print(ds.shape, round(ds.statistics['Band1']['max'], 1))
+    (1, 120, 120) 256.3
     '''
 
     kwargs['tr_type'] = 'dem'
@@ -540,7 +655,7 @@ def aspect(in_src, out_dst, compute_edges = None, band = 1, trigonometric = Fals
 
 def tri(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
     '''
-    Calculate Terrain Ruggedness Index from any supported DEM raster file!
+    Calculate Terrain Ruggedness Index from any supported DEM raster file.
 
     Parameters
     ----------
@@ -549,23 +664,31 @@ def tri(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
 
     out_dst: str.
         The output raster file path.
-        
-    **Optional
-    ----------
+
+    Optional
+    --------
     compute_edges = bool. Default True.
-        Whether to compute raster edge data and data near no data values. 
-        Setting values that are not True are treated as False.
-    
+        Whether to compute raster edge data and data near no data values. Setting values
+        that are not True are treated as False.
+
     band = int. Default 1.
         Number of the element calculation band. Start with 1.
-        
-    **kwargs:
+
+    **kwargs
         Other parameters passed to translate.
-        
+
     Returns
-    ----------
-    Type: DataSet.
-   
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.tri(dem, 'tri.tif')
+    >>> print(ds.shape, round(ds.statistics['Band1']['max'], 1))
+    (1, 120, 120) 5.9
     '''
     kwargs['tr_type'] = 'dem'
     kwargs['out_dst'] = out_dst
@@ -577,7 +700,7 @@ def tri(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
 
 def tpi(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
     '''
-    Calculate Terrain Ruggedness Index from any supported DEM raster file!
+    Calculate Terrain Ruggedness Index from any supported DEM raster file.
 
     Parameters
     ----------
@@ -586,23 +709,31 @@ def tpi(in_src, out_dst, compute_edges = None, band = 1, **kwargs):
 
     out_dst: str.
         The output raster file path.
-        
-    **Optional
-    ----------
+
+    Optional
+    --------
     compute_edges = bool. Default True.
-        Whether to compute raster edge data and data near no data values. 
-        Setting values that are not True are treated as False.
-    
+        Whether to compute raster edge data and data near no data values. Setting values
+        that are not True are treated as False.
+
     band = int. Default 1.
         Number of the element calculation band. Start with 1.
-        
-    **kwargs:
+
+    **kwargs
         Other parameters passed to translate.
-        
+
     Returns
-    ----------
-    Type: DataSet.
-   
+    --------
+    DataSet
+        The result.
+
+    Examples
+    --------
+    >>> from gma import etools, sample_data
+    >>> dem = sample_data.path('dem')
+    >>> ds = etools.tpi(dem, 'tpi.tif')
+    >>> print(ds.shape, round(ds.statistics['Band1']['max'], 1))
+    (1, 120, 120) 0.2
     '''
     kwargs['tr_type'] = 'dem'
     kwargs['out_dst'] = out_dst
@@ -623,16 +754,24 @@ def merge(in_srcs, out_dst, **kwargs):
 
     out_dst: str.
         The output vector file path.
-        
-    **Optional
-    ----------   
-    **kwargs:
+
+    Optional
+    --------
+    **kwargs
         Other parameters passed to translate.
 
     Returns
-    ----------
-    Type: Layer.
+    --------
+    Layer
+        The result.
 
+    Examples
+    --------
+    >>> from gma import etools, gio, sample_data
+    >>> ly = gio.open_vector(sample_data.path('counties'))
+    >>> merged = etools.merge([ly, ly], 'counties_merged.gpkg')
+    >>> print(len(merged))
+    12
     '''
 
     layers = []
@@ -656,5 +795,5 @@ def merge(in_srcs, out_dst, **kwargs):
         glayer = vrt_ds.open_vector(**kwargs)
         return glayer
     else:
-        raise _bs.error.TranslateError('Inputs is empty!')
-    
+        raise _bs.error.FieldError('Inputs is empty!')
+

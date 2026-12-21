@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""归一化差值、比值与增强植被指数的算法实现。"""
+'''归一化差值、比值与增强植被指数的算法实现。'''
 
 from . import np
 from .utils import _safe_div_, VIDataPreparationBase
@@ -86,7 +86,8 @@ class EnhancedVegetation(VIDataPreparationBase):
     def _calc_(self):
         '''增强植被指数，分母为 0 的位置写缺测值。'''
         numerator = EVI_GAIN * (self._nir - self._red)
-        denominator = self._nir + EVI_RED * self._red - EVI_BLUE * self._blue + EVI_OFFSET
+        denominator = (self._nir + EVI_RED * self._red - EVI_BLUE * self._blue
+                       + EVI_OFFSET)
 
         return _safe_div_(numerator, denominator)
 

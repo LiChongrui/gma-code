@@ -1,57 +1,23 @@
 # -*- coding: utf-8 -*-
 
-from .base import (error, dtypes, gdata, tools, ggdal, env, GIOTemporary,
-                   get_indices, get_name, call_gdal_fun, open_ex,
-                   randint_name, get_info, get_sel, get_link)
+'''文件数据库：多图层与多数据集的打开、创建与增删。'''
+
+from . import (error, dtypes, gdata, tools, env)
+from ._ffi import GeoDatabaseFfi, LayerFfi
+from .base import (GIOTemporary, get_indices, get_name, open_ex,
+                   randint_name, get_sel)
 
 from .crs import CoordinateReferenceSystem
 from .driver import VectorDriver, RasterDriver
 from .layer import Layer, vector_translate
 from .dataset import Dataset
 
-def _to_geodatabase_shadow_(data, exact = False):
-
-    this = getattr(data, '_dataset', None)
-    if this:
-        data = this
-    if 'GDALDatasetShadow *' in data.__repr__():
-        return data
-    else:
-        this = getattr(data, 'this', None)
-        if this:
-            if 'GDALDatasetShadow *' in this.__repr__():
-                return this
-    if exact:
-        raise error.GMAError(f'"{data}" is not a dataset!')
-
-def open_file(in_src, flag = None, allowed_drivers = [], open_options = [], sibling_files = []):
-    '''
-    Open a raster or vector file as a Dataset.
-
-    Parameters
-    ----------
-    in_src: str.
-        Name of the file to open.
-     
-    **Optional
-    ----------
-    flag = int or None. Default None.
-        Flag controlling how the Dataset is opened. None for auto.
-
-    allowed_drivers = list. Default [].
-        A list of the names of drivers that may attempt to open.
-
-    open_options = dict/list. Default [].
-        A dict or list of name=value driver-specific opening options.
-
-    sibling_files = list. Default [].
-        A list of filenames that are auxiliary to the main filename.
-
-    Returns
-    -------
-    Type: GeoDatabase.
-
-    '''
+def open_file(in_src, flag = None, allowed_drivers = None,
+              open_options = None, sibling_files = None):
+    '''Open any raster or vector file and return a GeoDatabase.'''
+    allowed_drivers = [] if allowed_drivers is None else allowed_drivers
+    open_options = [] if open_options is None else open_options
+    sibling_files = [] if sibling_files is None else sibling_files
     if flag is None:
         flags = [1, 0]
     else:
@@ -60,70 +26,26 @@ def open_file(in_src, flag = None, allowed_drivers = [], open_options = [], sibl
     bds = open_ex(in_src, flags, allowed_drivers, open_options, sibling_files)
     return GeoDatabase(bds)
 
-def open_vector(in_src, name_or_id = 0, allowed_drivers = [], open_options = [], sibling_files = []):
-    '''
-    Open a raster or vector file as a Dataset.
+def open_vector(in_src, name_or_id = 0, allowed_drivers = None,
+                open_options = None, sibling_files = None):
+    '''Open a layer of a vector file and return a Layer.'''
 
-    Parameters
-    ----------
-    in_src: str.
-        Name of the file to open.
-     
-    **Optional
-    ----------
-    name_or_id = int or str. Default 0.
-        Layer id or name in the GeoDatabase to get.
-
-    allowed_drivers = list. Default [].
-        A list of the names of drivers that may attempt to open.
-
-    open_options = dict/list. Default [].
-        A dict or list of name=value driver-specific opening options.
-
-    sibling_files = list. Default [].
-        A list of filenames that are auxiliary to the main filename.
-
-    Returns
-    -------
-    Type: Layer.
-
-    '''
-
+    allowed_drivers = [] if allowed_drivers is None else allowed_drivers
+    open_options = [] if open_options is None else open_options
+    sibling_files = [] if sibling_files is None else sibling_files
     flags = [1|4, 0|4]
 
     bds = open_ex(in_src, flags, allowed_drivers, open_options, sibling_files)
     gdb = GeoDatabase(bds)
     return gdb.get_layer(name_or_id)
 
-def open_raster(in_src, name_or_id = 0, allowed_drivers = [], open_options = [], sibling_files = []):
-    '''
-    Open a raster or vector file as a Dataset.
+def open_raster(in_src, name_or_id = 0, allowed_drivers = None,
+                open_options = None, sibling_files = None):
+    '''Open a dataset of a raster file and return a Dataset.'''
 
-    Parameters
-    ----------
-    in_src: str.
-        Name of the file to open.
-     
-    **Optional
-    ----------
-    name_or_id = int or str. Default 0.
-        Dataset id or name in the GeoDatabase to get.
-
-    allowed_drivers = list. Default [].
-        A list of the names of drivers that may attempt to open.
-
-    open_options = dict/list. Default [].
-        A dict or list of name=value driver-specific opening options.
-
-    sibling_files = list. Default [].
-        A list of filenames that are auxiliary to the main filename.
-
-    Returns
-    -------
-    Type: Dataset.
-
-    '''
-
+    allowed_drivers = [] if allowed_drivers is None else allowed_drivers
+    open_options = [] if open_options is None else open_options
+    sibling_files = [] if sibling_files is None else sibling_files
     flags = [1|2, 0|2]
 
     bds = open_ex(in_src, flags, allowed_drivers, open_options, sibling_files)
@@ -132,26 +54,30 @@ def open_raster(in_src, name_or_id = 0, allowed_drivers = [], open_options = [],
 
 class GeoDatabase:
     '''
-    A GeoDatabase wraps a GDAL Dataset object, and provides functions to 
-    access its layers and datasets.
-    
+    A file holding one or more layers or datasets.
     '''
 
     def __init__(self, data = None, driver = None, out_dst = None):
         '''
-        Initialize a GeoDatabase object.
+        Create a database from a file, or a new empty database.
 
-        **Optional
-        ----------
-        data = None or str. Default None.
-            If None, create a new empty GeoDatabase. If str, open the file path as GeoDatabase.
+        Optional
+        --------
+        data = str, GeoDatabase or None. Default None.
+            File to open, or an existing GeoDatabase. None for a new empty database.
 
         driver = str or None. Default None.
-            If data is None, the driver name to create the GeoDatabase.
+            Driver of the new database. Only used when data is None.
 
         out_dst = str or None. Default None.
-            If data is None, the output file path to create the GeoDatabase.
-            
+            Output file of the new database. Only used when data is None.
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> gdb = gio.open_file(sample_data.path('counties'))
+        >>> print(gdb.layer_count, gdb.driver.category, gdb.layer_names)
+        1 Vector ['vec_counties']
         '''
 
         if data is None:
@@ -160,35 +86,44 @@ class GeoDatabase:
             ve_driver = VectorDriver(driver)
             ods = ve_driver._create_(out_dst)
 
-            self._geodatabase = _to_geodatabase_shadow_(ods)
+            self._ffi = GeoDatabaseFfi(ods)
             self._options = ve_driver.creation_options
 
         else:
             if driver or out_dst:
-                raise error.GMAError(f'If data is not None, driver and out_dst can not be set!')  
+                raise error.ParameterError(
+                    'If data is not None, driver and out_dst can not '
+                    'be set!')
             if isinstance(data, GeoDatabase):
-                self._geodatabase = data._geodatabase
+                gdb = data._ffi
             elif isinstance(data, str):
-                self._geodatabase = open_file(data)._geodatabase
+                gdb = open_file(data)._ffi
             else:
-                self._geodatabase = _to_geodatabase_shadow_(data)
-                if not self._geodatabase:
-                    raise error.GMAError(f'Does not support {data} to GeoDataBase!')
-                
+                gdb = GeoDatabaseFfi.parse(data)
+                if not gdb._h_:
+                    raise error.DriverError(
+                        f'Cannot open {data} as a GeoDatabase!')
+
+            self._ffi = gdb
             self._options = {}
 
         self._giot = GIOTemporary(self)
 
     def __del__(self):
-        self._giot.close_opened()
+        '''Release the opened file.'''
+        giot = getattr(self, '_giot', None)
+        if giot is not None:
+            giot.close_opened()
 
     def __getitem__(self, indices):
-        '''Sclice[index] GeoDataBase. -> Layer/DataSet.'''
+        '''
+        Get a dataset or a layer by index or by name. -> Dataset/Layer
+        '''
 
         indices, dtype = get_indices(indices)
 
         if dtype not in (int, str):
-            raise ValueError('GeoDataBase indices must be int or str type!')    
+            raise ValueError('GeoDataBase indices must be int or str type!')
         else:
             ra_count = self.dataset_count
             ve_count = self.layer_count
@@ -207,29 +142,35 @@ class GeoDatabase:
             elif dtype == str:
                 try:
                     return self.get_dataset(ind)
-                except:
+                except Exception:
+                    # 这个名字属于矢量图层而非栅格数据集，改按图层取
                     return self.get_layer(ind)
 
     def __iter__(self):
 
+        '''Iterate over raster datasets, then vector layers.'''
         for ds in self._iter_dataset_():
             yield ds
 
         for ly in self._iter_layer_():
-            yield ly  
+            yield ly
 
     def __repr__(self):
+        '''Format this database as its name.'''
         return f'<GeoDatabase:{self.name}({id(self)})>'
 
     def __str__(self):
+        '''Format this database as its name.'''
         return f'<GeoDatabase:{self.name}({id(self)})>'
-                
+
     def _close_(self):
-        ggdal.Dataset_Close(self._geodatabase)
+        '''关闭数据库。'''
+        self._ffi.close()
         del self
 
     def _get_dataset_path_(self, name_or_id = 0):
 
+        '''按名称或序号取栅格数据集的路径。'''
         if isinstance(name_or_id, int):
             i = name_or_id
         else:
@@ -238,15 +179,17 @@ class GeoDatabase:
         for path, ds_info in self._iter_dataset_names_(i):
             if name_or_id in ds_info:
                 return path
-            
-        raise error.GMAError(f'Cannot get the DataSet({name_or_id})') 
-        
+
+        raise error.ParameterError(f'Cannot get the DataSet({name_or_id})')
+
     def _iter_dataset_(self, **kwargs):
+        '''遍历栅格数据集。'''
         for path, _ in self._iter_dataset_names_():
             bds = open_ex(path, **kwargs)
             yield Dataset(bds)
 
     def _iter_dataset_names_(self, i = -1):
+        '''遍历栅格数据集的路径与名称、序号。'''
         if not self.driver.is_raster:
             return
 
@@ -266,34 +209,37 @@ class GeoDatabase:
                 name = get_name(path)
                 yield path, (name, i)
         else:
-            if ggdal.Dataset_RasterCount_get(self._geodatabase) == 0:
+            if self._ffi.band_count() == 0:
                 return
             if i < 1:
                 path = self.link
                 name = get_name(path)
                 yield self.link, (name, 0)
             else:
-                raise error.GMAError(f'Non-existent name or ID({i})!') 
-    
+                raise error.ParameterError(f'Non-existent name or ID({i})!')
+
     def _iter_layer_(self):
+        '''遍历矢量图层。'''
         for i in range(self.layer_count):
             yield self.get_layer(i)
 
     def _repr_html_(self):
-        '''HTML style for Jupyter NoteBook.'''
-  
+        '''Jupyter Notebook 中的 HTML 表。'''
+
         ve_count, ra_count = self.layer_count, self.dataset_count
         item_count = ve_count + ra_count
 
         col_name = ['Category', 'ID', 'Type', 'Shape', 'Coordinate Reference System']
         if ve_count != 0:
             col_name += ['Geometry', 'ObjectID']
-            
+
         l_fields = len(col_name)
-        table = gdata.GMAHTMLTable(l_fields, 1, False) 
+        table = gdata.GMAHTMLTable(l_fields, 1, False)
         table.add_head(['Name'] + col_name)
 
-        base_infos = {'GeoDataBase Name':self.name, 'Driver':self.driver.name, 'Sub-items Count': item_count}
+        base_infos = {
+            'GeoDataBase Name': self.name, 'Driver': self.driver.name,
+            'Sub-items Count': item_count}
         table.set_base_info(base_infos)
 
         text_stats = []
@@ -310,10 +256,13 @@ class GeoDatabase:
             l = l_fields - 2
             for i in range(*range_f):
                 sbitem = self[i]
-                cate, iid = ['Dataset', i] if i < ra_count else ['Layer', i - ra_count]
+                if i < ra_count:
+                    cate, iid = 'Dataset', i
+                else:
+                    cate, iid = 'Layer', i - ra_count
                 data = [sbitem.name, cate, iid] + sbitem._jupyter_info[:l]
                 table.add_row(data)
-        
+
         set_data(sel_item_range[0])
         if sel_item_range[1] != (0, 0):
             data = ['...'] * (l_fields + 1)
@@ -324,24 +273,23 @@ class GeoDatabase:
 
     def add_layer(self, layer, new_name = None, over_write = False, **kwargs):
         '''
-        Add Layer to GeoDataBase.
-        
+        Add a layer to this database.
+
         Parameters
         ----------
-        GMALayer: Layer.
-            Another GMA Layer!
-            
-        **Optional
-        ----------
-        new_name = str or None. Default None.
-            The new name of the added Layer. Default is the added Layer's name.
-            
-        OverWrite = bool. Default False.
-            Whether to force overwrite the layer with the same name.         
+        layer: Layer.
+            The layer to add.
 
+        Optional
+        --------
+        new_name = str or None. Default None.
+            Name of the new layer inside the database. None for the name of layer.
+
+        over_write = bool. Default False.
+            Whether to replace a layer with the same name.
         '''
         if isinstance(layer, Layer) is False:
-            raise error.TranslateError(f'{layer} is not a GMA Layer!') 
+            raise error.LayerError(f'{layer} is not a GMA Layer!')
 
         if new_name is None:
             new_name = layer.name
@@ -349,126 +297,139 @@ class GeoDatabase:
             new_name = str(new_name)
 
         if new_name in self.layer_names:
-            if over_write: # 图层存在，但是覆盖模式，则删除原图层 
+            if over_write: # 图层存在，但是覆盖模式，则删除原图层
                 kwargs['access_mode'] = 'overwrite'
             else: # 图层存在，但不是覆盖模式，则报错
-                raise error.TranslateError(f'Layer "{new_name}" already exists. '
-                                           'Use over_write = True to replace it.')
- 
+                raise error.LayerError(
+                    f'Layer "{new_name}" already exists. '
+                    'Use over_write = True to replace it.')
+
         add_gds = layer
         kwargs['dst_layer'] = new_name
 
-        vector_translate(add_gds, self, optional = {'return_result':False}, **kwargs)
+        # 结果与 self 共用同一份已打开的数据，不能再单独关闭，否则
+        # self 中的图层句柄失效（访问冲突），因此忽略返回值即可
+        vector_translate(add_gds, self, **kwargs)
 
-    def create_layer(self, name = None, crs = None, gtype = 'Polygon', options = {}):
+    def create_layer(self, name = None, crs = None, gtype = 'Polygon', options = None):
         '''
-        Create a new layer in GeoDatabase.
+        Create an empty layer in this database.
 
-        **Optional
-        ----------
+        Optional
+        --------
         name = str or None. Default None.
-            The name for the new layer. This should ideally not match any existing layer 
-            on the datasource. None for randint.
+            Name of the new layer. None for a random name.
 
-        crs = int, str or CoordinateReferenceSystem. Default None
-            The coordinate system to use for the new layer, or None if
-            no coordinate system is available.
+        crs = str, int or CoordinateReferenceSystem. Default None.
+            Coordinate system of the new layer. None for no CRS.
 
-        gtype = int. Default 'Polygon'.
-            Geometry type for the layer. Use 'Polygon' if there
-            are no constraints on the types geometry to be written.
-            
-        options = dict or list. Default [].
-            Driver-specific dict or list of `name=value` options.
+        gtype = str or int. Default 'Polygon'.
+            Geometry type of the new layer.
+
+        options = dict or list or None. Default None.
+            Creation options of the layer, empty for the options of driver.
 
         Returns
-        -------
-        Type: Layer
-        
+        --------
+        Layer
+            The created layer.
         '''
+        options = {} if options is None else options
         if name is None:
             name = randint_name()
         if crs is not None:
             crs = CoordinateReferenceSystem(crs)
         else:
             crs = CoordinateReferenceSystem('')
-        
+
         gtype = dtypes.get_gtype(gtype)
 
         if not options:
             options = self._options
 
-        base_ly = call_gdal_fun(ggdal.Dataset_CreateLayer, self._geodatabase, name, 
-                                crs._crs, gtype.code, self._options)
-        layer = Layer({'gdb':self._geodatabase, 'layer':base_ly})
+        base_ly = self._ffi.create_layer(name, crs, gtype.code, options)
+        layer = Layer({'gdb': self._ffi, 'layer': base_ly})
         layer._flush_()
-        
-        return layer 
-    
+
+        return layer
+
     @property
     def dataset_count(self):
-        '''Number of datasets. -> int'''
+        '''
+        Number of raster datasets. -> int
+        '''
         return len(self.dataset_names)
-    
+
     @property
     def dataset_names(self):
-        '''Names of datasets. --> list[str]'''
+        '''
+        Name of each raster dataset. -> list
+        '''
         names = [name for _, (name, _) in self._iter_dataset_names_()]
         return names
 
     def delete_layer(self, name_or_id):
         '''
-        Delete a Layer in GeoDataBase.
-        
+        Delete one layer from this database.
+
         Parameters
         ----------
-        name_or_id: int or str.
-            Layer name or ID in GeoDataBase!
-
+        name_or_id: int or str Layer id or name in the database.
         '''
         if isinstance(name_or_id, str):
             name_or_id = name_or_id.lower()
             for i in range(self.layer_count):
                 ly = self.get_layer(i)
                 if ly.name.lower() == name_or_id:
-                    ggdal.Dataset_DeleteLayer(self._geodatabase, i)
+                    info = self._ffi.delete_layer(i)
+                    if info != 0:
+                        raise error.LayerError(
+                            f'Failed to delete the layer {name_or_id}!')
                     return
-            raise error.GMAError(f"Layer {name_or_id} not found to delete!")    
+            raise error.LayerError(f"Layer {name_or_id} not found to delete!")
         elif isinstance(name_or_id, int):
-            ggdal.Dataset_DeleteLayer(self._geodatabase, name_or_id)
+            info = self._ffi.delete_layer(name_or_id)
+            if info != 0:
+                raise error.LayerError(
+                    f'Failed to delete the layer {name_or_id}!')
         else:
-            raise error.GMAError(f"Layer {name_or_id} not found to delete!")
-        
+            raise error.LayerError(f"Layer {name_or_id} not found to delete!")
+
     @property
     def driver(self):
-        '''Database driver. --> VectorDriver/RasterDriver'''
-        dr = ggdal.Dataset_GetDriver(self._geodatabase)
+        '''
+        Driver of this database. -> VectorDriver
+        '''
+        dr = self._ffi.driver()
         if dr:
             try:
                 return VectorDriver(dr)
-            except:
+            except Exception:
+                # 该驱动不提供矢量能力，按栅格驱动包装
                 return RasterDriver(dr)
         else:
             return VectorDriver('memory')
 
     @property
     def files(self):
-        '''GeoDatabase associated files. --> list[str]'''
-        return ggdal.Dataset_GetFileList(self._geodatabase)
+        '''
+        Files of this database. -> list
+        '''
+        return self._ffi.files()
 
     def get_dataset(self, name_or_id = 0):
         '''
-        Get a Dataset in GeoDataBase.
-        
-        **Optional
-        ----------
-        name_or_id = int. Default 0.
-            Dataset ID or name in the GeoDataBase to get.
-            
+        Get one raster dataset from this database.
+
+        Optional
+        --------
+        name_or_id = int or str. Default 0.
+            Dataset id or name in the database.
+
         Returns
-        ----------
-        Type: Dataset.
-        
+        --------
+        Dataset
+            The dataset of the given index or name.
         '''
         flags = [1|2, 0|2]
         path = self._get_dataset_path_(name_or_id)
@@ -477,38 +438,51 @@ class GeoDatabase:
 
     def get_layer(self, name_or_id = 0):
         '''
-        Get a Layer in GeoDatabase.
+        Get one layer from this database.
 
-        **Optional
-        ----------
+        Optional
+        --------
         name_or_id = int or str. Default 0.
-            Layer id or name in the GeoDatabase to get.
-            
-        Returns
-        ----------
-        Type: Layer.  
+            Layer id or name in the database.
 
+        Returns
+        --------
+        Layer
+            The layer of the given index or name.
         '''
 
         if isinstance(name_or_id, int):
-            layer = ggdal.Dataset_GetLayerByIndex(self._geodatabase, name_or_id)
+            layer = self._ffi.layer_by_index(name_or_id)
         else:
-            layer = ggdal.Dataset_GetLayerByName(self._geodatabase, name_or_id)
-        
+            layer = self._ffi.layer_by_name(name_or_id)
+
         if layer is None:
-            raise RuntimeError(f'Cannot get the Layer({name_or_id}).') 
-        
-        glayer = Layer({'gdb': self._geodatabase, 'layer': layer})
+            raise RuntimeError(f'Cannot get the Layer({name_or_id}).')
+
+        glayer = Layer({'gdb': self._ffi, 'layer': layer})
 
         return glayer
-    
+
     @property
     def info(self):
-        '''Source metadata. -> dict'''
-        return get_info(self._geodatabase)
+        '''
+        Source metadata of this database. -> dict
+        '''
+        return self._ffi.info()
 
     def iteritems(self, category = None, **kwargs):
-        '''Iterate vector layers and raster datasets. -> iter'''
+        '''
+        Iterate over layers and raster datasets.
+
+        Optional
+        --------
+        category = int, str or None. Default None.
+            'Layer' or 0 for vector layers, 'Dataset' for raster datasets, None for
+            both.
+
+        **kwargs
+            Passed to the reader of each item.
+        '''
         ra_count = self.dataset_count
         ve_count = self.layer_count
 
@@ -529,93 +503,110 @@ class GeoDatabase:
 
     @property
     def layer_count(self):
-        '''Number of layers. -> int'''
-        return ggdal.Dataset_GetLayerCount(self._geodatabase)
-    
+        '''
+        Number of vector layers. -> int
+        '''
+        return self._ffi.layer_count()
+
     @property
     def layer_names(self):
-        '''Name of Layers. --> list[str]'''
+        '''
+        Name of each vector layer. -> list
+        '''
         names = [self.get_layer(i).name for i in range(self.layer_count)]
         return names
-    
+
     @property
     def link(self):
-        '''GeoDatabase path link. --> str'''
-        path = get_link(self._geodatabase)
+        '''
+        Path of this database. -> str
+        '''
+        path = self._ffi.path()
         return path
- 
+
     @property
     def name(self):
-        '''GeoDatabase Name. --> str'''
+        '''
+        Name of this database. -> str
+        '''
         des = self.link.replace('"', '')
         return get_name(des)
 
-    def query(self, expr, tran_opts = {}, **kwargs):
+    def query(self, expr, tran_opts = None, **kwargs):
         '''
-        Query the vector Layer with a SpatiaLite SQL expression.
+        Query a layer of this database with an SQL expression.
 
         Parameters
-        ---------- 
+        ----------
         expr: str.
             The sql(ite) query string to evaluate.
-            
-        **Optional
-        ----------
-        tran_opts = dict. Default {}.
-            Other parameters passed to ._aio.layer.vector_translate.
 
-        **kwargs:
-            Other parameters passed to ._aio.vrt.VRTGeoDatabase.add_file.
- 
+        Optional
+        --------
+        tran_opts = dict. Default None.
+            Options of the translation that carries the result. None for an empty
+            option.
+
+        **kwargs
+            Other options of the translation that carries the result.
+
         Returns
-        ----------
-        Type: Layer.        
-
+        --------
+        Layer
+            The query result layer.
         '''
+        tran_opts = {} if tran_opts is None else dict(tran_opts)
+
         from .vrt import execute_sql
 
         glayer = execute_sql(self.link, expr, tran_opts = tran_opts, **kwargs)
-        
+
         return glayer
 
 class VirtualVectorGeoDatabase(GeoDatabase):
     '''
-    Virtual vector GeoDatabase object for vector data.
+    Several layers kept in memory as one database.
     '''
     def __init__(self, gma_lys, **kwargs):
         '''
-        Create a VRT GeoDatabase object!
+        Create an in-memory database that holds several layers.
 
         Parameters
         ----------
-        gma_lys: str, GeoDatabase, Layer or list[str/GeoDatabase/Layer].
-            Layers, GeoDatabases or paths.
+        gma_lys: Layer, GeoDatabase, str or list Layers, databases or file paths to put
+        in the database.
 
-        **Optional
-        ----------
-        **kwargs:
-            Other parameters passed to _algos.geo.vrt.VRTGeoDatabase.add_layer.
-        
+        Optional
+        --------
+        **kwargs
+            Passed to the adding of each layer.
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> ly = gio.open_vector(sample_data.path('counties'))
+        >>> vg = gio.VirtualVectorGeoDatabase([ly, ly])
+        >>> print(vg.layer_count, vg.driver.category)
+        2 Vector
         '''
 
         from .vrt import VRTGeoDatabase
-        from .layer import _to_layer_shadow_
 
         layers = []
         for ly in tools.keep_iterable(gma_lys):
             if isinstance(ly, Layer):
                 layers.append(ly)
             else:
-                ly_sh = _to_layer_shadow_(ly)
-                if ly_sh:
+                ly_sh = LayerFfi.parse(ly)
+                if ly_sh._h_:
                     ly = Layer(ly_sh)
                     layers.append(ly)
                     continue
                 if isinstance(ly, GeoDatabase):
                     gdb = ly
                 else:
-                    gdb_sh = _to_geodatabase_shadow_(ly)
-                    if gdb_sh:
+                    gdb_sh = GeoDatabaseFfi.parse(ly)
+                    if gdb_sh._h_:
                         gdb = GeoDatabase(gdb_sh)
                     else:
                         gdb = open_file(ly, flag = 0|4)

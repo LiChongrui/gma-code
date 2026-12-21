@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
+'''
 数据预处理：缺失值插补。
-"""
+'''
 
 from . import np, error, pd, to_numeric_array, _unmask_values_, axes_init, keep_iterable
 
@@ -52,9 +52,9 @@ class FillValues:
 
         try:
             df = pd.DataFrame(data).interpolate(method = self._method,
-                                                limit_direction = self._limit_direction_(), **kwargs)
+                limit_direction = self._limit_direction_(), **kwargs)
         except Exception as E:
-            raise error.ArrmtError(str(E)) from None
+            raise error.ParameterError(str(E)) from None
 
         # 首尾插不上的位置用最近的有效值补齐
         if df.isna().values.any():

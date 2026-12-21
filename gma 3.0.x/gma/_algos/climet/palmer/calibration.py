@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""scPDSI 的自校准：按 Wells 等 (2004) 用站点自身的十个持续期拟合持续因子。"""
+'''scPDSI 的自校准：按 Wells 等 (2004) 用站点自身的十个持续期拟合持续因子。'''
 
 import math
 
@@ -18,12 +18,11 @@ from .static import (
 
 def nan_safe_percentile(values, fraction, axis = None):
     '''自校准用的分位数：截断序统计，取到一个实际观测值
-
     不做相邻值插值——插值会改变校准所依赖的每一个比值；样本不足该名次时返回缺失。
     axis 给出时按该轴逐列取，站点整块自校准用。
     '''
     if not 0.0 <= fraction <= 1.0:
-        raise error.ClimetError("The percentile fraction must lie within [0, 1].")
+        raise error.ParameterError("The percentile fraction must lie within [0, 1].")
 
     present = np.asarray(values, dtype = float)
 
@@ -43,7 +42,8 @@ def nan_safe_percentile(values, fraction, axis = None):
     ranks = (fraction * counts).astype(np.int64)
 
     usable = (ranks >= 1) & (ranks <= counts)
-    picked = np.take_along_axis(ordered, np.clip(ranks - 1, 0, None)[np.newaxis, ...], axis = axis)[0]
+    picked = np.take_along_axis(ordered, np.clip(ranks - 1, 0, None)[np.newaxis, ...],
+        axis = axis)[0]
 
     return np.where(usable, picked, np.nan)
 
@@ -74,7 +74,8 @@ def _highest_reasonable_(sums):
 def _rolling_sums_(z_values, window_length):
     '''持续期滚动和，缺测月不占窗口位置'''
     if window_length < 1 or not float(window_length).is_integer():
-        raise error.ClimetError("The rolling window length must be a positive integer.")
+        raise error.ParameterError(
+            "The rolling window length must be a positive integer.")
 
     series = np.asarray(z_values, dtype = float).reshape(-1)
 
@@ -82,7 +83,7 @@ def _rolling_sums_(z_values, window_length):
     valid = series[~np.isnan(series)]
 
     if valid.size < window_length:
-        raise error.ClimetError(
+        raise error.FieldError(
             "The calibration period has only %d valid months, fewer than the %d the "
             "longest duration window needs." % (valid.size, window_length)
         )
@@ -94,24 +95,26 @@ def _rolling_sums_(z_values, window_length):
 
 def least_squares_fit(x, y, sign):
     '''自校准的适应性最小二乘
-
     从尾部逐点剔除，直到符号加权相关系数达到 0.85、最少保留 4 个点；截距锚在
     保留点中符号加权残差最极端的那一点，而不是样本均值。
     '''
     if sign not in (WET_SIGN, DRY_SIGN):
-        raise error.ClimetError("The spell sign must be 1 (wet) or -1 (dry).")
+        raise error.ParameterError("The spell sign must be 1 (wet) or -1 (dry).")
 
     abscissa = np.asarray(x, dtype = float).reshape(-1)
     ordinate = np.asarray(y, dtype = float).reshape(-1)
 
     if abscissa.size != ordinate.size:
-        raise error.ClimetError("The duration windows and the extreme sums must have the same length.")
+        raise error.ParameterError(
+            "The duration windows and the extreme sums must have "
+            "the same length.")
 
     if abscissa.size < MIN_REGRESSION_POINTS:
-        raise error.ClimetError("Fitting needs at least %d points." % MIN_REGRESSION_POINTS)
+        raise error.FieldError("Fitting needs at least %d points."
+            % MIN_REGRESSION_POINTS)
 
     if not np.all(np.isfinite(abscissa)) or not np.all(np.isfinite(ordinate)):
-        raise error.ClimetError("The duration-factor fit received non-finite values.")
+        raise error.FieldError("The duration-factor fit received non-finite values.")
 
     ## 顺序累加，不用 ndarray.sum：numpy 的成对求和会重新结合加法，扰乱低位
     count = abscissa.size
@@ -132,8 +135,9 @@ def least_squares_fit(x, y, sign):
         ss_y = sum_y2 - (sum_y * sum_y) / n
         ss_xy = sum_xy - (sum_x * sum_y) / n
 
-        if not math.isfinite(ss_x) or not math.isfinite(ss_y) or ss_x <= 0.0 or ss_y <= 0.0:
-            raise error.ClimetError("The duration-factor fit has degenerate variance.")
+        if not math.isfinite(ss_x) or not math.isfinite(
+            ss_y) or ss_x <= 0.0 or ss_y <= 0.0:
+            raise error.FieldError("The duration-factor fit has degenerate variance.")
 
         return ss_x, ss_y, ss_xy
 
@@ -142,7 +146,8 @@ def least_squares_fit(x, y, sign):
 
     last = count - 1
 
-    while sign * correlation < CORRELATION_TOLERANCE and last > MIN_REGRESSION_POINTS - 1:
+    while (sign * correlation < CORRELATION_TOLERANCE
+           and last > MIN_REGRESSION_POINTS - 1):
         this_x = float(abscissa[last])
         this_y = float(ordinate[last])
 
@@ -175,11 +180,7 @@ def least_squares_fit(x, y, sign):
     return float(slope), float(anchor_y - slope * anchor_x)
 
 def _extreme_of_(sums, sign):
-    '''一组滚动和里该符号的极端值
-
-    干季直接取最负的滚动和，不筛；湿季先剔除异常值。这种不对称是公开流程的
-    一部分。
-    '''
+    '''一组滚动和里该符号的极端值：干季取最负值不筛，湿季先剔除异常值。'''
     if sign == DRY_SIGN:
         return float(np.min(sums))
 
@@ -193,12 +194,11 @@ def rolling_sums_by_window(z_values):
 
 def duration_factors(z_values, sign, sums = None):
     '''一个站点的湿季或干季持续因子
-
     返回 (m, b)，即递推所消费的斜率与截距。调用方不能假定 m + b 为正：偏向
     反号的标定窗口可以把极值和压到零甚至翻转。
     '''
     if sign not in (WET_SIGN, DRY_SIGN):
-        raise error.ClimetError("The spell sign must be 1 (wet) or -1 (dry).")
+        raise error.ParameterError("The spell sign must be 1 (wet) or -1 (dry).")
 
     if sums is None:
         sums = rolling_sums_by_window(z_values)
@@ -213,7 +213,6 @@ def duration_factors(z_values, sign, sums = None):
 
 def rescale(z_values, dry_percentile, wet_percentile):
     '''scPDSI 的一趟归一
-
     锚点取标定期 PDSI 的低、高分位，各自映射到它所代表的极端值。锚点可以是逐站的
     一列，站点整块自校准用。
     '''
@@ -222,10 +221,9 @@ def rescale(z_values, dry_percentile, wet_percentile):
         np.isfinite(dry_percentile) & (np.asarray(dry_percentile) < 0.0)
         & np.isfinite(wet_percentile) & (np.asarray(wet_percentile) > 0.0)
     ):
-        raise error.ClimetError(
-            "The calibration period produced invalid percentile anchors: the dry anchor "
-            "must be negative and the wet anchor positive."
-        )
+        raise error.FieldError("The calibration period produced invalid percentile "
+            "anchors: the dry anchor " "must be negative and the wet "
+            "anchor positive.")
 
     return np.where(
         z_values < 0.0,

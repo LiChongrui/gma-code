@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from .gdata import GMADataType
 from .tools import init_data
-from .error import GMAError
+from .error import ParameterError
 
 # 角度单位：每单位弧度（°）
 @init_data
@@ -56,7 +56,7 @@ def get_unit(unit, utype = "Area"):
             value = eval(f'{utype}.{name}.default')
             return value
         except:
-            raise GMAError(f'Unknown unit: {utype}.{name}!') from None
+            raise ParameterError(f'Unknown unit: {utype}.{name}!') from None
 
-    raise GMAError(f'Unknown unit: {unit}.')
+    raise ParameterError(f'Unknown unit: {unit}.')
 

@@ -1,172 +1,15 @@
 # -*- coding: utf-8 -*-
-from .base import (np, gdata, error, dtypes, tools, ggdal, re, is_iterable,
-                   create_bou, call_gdal_fun, geom_error_info)
+
+'''几何对象：点线面与集合的构造、投影与序列化。'''
+
+from . import (np, gdata, error, dtypes, tools)
+from ._ffi import (GeometryFfi, ogr_error_info, OVERLAY_TYPES, PREDICATE_TYPES)
+from .base import (create_bou)
 from .crs import CoordinateReferenceSystem, CoordinateTransformation
-
-geometry_type_to_name = ggdal.GeometryTypeToName
-
-class GeometryShadow:
-
-    def __init__(self, data, gtype = 'Polygon'):
-        self._gtype = dtypes.get_gtype(gtype)
-        self._data = data
-        self.geom_shadow = self._create_geom_shadow_()
-
-    def _try_build_(self, item, *stypes):
-
-        for stype in stypes:
-            try:
-                geom_shadow = eval(f'ggdal.CreateGeometryFrom{stype}')(item)
-                if geom_shadow is not None:
-                    return geom_shadow
-            except:
-                pass
-
-    def _create_geom_shadow_from_bytes_(self):
-        geom_bytes = self._data
-        geom_shadow = self._try_build_(geom_bytes, 'Wkb')
-
-        if geom_shadow is None:
-            raise error.GeomError('Cannot create the geometry from the bytes!')
-
-        return geom_shadow
-        
-    def _create_geom_shadow_from_str_(self):
-        '''从 str 创建'''
-        geom_str = self._data
-        pat_json = re.compile(r'^\s*{')
-        pat_gml = re.compile(r'^\s*<')
-
-        if bool(pat_json.match(geom_str)):
-            geom_shadow = self._try_build_(geom_str, 'Json', 'EsriJson')  
-        elif bool(pat_gml.match(geom_str)):
-            geom_shadow = self._try_build_(geom_str, 'GML')
-        else:
-            geom_shadow = self._try_build_(geom_str, 'Wkt')
-
-        if geom_shadow is None:
-            raise error.GeomError('Cannot create the geometry from the string!')
-
-        return geom_shadow
-
-    def _check_str_startswith_(self, p_str, char = '['):
-
-        match = re.match(fr'^(\{char}*)', p_str)
-        return len(match.group(1)) if match else 0
-
-    def _create_geom_shadow_from_points_(self):
-
-        if isinstance(self._data, np.ndarray):
-            points = self._data.tolist()
-        elif isinstance(self._data, tuple):
-            points = list(self._data)
-        else:
-            points = self._data
-
-        table = str.maketrans({'(': '[',')': ']','{': '[','}': ']'})
-        points_str = str(points).translate(table)
-
-        ### 检查嵌套层级
-        # g_level = self._gtype.level
-        # if g_level != -1:
-        #     p_level = self._check_str_startswith_(points_str, '[')
-        #     if g_level > p_level: # 数据缺少层级，添加层级。其他情况不需要管
-        #         l = g_level - p_level
-        #         points_str = f'{"[" * l}{points_str}{"]" * l}'
-
-        # jsonp = '{"type":"%s", "coordinates":%s}' % (self._gtype, points_str)
-        # geom_shadow = self._try_build_(jsonp, 'Json')
-        # if geom_shadow is not None:
-        #     return geom_shadow
-
-        for i in range(4):
-            jsonp = '{"type":"%s", "coordinates":%s}' % (self._gtype, points_str)
-            geom_shadow = self._try_build_(jsonp, 'Json')
-            if geom_shadow is not None:
-                return geom_shadow
-            points_str = f'[{points_str}]'
-        
-        raise error.GeomError(f'Cannot create the `{self._gtype}` from the points!')
-
-    def _create_geom_shadow_(self):
-
-        if self._data is None:
-            geom_shadow = ggdal.new_Geometry(self._gtype.code)
-        elif isinstance(self._data, (np.ndarray, tuple, list)) is False:
-            if self._gtype.name not in ['Polygon', 'None']:
-                raise error.ParameterError('If data is a Geometry, then gtype must be empty!')
-            if isinstance(self._data, str):
-                geom_shadow = self._create_geom_shadow_from_str_()
-            elif isinstance(self._data, bytes):
-                geom_shadow = self._create_geom_shadow_from_bytes_()
-            else:
-                geom_shadow = _to_geometry_shadow_(self._data)
-        else:
-            geom_shadow = self._create_geom_shadow_from_points_()
-
-        return geom_shadow
-
-
-
-
-
-# def create_geometry_from_str(geom_str):
-#     '''从 字符串创建 几何体'''
-#     str_gtypes = ['Wkt', 'Json', 'EsriJson', 'GML', 'Wkb']
-#     for stype in str_gtypes:
-#         try:
-#             ogr_geom = eval(f'ggdal.CreateGeometryFrom{stype}')(geom_str)
-#             if ogr_geom is not None:
-#                 return ogr_geom
-#         except:
-#             pass
-
-#     raise error.GeomError('Cannot create the geometry from the string!')
-    
-# def create_geometry_from_points(points, gtype):
-#     points_str = str(points).replace('(', '[').replace(')', ']')
-#     for i in range(4):
-#         jsonp = '{"type":"%s", "coordinates":%s}' % (gtype, points_str)
-#         ogr_geom = ggdal.CreateGeometryFromJson(jsonp)
-  
-#         if ogr_geom is not None:
-#             return ogr_geom
-#         points_str = f'[{points_str}]'
-    
-#     raise error.GeomError(f'Cannot create the `{gtype}` from the points!')
-
-# def creat_geometry(data, gtype = 'Polygon'):
-
-#     gtype = dtypes.get_gtype(gtype)
-
-#     if data is None:
-#         geom_shadow = ggdal.new_Geometry(gtype.code)
-#     elif isinstance(data, (np.ndarray, tuple, list)) is False:
-#         if gtype.name not in ['Polygon', 'None']:
-#             raise error.ParameterError('If data is a Geometry, then gtype must be empty!')
-#         if isinstance(data, str):
-#             geom_shadow = create_geometry_from_str(data)
-#         else:
-#             return _to_geometry_shadow_(data)
-#     else:
-#         if isinstance(data, np.ndarray):
-#             points = data.tolist()
-#         elif isinstance(data, tuple):
-#             points = list(data)
-#         else:
-#             points = data
-
-#         geom_shadow = create_geometry_from_points(points, gtype.base_type)
-
-#     if geom_shadow is None:
-#         raise error.GMAError('Unable to create input as Geometry!')
-    
-#     geom_shadow = _to_geometry_shadow_(geom_shadow)
-
-#     return geom_shadow
 
 def to_mpl_verts_and_codes(points):
 
+    '''Convert points of each type to matplotlib vertices and codes.'''
     res = {}
     for gtype, points in points.items():
         if not points:
@@ -184,7 +27,7 @@ def to_mpl_verts_and_codes(points):
             ptype = 'line'
             codes = np.full(ps_len_sum, 2)
             codes[geom_p_len - ps_len] = 1
-        else:       
+        else:
             ptype = 'point'
             codes = np.full(ps_len_sum, 1)
 
@@ -194,83 +37,77 @@ def to_mpl_verts_and_codes(points):
     return res
 
 def base_geom_to_points(geom_base, ndim = 2):
-    '''获取基本几何体的所有点'''
-    pts = geom_base._gfun_(ggdal.Geometry_GetPoints, ndim)
+    '''Get all points of a basic geometry.'''
+    pts = geom_base._ffi.points(ndim)
     return pts
 
-def _to_geometry_shadow_(data, exact = False):
 
-    this = getattr(data, '_geom', None)
-    if this:
-        data = this
-
-    if 'OGRGeometryShadow *' in data.__repr__():
-        return data
-    else:
-        this = getattr(data, 'this', None)
-        if this:
-            if 'OGRGeometryShadow *' in this.__repr__():
-                return this
-    if exact:     
-        raise error.GeomError(f'{data} is not GeometryShadow!')
-    
 class Geometry:
-    '''
-    Geometry object for vector data.
-    '''
+    '''Geometry of vector data: a point, a line, a polygon or a collection.'''
+
     def __init__(self, data = None, gtype = None, crs = None):
         '''
         Create a Geometry object.
 
-        **Optional
-        -----------
-        data = str, list or None. Default None.
-            The data to create the geometry from. It can be:
-            - None: create an empty geometry of type gtype.
-            - str: a string representation of the geometry in WKT, GeoJSON, GML, etc.
-            - list, tuple or np.ndarray: a collection of points to create the geometry from.    
+        Optional
+        --------
+        data = str, bytes, list, tuple, np.ndarray or None. Default None.
+            Input of the geometry: - None: an empty geometry of type gtype. - str: WKT,
+            GeoJSON or GML text. - bytes: well-known binary. - list, tuple or
+            np.ndarray: coordinates of the geometry.
 
-        gtype = str. Default None.
-            The geometry type to create. It can be 'Point', 'LineString', 'Polygon', etc.
-            This parameter is required if data is a list, tuple or np.ndarray.
+        gtype = str or int. Default None.
+            Geometry type, e.g. 'Point', 'LineString' or 'Polygon'. Required when data
+            holds coordinates.
 
         crs = str, int or None. Default None.
-            The projection of the geometry. If None, no projection is set.
+            Coordinate system of the geometry. None for no coordinate system.
 
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> ly = gio.open_vector(sample_data.path('counties'))
+        >>> gm = ly[0].geom
+        >>> print(gm, gm.gtype, [round(v) for v in gm.bounds])
+        <Geometry: Polygon> Polygon [584180, 4372740, 585380,
+        4374540]
         '''
 
-        geom = _to_geometry_shadow_(data)
-        if geom:
+        this = GeometryFfi(data)
+        if this._h_:
             if crs or gtype:
-                raise error.FieldError(f'If data is a Geometry, crs and gtype can not be set!')
-            self._geom = geom
-        else:
-            if isinstance(data, str):
-                if gtype is not None:
-                    raise error.FieldError(f'If data is a str, gtype can not be set!')
-            else:
-                if gtype is None:
-                    gtype = 3
-            shadow = GeometryShadow(data, gtype)
-            self._geom = shadow.geom_shadow
+                raise error.FieldError(
+                    'Cannot set crs or gtype, since data is a Geometry!')
+            self._ffi = this
+            return
 
-            if crs:
-                self.set_crs(crs)
+        if isinstance(data, str):
+            if gtype is not None:
+                raise error.FieldError('Cannot set gtype, since data is a str!')
+        else:
+            if gtype is None:
+                gtype = 3
+
+        self._ffi = GeometryFfi.build(data, gtype)
+
+        if crs:
+            self.set_crs(crs)
 
     def __getitem__(self, indices):
-        '''Sclice[iSubGeom] Geometry. --> Geometry'''   
+        '''Get one sub-geometry by its index.'''
 
         indices = tools.keep_iterable(indices)
         if len(indices) == 1:
             i = indices[0]
             if i < len(self):
-                geom = self._gfun_to_geom_(ggdal.Geometry_GetGeometryRef, indices[0])
+                geom = self._wrap_geom_(self._ffi.geometry_ref(indices[0]))
                 return geom
-            raise error.GeomError(f'Index({i}) out of range(max:{len(self) - 1})!')
+            raise error.GeomError(f'Index {i} is out of range, max is {len(self) - 1}.')
         else:
-            raise error.GeomError(f'Geometry only support 1 slice!')
-        
+            raise error.GeomError('Only one index can be used at a time.')
+
     def __iter__(self):
+        '''Iterate over the sub-geometries.'''
         geom_count = len(self)
         if geom_count >= 1:
             for i in range(geom_count):
@@ -279,260 +116,218 @@ class Geometry:
             yield self
 
     def __len__(self):
-        return self._gfun_(ggdal.Geometry_GetGeometryCount)
-    
+        '''Number of sub-geometries.'''
+        return self._ffi.geometry_count()
+
     def __repr__(self):
+        '''Readable text of this geometry.'''
         return self.__str__()
-    
+
     def __setitem__(self, indices, values):
-        '''Geometry[iPoint] = values. '''
+        '''Set one point of this geometry.'''
 
         def _set_point_(geom, i, point):
+            '''设置几何的一个点。'''
             if len(geom) > 1:
-                raise error.GeomError('It cannot contain sub-geometries!')
+                raise error.GeomError(
+                    'Cannot set a point of a geometry with sub-geometries!')
 
-            set_point_fun = geom._get_set_point_fun_()
-            geom._gfun_(set_point_fun, i, *point)
+            geom._ffi.set_point(geom.dim, i, *point)
 
         values = tools.keep_iterable(values)
-        _set_point_(self, indices, values) 
-    
+        _set_point_(self, indices, values)
+
     def __str__(self):
+        '''Readable text of this geometry.'''
         return f'<Geometry: {self.gtype}>'
 
-    def _get_set_point_fun_(self):
-        
-        set_point_fun = getattr(self, '_set_point_fun_', None)
-        if not set_point_fun:
-            dim = self.dim
-            if dim == 'XY':
-                set_point_fun = ggdal.Geometry_SetPoint_2D
-            elif dim == 'XYZ':
-                set_point_fun = ggdal.Geometry_SetPoint
-            elif dim == 'XYM':
-                set_point_fun = ggdal.Geometry_SetPointM
-            else:
-                set_point_fun = ggdal.Geometry_SetPointZM
-            self._set_point_fun_ = set_point_fun
-        
-        return set_point_fun
-    
-    def _gfun_(self, func, *args, **kwargs):
-        res = call_gdal_fun(func, self._geom, *args, **kwargs)
-        return res
-    
-    def _gfun_to_geom_(self, func, *args, **kwargs):
 
-        res = self._gfun_(func, *args, **kwargs)
+    def _wrap_geom_(self, res):
+        '''把原始结果包成本几何的 crs 的几何。'''
         if isinstance(res, int):
-            er = geom_error_info.get(res, None)
+            er = ogr_error_info.get(res, None)
             if er:
                 raise error.GeomError(er)
-                 
-        res = Geometry(res) 
 
-        return res
-    
+        geom = Geometry(res)
+        if geom.crs.type == '' and self.crs.type != '':
+            geom.set_crs(self.crs)
+
+        return geom
+
     def _iter_sub_geom_(self, geom, fun):
-        
+
+        '''遍历几何并对每个基本几何调用 fun。'''
         if geom.is_empty():
             return
-        
+
         gt_name = geom.gtype.name
 
-        if 'Collection' in gt_name or 'Surface' in gt_name or 'Curve' in gt_name or 'Multi' in gt_name:
+        if ('Collection' in gt_name or 'Surface' in gt_name
+            or 'Curve' in gt_name or 'Multi' in gt_name):
             for igeom in geom:
-                self._iter_sub_geom_(igeom, fun) 
+                self._iter_sub_geom_(igeom, fun)
         else:
 
-            if gt_name in ['Polygon', '3DPolygon', 'MeasuredPolygon', '3DMeasuredPolygon']:
+            if gt_name in ['Polygon', '3DPolygon', 'MeasuredPolygon',
+                           '3DMeasuredPolygon']:
                 fun(geom, 'Polygon')
-            elif gt_name in ['LineString', 'MeasuredLineString', '3DLineString', '3DMeasuredLineString']:
+            elif gt_name in ['LineString', 'MeasuredLineString',
+                             '3DLineString', '3DMeasuredLineString']:
                 fun(geom, 'LineString')
             elif gt_name in ['Point', 'MeasuredPoint', '3DPoint', '3DMeasuredPoint']:
                 fun(geom, 'Point')
             else:
                 raise error.GeomError(f'Unsupported geometry type: {gt_name}!')
-    
-    def _norm_geom_(self, other):
 
+    def _norm_geom_(self, other):
+        '''把 other 包成几何并投影到本几何的 crs。'''
         other = Geometry(other)
 
-        if other.crs != self.crs:
-            other = other.to_crs(self.crs)
+        self_crs = self.crs
+        if self_crs.type != '' and other.crs != self_crs:
+            other = other.to_crs(self_crs)
 
         return other
-    
+
     def _overlay_(self, other, how = 'intersection'):
 
+        '''与另一几何做叠加。'''
         other = self._norm_geom_(other)
 
-        funcs = {'intersection': ggdal.Geometry_Intersection, 
-                 'union': ggdal.Geometry_Union,
-                 'sym_difference': ggdal.Geometry_SymDifference, 
-                 'difference': ggdal.Geometry_Difference}
-        
-        func = funcs.get(str(how).lower(), None)
-        if func is None:
-            raise error.GeomError(errors = how, all_sels = funcs)
+        how = str(how).lower()
+        if how not in OVERLAY_TYPES:
+            raise error.ParameterError(errors = how, all_sels = OVERLAY_TYPES)
 
-        res = self._gfun_to_geom_(func, other._geom)
+        res = self._wrap_geom_(self._ffi.overlay(how, other))
         if res.crs != self.crs:
             res.set_crs(self.crs)
 
         return res
-    
+
     def _relationships_(self, other, how = 'intersects'):
-    
+
+        '''判断两个几何的空间关系。'''
         other = self._norm_geom_(other)
 
-        funcs = {'disjoint': ggdal.Geometry_Disjoint, 
-                 'crosses': ggdal.Geometry_Crosses,
-                 'equals': ggdal.Geometry_Equals, 
-                 'intersects': ggdal.Geometry_Intersects, 
-                 'overlaps': ggdal.Geometry_Overlaps, 
-                 'touches': ggdal.Geometry_Touches, 
-                 'within': ggdal.Geometry_Within, 
-                 'contains': ggdal.Geometry_Contains
-                 }
-        
-        func = funcs.get(str(how).lower(), None)
-        if func is None:
-            raise error.GeomError(errors = how, all_sels = funcs)
+        how = str(how).lower()
+        if how not in PREDICATE_TYPES:
+            raise error.ParameterError(errors = how, all_sels = PREDICATE_TYPES)
 
-        res = call_gdal_fun(func, self._geom, other._geom)
+        res = self._ffi.relate(how, other)
 
         return bool(res)
-    
+
     def _repr_html_(self):
 
+        '''主要信息的 HTML 表与预览图。'''
         tb = gdata.GMAHTMLTable(0, 0, 0, False)
 
-        base_infos = {'Geom Type':self.gtype,'Sub Geoms': len(self), 
-                      'Coordinate Reference System':self.crs.name, 'Bounds': self.bounds}
+        base_infos = {'Geom Type': self.gtype, 'Sub Geoms': len(self),
+                      'Coordinate Reference System': self.crs.name,
+                      'Bounds': self.bounds}
         tb.set_base_info(base_infos)
 
         if self.is_empty():
             tb._base += f'<p class="base_info">&ensp;&ensp;{self.to_str()}</p>'
         else:
             ########################################################
-            from ..carto.utils import to_bytes_io
+            from ..carto import to_bytes_io
             ax = self.plot()
             encoded = to_bytes_io(ax)
             fig_data = f"data:image/png;base64,{encoded}"
 
             ########################################################
-            img = f'<img src="{fig_data}" class="img" width="auto" height="200px">'
+            img = (f'<img src="{fig_data}" class="img" ' 'width="auto" height="200px">')
             tb.add_container(img)
 
         return tb.to_html()
-    
+
     def add_geometry(self, other):
         '''
         Add a geometry to this geometry.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to add.
-
-        '''  
+        '''
         other = self._norm_geom_(other)
 
-        return self._gfun_(ggdal.Geometry_AddGeometry, other._geom)
-    
+        return self._ffi.add_geometry(other)
+
     def add_point(self, point):
         '''
         Add a point to this geometry.
 
         Parameters
-        -----------
+        ----------
         point: list or tuple.
-            The point coordinates to add. Should be a list or tuple of length
-            2, 3 or 4 depending on the geometry dimension.
-
+            Coordinates of the point, with 2, 3 or 4 values according to the dimension
+            of the geometry.
         '''
-        add_point_fun = getattr(self, '_add_point_', None)
-        if not add_point_fun:
-            dim = self.dim
-            if dim == 'XY':
-                add_point_fun = ggdal.Geometry_AddPoint_2D
-            elif dim == 'XYZ':
-                add_point_fun = ggdal.Geometry_AddPoint
-            elif dim == 'XYM':
-                add_point_fun = ggdal.Geometry_AddPointM
-            else:
-                add_point_fun = ggdal.Geometry_AddPointZM
-            self._add_point_ = add_point_fun
-
-        self._gfun_(add_point_fun, *point)
+        self._ffi.add_point(self.dim, *point)
 
     def buffer(self, distance, quadsecs = 30):
         '''
-        Compute buffer of geometry.
+        Compute the buffer of this geometry.
 
         Parameters
-        -----------
+        ----------
         distance: float.
-            The buffer distance to be applied. Should be expressed into
-            the same unit as the coordinates of the geometry.
+            Buffer distance, in the unit of the geometry coordinates.
 
-        **Optional
-        ----------  
+        Optional
+        --------
         quadsecs = int. Default 30.
-            The number of segments used to approximate a 90 degree
-            (quadrant) of curvature.
+            Number of segments used to approximate a quarter circle.
 
         Returns
         --------
         Geometry:
-            The newly created geometry.
-        
+            The buffer polygon.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_Buffer, distance, quadsecs)
-    
+        return self._wrap_geom_(self._ffi.buffer(distance, quadsecs))
+
     @property
     def bounds(self):
         '''
-        Computes and returns the bounds for this geometry in the
-        passed psEnvelope structure.
+        Bounding box of this geometry.
 
         Returns
         --------
-        list of float:
-            minx, maxx, miny, maxy
-        
+        tuple of float:
+            minx, miny, maxx, maxy
         '''
         if self.dim in ('XY', 'XYM'):
-            bou = self._gfun_(ggdal.Geometry_GetEnvelope)
+            bou = self._ffi.envelope()
         else:
-            bou = self._gfun_(ggdal.Geometry_GetEnvelope3D)
+            bou = self._ffi.envelope_3d()
 
         return bou[0], bou[2], bou[1], bou[3]
-    
+
     @property
     def boundary(self):
         '''
-        Compute boundary.
+        Compute the boundary of this geometry.
 
         Returns
         --------
         Geometry:
-            A new geometry.
-        
+            The boundary.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_Boundary)
+        return self._wrap_geom_(self._ffi.boundary())
 
     def centroid(self):
         '''
-        Compute the geometry centroid.
+        Compute the centroid of this geometry.
 
         Returns
         --------
-        Geometry
-        
+        Geometry:
+            The centroid.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_Centroid)
+        return self._wrap_geom_(self._ffi.centroid())
 
     def copy(self):
         '''
@@ -541,28 +336,40 @@ class Geometry:
         Returns
         --------
         Geometry:
-            The copy of the geometry with the same spatial reference system
-            as the original.
-        
+            The copy of the geometry with the same spatial reference system as the
+            original.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_Clone)
+        return self._wrap_geom_(self._ffi.clone())
 
     def close_rings(self):
-        '''Force rings to be closed. '''
-        self._gfun_(ggdal.Geometry_CloseRings)
+        '''Force the rings of the polygon to be closed.'''
+        self._ffi.close_rings()
 
     def concave_hull(self, ratio = 0.0, allow_holes = True):
         '''
-        concave_hull(double ratio, bool allowHoles) --> Geometry
+        Compute the concave hull of this geometry.
+
+        Optional
+        --------
+        ratio = float. Default 0.0.
+            Ratio between the area of the hull and the area of its convex hull.
+
+        allow_holes = bool. Default True.
+            Whether the hull may contain holes.
+
+        Returns
+        --------
+        Geometry:
+            The concave hull.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_ConcaveHull, ratio, allow_holes)
+        return self._wrap_geom_(self._ffi.concave_hull(ratio, allow_holes))
 
     def contains(self, other):
         '''
         Test for containment.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             the other geometry to compare.
 
@@ -570,28 +377,26 @@ class Geometry:
         --------
         bool:
             True if this contains the other geometry, otherwise False.
-        
         '''
         return self._relationships_(other, how = 'contains')
 
     def convex_hull(self):
         '''
-        Compute convex hull.
+        Compute the convex hull of this geometry.
 
         Returns
         --------
         Geometry:
-            a handle to A newly allocated geometry now owned by the caller.
-        
+            The convex hull.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_ConvexHull)
-    
+        return self._wrap_geom_(self._ffi.convex_hull())
+
     def crosses(self, other):
         '''
         Test for crossing.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             the other geometry to compare.
 
@@ -599,57 +404,54 @@ class Geometry:
         --------
         bool:
             True if they are crossing, otherwise False.
-        
         '''
         return self._relationships_(other, how = 'crosses')
-    
+
     @property
     def crs(self):
-        '''Geometry coordinate reference system. --> CoordinateReferenceSystem'''
-        crs = self._gfun_(ggdal.Geometry_GetSpatialReference)
+        '''Coordinate system of this geometry.'''
+        crs = self._ffi.srs()
         return CoordinateReferenceSystem(crs)
 
     def delaunay_triangulation(self, tolerance = 0.0, only_edges = True):
         '''
-        Return a Delaunay triangulation of the vertices of the geometry.
+        Return a Delaunay triangulation of the vertices.
 
-        **Optional
-        ----------  
-        dfTolerance = float, default 0.
-            optional snapping tolerance to use for improved robustness
+        Optional
+        --------
+        tolerance = float. Default 0.
+            Snapping tolerance used for robustness.
 
-        bOnlyEdges = bool, default True.
-            If True, will return a MULTILINESTRING, otherwise it will
-            return a GEOMETRYCOLLECTION containing triangular POLYGONs.
+        only_edges = bool. Default True.
+            True for a multi line string of edges, False for a collection of triangles.
 
         Returns
         --------
         Geometry:
-            The geometry resulting from the Delaunay triangulation.
-        
+            The triangulation.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_DelaunayTriangulation, tolerance, only_edges)
+        return self._wrap_geom_(
+            self._ffi.delaunay_triangulation(tolerance, only_edges))
 
     def difference(self, other):
         '''
         Perform spatial difference between two Geometries.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to overlay.
 
         Returns
-        -------
+        --------
         Geometry:
             A new geometry.
-
         '''
         return self._overlay_(other, how = 'difference')
-     
+
     @property
     def dim(self):
-        '''The dimension of the geometry. --> str(XY(2), XYZ(3) and XYM(3), XYZM(4)).'''
+        '''Coordinate dimension: 'XY', 'XYZ', 'XYM' or 'XYZM'.'''
         gt_name = self.gtype.name
         g_dim = 'XY'
         if '3D' in gt_name:
@@ -663,7 +465,7 @@ class Geometry:
         Test for disjointness.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to compare.
 
@@ -671,42 +473,38 @@ class Geometry:
         --------
         bool:
             True if they are disjoint, otherwise False.
-        
         '''
         return self._relationships_(other, how = 'disjoint')
 
     def distance(self, other):
         '''
-        Compute distance between two geometries.
+        Compute the distance between two geometries.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
-            The other geometry to compare against.
+            The other geometry to measure against.
 
         Returns
         --------
         float:
-            The distance between the geometries or -1 if an error occurs.
-        
+            Distance between the two geometries.
         '''
         other = self._norm_geom_(other)
 
-        if self.dim in ('XY', 'XYM'):
-            return self._gfun_to_geom_(ggdal.Geometry_Distance, other._geom)
-        else:
-            return self._gfun_to_geom_(ggdal.Geometry_Distance3D, other._geom)
+        is_3d = self.dim not in ('XY', 'XYM')
+        return self._ffi.distance(other, is_3d)
 
     def empty(self):
-        '''Clear geometry information.'''
-        self._gfun_to_geom_(ggdal.Geometry_Empty)
+        '''Remove all points from this geometry.'''
+        self._ffi.empty()
 
     def equals(self, other):
         '''
         Returns True if two geometries are equivalent.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to test against.
 
@@ -714,18 +512,17 @@ class Geometry:
         --------
         bool:
             True if equivalent or False otherwise.
-        
         '''
         return self._relationships_(other, how = 'equals')
-    
+
     def extent(self):
         '''
-        The extent of a geometry is the bounding rectangle.
-        
-        Returns
-        ----------
-        Type: Geometry.
+        Bounding rectangle of this geometry.
 
+        Returns
+        --------
+        Geometry:
+            The bounding rectangle as a polygon.
         '''
 
         bounds = self.bounds
@@ -734,85 +531,91 @@ class Geometry:
         new_geom = Geometry(bous, crs = self.crs)
 
         return new_geom
-    
+
     def flatten(self):
+        '''Convert the geometry to strictly 2D.'''
+        self._ffi.flatten_to_2d()
+
+    def calculate_area(self, geodesic = False):
         '''
-        Convert geometry to strictly 2D.
+        Compute the area of this geometry.
+
+        Optional
+        --------
+        geodesic = bool. Default False.
+            Whether to measure on the ellipsoid of the coordinate system.
+
+        Returns
+        --------
+        float:
+            The area, negative for unsupported geometry types.
         '''
-        self._gfun_(ggdal.Geometry_FlattenTo2D)
+        if geodesic:
+            area = self._ffi.geodesic_area()
+        else:
+            area = self._ffi.area()
+
+        return area
 
     def get_area(self, geodesic = False):
-        '''
-        Compute geometry area.
+        '''Deprecated alias of `calculate_area`.'''
+        area = self.calculate_area(geodesic)
+        return area
 
-        **Optional
-        ----------  
+    def calculate_length(self, geodesic = False):
+        '''
+        Compute the length of this geometry.
+
+        Optional
+        --------
         geodesic = bool. Default False.
-            whether considered as a surface on the underlying ellipsoid of the SRS attached to the geometry.
+            Whether to measure on the ellipsoid of the coordinate system.
 
         Returns
         --------
         float:
-            the area in square meters, or a negative value for unsupported geometry types. 
-        
+            The length, negative for unsupported geometry types.
         '''
         if geodesic:
-            return self._gfun_(ggdal.Geometry_GeodesicArea)
+            length = self._ffi.geodesic_length()
         else:
-            return self._gfun_(ggdal.Geometry_Area)
+            length = self._ffi.length()
+
+        return length
 
     def get_length(self, geodesic = False):
-        '''
-        Compute geometry length.
-
-        **Optional
-        ----------  
-        geodesic = bool. Default False.
-            whether considered as a surface on the underlying ellipsoid of the SRS attached to the geometry.
-
-        Returns
-        --------
-        float:
-            the area in meters, or a negative value for unsupported geometry types.
-        
-        '''
-        if geodesic:
-            return self._gfun_(ggdal.Geometry_GeodesicLength)
-        else:
-            return self._gfun_(ggdal.Geometry_Length)
+        '''Deprecated alias of `calculate_length`.'''
+        length = self.calculate_length(geodesic)
+        return length
 
     @property
     def gtype(self):
-        '''
-        Fetch WKT name for geometry type. --> str
-
-        '''
-        stype = self._gfun_(ggdal.Geometry_GetGeometryType)
+        '''Geometry type of this geometry.'''
+        stype = self._ffi.type_code()
         return dtypes.get_gtype(stype)
-       
+
     def intersection(self, other):
         '''
         Perform spatial intersection between two Geometries.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to overlay.
 
         Returns
-        -------
+        --------
         Geometry:
             A new geometry.
-
         '''
         return self._overlay_(other, how = 'intersection')
- 
+
     def intersects(self, other):
         '''
         Determines whether two geometries intersect.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to test against.
 
@@ -820,7 +623,6 @@ class Geometry:
         --------
         bool:
             True if the geometries intersect, otherwise False.
-        
         '''
 
         return self._relationships_(other, how = 'intersects')
@@ -832,22 +634,20 @@ class Geometry:
         Returns
         --------
         bool:
-            True if the geometry has no points, otherwise False.
-        
+            True if the geometry has no point, otherwise False.
         '''
-        return bool(self._gfun_(ggdal.Geometry_IsEmpty))
+        return bool(self._ffi.is_empty())
 
     def is_measured(self):
         '''
-        See whether this geometry is measured.
+        Test if the geometry is measured.
 
         Returns
         --------
         bool:
-            True if the geometry has M coordinates.
-        
+            True if the geometry has M values, otherwise False.
         '''
-        return bool(self._gfun_(ggdal.Geometry_IsMeasured))
+        return bool(self._ffi.is_measured())
 
     def is_ring(self):
         '''
@@ -856,22 +656,20 @@ class Geometry:
         Returns
         --------
         bool:
-            True if the geometry has no points, otherwise False.
-        
+            True if the geometry is a closed ring, otherwise False.
         '''
-        return bool(self._gfun_(ggdal.Geometry_IsRing))
+        return bool(self._ffi.is_ring())
 
     def is_simple(self):
         '''
-        Returns True if the geometry is simple.
+        Test if the geometry is simple.
 
         Returns
         --------
         bool:
-            True if object is simple, otherwise False.
-        
+            True if the geometry is simple, otherwise False.
         '''
-        return bool(self._gfun_(ggdal.Geometry_IsSimple))
+        return bool(self._ffi.is_simple())
 
     def is_valid(self):
         '''
@@ -880,46 +678,44 @@ class Geometry:
         Returns
         --------
         bool:
-            True if the geometry has no points, otherwise False.
-        
+            True if the geometry is valid, otherwise False.
         '''
-        return bool(self._gfun_(ggdal.Geometry_IsValid))
+        return bool(self._ffi.is_valid())
 
-    def make_valid(self, options = []):
+    def make_valid(self, options = None):
         '''
-        Attempts to make an invalid geometry valid without losing vertices.
+        Make an invalid geometry valid without losing vertices.
 
-        **Optional
-        ----------
-        options = list[str]. Default [].
-            papszOptions to be passed in. For example: ["METHOD=STRUCTURE"].
+        Optional
+        --------
+        options = list of str. Default [].
+            Options of the operation, e.g. ['METHOD=STRUCTURE'].
 
         Returns
         --------
         Geometry:
-            A newly allocated geometry now owned by the caller.
-        
+            A new valid geometry.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_MakeValid, options)
+        options = [] if options is None else options
+        return self._wrap_geom_(self._ffi.make_valid(options))
 
     def normalize(self):
         '''
-        Attempts to bring geometry into normalized/canonical form.
+        Put the geometry into canonical form.
 
         Returns
         --------
         Geometry:
-            A newly allocated geometry now owned by the caller.
-        
+            A new normalized geometry.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_Normalize)
+        return self._wrap_geom_(self._ffi.normalize())
 
     def overlaps(self, other):
         '''
         Test for overlap.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             the other geometry to compare.
 
@@ -927,39 +723,36 @@ class Geometry:
         --------
         bool:
             True if they are overlapping, otherwise False.
-        
         '''
 
         return self._relationships_(other, how = 'overlaps')
-    
+
     def plot(self, ax = None, **kwargs):
         '''
-        Make plots of Geometry.
+        Plot this geometry.
 
-        **Optional
-        ----------
-        ax = None or matplotlib.~.AxesSubplot. Default None.
-            A matplotlib subplot. If None, a default axes will be created. 
+        Optional
+        --------
+        ax = matplotlib.axes.Axes or None. Default None.
+            Axes to draw on. None for a new one.
 
         **kwargs
-            Other plotting parameters. For more, see:
-                matplotlib.collections.PolyCollection, LineCollection or PointCollection.  
-                  
-        Returns
-        -------
-        matplotlib.~.AxesSubplot
+            Other plotting parameters, passed to matplotlib.collections.
 
+        Returns
+        --------
+        matplotlib.axes.Axes The axes with the geometry drawn on it.
         '''
 
         from ..carto import utils
 
-        if ax is None:
-            ax = utils.init_axes()
+        # 交由 init_axes 统一校验：传入非 Axes 时给 ParameterError，而不是拖到 transData
+        ax = utils.init_axes(ax)
 
         verts_and_codes = self.to_points(node = True)
 
         pl_kwargs = kwargs.copy()
-        
+
         if 'facecolors' not in pl_kwargs:
             pl_kwargs['facecolors'] = '#BED2FF'
         if 'edgecolors' not in kwargs:
@@ -988,86 +781,65 @@ class Geometry:
         ax.autoscale(tight = True)
 
         return ax
-    
+
     def point_on_surface(self):
         '''
-        Returns a point guaranteed to lie on the surface.
+        Compute a point that is guaranteed to lie inside this geometry.
 
         Returns
         --------
         Geometry:
-            A point guaranteed to lie on the surface.
-        
+            The point on the surface.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_PointOnSurface)
-
-    # def polygonize(self):
-    #     '''
-    #     Polygonizes a set of sparse edges.
-
-    #     Returns
-    #     --------
-    #     Geometry:
-    #         A new geometry or None on failure.
-        
-    #     '''
-    #     return self._gfun_to_geom_(ggdal.Geometry_Polygonize)
+        return self._wrap_geom_(self._ffi.point_on_surface())
 
     def remove_geometry(self, i):
         '''
-        remove_geometry(int iSubGeom)
+        Remove one sub-geometry.
 
         Parameters
-        -----------
-        i: int
-            Sub geom's id.
+        ----------
+        i: int.
+            Id of the sub-geometry.
+        '''
+        self._ffi.remove_geometry(i)
 
-        '''
-        self._gfun_(ggdal.Geometry_RemoveGeometry, i)
-    
     def remove_lower_dimension_sub_geoms(self):
-        '''
-        remove lower dimension sub geoms.
-        '''
-        self._gfun_(ggdal.Geometry_RemoveLowerDimensionSubGeoms)
-    
+        '''Remove sub-geometries of lower dimension.'''
+        self._ffi.remove_lower_dimension_sub_geoms()
+
     def segmentize(self, max_length):
         '''
-        Modify the geometry such it has no segment longer then the given
-        distance.
+        Cut segments so that none is longer than max_length.
 
         Parameters
-        -----------
-        max_length: float
-            the maximum distance between 2 points after segmentization
-        
+        ----------
+        max_length: float.
+            The maximum length of a segment after segmentization.
         '''
-        self._gfun_(ggdal.Geometry_Segmentize, max_length)
+        self._ffi.segmentize(max_length)
 
     def set_crs(self, crs):
         '''
-        Set the geometry's crs.
+        Set the coordinate system of this geometry.
 
         Parameters
-        -----------
-        crs: str or int.
-            The output coordinate system. Can be EPSG, WKT, Proj4, and other types of coordinate
-            characters. The default is no coordinate system!
-
+        ----------
+        crs: str, int or CoordinateReferenceSystem.
+            The coordinate system to assign.
         '''
         crs = CoordinateReferenceSystem(crs)
         if crs != self.crs:
-            self._gfun_(ggdal.Geometry_AssignSpatialReference, crs._crs)
+            self._ffi.assign_crs(crs)
 
     def set_dim(self, dim = 'XY'):
         '''
-        Set space dimension of geometry.
+        Set the space dimension of the geometry.
 
-        **Optional
-        ----------
+        Optional
+        --------
         dim = str. Default 'XY'.
-            Space dimensions. Can be 'XY', 'XYZ', 'XYM' or 'XYZM'.
-
+            Space dimension: 'XY', 'XYZ', 'XYM' or 'XYZM'.
         '''
 
         dim = dim.lower()
@@ -1075,96 +847,90 @@ class Geometry:
         zdim = True if 'z' in dim else False
         measured = True if 'm' in dim else False
 
-        self._gfun_(ggdal.Geometry_Set3D, zdim)
-        self._gfun_(ggdal.Geometry_SetMeasured, measured)
+        self._ffi.set_dim(zdim, measured)
 
     def simplify(self, tolerance, preserve_topology = False):
         '''
         Compute a simplified geometry.
 
         Parameters
-        -----------
-        tolerance: float
-            The distance tolerance for the simplification.
+        ----------
+        tolerance: float.
+            The distance tolerance of the simplification.
 
-        **Optional
-        ----------  
+        Optional
+        --------
         preserve_topology = bool. Default False.
             Simplify the geometry while preserving topology.
 
         Returns
         --------
         Geometry:
-            The simplified geometry or None if an error occurs.
-        
+            The simplified geometry.
         '''
-        if preserve_topology:
-            return self._gfun_to_geom_(ggdal.Geometry_SimplifyPreserveTopology, tolerance)
-        else:
-            return self._gfun_to_geom_(ggdal.Geometry_Simplify, tolerance)
-        
+        return self._wrap_geom_(self._ffi.simplify(tolerance, preserve_topology))
+
     def swap(self):
         '''Swap x and y coordinates.'''
-        self._gfun_(ggdal.Geometry_SwapXY)
+        self._ffi.swap_xy()
 
     def sym_difference(self, other):
         '''
         Perform spatial symmetric difference between two Geometries.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to overlay.
 
         Returns
-        -------
+        --------
         Geometry:
             A new geometry.
-
         '''
         return self._overlay_(other, how = 'sym_difference')
 
     def to_bytearray(self, stype = 'wkb'):
         '''
-        Convert a geometry into bytearray.
+        Convert the geometry into well-known binary.
 
-        **Optional
-        ----------  
+        Optional
+        --------
         stype = str. Default 'wkb'.
-            Export string type: 'iso_wkb' or 'wkb'.
+            Binary form: 'wkb' or 'iso_wkb'.
 
         Returns
         --------
-        bytes or str
-        
+        bytes
+            The binary form of the geometry.
         '''
         stype = str(stype).lower()
         if stype == 'iso_wkb':
-            return self._gfun_(ggdal.Geometry_ExportToIsoWkb)
+            return self._ffi.to_iso_wkb()
         elif stype == 'wkb':
-            return self._gfun_(ggdal.Geometry_ExportToWkb)
+            return self._ffi.to_wkb()
         else:
             types = ['iso_wkb', 'wkb']
             raise error.ParameterError(errors = stype, all_sels = types)
-        
+
     def to_crs(self, crs, copy = True):
         '''
-        Reproject geometry to new spatial reference system.
+        Reproject this geometry to another coordinate system.
 
         Parameters
-        -----------
-        crs: CoordinateReferenceSystem
-            The spatial reference system to apply.
+        ----------
+        crs: str, int or CoordinateReferenceSystem.
+            The target coordinate system.
 
-        **Optional
-        ----------  
+        Optional
+        --------
         copy = bool. Default True.
-            Whether to return a copy of the reprojected geometry.
+            Whether to return a copy, otherwise change this geometry in place.
 
         Returns
         --------
-        Geometry(copy = True) or None(copy = False):
-        
+        Geometry or None:
+            The reprojected geometry when copy is True.
         '''
 
         t_crs = CoordinateReferenceSystem(crs)
@@ -1172,11 +938,13 @@ class Geometry:
         geom = self.copy() if copy else self
         in_crs = geom.crs
         if in_crs.type == '':
-            geom.set_crs(in_crs)
+            raise error.GeomError(
+                'Cannot reproject a geometry without coordinate system, '
+                'set one with set_crs first.')
 
         elif in_crs != t_crs:
             transform = CoordinateTransformation(in_crs, t_crs)
-            geom._gfun_(ggdal.Geometry_Transform, transform._tran)
+            geom._ffi.transform(transform)
 
         if copy:
             return geom
@@ -1188,43 +956,41 @@ class Geometry:
         Returns
         --------
         dict of list of Geometry:
-            A dictionary containing lists of basic geometries categorized by their types:
-            'Polygon', 'LineString', and 'Point'.
-
+            A dictionary of basic geometries grouped by type: 'Polygon', 'LineString',
+            and 'Point'.
         '''
         geoms = {'Polygon':[], 'LineString':[], 'Point':[]}
 
         def _add_geom_(geom, gtype):
+            '''收进一个基本几何。'''
             geoms[gtype].append(geom)
 
         self._iter_sub_geom_(self, _add_geom_)
 
         return {gtype:geoms for gtype, geoms in geoms.items() if geoms}
-    
+
     def to_points(self, ndim = 2, node = False):
         '''
-        Get all points from the geometry.
+        Get all points of this geometry.
 
-        Parameters
-        -----------
-        ndim: int. Default 0.
-            The number of dimensions for each point: 2, 3 or 4. If 0, it will use the geometry's own dimension.
-        
-        **Optional
-        ----------  
-        node = bool, default False.
-            Whether to add node markers for points.
+        Optional
+        --------
+        ndim = int. Default 2.
+            Number of dimensions of each point: 2, 3 or 4.
+
+        node = bool. Default False.
+            True for matplotlib vertices and codes, False for plain points.
 
         Returns
         --------
-        list of x, y points, vert's codes(codes = True):
-            A list containing all points in the geometry.
-
+        list or dict:
+            The points, or the vertices and codes of each geometry type.
         '''
         def _get_points_(geom, gtype):
+            '''取一个基本几何的点。'''
             c_geom = len(geom)
             if c_geom == 0:
-                pts = geom._gfun_(ggdal.Geometry_GetPoints, ndim)
+                pts = geom._ffi.points(ndim)
                 points[gtype].append(pts)
             else:
                 for i in range(c_geom):
@@ -1239,45 +1005,49 @@ class Geometry:
             return to_mpl_verts_and_codes(points)
         else:
             return sum(points.values(), [])
-        
+
     def to_precision(self, precision):
         '''
-        Set the geometry's precision.
+        Set the precision of the geometry coordinates.
 
         Parameters
-        -----------
+        ----------
         precision: float.
-            Geometric coordinate precision. e.g: 0.001.
+            Coordinate precision, e.g. 0.001.
 
+        Returns
+        --------
+        Geometry:
+            A new geometry with the given precision.
         '''
-        geom = self._gfun_to_geom_(ggdal.Geometry_SetPrecision, precision)
+        geom = self._wrap_geom_(self._ffi.set_precision(precision))
         return geom
 
     def to_str(self, stype = 'wkt'):
         '''
-        Convert a geometry into str / bytes.
+        Convert the geometry into text.
 
-        **Optional
-        ----------  
+        Optional
+        --------
         stype = str. Default 'wkt'.
-            Export string type: 'iso_wkt', 'json', 'kml' or 'wkt'.
+            Text form: 'wkt', 'iso_wkt', 'json', 'kml' or 'gml'.
 
         Returns
         --------
         str
-        
+            The text form of the geometry.
         '''
         stype = str(stype).lower()
         if stype == 'iso_wkt':
-            return self._gfun_(ggdal.Geometry_ExportToIsoWkt)
+            return self._ffi.to_iso_wkt()
         elif stype == 'json':
-            return self._gfun_(ggdal.Geometry_ExportToJson)
+            return self._ffi.to_json()
         elif stype == 'kml':
-            return self._gfun_(ggdal.Geometry_ExportToKML)
+            return self._ffi.to_kml()
         elif stype == 'wkt':
-            return self._gfun_(ggdal.Geometry_ExportToWkt)
+            return self._ffi.to_wkt()
         elif stype == 'gml':
-            return self._gfun_(ggdal.Geometry_ExportToGML)
+            return self._ffi.to_gml()
         else:
             stypes = ['iso_wkt', 'json', 'kml', 'gml', 'wkt']
             raise error.ParameterError(errors = stype, all_sels = stypes)
@@ -1287,7 +1057,7 @@ class Geometry:
         Test for touching.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             the other geometry to compare.
 
@@ -1300,38 +1070,37 @@ class Geometry:
 
     def unary_union(self):
         '''
-        Union all sum Geometries.
+        Union all sub-geometries into one geometry.
 
         Returns
-        -------
+        --------
         Geometry
-
+            The union.
         '''
-        return self._gfun_to_geom_(ggdal.Geometry_UnaryUnion)
- 
+        return self._wrap_geom_(self._ffi.unary_union())
+
     def union(self, other):
         '''
         Perform spatial union between two Geometries.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             The other geometry to overlay.
 
         Returns
-        -------
+        --------
         Geometry:
             A new geometry.
-
         '''
         return self._overlay_(other, how = 'union')
-    
+
     def within(self, other):
         '''
         Test for containment.
 
         Parameters
-        -----------
+        ----------
         other: Geometry.
             the other geometry to compare.
 
@@ -1339,17 +1108,16 @@ class Geometry:
         --------
         bool:
             True if this is within other, otherwise False.
-        
         '''
         return self._relationships_(other, how = 'within')
 
     def wkb_size(self):
         '''
-        Returns size of related binary representation.
+        Size of the well-known binary form of this geometry.
 
         Returns
         --------
-        int 
+        int
+            Number of bytes.
         '''
-        return self._gfun_(ggdal.Geometry_WkbSize)
-    
+        return self._ffi.wkb_size()

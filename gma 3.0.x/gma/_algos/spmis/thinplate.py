@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""薄板样条算法核心：多项式基、T 矩阵与薄板条件项。"""
+'''薄板样条算法核心：多项式基、T 矩阵与薄板条件项。'''
 
 import itertools
 
@@ -11,12 +11,12 @@ from .static import _STPS_TABLE_N, _STPS_CHUNK, _KNOT_QUERY_K, _KNOT_REBUILD_DIV
 # 距离与径向基
 # --------------------------------------------------------------------------- #
 def sqdist(a, b):
-    """逐对计算平方欧氏距离。"""
+    '''逐对计算平方欧氏距离。'''
     return spatial.distance.cdist(a, b, metric="sqeuclidean")
 
 
 def radial_basis(r2, p):
-    """当 p 为偶数时返回 r^p log(r)，否则返回 r^p。"""
+    '''当 p 为偶数时返回 r^p log(r)，否则返回 r^p。'''
     if p % 2:
         return np.power(r2, p / 2.0)
     with np.errstate(divide = 'ignore', invalid = 'ignore'):
@@ -37,7 +37,7 @@ _STPS_TABLES = {}
 
 
 def _stps_series_exact_(t, m = 2, lmax = 400):
-    """原始三项递推实现，仅在建表时调用。"""
+    '''原始三项递推实现，仅在建表时调用。'''
     s = 3.0 / (1 * 2) ** m * t                      # l = 1 项
     p0 = np.ones_like(t)
     p1 = t.copy()
@@ -55,11 +55,10 @@ def _build_stps_table_(m, lmax):
 
 
 def stps_series(t, m = 2, lmax = 400):
-    """球面薄板样条核的级数部分，均匀表 + 线性插值实现。
-
+    '''球面薄板样条核的级数部分，均匀表 + 线性插值实现。
     t 为两点夹角余弦，超出 [-1, 1] 时按端点取值；表按 (m, lmax) 缓存。
     按行分块并原地完成插值运算，避免为大矩阵分配多份同尺寸临时数组。
-    """
+    '''
     key = (int(m), int(lmax))
     vals = _STPS_TABLES.get(key)
     if vals is None:
@@ -90,11 +89,10 @@ def stps_series(t, m = 2, lmax = 400):
 
 
 def spherical_kernel_matrix(x, m, knots = None, lmax = 400):
-    """球面薄板样条核 1/(4pi) * sum (2l+1)/(l(l+1))^m P_l(cos t)。
-
+    '''球面薄板样条核 1/(4pi) * sum (2l+1)/(l(l+1))^m P_l(cos t)。
     x 与 knots 为单位球上的三维坐标，t 为两点夹角，cos t = 1 - d^2 / 2。
     点落在单位球上，d^2 直接用点积给出，省掉逐对坐标差。
-    """
+    '''
     k = x if knots is None else knots
     # 1 - (2 - 2*dot)/2 恒等于 dot，直接用点积省去多次逐元素运算
     t = np.clip(x @ k.T, -1.0, 1.0)
@@ -105,8 +103,7 @@ def spherical_kernel_matrix(x, m, knots = None, lmax = 400):
 # 变量变换
 # --------------------------------------------------------------------------- #
 def make_x_transform_fun(x_transform):
-    """由 (code, params) 构造自变量变换函数，None 与原值码返回恒等函数。
-
+    '''由 (code, params) 构造自变量变换函数，None 与原值码返回恒等函数。
     0、7、8  原值
     1        x / p0
     2        x * p0
@@ -114,25 +111,26 @@ def make_x_transform_fun(x_transform):
     4        sqrt(x)
     5        p0 * exp(p1 * x)
     6        p0 * asinh(x / p1)
-    """
+    '''
     if x_transform is None:
         return lambda x:x
     if not isinstance(x_transform, (tuple, list)) or len(x_transform) != 2:
-        raise error.SpmisError('x_transform must be a (code, params) pair')
+        raise error.ParameterError('x_transform must be a (code, params) pair')
     code, params = x_transform
     if code not in (0, 1, 2, 3, 4, 5, 6, 7, 8):
-        raise error.SpmisError('illegal x_transform code %s' % code)
+        raise error.ParameterError('illegal x_transform code %s' % code)
     p = params if isinstance(params, (tuple, list)) else (params,)
     p = tuple(p)
     need = {1:1, 2:1, 3:2, 5:2, 6:2}
     if code in need and len(p) != need[code]:
-        raise error.SpmisError('x_transform code %s needs %s parameters'
+        raise error.ParameterError('x_transform code %s needs %s parameters'
                                % (code, need[code]))
     # if points is not None:
     #     if code == 3 and np.any(points + p[1] <= 0):
-    #         raise error.SpmisError('x_transform log needs coordinates above -p1')
+    #         raise error.ParameterError('x_transform log needs coordinates above -p1')
     #     if code == 4 and np.any(points < 0):
-    #         raise error.SpmisError('x_transform sqrt needs non-negative coordinates')
+    #         raise error.ParameterError(
+    #             'x_transform sqrt needs non-negative coordinates')
     if code in (0, 7, 8):
         return lambda x:x
     if code == 1:
@@ -149,32 +147,30 @@ def make_x_transform_fun(x_transform):
 
 
 def _parse_z_transform_(z_transform): # , values=None):
-    """把 z_transform 规范为 (code, msr)：None 视为 0，并校验码与取值域。"""
+    '''把 z_transform 规范为 (code, msr)：None 视为 0，并校验码与取值域。'''
     if z_transform is None:
         return 0, 0.0
     if not isinstance(z_transform, (tuple, list)) or len(z_transform) != 2:
-        raise error.SpmisError('z_transform must be a (code, msr) pair')
+        raise error.ParameterError('z_transform must be a (code, msr) pair')
     code, msr = z_transform
     if code not in (0, 1, 2):
-        raise error.SpmisError('z_transform code must be 0, 1 or 2')
+        raise error.ParameterError('z_transform code must be 0, 1 or 2')
     msr = float(msr)
     # if values is not None:
     #     if code == 1 and np.any(values <= 0):
-    #         raise error.SpmisError('z_transform log needs positive values')
+    #         raise error.ParameterError('z_transform log needs positive values')
     #     if code == 2 and np.any(values < msr):
-    #         raise error.SpmisError('z_transform sqrt needs values not below msr')
+    #         raise error.ParameterError('z_transform sqrt needs values not below msr')
     return code, msr
 
 
 def make_z_transform_and_restore_funs(z_transform):
-    """由 (code, msr) 构造因变量的正向变换函数。
-
+    '''由 (code, msr) 构造因变量的正向变换函数。
     代码    变换               还原
-    0       原值               原值  
+    0       原值               原值
     1       log(y)             exp(z)
     2       sqrt(y - msr)      z ** 2 + msr
-
-    """
+    '''
     code, msr = _parse_z_transform_(z_transform)
 
     if code == 1:
@@ -184,9 +180,10 @@ def make_z_transform_and_restore_funs(z_transform):
         return np.log, restore
     if code == 2:
         def restore(values, sigma):
-            return values ** 2 + msr, None if sigma is None else 2.0 * np.abs(values) * sigma
+            return values ** 2 + msr, None if sigma is None else 2.0 * np.abs(
+                values) * sigma
         return lambda v:np.sqrt(v - msr), restore
-    
+
     return lambda v:v, lambda values, sigma:(values, sigma)
 
 
@@ -194,15 +191,14 @@ def make_z_transform_and_restore_funs(z_transform):
 # 节点筛选
 # --------------------------------------------------------------------------- #
 def select_knots(x, n_knots):
-    """逐步删除最近邻距离最小的点，保留 n_knots 个节点。
-
+    '''逐步删除最近邻距离最小的点，保留 n_knots 个节点。
     最近邻用 cKDTree 增量维护：每轮只重查"最近邻被删掉"的点。
     并列时先删除依赖点更多的，再取依赖距离更小的，最后取离原点更近的。
-    """
+    '''
     n = x.shape[0]
 
     if not 1 <= n_knots < n:
-        raise error.SpmisError(f'n_knots must be in [1, {n - 1}], got {n_knots}')
+        raise error.ParameterError(f'n_knots must be in [1, {n - 1}], got {n_knots}')
 
     scale = x.std(axis = 0, ddof = 1)
     scale[scale == 0.0] = 1.0
@@ -271,14 +267,14 @@ def select_knots(x, n_knots):
 # 多项式基
 # --------------------------------------------------------------------------- #
 def poly_exponents(d, m):
-    """返回总次数小于 m 的所有 d 维指数，按总次数和字典序排列。"""
+    '''返回总次数小于 m 的所有 d 维指数，按总次数和字典序排列。'''
     exps = [e for e in itertools.product(range(m), repeat=d) if sum(e) <= m - 1]
     exps.sort(key=lambda e: (sum(e), e))
     return exps
 
 
 def poly_basis(x, exps):
-    """按指数逐列计算单项式值。"""
+    '''按指数逐列计算单项式值。'''
     powers = np.array(exps, dtype=int)
     return np.prod(x[:, None, :] ** powers[None, :, :], axis=2)
 
@@ -287,7 +283,7 @@ def poly_basis(x, exps):
 # 笛卡尔核
 # --------------------------------------------------------------------------- #
 def kernel_matrix(x, m, knots=None):
-    """计算所有点对的径向基，并用 1/(8π) 归一化。"""
+    '''计算所有点对的径向基，并用 1/(8π) 归一化。'''
     k = x if knots is None else knots
     d = x.shape[1]
     p = 2 * m - d
@@ -307,8 +303,7 @@ GCV = namedtuple('GCV', ['rho', 'gcv', 'trace', 'rss', 'n', 'sigma2'])
 
 
 class TPSFit:
-    """带节点的薄板样条模型：f(x) = Q(x)a + T(x)b。
-
+    '''带节点的薄板样条模型：f(x) = Q(x)a + T(x)b。
     Q 为数据点与节点之间的径向基，T 为总次数小于 order 的多项式基。
     求解方程：
 
@@ -317,7 +312,7 @@ class TPSFit:
         [ Tk'              0      0  ] [c]   [0]
 
     cov 为附加线性协变量；weights 为残差权重；rho 为平滑系数。
-    """
+    '''
 
     def __init__(self, order = 2, kernel = None, exps = None):
         self.m = order
@@ -327,7 +322,7 @@ class TPSFit:
     def __repr__(self):
         if hasattr(self, "n"):
             return (f"TPSFit(order={self.m}, n={self.n}, q={self.q}, d={self.d}, "
-                    f"rho={self._rho:.3g}, edf={self.trace:.1f})")
+                f"rho={self._rho:.3g}, " f"edf={self.trace:.1f})")
         return f"TPSFit(order={self.m})"
 
     def fit(self, x, z, cov=None, weights=None, rho=1.0, knots=None, knot_cov=None):
@@ -339,7 +334,8 @@ class TPSFit:
         self.q = self.knots.shape[0]
 
         self.cov = cov
-        self.knot_cov = None if cov is None else (self.cov if knot_cov is None else knot_cov)
+        self.knot_cov = None if cov is None else (
+            self.cov if knot_cov is None else knot_cov)
 
         if self._exps_given is None:
             self._exps = poly_exponents(self.d, self.m)
@@ -433,7 +429,7 @@ class TPSFit:
         return GCV(self._rho, g, self.trace, self.rss, self.n, self.sigma2)
 
     def predict(self, x, cov=None, se=False):
-        """在 x 处计算曲面值。se='fitted' 为模型标准误，'observed' 再加数据误差方差。"""
+        '''在 x 处计算曲面值。se='fitted' 为模型标准误，'observed' 再加数据误差方差。'''
         qnew = self._kernel(x, self.m, knots=self.knots)
         tnew = poly_basis(x, self._exps)
         if cov is not None:
@@ -460,10 +456,9 @@ class TPSFit:
 
 def gcv_optimize(x, z, knots, order=2, rho0=1.0, cov=None, knot_cov=None,
                  kernel=None, exps=None):
-    """在 rho 的对数尺度上最小化 GCV 并返回拟合结果。
-
+    '''在 rho 的对数尺度上最小化 GCV 并返回拟合结果。
     所有试算复用同一个 TPSFit 的几何矩阵和右端项。
-    """
+    '''
     fit = TPSFit(order, kernel=kernel, exps=exps).fit(
         x, z, knots=knots, rho=rho0, cov=cov, knot_cov=knot_cov)
 
@@ -475,7 +470,7 @@ def gcv_optimize(x, z, knots, order=2, rho0=1.0, cov=None, knot_cov=None,
     vals[~np.isfinite(vals)] = np.inf
     i = int(np.argmin(vals))
     res = optimize.minimize_scalar(score, method="bounded", options={"xatol": 1e-8},
-                          bounds=(logs[max(i - 1, 0)], logs[min(i + 1, len(logs) - 1)]))
+        bounds=(logs[max(i - 1, 0)], logs[min(i + 1, len(logs) - 1)]))
     fit.gcv(np.exp(res.x))
     return fit
 
@@ -484,7 +479,7 @@ def gcv_optimize(x, z, knots, order=2, rho0=1.0, cov=None, knot_cov=None,
 # 曲面求值
 # --------------------------------------------------------------------------- #
 def surface_value(x, a, b, order, knots):
-    """用拟合系数 a、b 计算 Q(x)a + T(x)b。"""
+    '''用拟合系数 a、b 计算 Q(x)a + T(x)b。'''
     if x.ndim == 1:
         x = x[:, None]
     a = a.ravel()

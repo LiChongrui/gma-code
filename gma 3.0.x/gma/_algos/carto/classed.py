@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""分级符号化：分等、配色与区间标签。"""
+'''分级符号化：分等、配色与区间标签。'''
 
 from . import np, plt, cor, error
 
@@ -24,8 +24,8 @@ def _sorted_(values, k):
     v = v[~np.isnan(v)]
 
     if v.size == 0:
-        raise error.PlotError('No numeric value is available for classification. '
-                              'Check the field, or drop the records without a value first.')
+        raise error.FieldError('No numeric value is available for classification. '
+            'Check the field, or drop the ' 'records without a value first.')
 
     k = max(1, min(int(k), np.unique(v).size))
 
@@ -74,32 +74,31 @@ def breaks_(values, method = 'quantile', k = 5):
     values: list or array.
         Numeric values to be classified. Missing values are ignored.
 
-    **Optional
-    ----------
+    Optional
+    --------
     method = str. Default 'quantile'.
-        Classification method: 'quantile' (equal count), 'equal' (equal interval)
-        or 'jenks' (natural breaks).
+        Classification method: 'quantile' (equal count), 'equal' (equal interval) or
+        'jenks' (natural breaks).
 
     k = int. Default 5.
-        Number of classes, at least 1. Reduced to the number of unique values when
-        that is smaller.
+        Number of classes, at least 1. Reduced to the number of unique values when that
+        is smaller.
 
     Returns
-    -------
+    --------
     numpy.ndarray. Class breaks with both ends included, length = classes + 1.
 
-    **Note
+    Note
     ----------
     When 'jenks' meets more than 2000 values, the breaks are estimated on a rank-even
-    subsample of 2000 values so the cost stays bounded; the classes are then assigned
-    by the estimated breaks. The subsample is deterministic, not random.
-
+    subsample of 2000 values so the cost stays bounded; the classes are then assigned by
+    the estimated breaks. The subsample is deterministic, not random.
     '''
 
     method = str(method).lower()
     if method not in ('quantile', 'equal', 'jenks'):
-        raise error.PlotError(f"Unknown classification method '{method}'. "
-                              "Use one of: 'quantile', 'equal', 'jenks'.")
+        raise error.ParameterError(f"Unknown classification method '{method}'. "
+            "Use one of: 'quantile', " "'equal', 'jenks'.")
 
     v, k = _sorted_(values, k)
 
@@ -183,8 +182,8 @@ def groups_(values):
             counts[t] = counts.get(t, 0) + 1
 
     if not counts:
-        raise error.PlotError('No value is available for classification. '
-                              'Check the field, or drop the records without a value first.')
+        raise error.FieldError('No value is available for classification. '
+            'Check the field, or drop the ' 'records without a value first.')
 
     levels = list(counts)
 

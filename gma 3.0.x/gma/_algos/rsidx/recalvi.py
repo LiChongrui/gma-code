@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""植被指数与地表温度结合的干旱指数（VSWI、TVDI）的算法实现。"""
+'''植被指数与地表温度结合的干旱指数（VSWI、TVDI）的算法实现。'''
 
 from . import np, namedtuple, error
 from .utils import _safe_div_, VIDataPreparationBase
@@ -20,7 +20,8 @@ class VegetationSupplyWaterIndex(VIDataPreparationBase):
 class TemperatureVegetationDrought(VIDataPreparationBase):
     '''温度植被干旱指数：按植被指数分桶拟合干湿边，再逐像元无量纲化'''
 
-    def __init__(self, vi, lst, vi_range = (0.2, 0.8), lst_range = (200.0, 350.0), delta = 0.01,
+    def __init__(self, vi, lst, vi_range = (0.2, 0.8), lst_range = (200.0, 350.0),
+        delta = 0.01,
                  vi_nodata = None, lst_nodata = None, out_nodata = -1.0):
 
         self._vi, self._lst = self._prepare_(vi, lst)
@@ -34,31 +35,35 @@ class TemperatureVegetationDrought(VIDataPreparationBase):
         self._check_()
 
     def _check_(self):
-        '''校验拟合区间与分桶步长，非法输入抛 RSVIError。'''
+        '''校验拟合区间与分桶步长，非法输入抛 ParameterError。'''
         if len(self._vi_range) != 2 or len(self._lst_range) != 2:
-            raise error.RSVIError(f'vi_range and lst_range must each contain 2 values! '
-                                  f'Set value: {self._vi_range}, {self._lst_range}!')
+            raise error.ParameterError(f'vi_range and lst_range must each contain 2 '
+                f'values! ' f'Set value: {self._vi_range}, ' f'{self._lst_range}!')
 
         self._vi_min, self._vi_max = [float(v) for v in self._vi_range]
         self._lst_min, self._lst_max = [float(v) for v in self._lst_range]
 
         if not (self._vi_min < self._vi_max and self._lst_min < self._lst_max):
-            raise error.RSVIError(f'Range must be increasing! '
-                                  f'Set value: {self._vi_range}, {self._lst_range}!')
+            raise error.ParameterError(f'Range must be increasing! '
+                f'Set value: {self._vi_range}, ' f'{self._lst_range}!')
 
         if not self._delta > 0:
-            raise error.RSVIError(f'delta must be positive! Set value: {self._delta}!')
+            raise error.ParameterError(
+                f'delta must be positive! Set value: {self._delta}!')
 
     def _fit_edges_(self, vi, lst):
         '''按分桶取干湿边并拟合直线，返回桶心、干湿边温度与两条直线的系数。'''
         # 参与干湿边拟合的样本：落在有效区间且非缺失
-        fit_loc = (vi >= self._vi_min) & (vi <= self._vi_max) & (lst >= self._lst_min) & (lst <= self._lst_max) \
-                & np.isfinite(vi) & np.isfinite(lst)
+        fit_loc = ((vi >= self._vi_min) & (vi <= self._vi_max)
+                   & (lst >= self._lst_min) & (lst <= self._lst_max)
+                   & np.isfinite(vi) & np.isfinite(lst))
         fit_vi, fit_lst = vi[fit_loc], lst[fit_loc]
 
         # 植被指数分桶（左闭右开），每桶取最高温为干边、最低温为湿边
         n_bins = max(int(np.ceil((self._vi_max - self._vi_min) / self._delta)), 1)
-        bin_idx = np.clip(np.floor((fit_vi - self._vi_min) / self._delta).astype(np.int64), 0, n_bins - 1)
+        bin_idx = np.clip(
+            np.floor((fit_vi - self._vi_min) / self._delta).astype(np.int64), 0,
+            n_bins - 1)
 
         count = np.bincount(bin_idx, minlength = n_bins)
         dry_bin = np.full(n_bins, -np.inf)
@@ -68,8 +73,8 @@ class TemperatureVegetationDrought(VIDataPreparationBase):
 
         keep = count > 0
         if keep.sum() < 2:
-            raise error.RSVIError(f'At least 2 vegetation index bins require samples! '
-                                  f'Valid bins: {int(keep.sum())}!')
+            raise error.FieldError(f'At least 2 vegetation index bins require samples! '
+                f'Valid bins: {int(keep.sum())}!')
 
         x_vi = self._vi_min + (np.arange(n_bins)[keep] + 0.5) * self._delta
         dry_lst, wet_lst = dry_bin[keep], wet_bin[keep]
@@ -96,7 +101,8 @@ class TemperatureVegetationDrought(VIDataPreparationBase):
         dry_edge = dry_a * vi + dry_b
         wet_edge = wet_a * vi + wet_b
         tvdi = np.full(vi.shape, self._out_nodata, dtype = float)
-        tvdi[loc] = _safe_div_(lst - wet_edge, dry_edge - wet_edge, self._out_nodata)[loc]
+        tvdi[loc] = _safe_div_(lst - wet_edge, dry_edge - wet_edge,
+            self._out_nodata)[loc]
 
         res = namedtuple('TVDI', ['TVDI', 'x_vi', 'wet_lst', 'dry_lst',
                                   'wet_a', 'wet_b', 'dry_a', 'dry_b'])

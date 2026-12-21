@@ -1,5 +1,23 @@
 # -*- coding: utf-8 -*-
-"""内置制图资源：世界底图、标记路径与地图外观名表。"""
+'''
+Built-in cartographic resources: world base layer, marker paths and the table of map
+appearance names.
+
+Examples
+--------
+>>> from gma.carto import inres
+>>> print(inres.Composs.Normal1.__name__)
+CompassNormal1
+>>> print(inres.ScaleBar.Normal1.__name__)
+ScaleBarNormal1
+>>> ly = inres.WorldLayer.Country
+>>> print(ly.name, len(ly), ly.gtype)
+GMA_World_Country_50m 239 MultiPolygon
+>>> print(inres.WorldDataset.DEM.shape)
+(1, 900, 1800)
+>>> print(inres.MarkerPath.Heart(size = 2).vertices.shape)
+(100, 2)
+'''
 
 from .._algos.carto import resources as _res
 from .._algos.carto import appearance as _ap
