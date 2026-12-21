@@ -1243,3 +1243,18 @@ base._paths, mark._paths = paths[:n_base], paths[n_base:]
 `line` / `circ` / `text` 图元，`COMPASS` 与 `BAR` 两套 builder，包围盒自适应 + 每卡导出 PNG），
 八个指北针与七个比例尺全部实时绘制，缩放、字号、`poly_size`、`pad`、`divisions` 等参数可即时调。
 几何照 `appearance.py` 的常量逐条移植，页面与代码同源。
+
+### 27.7 站点页归属迁移
+
+指北针与比例尺的成员目录页原先挂在 `carto/inres/` 下，与 `MarkerPath`、`WorldLayer`、
+`WorldDataset` 这类内置资源并列，找外观的人不会去那里翻。本轮只改归属、不改内容：两页连同
+`Appearance` 契约页一起移入 `carto/appearance/`，`inres` 只留真正的资源类。
+
+| 项目 | 结果 |
+| --- | --- |
+| 新位置 | `carto/appearance/Appearance.md`、`Composs.md`、`ScaleBar.md`（`git mv`，内容除链接外未动） |
+| 侧边栏 | `appearance` 组收入三页，`inres` 组只留 `MarkerPath` / `WorldLayer` / `WorldDataset` |
+| 链接 | `README.md` 正文与表格、`Appearance.md` 的 Related 段改到新路径，`Composs.md` 的 `./Appearance.md` 因同目录仍有效 |
+| 顺带修正 | `Appearance.md` 的 “the three built-in compasses” 改为 “the eight”，`README.md` 表格的成员清单补齐八个 |
+| 验证 | `pytest tests -q` **351 passed**（`test_docs_examples` 按 `GMA_DOCS` 递归扫描，换路径不影响用例收集） |
+| 站点提交 | `4d5b07bb9` |
