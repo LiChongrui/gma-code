@@ -402,3 +402,58 @@ geo 之外仍有 70 个文件与本地安装版不同（`gio.py` 12 vs 242 行�
 
 备份：`%TEMP%\gma_site_bak_20261221`（151 个文件）。回滚把它覆盖回 `docs/`、
 `.vuepress/config/` 与 `code/*.py` 即可。
+
+## 十七、xarray 双向桥
+
+对比评估把「不返回 xarray」列为结构性缺口：dask、zarr、hvplot 这一层进不来的根因，
+不是缺功能，而是数据模型不同。这一节只做桥，不动数据模型——`Dataset` 仍是唯一载体，
+xarray 只在进出时出现。
+
+xarray 不列入必需依赖：`import gma` 之后 `sys.modules` 里没有 `xarray`，两个入口都在
+函数体内惰性导入，缺失时抛 `GMAError` 并提示 `pip install xarray`。
+
+| 项目 | 内容 |
+| --- | --- |
+| 新增模块 | `_algos/geo/xrio.py`（330 行），导出与导入的全部逻辑都在这里 |
+| 新入口 | `Dataset.to_xarray(bands, mask, band_dim, y_dim, x_dim)`、`gio.from_xarray(obj, variable, crs, geo_transform, nodata, x_dim, y_dim)` |
+| 转发层 | 两个入口都只做参数转交，不复制逻辑；`gio.py` 新增 `from ._algos.geo import xrio as _xr` |
+| 站点 | 新增 `gio/from_xarray.md`，`gio/Dataset.md` 增 `to_xarray`（插在 `to_file` 与 `write_array` 之间），`sidebar.js` 加 1 行 |
+
+导出的形状与坐标：
+
+| 项 | 规则 |
+| --- | --- |
+| 变量 | 固定一个，名 `data` |
+| 维度 | 单波段 `(y, x)`；多波段 `(band, y, x)`，波段坐标为 1..n |
+| 坐标 | 像元中心，由 `geo_transform` 推：`x = xmin + (i + 0.5) * xres`、`y = ymax + (j + 0.5) * yres` |
+| 属性 | `nodata`、`transform`（6 元组）、`crs_wkt`、`driver` |
+| `mask` | 打开后按 `nodata` 置 `NaN` 并升到 `float64`，默认关，值原样输出 |
+
+导入的推断顺序：
+
+| 项 | 规则 |
+| --- | --- |
+| 变量 | `DataArray` 直用；`Dataset` 须唯一数据变量（跳过 `spatial_ref`），否则要求 `variable` |
+| 维度 | `x` 依次试 `x`/`lon`/`longitude`/`long`，退到最后维；`y` 试 `y`/`lat`/`latitude`，退到 `x` 前一维；剩下那维即波段维 |
+| 变换 | 由坐标差推 `(x0 - xres/2, xres, 0, y0 - yres/2, 0, yres)`，要求等间距、x 递增、y 递减 |
+| 坐标系 | 依次取 `crs_wkt`、`spatial_ref`、`crs`、`wkt`、`epsg` |
+| nodata | 依次取 `nodata`、`_FillValue`、`missing_value`；都没有而值里有 `NaN` 则用 `NaN` |
+| 类型 | 布尔转 `Byte`，其余按数组类型交 `Dataset` 归一 |
+
+几处明确的取舍：
+
+- 旋转仿射（`xrot` / `yrot` 非零）无法由一维坐标表示，导出只把 6 个系数留在 `transform`
+  属性里，坐标按对角项算；导入不接受旋转。
+- 不创建 `spatial_ref` 变量。它会让 `from_xarray` 面对两个变量，收益只是一个与
+  rioxarray 同名的坐标；WKT 放属性已够 `rio.write_crs(ds.attrs['crs_wkt'])` 使用。
+- 不带 `encoding`、不惰性、不分块。全量读进内存，大栅格按窗口自己切。
+- 除上表四项，其余属性不带走，避免把绘图参数写成地理元数据。
+
+验证：
+
+| 项目 | 结果 |
+| --- | --- |
+| `_xrio_check.py` | 49 项全过，含单/多波段往返、维度推断、`lat`/`lon`、`variable` 选择、属性推断、4 维/非等间距/y 递增/非 xarray 四类错误路径、布尔与整型、无变换数据集 |
+| `_xrio_optional.py` | `import gma` 后 `xarray` 不在 `sys.modules`；屏蔽 `xarray` 导入后调用得到 `GMAError` 与安装提示 |
+| 回归 | `_api_probe.py` 237/237、`_p0_verify.py` 12/12、`_p1_verify.py` 9/9、`_opt_verify.py` 27/27 |
+| 站点 | `gio/*.md` 129 块全过，其中新增 3 块 |

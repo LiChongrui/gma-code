@@ -1692,6 +1692,54 @@ class Dataset(AlgebraicMixin, AnalysisMixin):
 
         return buf_array
 
+    def to_xarray(self, bands = None, mask = False, band_dim = 'band',
+                  y_dim = 'y', x_dim = 'x'):
+        '''
+        Export this dataset as an xarray.Dataset.
+
+        Optional
+        --------
+        bands = int, list or None. Default None.
+            Bands to export, starting from 1. None for all bands.
+
+        mask = bool. Default False.
+            Whether to replace the nodata values with NaN.
+
+        band_dim = str. Default 'band'.
+            Name of the band dimension.
+
+        y_dim = str. Default 'y'.
+            Name of the row dimension.
+
+        x_dim = str. Default 'x'.
+            Name of the column dimension.
+
+        Returns
+        --------
+        xarray.Dataset
+            One variable named 'data', with the grid at pixel centres as
+            coordinates, and the attributes 'nodata', 'transform' and 'crs_wkt'.
+
+        Note
+        -----
+        All values are read into memory at once. A single band becomes a 2-dim
+        variable, several bands become 3-dim with the band ids 1..n as
+        coordinate.
+
+        Examples
+        --------
+        >>> from gma import gio, sample_data
+        >>> ds = gio.open_raster(sample_data.path('dem'))
+        >>> xds = ds.to_xarray()
+        >>> print(xds['data'].dims, xds['data'].shape)
+        ('y', 'x') (120, 120)
+        '''
+        from . import xrio
+
+        res = xrio.to_xarray(self, bands, mask, band_dim, y_dim, x_dim)
+
+        return res
+
     def to_bytearray(self, row_off = 0, column_off = 0, row_size = None,
                      column_size = None, sel_bands = None):
         '''

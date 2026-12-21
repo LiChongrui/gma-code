@@ -26,6 +26,7 @@ open_file                 Open a raster or vector file as a GeoDatabase.
 open_vector               Open one layer of a vector file.
 open_raster               Open one raster dataset of a raster file.
 read_dataframe            Read a pandas DataFrame as a Layer.
+from_xarray               Create a raster dataset from an xarray object.
 
 Examples
 --------
@@ -47,6 +48,7 @@ from ._algos.geo import field as _fd
 from ._algos.geo import geodatabase as _gd
 from ._algos.geo import geometry as _gm
 from ._algos.geo import layer as _ly
+from ._algos.geo import xrio as _xr
 
 
 Layer = _ly.Layer
@@ -240,3 +242,67 @@ def read_dataframe(df, geom_col = None, crs = 'WGS84', encoding = 'WKT',
     2 Point WGS 84
     '''
     return _ly.read_dataframe(df, geom_col, crs, encoding, gtype, **kwargs)
+
+
+def from_xarray(obj, variable = None, crs = None, geo_transform = None,
+                nodata = None, x_dim = None, y_dim = None):
+    '''
+    Create a raster dataset from an xarray object.
+
+    Parameters
+    ----------
+    obj: DataArray or Dataset.
+        The xarray object to convert.
+
+    Optional
+    --------
+    variable = str or None. Default None.
+        Variable to convert when obj is a Dataset. None to use the only one.
+
+    crs = str, int, CoordinateReferenceSystem or None. Default None.
+        Coordinate system of the result. None to read the attributes 'crs_wkt',
+        'spatial_ref', 'crs', 'wkt' or 'epsg' of the values.
+
+    geo_transform = tuple or None. Default None.
+        Geo transform as (x min, x res, x rot, y max, y rot, y res). None to infer
+        it from the evenly spaced coordinates of the grid.
+
+    nodata = float or None. Default None.
+        Nodata value of the result. None to read the attributes 'nodata',
+        '_FillValue' or 'missing_value', and then to use NaN if the values hold
+        it.
+
+    x_dim = str or None. Default None.
+        Name of the column dimension. None to use x, lon, longitude or long, and
+        then the last dimension.
+
+    y_dim = str or None. Default None.
+        Name of the row dimension. None to use y, lat or latitude, and then the
+        dimension before x_dim.
+
+    Returns
+    --------
+    Dataset
+        The converted raster dataset.
+
+    Note
+    -----
+    xarray is an optional dependency, imported only by this function and
+    `Dataset.to_xarray`. The grid must be north-up: coordinates increase along x
+    and decrease along y.
+
+    Examples
+    --------
+    >>> import numpy as np, xarray as xr
+    >>> from gma import gio
+    >>> da = xr.DataArray(np.arange(12).reshape(3, 4).astype('float32'),
+    ...                   dims = ('y', 'x'),
+    ...                   coords = {'x': [0.5, 1.5, 2.5, 3.5],
+    ...                             'y': [2.5, 1.5, 0.5]})
+    >>> ds = gio.from_xarray(da)
+    >>> print(ds.shape, ds.resolution)
+    (1, 3, 4) (1.0, 1.0)
+    '''
+    return _xr.from_xarray(obj, variable, crs, geo_transform, nodata, x_dim,
+                           y_dim)
+
