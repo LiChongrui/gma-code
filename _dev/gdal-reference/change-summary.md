@@ -461,3 +461,56 @@ xarray 不列入必需依赖：`import gma` 之后 `sys.modules` 里没有 `xarr
 | `_xrio_optional.py` | `import gma` 后 `xarray` 不在 `sys.modules`；屏蔽 `xarray` 导入后调用得到 `GMAError` 与安装提示 |
 | 回归 | `_api_probe.py` 237/237、`_p0_verify.py` 12/12、`_p1_verify.py` 9/9、`_opt_verify.py` 27/27 |
 | 站点 | `gio/*.md` 129 块全过，其中新增 3 块 |
+
+---
+
+## 十八、分块迭代器的私有化收口
+
+`_iter_array_` 原先是半成品：默认块 `(None, 256, 256)` 与 `algebraic` 的 2048 不一致、
+`for _, ar in` 把块索引丢掉、全库无调用点。这轮把它收成「能直接用」的私有设施，
+不新增对外 API——私有能被调用就够了，不加对外面。
+
+### 18.1 改动
+
+| 位置 | 改动 |
+| --- | --- |
+| `_group_table_` | 默认块 `(None, 256, 256)` → `(None, 2048, 2048)`，与 `algebraic` 对齐；拆掉写死 `(0, 0, 0)` 的 overlap 残骸与注释掉的两行，`get_group` 随之少一个形参 |
+| `_iter_blocks_` | 新增 `mask_nodata = False`，透传给 `to_numpy`，掩膜在 GDAL 读时一次完成，不再额外复制 |
+| `_iter_array_` | 新增 `mask_nodata = False`、`with_window = False`；`with_window` 为真时产出 `(window, ar)` |
+
+### 18.2 契约
+
+```python
+# 只要数组（默认，与旧契约一致）
+for ar in ds._iter_array_(block = (None, 2048, 2048), sel_bands = None):
+    ...
+
+# 要窗口：对齐另一个同网格数据源、或按窗口写回
+for (row_off, column_off, rows, columns), ar in ds._iter_array_(
+        (None, 2048, 2048), None, True, True):
+    other = ds2.to_numpy(row_off, column_off, rows, columns)
+```
+
+- `ar` 恒为 3 维 `(bands, rows, columns)`；单波段也是 3 维。
+- `window` 里是**实际**行列数，末块在边界处会小于请求尺寸（`to_numpy` 自裁）。
+- 块之间不重叠，窗口序为 band → row → column 的行优先。
+
+### 18.3 明确不做
+
+- **不公开**。不加 `iter_blocks` 之类的对外入口，站点的公开文档里也不提 `_iter_array_`。
+- **不做 overlap**。真要 halo 就得引入补边与裁边两套语义，且对 `algebraic`（映射型）是错的——
+  相邻块会重复写同一区域。卷积类算子当前用整块 + `scipy.ndimage` 即可。
+- **不加 `reduce` / `histogram` 入口**。归约一行 `for ar in ...: total += np.nansum(ar)` 就够，
+  做成 API 等于每加一个指标都要动库。
+- **不给 `algebraic` 加 `others` 多源参数**。双源运算靠 `with_window` 取窗口后自己读第二个源，
+  不为它扩对外签名。
+
+### 18.4 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| `_block_iter_check.py` | 33 项全过：`dem` 4×3 块拼回与 `to_numpy` 全等、末块 21×26、窗口互不重叠、`to_numpy(*window)` 与块逐值相等、`block=None`/超尺寸/1×1（14400 块）三类边界、`ms` 8 波段 band 维分块与 `sel_bands=[1,3,5]` 末块退化为 1 波段、`-9999` 掩膜位置与 `to_numpy(mask_nodata=True)` 一致、默认产出仍是 `ndarray`（旧契约未破）、`algebraic` 与整读算子逐值相等且掩膜写回不污染 |
+| 回归 | `_api_probe.py` 237/237、`_p0_verify.py` 12/12、`_p1_verify.py` 9/9、`_opt_verify.py` 27/27、`_xrio_check.py` 49/49 |
+| 站点 | `gio/*.md` 129 块全过（未改站点） |
+| 风格 | 新增段无超 88 列，私有 doc 中文单行 |
+

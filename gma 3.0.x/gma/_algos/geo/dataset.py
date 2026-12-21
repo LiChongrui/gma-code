@@ -175,7 +175,7 @@ def inin_nodata(nodata, np_dt):
 class AlgebraicMixin:
 
     '''Mixin of the operations that change a raster dataset.'''
-    def _group_table_(self, block = (None, 256, 256), sel_bands = None):
+    def _group_table_(self, block = (None, 2048, 2048), sel_bands = None):
 
         ### 初始化参数
         '''把分块选择表的行窗口与列窗口合并成读窗口。'''
@@ -191,31 +191,24 @@ class AlgebraicMixin:
         block_r = rows if block_r is None else int(block_r)
         block_c = columns if block_c is None else int(block_c)
 
-        # overlap_b, overlap_r, overlap_c = tools.resize_items(Overlap, 3)
-        overlap_b, overlap_r, overlap_c = (0, 0, 0)
-
         ### 生成分组表
-        def get_group(l, block, overlap, all_sels):
+        def get_group(l, block, all_sels):
             '''Group one selection into windows of blocks.'''
             sl_g = []
             for s in range(0, l, block):
-                if s == 0:
-                    st, en = s, s + block
-                else:
-                    st, en = s - overlap, s - overlap + block
-                sl_g.append(all_sels[st:en])
+                sl_g.append(all_sels[s:s + block])
 
             return sl_g
 
-        sl_b = get_group(len(sel_band), block_b, overlap_b, sel_band)
-        sl_r = [st if st == 0 else st - overlap_r for st in range(0, rows, block_r)]
-        sl_c = [st if st == 0 else st - overlap_c for st in range(0, columns, block_c)]
+        sl_b = get_group(len(sel_band), block_b, sel_band)
+        sl_r = [st for st in range(0, rows, block_r)]
+        sl_c = [st for st in range(0, columns, block_c)]
 
         return (
             (sl_b, sl_r, sl_c), (block_b, block_r, block_c),
             (sel_band, bands, rows, columns))
 
-    def _iter_blocks_(self, grid, block_sizes):
+    def _iter_blocks_(self, grid, block_sizes, mask_nodata = False):
         '''按已切好的块网格逐块产出块索引与数据'''
 
         sl_b, sl_r, sl_c = grid
@@ -226,18 +219,29 @@ class AlgebraicMixin:
 
         for b, r, c in positions:
             ar = self.to_numpy(sl_r[r], sl_c[c], block_r, block_c,
-                               sel_bands = sl_b[b])
+                               sel_bands = sl_b[b], mask_nodata = mask_nodata)
             res = (b, r, c), ar
             yield res
 
-    def _iter_array_(self, block = (None, 256, 256), sel_bands = None):
+    def _iter_array_(self, block = (None, 2048, 2048), sel_bands = None,
+                     mask_nodata = False, with_window = False):
 
-        '''按分块逐块产出数组与块索引。'''
+        '''按分块逐块产出数组，可选带上读窗口供对齐其他数据源。'''
+
         grid, block_sizes, _ = self._group_table_(block, sel_bands)
+        _, sl_r, sl_c = grid
 
         # 迭代循环
-        for _, ar in self._iter_blocks_(grid, block_sizes):
-            yield ar
+        for index, ar in self._iter_blocks_(grid, block_sizes, mask_nodata):
+            if not with_window:
+                yield ar
+                continue
+
+            row_off, column_off = sl_r[index[1]], sl_c[index[2]]
+            rows, columns = ar.shape[-2:]
+            window = (row_off, column_off, rows, columns)
+            res = window, ar
+            yield res
 
     def algebraic(self, agg_fun, block = (None, 2048, 2048), sel_bands = None,
                   scr_nodata = None, dst_nodata = None, **kwargs):
