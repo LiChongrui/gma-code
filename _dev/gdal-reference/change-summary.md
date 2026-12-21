@@ -1334,3 +1334,18 @@ parameter of its own, see XxxBase」。实际每个类的 `__init__` 都重新�
 | 站点 | 生成器改为直接读 docstring 与 `inspect.signature`：徽标里带真实签名（字符串默认值双引号、默认值着色），摘要取类 docstring 首行，参数段按 `Optional` 渲染，`Note` 段按段落渲染 |
 | 附带修正 | `MapAppearanceBase` docstring 里一行 90 列的超宽行重新折行 |
 | 验证 | `pytest tests -q` **367 passed**；`npm run build` 初始化通过，`ScaleBarHollow` 页的徽标含 `subdivisions = 0`、`colors = ('white', 'white')` 等真实默认值 |
+
+### 27.13 落盘 3.0.6.3a1 与 README / 打包元数据
+
+用户要求「落盘，编译新版本的轮子，版本为 3.0.6.3a1」，随后追加「README.rst 也要重写一下」和
+「要适应新版 pypi」。落盘时顺手发现两个名表的 `Members` 标题被压成一行（`Members -------- Arrow:`），
+是 27.12 重排时的连带损伤，一并在本轮修掉。
+
+| 项目 | 结果 |
+| --- | --- |
+| 名表 docstring | `Composs` / `ScaleBar` 的 `Members` 恢复成标题 + 8 条横线，成员条目右移四列归位，`help()` 不再显示成一行 |
+| 版本 | `gma-pyd/setup.py` 的 `version` 改为 `3.0.6.3a1`；`CHANGELOG.md` 的 `[Unreleased]` 之下列出 `[3.0.6.3a1] - 2026-12-21` |
+| README | 整篇重写：以地理为主序（I/O、CRS、地形、制图在前，气象在后），代码块一律 `.. code::`（docutils 原生），只留 `list-table` / `code` 两类指令，PyPI 上不会再报未知指令；示例改用实测 API（`rsvi.index.NDVI`、`smc.extraction.extract_values(points, ds)`、`gio.Dataset(res.data, ...)`、`MapFrame(ax, crs, bounds=ds.bounds)`） |
+| 打包元数据 | 走 PEP 639：`license_expression = 'MIT'` 取代自由文本 `license`，`LICENSE` 随轮子进 `dist-info/licenses/`；补 `keywords`、`project_urls`（Homepage / Documentation / Source / Changelog / Issues）与 10 条 classifiers，并去掉被新 PyPI 视作过期的 `Home-page` 字段 |
+| 轮子 | `python build_ext.py build_ext --inplace` → `python setup.py bdist_wheel`，产出 `gma-3.0.6.3a1-cp312-cp312-win_amd64.whl`（36955769 字节） |
+| 验证 | `twine check` **PASSED**（Metadata 2.4、`License-Expression: MIT`、`Requires-Python >=3.12`、tag `cp312-cp312-win_amd64`）；轮子装到 `D:\tmp\wheelcheck` 后 `gma.__version__` 为 `3.0.6.3a1`，两个名表 docstring 标题正常，`Dial(ticks=16)` + `DoubleDivision` 实绘正常；`pytest tests -q` **367 passed** |

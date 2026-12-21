@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.6.3a1] - 2026-12-21
+
+First alpha of the 3.0.6.3 line, a preview of the appearance work.
+
 ### Added
 
 - `Dataset.to_xarray(chunks = ...)` reads a raster in windows instead of loading it
@@ -88,6 +92,19 @@ warning, so code using them now fails with `AttributeError` instead of drifting 
   vertical axis of its shape. The glyph path was placed with its left edge on the axis,
   so `Cross`, `Needle` and `Chevron` carried the label half a character to the right;
   `Arrow`, `Star`, `Rose`, `Bullseye` and `Dial` already centred it and are unchanged.
+- The `Members` heading of the `carto.inres.Composs` and `carto.inres.ScaleBar`
+  docstrings ran into the first entry on one line, so `help()` showed
+  `Members -------- Arrow: ...`. Both are a heading again, with the entries under it.
+
+### Packaging
+
+- The wheel metadata follows PEP 639: `License-Expression: MIT` replaces the free
+  text license field, a `LICENSE` file travels in the wheel, and keywords, project
+  URLs and classifiers are filled in, so the current PyPI page renders without the
+  deprecated fields.
+- `README.rst` is rewritten for that page: docutils directives only, so every code
+  block is a code block on PyPI rather than an unknown directive, and the text now
+  leads with the geographic side and the cartography, the meteorology follows.
 
 ## [3.0.6.2] - 2026-12-20
 

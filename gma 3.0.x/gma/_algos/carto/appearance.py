@@ -1854,30 +1854,32 @@ class Composs:
     Each member documents the whole parameter set it takes, with the defaults of that
     member.
 
-    Members -------- Arrow: CompassArrow.
+    Members
+    --------
+    Arrow: CompassArrow.
         A single north arrow in two tones, black on one side and white on the other,
         labelled 'N'. It is the default compass of a map frame.
 
-        Bullseye: CompassBullseye.
+    Bullseye: CompassBullseye.
         Two concentric rings around a solid arrow.
 
-        Chevron: CompassChevron.
+    Chevron: CompassChevron.
         A dart shaped arrow with a V notch cut into its base.
 
-        Cross: CompassCross.
+    Cross: CompassCross.
         Four arrowheads pointing outward, kept apart from the centre by a gap.
 
-        Dial: CompassDial.
+    Dial: CompassDial.
         A thin rim with inward ticks and a solid arrow, the ticks are their own group.
 
-        Needle: CompassNeedle.
+    Needle: CompassNeedle.
         A magnetic needle, black in the north half, with a cross bar at its waist.
 
-        Rose: CompassRose.
+    Rose: CompassRose.
         An eight point rose labelled 'N', 'W', 'S' and 'E', four arms black and four
         white.
 
-        Star: CompassStar.
+    Star: CompassStar.
         A four point star, labelled 'N'. Every point is black on one side of its axis
         and white on the other.
     '''
@@ -1904,25 +1906,27 @@ class ScaleBar:
     Each member documents the whole parameter set it takes, with the defaults of that
     member.
 
-    Members -------- Ticks: ScaleBarTicks.
+    Members
+    --------
+    Ticks: ScaleBarTicks.
         A scale line with two main ticks on the ends and one minor tick in between.
 
-        Alternating: ScaleBarAlternating.
+    Alternating: ScaleBarAlternating.
         Alternating blocks in the colors pair, the first division split into cells.
 
-        DoubleAlternating: ScaleBarDoubleAlternating.
+    DoubleAlternating: ScaleBarDoubleAlternating.
         Two rows of alternating blocks, the lower row in reverse colors.
 
-        Hollow: ScaleBarHollow.
+    Hollow: ScaleBarHollow.
         A white block with a black outline, divided at the main divisions.
 
-        Stepped: ScaleBarStepped.
+    Stepped: ScaleBarStepped.
         One folded line whose top edge steps between the full and half height.
 
-        Division: ScaleBarDivision.
+    Division: ScaleBarDivision.
         A single baseline with marks, the first division split into short marks.
 
-        DoubleDivision: ScaleBarDoubleDivision.
+    DoubleDivision: ScaleBarDoubleDivision.
         Two parallel lines, with the marks drawn between them.
     '''
 

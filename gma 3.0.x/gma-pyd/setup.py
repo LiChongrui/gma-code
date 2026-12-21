@@ -24,7 +24,7 @@ class bdist_wheel(_bdist_wheel):
 
 
 name = 'gma'
-version = '3.0.6.2'
+version = '3.0.6.3a1'
 
 if platform.system() == 'Linux':
     platforms = 'manylinux1_' + platform.machine().lower()
@@ -34,16 +34,39 @@ else:
     platforms = 'any'
 
 # platforms = ['win_amd64']
-license = 'MIT'
+# PEP 639: an SPDX expression instead of the deprecated free text License field
+license_expression = 'MIT'
+license_files = ('LICENSE',)
 author = 'Li Chongrui, Nie Xuemei'
 author_email = '858998723@qq.com'
 maintainer = 'Li Chongrui'
 maintainer_email = '858998723@qq.com'
 python_requires = ">=3.12"
-url = 'http://gma.luosgeo.com/'
 install_requires = ["pandas >= 3.0.3", "numpy >= 2.4.1", 
                     "scipy >= 1.17.0", "matplotlib >= 3.10.8"]
 description = 'Geographic and Meteorological Analysis.'
+keywords = ('GIS, remote sensing, meteorology, geoscience, raster, vector, '
+            'GDAL, CRS, cartography, spatial interpolation, climate indices')
+classifiers = [
+    'Development Status :: 5 - Production/Stable',
+    'Intended Audience :: Science/Research',
+    'Operating System :: Microsoft :: Windows',
+    'Programming Language :: Python :: 3',
+    'Programming Language :: Python :: 3.12',
+    'Programming Language :: Python :: 3.13',
+    'Programming Language :: Python :: 3.14',
+    'Programming Language :: Python :: 3.15',
+    'Topic :: Scientific/Engineering :: GIS',
+    'Topic :: Scientific/Engineering :: Atmospheric Science',
+]
+project_urls = {
+    'Homepage': 'http://gma.luosgeo.com/',
+    'Documentation': 'http://gma.luosgeo.com/',
+    'Source': 'https://github.com/LiChongrui/gma-code',
+    'Changelog': ('https://github.com/LiChongrui/gma-code'
+                  '/blob/main/CHANGELOG.md'),
+    'Issues': 'https://github.com/LiChongrui/gma-code/issues',
+}
 with open('README.rst', 'r', encoding = 'utf-8') as long_des:
     long_description = long_des.read()
 
@@ -51,15 +74,18 @@ setup(name = name,
     version = version,
     packages = find_packages(exclude=['*.so']),
     platforms = platforms,
-    license = license,
+    license_expression = license_expression,
+    license_files = license_files,
     author = author,
-    url = url,
     author_email = author_email,
     maintainer = maintainer,
     maintainer_email = maintainer_email,
     python_requires = python_requires,
     install_requires = install_requires,
     description = description,
+    keywords = keywords,
+    classifiers = classifiers,
+    project_urls = project_urls,
     long_description = long_description,
     long_description_content_type = 'text/x-rst',
     include_package_data=True,

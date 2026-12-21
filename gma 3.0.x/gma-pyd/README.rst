@@ -1,189 +1,189 @@
 gma
 ===
 
-**G**\ eographic and **M**\ eteorological **A**\ nalysis — a Python toolbox for
-the repetitive half of geoscience work: raster and vector I/O, coordinate
-systems, terrain and spectral indices, spatial sampling and geometry, spatial
-interpolation, climatological indices, and array-level metrics.
+**Geographic and Meteorological Analysis** — a Python toolbox where the
+geography comes first and the meteorology follows: rasters and vectors on top
+of GDAL, coordinate reference systems as objects, terrain and spectral
+indices, map cartography, spatial sampling and interpolation, and the
+climatological indices that sit on the measured series.
 
-A nationwide, multi-year workflow normally spends most of its time on glue
-code — opening files, chasing grid geometry, reprojecting, resampling, looping
-over stations. ``gma`` keeps that glue in one place, so the analysis itself
+The point is the glue. A nationwide, multi-year job usually spends most of its
+time opening files, chasing grid geometry, reprojecting, resampling and looping
+over stations. ``gma`` keeps that work in one place, so the analysis itself
 stays a few dozen lines.
 
-Preface
--------
+gma is built for Windows x64 and Python 3.12 – 3.15. The wheels carry the
+GDAL/PROJ runtime and the PROJ data, so nothing has to be installed on the side.
 
-For most scholars of geosciences or meteorology, data processing is a big
-project, which can take several hours or days. Without good tools or methods,
-it is extremely difficult to analyse and research data with multiple time
-series (such as time series remote sensing data) and at large scale (such as
-nationwide), because data processing itself is very time-consuming and
-labour-intensive.
+Installation
+------------
 
-In order to solve these problems, gma (Geographic and Meteorological Analysis)
-encapsulates the data processing process.
+.. code:: console
+
+    pip install gma
+
+Documentation: http://gma.luosgeo.com/
 
 Requires
 --------
 
-* pandas >= 3.0.3
 * numpy >= 2.4.1
+* pandas >= 3.0.3
 * scipy >= 1.17.0
 * matplotlib >= 3.10.8
 
-Windows x64, Python 3.12 or newer (released wheels cover 3.12 – 3.15). The
-wheels bundle the GDAL/PROJ runtime and PROJ data, so no separate GDAL
-installation is needed. Documentation: http://gma.luosgeo.com/
+``xarray`` is needed by ``Dataset.to_xarray``, and ``dask`` by its ``chunks=``
+argument. Nothing else is optional.
 
-Included features
------------------
+Layout
+------
 
-* **Raster/Vector reading, writing and conversion** (``gma.gio``): open rasters
-  and vectors in one call, ``Dataset`` / ``Feature`` / ``Layer`` /
-  ``GeoDatabase`` wrappers, reprojection, conversion, array access, plotting.
-* **Terrain and image tools** (``gma.etools``): slope, aspect, hillshade, TPI,
-  TRI, roughness, merge, mosaic, translate, orthorectification, pansharpen.
-* **Remote sensing indices** (``gma.rsvi``): NDVI, EVI, NDWI, NDBI, TVDI.
-* **Spatial miscellany** (``gma.smc``): distance and area calculation,
-  coordinate transformation, raster sampling at points, zonal statistics,
-  spatial interpolation (eight methods, planar and spherical).
-* **Climate and meteorology** (``gma.climet``): ET0 (Penman-Monteith,
-  Hargreaves, Thornthwaite), SPI/SPEI/PAP/PCI/RMI/CWDI/SWAP, trend and
-  change-point tests (Mann-Kendall, Pettitt, Buishand, SNHT), solar geometry.
-* **Mathematical operations** (``gma.math``): smoothing, evaluation metrics,
-  nodata filling, stretching, enhancement transformations, kernel aggregation.
-* **Coordinate reference system** (``gma.crs``): CRS, datum, ellipsoid,
-  projection method and unit objects, accepted wherever a ``crs=`` argument
-  appears.
-* **Geographic formats** (``gma.driver``): creating and modifying raster/vector
-  driver metadata and statistics.
-* **Cartographic tool** (``gma.carto``): raster and vector plotting, north
-  arrow, scale bar, map boundary and coordinate system helpers.
+.. list-table::
+   :header-rows: 1
+   :widths: 16 84
+
+   * - Module
+     - What it holds
+   * - ``gma.gio``
+     - One door for raster and vector files: ``Dataset``, ``Layer``,
+       ``Feature``, ``GeoDatabase``, reprojection, array access, plotting.
+   * - ``gma.carto``
+     - The plotting stack: ``MapFrame``, ``TextStyles``, ``GeometryStyles``,
+       north arrows, scale bars, markers, graticules.
+   * - ``gma.crs``
+     - CRS, datum, ellipsoid, projection method and unit objects, accepted by
+       every ``crs=`` argument in the package.
+   * - ``gma.etools``
+     - Terrain and image work: slope, aspect, hillshade, TPI, TRI, roughness,
+       merge, mosaic, translate, orthorectification, pansharpen.
+   * - ``gma.rsvi``
+     - Spectral indices on arrays: NDVI, EVI, SAVI, NDWI, MNDWI, NDBI, NDMI,
+       TVDI and the rest.
+   * - ``gma.smc``
+     - Spatial work: distance and area, coordinate transformation, sampling a
+       raster at points, zonal statistics, eight interpolators.
+   * - ``gma.climet``
+     - ET0, drought and wetness indices, trend and change point tests, solar
+       geometry.
+   * - ``gma.math``
+     - Smoothing, evaluation metrics, nodata filling, stretching, kernel
+       aggregation.
+   * - ``gma.driver``
+     - Raster and vector driver metadata, creation options, statistics.
+
+Submodules are imported explicitly, ``import gma`` alone does not expose them:
+
+.. code:: python
+
+    from gma import gio, carto, etools, rsvi, smc, climet, crs
 
 Quick start
 -----------
 
-.. code-block:: python
+.. code:: python
 
     import numpy as np
-    import gma
-    from gma import gio, etools, rsvi, smc, carto
+    from gma import gio, etools, rsvi, smc
 
-    # 1. raster in, terrain out
-    etools.slope("dem.tif", "slope.tif")
-    dem = gio.open_raster("dem.tif")           # Dataset
-    print(dem.shape, dem.resolution, dem.crs)  # (bands, rows, cols), (x, y)
+    # 1. a raster in, a terrain product out
+    etools.slope("dem.tif", "slope.tif", use_degree=True, algos="Horn")
 
-    # 2. spectral index from two bands
+    dem = gio.open_raster("dem.tif")       # Dataset, nothing read yet
+    dem.shape                              # (bands, rows, cols)
+    dem.resolution, dem.crs, dem.bounds
+
+    # 2. a spectral index from two bands
     red = gio.open_raster("red.tif").to_numpy()[0]
     nir = gio.open_raster("nir.tif").to_numpy()[0]
-    ndvi = rsvi.NDVI(red, nir)                 # ndarray, same shape
+    ndvi = rsvi.index.NDVI(red, nir)       # same shape as the input
 
-    # 3. sample a raster at gauge points -> table
-    points = np.column_stack([lon, lat])       # (n, 2) in the raster CRS
-    table = smc.extraction.extract_values(points, dem)   # DataFrame
+    # 3. sample the raster at gauge points
+    table = smc.extraction.extract_values(points, dem)      # DataFrame
 
-    # 4. interpolate those points back onto a grid
-    res = smc.interp.idw(points, values, bounds=(100, 30, 110, 40),
-                         resolution=0.1, crs=4326)       # named tuple
-    carto.Dataset(res.data, crs=4326,
-                  geo_transform=res.geo_transform).to_file("idw.tif")
+    # 4. put the samples back on a grid
+    res = smc.interp.idw(points, table["value"], bounds=dem.bounds,
+                         resolution=0.01, crs=dem.crs,
+                         n_neighbors=12)    # named tuple (data, geo_transform)
 
-Submodules are imported explicitly; ``import gma`` alone does not expose them.
+    gio.Dataset(res.data, crs=dem.crs,
+                geo_transform=res.geo_transform).to_file("idw.tif")
 
-Raster and vector I/O
----------------------
+Reading, writing and geometry
+-----------------------------
 
-``gio`` opens a path and hands back a ``Dataset``; properties are lazy, so
-nothing is read until you ask for it.
+``gio.open_raster`` hands back a ``Dataset`` whose properties are lazy, so the
+file is opened once and read only when asked:
 
-.. code-block:: python
-
-    from gma import gio
+.. code:: python
 
     ds = gio.open_raster("landcover.tif")
-    ds.shape        # (bands, rows, cols)
-    ds.resolution   # (x, y) pixel size
-    ds.bounds       # (left, bottom, right, top)
-    ds.crs, ds.nodata, ds.dtype
 
-    arr = ds.to_numpy()            # ndarray, nodata preserved as-is
-    wgs = ds.to_crs(4326)          # reprojected Dataset
-    wgs.to_file("landcover_wgs84.tif")
+    arr = ds.to_numpy()               # ndarray, nodata untouched
+    wgs = ds.to_crs(4326)             # reprojected Dataset
+    wgs.to_file("landcover_wgs84.tif", COMPRESS="DEFLATE")
 
-    ax = ds.plot()                 # carto drawing, returns a GeoAxes
-    ax.figure.savefig("map.png", dpi=200)
+    sub = ds.clip(geometry)           # by a polygon
+    xar = ds.to_xarray(chunks=512)    # dask backed, blocks read on demand
 
-Vector data goes through the same door: ``gio.open_vector`` for a
-``Layer``/``Feature``, ``gio.read_dataframe`` to turn a table with a geometry
-column into a layer, and ``to_layer``/``to_file`` on the layer side.
+Vectors take the same road: ``gio.open_vector`` for a ``Layer`` or a
+``Feature``, ``gio.read_dataframe`` for a table that already has a geometry
+column, and ``to_file`` / ``to_layer`` on the way out.
 
-Terrain and image tools
------------------------
+Cartography
+-----------
 
-.. code-block:: python
+``Dataset.plot`` returns a GeoAxes framed on the raster. ``MapFrame`` wraps that
+axes and takes the map furniture — it accepts any registered appearance by
+name, or the class itself:
 
-    from gma import etools
+.. code:: python
 
-    etools.slope("dem.tif", "slope.tif", use_degree=True, algos="Horn")
-    etools.aspect("dem.tif", "aspect.tif", trigonometric=True)
-    etools.hillshade("dem.tif", "hillshade.tif", azimuth=315, altitude=45)
-    etools.mosaic(["tile_1.tif", "tile_2.tif"], "mosaic.tif")
+    from gma.carto.plot import MapFrame
 
-They share the ``(in_src, out_dst, ...)`` shape, take ``band=`` for a single
-band of a stack, and pass GDAL creation options through ``**kwargs``.
+    ax = ds.plot(cmap="terrain")
+    mf = MapFrame(ax=ax, crs=ds.crs, bounds=ds.bounds)
 
-Spectral indices
-----------------
+    mf.add_appearance("CompassStar", loc=(0.04, 0.84), size=0.12)
+    mf.add_appearance("ScaleBarAlternating", loc=(0.05, 0.05), size=0.42,
+                      app_kwargs={"unit": "km", "divisions": 4, "subdivisions": 1})
 
-``rsvi`` works on arrays (2-D or 3-D) and returns an array of the same shape:
+    ax.figure.savefig("map.png", dpi=300)
 
-.. code-block:: python
+``loc`` is the lower left corner as a fraction of the axes, ``size`` is the
+width of the appearance as a fraction of the map frame width, and every
+constructor parameter of the appearance goes through ``app_kwargs``.
 
-    from gma import rsvi
+Eight north arrows ship with the package, in ``carto.inres.Composs``:
 
-    ndvi = rsvi.NDVI(red, nir)
-    evi  = rsvi.EVI(blue, red, nir)
-    ndwi = rsvi.NDWI(green, nir)
-    tvdi = rsvi.TVDI(ndvi, lst, vi_range=[0.2, 0.8], lst_range=[280, 320])
+``Arrow``, ``Bullseye``, ``Chevron``, ``Cross``, ``Dial``, ``Needle``,
+``Rose``, ``Star``.
 
-Nodata is handled per index (``vi_nodata=``, ``lst_nodata=``,
-``out_nodata=``), so a masked stack stays masked.
+and seven scale bars, in ``carto.inres.ScaleBar``:
 
-Sampling, zonal statistics and geometry
----------------------------------------
+``Ticks``, ``Alternating``, ``DoubleAlternating``, ``Hollow``, ``Stepped``,
+``Division``, ``DoubleDivision``.
 
-.. code-block:: python
-
-    from gma import smc
-
-    table = smc.extraction.extract_values(points, ds)      # DataFrame
-    stats = smc.extraction.zonal_statistics(layer, ds)     # one row per polygon
-
-    smc.query.calculate_distance(track)                    # path length, metres
-    smc.query.calculate_area(ring)                         # polygon area, m²
-    smc.query.coord_transform(points, in_crs=4326, out_crs=3857)
-
-``calculate_distance`` and ``calculate_area`` default to geodesic computation on
-WGS84; pass ``in_crs=`` when the coordinates are already projected.
+Each one is a class, so it can be passed instead of its name:
+``mf.add_appearance(inres.Composs.Dial, app_kwargs={"ticks": 16})``. For your
+own compass or scale bar, subclass ``carto.appearance.MapAppearanceBase``,
+implement ``build``, register the class with
+``carto.appearance.register_appearance``, and call it by class name.
 
 Spatial interpolation
 ---------------------
 
-Eight methods share one signature convention:
-``f(points, values, bounds=None, resolution=None, crs=None, <method arguments>)``.
+The eight interpolators share one signature:
+``f(points, values, bounds=None, resolution=None, crs=None, ...)``.
 
-* ``bounds`` — ``(left, bottom, right, top)`` in CRS units; ``None`` derives the
-  extent from the points.
-* ``resolution`` — grid spacing in CRS units; ``None`` derives it from the point
-  spacing.
-* ``crs`` — EPSG code, WKT, PROJ string or a ``gma.crs`` object; ``None`` means
-  EPSG:3857.
-* The result is a named tuple ``(data, geo_transform)``, not a ``Dataset``.
-* Neighbour count is ``n_neighbors`` (renamed from ``search_radius`` in
-  3.0.6.1); the old name is still read from ``**kwargs`` and raises a
-  ``DeprecationWarning``.
+* ``bounds`` — ``(left, bottom, right, top)`` in CRS units. ``None`` takes the
+  extent of the points.
+* ``resolution`` — grid spacing in CRS units. ``None`` derives it from the
+  point spacing.
+* ``crs`` — EPSG code, WKT, PROJ string or a ``gma.crs`` object. ``None``
+  means EPSG:3857.
+* ``n_neighbors`` — neighbours per estimate.
+* The result is a named tuple ``(data, geo_transform)``, ready for
+  ``gio.Dataset``.
 
 .. list-table::
    :header-rows: 1
@@ -203,49 +203,49 @@ Eight methods share one signature convention:
      - 3D Cartesian chord
    * - ``rbf``
      - Radial basis function
-     - 2D Euclidean, local system per point
+     - 2D Euclidean, local system
      - 3D Cartesian chord
    * - ``kriging``
-     - Ordinary / Universal
-     - 2D Euclidean, variogram on planar distances
-     - 3D Cartesian chord throughout
+     - Ordinary or Universal
+     - 2D Euclidean, variogram
+     - 3D Cartesian chord
    * - ``natural_neighbor``
-     - Natural neighbour (Sibson)
-     - Delaunay + Voronoi weights
-     - Equal-area azimuthal projection about the station centroid
+     - Natural neighbour, Sibson
+     - Delaunay weights
+     - Equal area azimuthal
    * - ``anusplin``
-     - Thin-plate spline (ANUSPLIN-style)
-     - 2D thin-plate spline, optional covariates
-     - Unit sphere with a spherical kernel
+     - Thin plate spline
+     - 2D, covariates allowed
+     - Unit sphere kernel
    * - ``trend``
      - Polynomial trend surface
-     - 2 variables (x, y)
-     - 3 variables (x, y, z on the sphere)
+     - 2 variables
+     - 3 variables
    * - ``b_spline``
      - B-spline
-     - 2 variables (x, y)
-     - Equal-area azimuthal projection about the station centroid
+     - 2 variables
+     - Equal area azimuthal
 
-The spatial mode is decided once per call from the CRS you pass: ``crs=None`` →
-EPSG:3857 planar, projected CRS → planar (``resolution`` in metres), geographic
-CRS → spherical (``resolution`` in degrees). Handing longitude/latitude to a
-planar method is not something the package can detect for you.
+The mode is decided once per call from the CRS: a projected CRS (or
+``crs=None``) gives planar handling with ``resolution`` in metres, a geographic
+CRS gives spherical handling with ``resolution`` in degrees. Longitude and
+latitude handed to a planar call is not something the package can detect.
 
 Climate and meteorology
 -----------------------
 
-.. code-block:: python
+.. code:: python
 
     from gma import climet
 
-    et0 = climet.et0.Hargreaves(tmax, tmin, lat=34.6)      # mm/day
-    pet = climet.et0.PenmanMonteith(prs, win, tmax, tmin, rhu, ssh, lat, Day, ele)
+    et0 = climet.et0.Hargreaves(tmax, tmin, lat=34.6)                 # mm/day
+    et0 = climet.et0.PenmanMonteith(prs, win, tmax, tmin, rhu, ssh,
+                                    lat, day, ele)
 
     spi  = climet.index.SPI(pre, scale=3)
-    spei = climet.index.SPEI(pre, pet, scale=6)
-    pap  = climet.index.PAP(pre)
+    spei = climet.index.SPEI(pre, et0, scale=6)
 
-    uf, ub = climet.diagnosis.MannKendall(series)          # forward / reverse
+    mk = climet.diagnosis.MannKendall(series)      # forward and reverse
     climet.diagnosis.Pettitt(series)
 
 Series may be 1-D or n-D; ``axis=`` selects the time axis, so a grid of station
@@ -254,53 +254,47 @@ series is one call.
 Array math
 ----------
 
-.. code-block:: python
+.. code:: python
 
     from gma import math as gm
 
     gm.evaluation.R2(obs, sim), gm.evaluation.RMSE(obs, sim)
-    gm.evaluation.MAE(obs, sim), gm.evaluation.NRMSE(obs, sim)
     gm.smooth.moving_average(series, window_size=5, edge_mode="interp")
     gm.prepro.fill_nodata(arr, method="linear")
     gm.stretch.percentage(arr, min_per=2, max_per=98)
     gm.correction.gamma(arr, gamma_v=0.8)
 
-Coordinate systems
-------------------
+Coordinate reference systems
+----------------------------
 
-``gma.crs`` builds CRS objects — ``CoordinateReferenceSystem``,
+``gma.crs`` builds the objects — ``CoordinateReferenceSystem``,
 ``ProjectedCoordinateSystem``, ``GeographicCoordinateSystem``, ``Datum``,
-``Ellipsoid``, projection methods and units — and accepts the usual textual
-forms (EPSG code, WKT, PROJ). Every ``crs=`` argument in the package takes
-either an object or a string.
+``Ellipsoid``, projection methods, angular and linear units — from an EPSG
+code, WKT, PROJ string or another CRS object. Every ``crs=`` argument accepts
+either an object or one of those strings.
 
-Global settings
----------------
+Settings
+--------
 
-Runtime options live in ``gma.env`` as plain module attributes:
+Runtime options are plain module attributes in ``gma.env``:
 
-.. code-block:: python
+.. code:: python
 
     import gma
 
-    gma.env.WorkSpace = r"D:\tmp"                 # scratch directory
+    gma.env.WorkSpace = r"D:\tmp"        # scratch directory
     gma.env.RasterConfig["creation.options"]["GTiff"]["COMPRESS"] = "DEFLATE"
-    gma.env.Interp["krige.n_lags"] = 12           # variogram lag bins
-    gma.env.MaxPT = 2e6                           # max elements per chunk
+    gma.env.Interp["krige.n_lags"] = 12  # variogram lag bins
+    gma.env.MaxPT = 2e6                  # elements per chunk
 
-Authors
--------
+Authors and license
+-------------------
 
-gma is developed by Li Chongrui (858998723@qq.com) and
-Nie Xuemei (173123407886@163.com). Source and build archive:
+gma is developed by Li Chongrui (858998723@qq.com) and Nie Xuemei
+(173123407886@163.com). Source, issues and the full changelog:
 https://github.com/LiChongrui/gma-code
 
-License
--------
-
 MIT for the gma source. The bundled binaries under ``gma/_lib`` and
-``gma/_data`` remain under their own upstream licenses (GDAL and PROJ:
-MIT/X11; GEOS: LGPL-2.1; HDF5: BSD-style; SQLite: public domain; OpenSSL:
-Apache-2.0).
-
-Feedback and corrections are welcome.
+``gma/_data`` keep their own upstream licenses: GDAL and PROJ under MIT/X11,
+GEOS under LGPL-2.1, HDF5 under a BSD style licence, SQLite in the public
+domain, OpenSSL under Apache-2.0.
