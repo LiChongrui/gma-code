@@ -1302,3 +1302,19 @@ base._paths, mark._paths = paths[:n_base], paths[n_base:]
 | 站点改写 | `Composs.md` / `ScaleBar.md` 改成链接目录：成员图链到类页，删掉全部 `Optional (...)` 参数段，图注改为「参数在各自页面上」 |
 | 侧边栏 | `appearance` 组保留三页，新增 `compass`（8 页）与 `scale bar`（7 页）两组 |
 | 验证 | `pytest tests -q` **367 passed**（352 → 367，`test_docs_examples` 新增 15 个示例块）；`.temp/internal/routes.js` 出现 16 条新路由，类页的 `<img>`、参数段与目录回链解析正确 |
+
+### 27.11 参数改为每类自带完整清单
+
+27.10 把三项公共参数挂在 `CompassBase` / `ScaleBarBase` 上，各成员只写「takes no
+parameter of its own, see XxxBase」。实际每个类的 `__init__` 都重新声明了那三项，默认值还
+各不相同（`CompassBase.pad` 默认 0.1，八个成员的 `pad` 默认 0.2；`CompasRose` 的 `texts`
+是四个标签），所以「去基类看」既不准确也把人赶跑了。改为每个类写自己那份完整清单。
+
+| 项目 | 结果 |
+| --- | --- |
+| 基类 | `CompassBase` / `ScaleBarBase` 不再列 Parameters，只说明这个基类管什么、以及「每个成员会用自身默认值重新声明这套参数」 |
+| 8 个指北针 | 每个类列出 `texts` / `poly_size` / `pad`（Rose 为四个标签的 `texts`），有自有参数的在 `pad` 之后接 `rings`、`ticks`、`tick_size` |
+| 7 个比例尺 | 每个类列出 `unit` / `decimals` / `pad` / `length`，再接自身那段：`spindle`/`height`/`minor_ticks`、`divisions`/`subdivisions`/`colors`/`numbers`/`labels`、`step`、`marks`/`midpoint`，默认值按各自实测结果写（Hollow 的 `subdivisions` 0 与白色 `colors`、DoubleDivision 的 `height` 0.08 与 `marks.subdivision` 0.5 等） |
+| 名表 | 两个名表的收尾句由「CompassBase holds the three shared」改为「Each member documents the whole parameter set it takes, with the defaults of that member」 |
+| 站点 | 重新生成 15 个类页，参数段改为完整清单（公共四项 + 自有参数），名表页只留成员图与链接 |
+| 验证 | `pytest tests -q` **367 passed**；`npm run build` 初始化通过，`CompassRose` 等类页的参数段含 `texts` 的四个默认标签与 `poly_size` |
