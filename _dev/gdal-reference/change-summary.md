@@ -1347,5 +1347,11 @@ parameter of its own, see XxxBase」。实际每个类的 `__init__` 都重新�
 | 版本 | `gma-pyd/setup.py` 的 `version` 改为 `3.0.6.3a1`；`CHANGELOG.md` 的 `[Unreleased]` 之下列出 `[3.0.6.3a1] - 2026-12-21` |
 | README | 整篇重写：以地理为主序（I/O、CRS、地形、制图在前，气象在后），代码块一律 `.. code::`（docutils 原生），只留 `list-table` / `code` 两类指令，PyPI 上不会再报未知指令；示例改用实测 API（`rsvi.index.NDVI`、`smc.extraction.extract_values(points, ds)`、`gio.Dataset(res.data, ...)`、`MapFrame(ax, crs, bounds=ds.bounds)`） |
 | 打包元数据 | 走 PEP 639：`license_expression = 'MIT'` 取代自由文本 `license`，`LICENSE` 随轮子进 `dist-info/licenses/`；补 `keywords`、`project_urls`（Homepage / Documentation / Source / Changelog / Issues）与 10 条 classifiers，并去掉被新 PyPI 视作过期的 `Home-page` 字段 |
-| 轮子 | `python build_ext.py build_ext --inplace` → `python setup.py bdist_wheel`，产出 `gma-3.0.6.3a1-cp312-cp312-win_amd64.whl`（36955769 字节） |
+| 轮子 | `python build_ext.py build_ext --inplace` → `python setup.py bdist_wheel`，产出 `gma-3.0.6.3a1` 四个轮子（cp312 / cp313 / cp314 / cp315），旧 3.0.6.2 的四个轮子从 dist 与版本库一并删除 |
 | 验证 | `twine check` **PASSED**（Metadata 2.4、`License-Expression: MIT`、`Requires-Python >=3.12`、tag `cp312-cp312-win_amd64`）；轮子装到 `D:\tmp\wheelcheck` 后 `gma.__version__` 为 `3.0.6.3a1`，两个名表 docstring 标题正常，`Dial(ticks=16)` + `DoubleDivision` 实绘正常；`pytest tests -q` **367 passed** |
+
+**四个轮子的补充**（用户确认「要，3.0.6.2 轮子可以删掉」）：py313 / py314 / py315 三个 conda 环境逐个
+`build_ext.py` + `setup.py bdist_wheel`。py313 首次失败于 `ImportError: Cannot import packaging.licenses`
+（setuptools 75.1.0 太旧），把该环境的 setuptools 升到 84.2.1、`packaging` 升到 26.4 后重编通过。
+四个轮子 `twine check` 全部 PASSED，均为 Metadata 2.4 + `License-Expression: MIT` + `dist-info/licenses/LICENSE`，
+tag 各自正确；cp313 轮子装到独立目录后 `CompassRose` + `ScaleBarStepped` 实绘正常。
