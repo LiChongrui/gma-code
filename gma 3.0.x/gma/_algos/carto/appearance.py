@@ -845,6 +845,303 @@ class CompassRose(CompassBase):
         return t_paths, (p0, p1, p2, p3, p4, p5, p6, p7,
                          p8, p9, p10, p11, p12, p13, p14, p15)
 
+class CompassCross(CompassBase):
+    '''Four pointed arms on the cardinal directions, east and west in white.'''
+
+    def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+
+        super().__init__(texts, poly_size, pad, **kwargs)
+        self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
+                                             facecolors = ['black', 'white', 'white',
+                                                           'black', 'black'])}
+
+    def build(self):
+        '''Build element paths. -> list[Path]'''
+
+        t_paths, (c, y0, ysize, w, nh, half, nx) = self._get_style_points_()
+
+        e_arm = np.array([[half, y0], [nx, y0 + w], [-nx, y0 + w], [-nx, y0 - w],
+                          [nx, y0 - w], [half, y0]])
+        w_arm = np.array([[-half, y0], [-nx, y0 + w], [nx, y0 + w], [nx, y0 - w],
+                          [-nx, y0 - w], [-half, y0]])
+        n_arm = np.array([[0, c], [w, c - ysize * nh], [w, y0], [-w, y0],
+                          [-w, c - ysize * nh], [0, c]])
+        s_arm = np.array([[0, c - ysize], [w, c - ysize + ysize * nh], [w, y0],
+                          [-w, y0], [-w, c - ysize + ysize * nh], [0, c - ysize]])
+
+        p_codes = np.array([1, 2, 2, 2, 2, 79])
+        paths = build_paths(t_paths, [e_arm, w_arm, n_arm, s_arm], [p_codes] * 4)
+
+        norths = PolyCollection()
+        norths._paths = paths
+
+        return norths
+
+    def _get_style_points_(self):
+
+        # 文本
+        '''计算指北针的文本路径与十字臂参数。'''
+        fp = self._text_style[0]['font']
+        t_paths = [self._get_text_patch_(self._texts[0], fp)]
+
+        # 图案
+        t_xmin, t_ymin, t_xmax, t_ymax = get_paths_bounds(t_paths)
+
+        xsize = (t_xmax - t_xmin) * self._poly_size
+        ysize = xsize * 1.5
+        pad = self._pads[0]
+
+        corner = ((t_xmax + t_xmin) * 0.5, t_ymin - (t_ymax - t_ymin) * pad)
+
+        c = corner[1]
+        y0 = c - ysize * 0.5
+        w = xsize * 0.085
+        nh = 0.36
+        half = xsize * 0.5
+        nx = half * 0.34
+
+        return t_paths, (c, y0, ysize, w, nh, half, nx)
+
+class CompassNeedle(CompassBase):
+    '''A magnetic needle, black in the north half, with a cross bar at its waist.'''
+
+    def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+
+        super().__init__(texts, poly_size, pad, **kwargs)
+        self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
+                                             facecolors = ['black', 'black', 'white',
+                                                           'black'])}
+
+    def build(self):
+        '''Build element paths. -> list[Path]'''
+
+        t_paths, (c, y0, ysize, w, bw, bh) = self._get_style_points_()
+
+        north = np.array([[0, c], [w, y0], [-w, y0], [0, c]])
+        south = np.array([[0, c - ysize], [w, y0], [-w, y0], [0, c - ysize]])
+        bar = np.array([[-bw, y0 + bh * 0.5], [bw, y0 + bh * 0.5],
+                        [bw, y0 - bh * 0.5], [-bw, y0 - bh * 0.5],
+                        [-bw, y0 + bh * 0.5]])
+
+        p_codes = [np.array([1, 2, 2, 79]), np.array([1, 2, 2, 79]),
+                   np.array([1, 2, 2, 2, 79])]
+        paths = build_paths(t_paths, [north, south, bar], p_codes)
+
+        norths = PolyCollection()
+        norths._paths = paths
+
+        return norths
+
+    def _get_style_points_(self):
+
+        # 文本
+        '''计算指北针的文本路径与磁针参数。'''
+        fp = self._text_style[0]['font']
+        t_paths = [self._get_text_patch_(self._texts[0], fp)]
+
+        # 图案
+        t_xmin, t_ymin, t_xmax, t_ymax = get_paths_bounds(t_paths)
+
+        xsize = (t_xmax - t_xmin) * self._poly_size
+        ysize = xsize * 1.62
+        pad = self._pads[0]
+
+        corner = ((t_xmax + t_xmin) * 0.5, t_ymin - (t_ymax - t_ymin) * pad)
+
+        c = corner[1]
+        y0 = c - ysize * 0.5
+        w = xsize * 0.075
+        bw = xsize * 0.34
+        bh = ysize * 0.045
+
+        return t_paths, (c, y0, ysize, w, bw, bh)
+
+class CompassBullseye(CompassBase):
+    '''Two concentric rings, drawn as outlines, around a solid arrow.'''
+
+    def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, rings = (1.0, 0.72),
+        **kwargs):
+
+        super().__init__(texts, poly_size, pad, **kwargs)
+
+        self._rings = tools.resize_items(rings, 2)
+        self._def_geom_style = {'base': dict(edgecolors = ['none', 'black', 'black',
+                                                           'none'],
+                                             linewidths = [0.2, 1.8, 1.1, 0.2],
+                                             facecolors = ['black', 'none', 'none',
+                                                           'black'])}
+
+    def build(self):
+        '''Build element paths. -> list[Path]'''
+
+        t_paths, (cx, cy, R) = self._get_style_points_()
+
+        outer = mpath.Path.circle((cx, cy), R * self._rings[0])
+        inner = mpath.Path.circle((cx, cy), R * self._rings[1])
+        arrow = np.array([[cx, cy + R * 0.56], [cx - R * 0.17, cy - R * 0.44],
+                          [cx + R * 0.17, cy - R * 0.44], [cx, cy + R * 0.56]])
+
+        p_codes = [outer.codes, inner.codes, np.array([1, 2, 2, 79])]
+        paths = build_paths(t_paths, [outer.vertices, inner.vertices, arrow], p_codes)
+
+        norths = PolyCollection()
+        norths._paths = paths
+
+        return norths
+
+    def _get_style_points_(self):
+
+        # 文本
+        '''计算指北针的文本路径与同心环参数。'''
+        fp = self._text_style[0]['font']
+        t_paths = [self._get_text_patch_(self._texts[0], fp)]
+
+        # 图案
+        t_xmin, t_ymin, t_xmax, t_ymax = get_paths_bounds(t_paths)
+
+        xsize = (t_xmax - t_xmin) * self._poly_size
+        pad = self._pads[0]
+
+        corner = ((t_xmax + t_xmin) * 0.5, t_ymin - (t_ymax - t_ymin) * pad)
+
+        cx = corner[0]
+        R = xsize * 0.62
+        cy = corner[1] - R
+
+        return t_paths, (cx, cy, R)
+
+class CompassDial(CompassBase):
+    '''A thin rim with inward ticks, and a solid arrow in the middle.'''
+
+    def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, ticks = 12,
+        tick_size = 0.18, **kwargs):
+
+        super().__init__(texts, poly_size, pad, **kwargs)
+
+        if ticks % 4:
+            raise error.ParameterError(f'ticks needs a multiple of 4, got {ticks}.')
+
+        self._ticks = ticks
+        self._tick_size = tick_size
+        self._def_geom_style = {'base': dict(edgecolors = ['none', 'black', 'black'],
+                                            linewidths = [0.2, 1.0, 0.2],
+                                            facecolors = ['black', 'none', 'black']),
+                                'mark': dict(edgecolors = 'black', linewidths = 1.2)}
+
+    def build(self):
+        '''Build two element groups. -> dict'''
+
+        t_paths, (cx, cy, R) = self._get_style_points_()
+
+        rim = mpath.Path.circle((cx, cy), R)
+        arrow = np.array([[cx, cy + R * 0.54], [cx - R * 0.16, cy - R * 0.42],
+                          [cx + R * 0.16, cy - R * 0.42], [cx, cy + R * 0.54]])
+        ticks = self._tick_paths_(cx, cy, R)
+
+        ## 两组共用一次归零，分开调用会让刻线与主体错位
+        verts = [rim.vertices, arrow] + [tick.vertices for tick in ticks]
+        codes = [rim.codes, np.array([1, 2, 2, 79])] + [tick.codes for tick in ticks]
+        paths = build_paths(t_paths, verts, codes)
+
+        n_base = len(t_paths) + 2
+
+        base = PolyCollection()
+        base._paths = paths[:n_base]
+
+        mark = LineCollection()
+        mark._paths = paths[n_base:]
+
+        dial = {'base': base, 'mark': mark}
+
+        return dial
+
+    def _tick_paths_(self, cx, cy, R):
+
+        '''计算刻度盘的刻线路径。'''
+        len_tick = R * self._tick_size
+        n_main = self._ticks // 4
+
+        ticks = []
+        for k in range(self._ticks):
+            angle = np.pi * 0.5 - k * 2 * np.pi / self._ticks
+            size = len_tick * (1.35 if k % n_main == 0 else 1.0)
+            x0, y0 = cx + np.cos(angle) * R, cy + np.sin(angle) * R
+            x1, y1 = (cx + np.cos(angle) * (R - size),
+                      cy + np.sin(angle) * (R - size))
+            ticks.append(mpath.Path([(x0, y0), (x1, y1)], [1, 2]))
+
+        return ticks
+
+    def _get_style_points_(self):
+
+        # 文本
+        '''计算指北针的文本路径与刻度盘参数。'''
+        fp = self._text_style[0]['font']
+        t_paths = [self._get_text_patch_(self._texts[0], fp)]
+
+        # 图案
+        t_xmin, t_ymin, t_xmax, t_ymax = get_paths_bounds(t_paths)
+
+        xsize = (t_xmax - t_xmin) * self._poly_size
+        pad = self._pads[0]
+
+        corner = ((t_xmax + t_xmin) * 0.5, t_ymin - (t_ymax - t_ymin) * pad)
+
+        cx = corner[0]
+        R = xsize * 0.60
+        cy = corner[1] - R
+
+        return t_paths, (cx, cy, R)
+
+class CompassChevron(CompassBase):
+    '''A dart shaped arrow, with a V notch cut into its base.'''
+
+    def __init__(self, texts = 'N', poly_size = 2.5, pad = 0.2, **kwargs):
+
+        super().__init__(texts, poly_size, pad, **kwargs)
+        self._def_geom_style = {'base': dict(edgecolors = 'black', linewidths = 0.2,
+                                             facecolors = 'black')}
+
+    def build(self):
+        '''Build element paths. -> list[Path]'''
+
+        t_paths, (c, yL, half, nw, ny) = self._get_style_points_()
+
+        p_vertices = np.array([[0, c], [half, yL], [nw, yL], [0, ny], [-nw, yL],
+                               [-half, yL], [0, c]])
+        p_codes = np.array([1, 2, 2, 2, 2, 2, 79])
+
+        paths = build_paths(t_paths, [p_vertices], [p_codes])
+
+        norths = PolyCollection()
+        norths._paths = paths
+
+        return norths
+
+    def _get_style_points_(self):
+
+        # 文本
+        '''计算指北针的文本路径与燕尾镖参数。'''
+        fp = self._text_style[0]['font']
+        t_paths = [self._get_text_patch_(self._texts[0], fp)]
+
+        # 图案
+        t_xmin, t_ymin, t_xmax, t_ymax = get_paths_bounds(t_paths)
+
+        xsize = (t_xmax - t_xmin) * self._poly_size
+        ysize = xsize * 1.32
+        pad = self._pads[0]
+
+        corner = ((t_xmax + t_xmin) * 0.5, t_ymin - (t_ymax - t_ymin) * pad)
+
+        c = corner[1]
+        yL = c - ysize
+        half = xsize * 0.5
+        nw = xsize * 0.28
+        ny = yL + ysize * 0.5
+
+        return t_paths, (c, yL, half, nw, ny)
+
 class MapAppearance:
     '''
     Wrap a map appearance (compass, scale bar or custom) onto a map frame.
@@ -1060,19 +1357,34 @@ class Composs:
         A single north arrow in two tones, black on one side and white on the other,
         labelled 'N'. It is the default compass of a map frame.
 
-        Star: CompassStar.
-        A four point star, labelled 'N'. Every point is black on one side of its axis
-        and white on the other.
+        Bullseye: CompassBullseye.
+        Two concentric rings around a solid arrow.
+
+        Chevron: CompassChevron.
+        A dart shaped arrow with a V notch cut into its base.
+
+        Cross: CompassCross.
+        Four pointed arms on the cardinal directions, east and west in white.
+
+        Dial: CompassDial.
+        A thin rim with inward ticks and a solid arrow, the ticks are their own group.
+
+        Needle: CompassNeedle.
+        A magnetic needle, black in the north half, with a cross bar at its waist.
 
         Rose: CompassRose.
         An eight point rose labelled 'N', 'W', 'S' and 'E', four arms black and four
         white.
 
+        Star: CompassStar.
+        A four point star, labelled 'N'. Every point is black on one side of its axis
+        and white on the other.
+
     Optional (every member)
     -----------------------
     texts = str or list. Default 'N'.
-        The direction text of the compass. Arrow and Star use the first item only, Rose
-        takes four items in the order north, west, south, east.
+        The direction text of the compass. Every member but Rose uses the first item
+        only, Rose takes four items in the order north, west, south, east.
 
     poly_size = float. Default 2.5.
         Width of the arrow head, as a multiple of the text width.
@@ -1082,9 +1394,29 @@ class Composs:
 
     **kwargs
         Other parameters passed to TextStyles, such as family, size and color.
+
+    Optional (Bullseye)
+    -------------------
+    rings = tuple of float. Default (1.0, 0.72).
+        The radii of the two rings, as two multiples of the outer radius.
+
+    Optional (Dial)
+    ---------------
+    ticks = int. Default 12.
+        The number of ticks on the rim. It has to be a multiple of 4, so the four
+        cardinal ticks are always drawn.
+
+    tick_size = float. Default 0.18.
+        The length of a tick, as a fraction of the radius. The cardinal ticks are a
+        third longer.
     '''
 
     Arrow = CompassArrow
+    Bullseye = CompassBullseye
+    Chevron = CompassChevron
+    Cross = CompassCross
+    Dial = CompassDial
+    Needle = CompassNeedle
     Rose = CompassRose
     Star = CompassStar
 

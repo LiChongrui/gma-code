@@ -1174,3 +1174,72 @@ appearance.register_appearance(*classes, overwrite = False) -> tuple of str
 | 把指北针的字母改成 `PlotText` | 字母现在烘成路径，随图形一起缩放，尺寸体系才自洽；改成注释文本会随外观尺寸失配 |
 | 给外观基类加旋转 / 斜放 | `_set_poly_in_sub_axes_` 用轴对齐子图承载要素，旋转要换变换矩阵，收益不足 |
 | 预置一个 `MapLegend` 外观 | 图例要跟图层栈联动，属于另一条链路，不塞进外观契约 |
+
+## 二十七、指北针扩充到八种样式
+
+### 27.1 落地顺序（用户要求）
+
+这一轮按「**先改安装版，再同步回仓库**」的顺序做，与前一节相反：
+
+| 步 | 动作 |
+| --- | --- |
+| 1 | 直接改 `C:\...\Lib\site-packages\gma\_algos\carto\appearance.py`，安装版就是运行现场 |
+| 2 | 用安装版渲染八个指北针（`compass_render8.py` → `compass_all8.png`）确认形态 |
+| 3 | `Copy-Item` 回 `gma 3.0.x\gma\_algos\carto\appearance.py`，仓库侧只做测试与文档 |
+
+先前的做法是改仓库再拷进安装版，用户明确纠正了这个方向，后续都按本轮顺序走。
+
+### 27.2 五个新类
+
+新增类都只覆写 `_get_style_points_()` 与 `build()`，几何常量全部由文本外框推出，与三个老类同源：
+
+| 类 | 调用点数 | 关键构造 |
+| --- | --- | --- |
+| `CompassCross` | 5（1 文字 + 4 臂） | 等宽尖头臂六点闭合；东西两臂白色且排在前面（下层），南北黑在上层，`facecolors = 黑,白,白,黑,黑` |
+| `CompassNeedle` | 4 | 上下三角共用腰线 + 横杆矩形，横向宽度取 `xsize * 0.34` |
+| `CompassBullseye` | 4 | 两个 `mpath.Path.circle` 取 `vertices` / `codes` 后交给 `build_paths`，逐路径 `facecolors = none` + `edgecolors = black` |
+| `CompassDial` | 3 + 12 | `{'base': 圆环 + 箭头, 'mark': 刻线}`；两组共用一次 `build_paths`（见 27.3） |
+| `CompassChevron` | 2 | 单条七点闭合路径：尖点 → 右端 → 缺口右 → 缺口顶 → 缺口左 → 左端 → 尖点 |
+
+`Composs` 名表补 `Bullseye` / `Chevron` / `Cross` / `Dial` / `Needle`，成员按字母排，base docstring
+把 `texts`、`poly_size`、`pad` 之外新增的 `rings`（Bullseye）、`ticks` / `tick_size`（Dial）写进「Optional」。
+
+### 27.3 两组要素必须一次归零
+
+`build_paths` 末尾会把整组路径平移到原点。`CompassDial` 若把 `base` 与 `mark` 分成两次
+`build_paths` 调用，两组的平移量不同，刻线就会相对圆环错位。做法是把圆环、箭头、12 条刻线
+的顶点与编码拼进同一次调用，再按下标切分：
+
+```python
+verts = [rim.vertices, arrow] + [tick.vertices for tick in ticks]
+codes = [rim.codes, np.array([1, 2, 2, 79])] + [tick.codes for tick in ticks]
+paths = build_paths(t_paths, verts, codes)
+base._paths, mark._paths = paths[:n_base], paths[n_base:]
+```
+
+刻线粗细不做逐路径设置：`LineCollection.set(linewidths = [1.8, 1.0])` 与路径数不匹配会报错，
+所以主次刻线用**长度**区分（主刻度 `* 1.35`），线宽统一 1.2。
+
+### 27.4 撞名与文档
+
+站点 `carto/Appearance` 的自建示例原本叫 `CompassCross`，与本轮内置类同名，
+`register_appearance` 直接 `ParameterError`（`test_docs_examples` 第一个用例就红）。
+示例类改用 `CompassCrosshair`，示例本身不动——这也顺带证明了重名保护按预期工作。
+
+### 27.5 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 渲染 | 八个类同图 2×4 排布（`compass_all8.png`），形态与设计页一致 |
+| `build()` 路径数 | Arrow 3 / Star 3 / Rose 6 / Cross 5 / Needle 4 / Bullseye 4 / Dial 3+12 / Chevron 2 |
+| 样式表长度 | 除单色样式（Chevron）外，`facecolors` 长度与路径数一致，测试里逐类断言 |
+| `ticks` 校验 | `ticks = 10` 抛 `ParameterError`；`ticks = 16` 产出 16 条刻线 |
+| `pytest tests -q` | **351 passed**（349 → 351：改 2 个用例、新增 2 个用例），14.5 s |
+| 站点 | `Composs.md` 三成员扩到八成员，补 `rings` / `ticks` / `tick_size`，示例改用 `Dial(ticks = 16)` |
+
+### 27.6 设计页
+
+`app_17mdz2tnpu0` 从静态设计稿升级为「样式实验室」：页面内嵌 JS 几何引擎（`measure` / `poly` /
+`line` / `circ` / `text` 图元，`COMPASS` 与 `BAR` 两套 builder，包围盒自适应 + 每卡导出 PNG），
+八个指北针与七个比例尺全部实时绘制，缩放、字号、`poly_size`、`pad`、`divisions` 等参数可即时调。
+几何照 `appearance.py` 的常量逐条移植，页面与代码同源。

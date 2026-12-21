@@ -21,6 +21,12 @@ All notable changes to this project are documented here. The format follows
   maps. `ScaleBarBase` is untouched; the shared segmentation lives in a private
   `_SegmentBar` base.
 
+- `carto.inres.Composs` grew five compasses besides `Arrow`, `Star` and `Rose`:
+  `Bullseye`, `Chevron`, `Cross`, `Dial` and `Needle`. `Bullseye` takes `rings` for the
+  radii of its two outlines; `Dial` takes `ticks` (a multiple of 4) and `tick_size`,
+  and returns the rim and the arrow in `base` with its ticks in `mark`. The catalog now
+  has eight members, so a map picks a compass by shape instead of assembling one.
+
 - `MapFrame.add_appearance(app_kwargs = ...)` and `MapAppearance(app_kwargs = ...)`
   pass constructor parameters to the appearance class, so
   `mf.add_appearance(inres.ScaleBar.Alternating, app_kwargs = {'divisions': 5})` works.

@@ -281,7 +281,8 @@ def test_map_appearance_forwards_app_kwargs():
     assert ma.name == "ScaleBarAlternating"
 
 
-COMPASS_NAMES = ("Arrow", "Star", "Rose")
+COMPASS_NAMES = ("Arrow", "Bullseye", "Chevron", "Cross", "Dial", "Needle", "Rose",
+                 "Star")
 
 
 def test_compass_catalog_names():
@@ -300,11 +301,45 @@ def test_compass_catalog_names():
 def test_compass_styles_build():
     from gma.carto import appearance, inres
 
-    counts = {"Arrow": 3, "Star": 3, "Rose": 6}
+    counts = {"Arrow": 3, "Bullseye": 4, "Chevron": 2, "Cross": 5, "Needle": 4,
+              "Rose": 6, "Star": 3}
     for name, count in counts.items():
-        norths = getattr(inres.Composs, name)(map_frame=_stub_frame()).build()
+        app = getattr(inres.Composs, name)(map_frame=_stub_frame())
+        norths = app.build()
         assert isinstance(norths, appearance.PolyCollection), name
         assert len(norths._paths) == count, name
+
+        facecolors = app._def_geom_style["base"]["facecolors"]
+        if not isinstance(facecolors, str):
+            assert len(facecolors) == count, name
+
+
+def test_compass_dial_groups():
+    from gma.carto import appearance, inres
+
+    app = inres.Composs.Dial(map_frame=_stub_frame())
+    groups = app.build()
+    assert sorted(groups) == ["base", "mark"]
+    assert isinstance(groups["base"], appearance.PolyCollection)
+    assert isinstance(groups["mark"], appearance.LineCollection)
+    assert len(groups["base"]._paths) == 3
+    assert len(groups["mark"]._paths) == 12
+
+    with pytest.raises(Exception):
+        inres.Composs.Dial(ticks=10)
+
+    assert len(inres.Composs.Dial(ticks=16).build()["mark"]._paths) == 16
+
+
+def test_compass_bullseye_rings():
+    from gma.carto import inres
+
+    app = inres.Composs.Bullseye(map_frame=_stub_frame())
+    assert list(app._rings) == [1.0, 0.72]
+    assert len(app.build()._paths) == 4
+
+    narrow = inres.Composs.Bullseye(rings=(1.0, 0.5)).build()
+    assert len(narrow._paths) == 4
 
 
 def test_compass_rose_labels():
