@@ -117,3 +117,74 @@ def test_dataset_roundtrip(tmp_path):
     back = gio.open_raster(str(out))
     assert back.shape == (1, 20, 20)
     assert np.allclose(back.to_numpy()[0], res.data, equal_nan=True)
+
+
+def _multiband_source(tmp_path):
+    """Write a three-band raster whose first band carries nodata."""
+    rng = np.random.default_rng(3)
+    stack = rng.integers(1, 500, (3, 20, 20)).astype("int16")
+    stack[0, :4, :4] = -9999
+    path = tmp_path / "mb.tif"
+    gio.Dataset(stack, crs=4326, geo_transform=(100.0, 0.05, 0.0, 40.0, 0.0, -0.05),
+                nodata=-9999).to_file(str(path))
+    return str(path), stack
+
+
+@pytest.mark.skipif(
+    "chunks" not in inspect.signature(gio.Dataset.to_xarray).parameters,
+    reason="chunks= only exists in the development tree",
+)
+def test_to_xarray_matches_eager(tmp_path):
+    pytest.importorskip("dask")
+    pytest.importorskip("xarray")
+    path, stack = _multiband_source(tmp_path)
+    ds = gio.open_raster(path)
+
+    eager = ds.to_xarray(mask=True, band_dim="band", y_dim="y", x_dim="x")
+    lazy = ds.to_xarray(mask=True, band_dim="band", y_dim="y", x_dim="x", chunks=8)
+
+    assert lazy["data"].chunks is not None
+    assert np.array_equal(lazy["data"].compute().values,
+                          eager["data"].values, equal_nan=True)
+    assert tuple(lazy["data"].shape) == stack.shape
+
+
+@pytest.mark.skipif(
+    "chunks" not in inspect.signature(gio.Dataset.to_xarray).parameters,
+    reason="chunks= only exists in the development tree",
+)
+def test_to_xarray_chunks_are_lazy(tmp_path):
+    pytest.importorskip("dask")
+    pytest.importorskip("xarray")
+    path, _ = _multiband_source(tmp_path)
+    ds = gio.open_raster(path)
+
+    calls = []
+    original = type(ds).to_numpy
+
+    def counting(self, *args, **kwargs):
+        calls.append(args)
+        return original(self, *args, **kwargs)
+
+    type(ds).to_numpy = counting
+    try:
+        lazy = ds.to_xarray(band_dim="band", y_dim="y", x_dim="x", chunks={"y": 5, "x": 5})
+        assert calls == [], "construction must not touch the file"
+        lazy["data"].isel(y=slice(0, 5), x=slice(0, 5)).compute()
+        assert len(calls) == 1, "one read per spatial chunk"
+    finally:
+        type(ds).to_numpy = original
+
+
+@pytest.mark.skipif(
+    "chunks" not in inspect.signature(gio.Dataset.to_xarray).parameters,
+    reason="chunks= only exists in the development tree",
+)
+def test_to_xarray_chunks_rejects_bad_values(tmp_path):
+    path, _ = _multiband_source(tmp_path)
+    ds = gio.open_raster(path)
+
+    with pytest.raises(Exception):
+        ds.to_xarray(band_dim="band", y_dim="y", x_dim="x", chunks=0)
+    with pytest.raises(Exception):
+        ds.to_xarray(band_dim="band", y_dim="y", x_dim="x", chunks=(4, 4))

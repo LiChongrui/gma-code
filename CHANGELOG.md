@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Dataset.to_xarray(chunks = ...)` reads a raster in windows instead of loading it
+  whole: the variable becomes a dask array whose blocks are fetched from the file
+  only when computed. Sizes may be an int for every dimension, a tuple in variable
+  order, a dict keyed by dimension name, or `'auto'`. dask is imported for this path
+  only and stays optional; the eager path is unchanged and still needs xarray alone.
+
 ### Changed
 
 - `Layer.voronoj_diagram` renamed `voronoi_diagram`. The internal `ST_VoronojDiagram`

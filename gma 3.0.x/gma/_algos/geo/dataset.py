@@ -1691,7 +1691,7 @@ class Dataset(AlgebraicMixin, AnalysisMixin):
         return buf_array
 
     def to_xarray(self, bands = None, mask = False, band_dim = 'band',
-                  y_dim = 'y', x_dim = 'x'):
+                  y_dim = 'y', x_dim = 'x', chunks = None):
         '''
         Export this dataset as an xarray.Dataset.
 
@@ -1712,6 +1712,13 @@ class Dataset(AlgebraicMixin, AnalysisMixin):
         x_dim = str. Default 'x'.
             Name of the column dimension.
 
+        chunks = int, tuple, dict, str or None. Default None.
+            Chunk sizes that make the variable lazy. None reads everything into
+            memory at once. An int is used for every dimension, a tuple gives
+            one size per dimension in the order of the variable, a dict maps a
+            dimension name to its size and leaves the others whole, and 'auto'
+            lets dask decide.
+
         Returns
         --------
         xarray.Dataset
@@ -1720,9 +1727,13 @@ class Dataset(AlgebraicMixin, AnalysisMixin):
 
         Note
         -----
-        All values are read into memory at once. A single band becomes a 2-dim
-        variable, several bands become 3-dim with the band ids 1..n as
-        coordinate.
+        Without chunks all values are read into memory at once. A single band
+        becomes a 2-dim variable, several bands become 3-dim with the band ids
+        1..n as coordinate.
+
+        With chunks the variable holds a dask array read window by window on
+        demand, so only one block is in memory at a time. dask is imported for
+        that path only.
 
         Examples
         --------
@@ -1734,7 +1745,7 @@ class Dataset(AlgebraicMixin, AnalysisMixin):
         '''
         from . import xrio
 
-        res = xrio.to_xarray(self, bands, mask, band_dim, y_dim, x_dim)
+        res = xrio.to_xarray(self, bands, mask, band_dim, y_dim, x_dim, chunks)
 
         return res
 

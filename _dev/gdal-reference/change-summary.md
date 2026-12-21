@@ -843,3 +843,100 @@ with warnings.catch_warnings(record = True) as caught:
 | `pytest tests -q` | **332 passed**（325 示例 + 7 smoke），13 s |
 | 站点残留 | `docs` 全量 grep `thermo|湿球|WetBulb` 命中 0 |
 | 包内残留 | `gma 3.0.x` 的 `.py` 里只剩 `_algos/climet/thermo.py` 与其自述注释 |
+
+---
+
+## 二十四、`to_xarray` 惰性分块（P0）
+
+对比评估里 P0 的第三条是「让 `to_xarray()` 支持惰性分块」，当时的判语是「唯一不做就会被
+结构性替代的口子」：xarray 生态的分块语义已经固定，缺了这一条，大栅格只能整块进内存，
+用户会绕开 gma 直接用 rioxarray。本轮落地，口径是不让 dask 变成必需依赖。
+
+### 24.1 落地清单
+
+| 位置 | 改动 |
+| --- | --- |
+| `_algos/geo/xrio.py` | 新增 `_import_dask_()`、`_chunk_sizes_()`、`_WindowArray`、模块级 `_READ_LOCK` |
+| `_algos/geo/xrio.py` | `to_xarray` 加 `chunks = None` 形参，docstring 补参数、Note 与惰性说明 |
+| `_algos/geo/dataset.py` | `Dataset.to_xarray` 加 `chunks = None` 并透传，docstring 同步 |
+| 站点 `gio/Dataset.md` | 签名补 `chunks`、补参数条、正文补惰性语义、新增 1 段示例 |
+| 站点 `gio/read_xarray.md` | 注明接受惰性对象：块在转换时计算进内存，因为栅格数据集永远持有值 |
+| `tests/test_smoke.py` | 新增 3 个用例：与即时结果全等、构造期 0 次读盘、非法 `chunks` 被拒 |
+| `CONTRIBUTING.md` | 块计数 325 → 326 |
+| `CHANGELOG.md` | `Unreleased/Added` 补 1 条 |
+
+### 24.2 `chunks` 的四种写法
+
+`_chunk_sizes_` 只做一件事：把用户给的写法统一成 dask 的 `chunks` 参数。
+
+| 写法 | 含义 | 备注 |
+| --- | --- | --- |
+| `None` | 整块读进内存 | 默认，原路径不变，不 import dask |
+| `int` | 每个维度同尺寸 | 超过维度长度时按维度长度收敛（`min`） |
+| `tuple` / `list` | 按变量维度顺序逐维给尺寸 | 长度必须等于维数，否则 `ParameterError` |
+| `dict` | 按维度名给尺寸，未给的维度整维不分块 | 最贴近「只切空间、不切波段」的用法 |
+| `'auto'` | 原样交给 dask | 由 dask 自行按目标块大小选 |
+
+非正值一律 `ParameterError('Chunk size must be positive, got X.')`，不做静默修正——传 0 的
+调用几乎都是变量值算错了，静默改成 1 会让人以为是库的分块策略有问题。
+
+### 24.3 惰性怎么接上 GDAL 的窗口读
+
+`dask.array.from_array` 需要的只是一个支持 `shape` / `dtype` / `ndim` / `__getitem__` 的对象。
+`_WindowArray` 就是这个鸭子类型，它不持有数据，只持有句柄、波段号、目标形状与是否掩膜：
+
+| 环节 | 做法 |
+| --- | --- |
+| 建数组 | `dask_array.from_array(lazy, chunks = sizes)`，此刻 **0 次读盘** |
+| 取块 | `__getitem__` 把 dask 传来的切片换算成 `row_off / column_off / row_size / col_size`，调 `ds.to_numpy(..., sel_bands = band_ids)` |
+| 掩膜 | `mask = True` 时块内转 `float64` 并把 `nodata` 置 NaN，与即时路径逐值一致 |
+| 空切片 | dask 探测 meta 时会请求长度 0 的切片，直接返回 `np.empty(正确 shape/dtype)`，不读文件 |
+| 步长 | 只允许单位步长，其余抛 `ParameterError`——GDAL 没有跨行跨列隔点读的窗口语义 |
+| 并发 | 块共享一个栅格句柄，句柄不支持并发读，故读操作包在模块级 `threading.Lock` 里，逐块串行；读之外的重采样、归约仍并行 |
+
+不新增公开的迭代器：数组模型由 xarray/dask 承担，库里再开一个 `iter_blocks` 只会得到
+第二套语义（这条与第二十二节「必须私有」的口径同源）。
+
+### 24.4 一个真实的缺陷与修正
+
+第二轮探针在第 6 项崩溃：`xds['data'].isel(band = 0).mean(dim = 'y')` 报
+`TypeError: object of type 'int' has no len()`。
+
+原因不在 gma 的公开接口，而在 dask 的取块方式：归约把某个维度压成单值后，dask 会用**整数
+索引**请求该维（`band = 0` 而不是 `slice(0, 1)`），`self._band_ids[0]` 返回的是 `int`，
+后续 `len(band_ids)` 自然失败。
+
+修法是把索引先归一化，而不是在每个使用点加类型判断：
+
+- 新增 `_as_slice_(key, length)`：切片原样返回、单值索引转成 `slice(i, i + 1)`（负数先按维度
+  长度折算），同时返回「这个轴是否需要降维」。
+- 读完之后按这些标志一次性 `np.squeeze(values, axis = axes)`，需要降维的轴被去掉，返回形状与
+  dask 的预期对齐；`ndim == 2` 时先摘掉波段轴，标志表相应改为 `(drop_r, drop_c)`。
+
+这样整数索引、负数索引、空切片、`isel` 子区四类请求走同一条路径，不再有针对性分支。
+
+### 24.5 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| `_chunks_probe.py` | 20 / 21 通过（唯一 FAIL 是样本 `dem` / `lst` 只有 1 个波段，多波段路径当时未覆盖） |
+| `_chunks_probe2.py` | 15 / 15 通过（自造 3 波段、`nodata = -9999`、120×120 的 tif） |
+| 惰性 | 构造 0 次读盘；`isel` 一个空间块后 `compute` 只读 1 次 |
+| 数值 | 惰性 `compute` 与即时读取 `np.array_equal(..., equal_nan = True)` 全等，掩膜 NaN 位置一致 |
+| 分块形态 | `chunks = 64` 得 `((64, 56), (64, 56))`；`{'y': 40, 'x': 50}` 得 `((40, 40, 40), (50, 50, 20))`；`{'band': 1, 'y': 60, 'x': 60}` 波段维也分块 |
+| 调度 | `threads` 与默认调度器结果一致 |
+| 单波段 | `bands = 2` 得 2 维变量，dict 分块正确 |
+| 拒绝 | `chunks = 0`、`-5`、三元组全部被拒，错误文本含 chunk/chunks |
+| `pytest tests -q` | **336 passed**（326 示例 + 10 smoke），16 s |
+| 站点 | 新增的 `chunks` 示例输出与文本块逐字一致 |
+
+一处口径要说明：`chunks = 40` 作用在 3 波段的栅格上，波段维按 `min(40, 3)` 收敛成一块，
+探针最初把期望写成 `(1, 1, 1)`，是期望写错而非实现错——`int` 的语义是「每维同尺寸」，
+不是「把波段切成 1」。
+
+### 24.6 依赖边界
+
+`xarray` 与 `dask` 都只在调用点 import，且分两条路：`to_xarray` 无论如何都要 xarray，只有传了
+`chunks` 才 import dask，缺失时抛 `error.GMAError('dask is not installed, run "pip install dask" ...')`。
+即时路径的签名、返回值、dtype 与掩膜行为一字未改，老代码不受影响。`read_xarray` 接受惰性对象
+（块在转换时算进内存），所以往返链路不需要额外说明「先 compute」。

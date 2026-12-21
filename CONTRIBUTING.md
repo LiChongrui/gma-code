@@ -132,7 +132,7 @@ On Windows PowerShell use `$env:GMA_DOCS='..\gma\docs\UserGuide'` first. Without
 the variable the suite looks for a sibling `gma/docs/UserGuide` checkout and skips
 when there is none.
 
-The block count (325 at the time of writing) makes this the widest interface check
+The block count (326 at the time of writing) makes this the widest interface check
 the project has: a rename or a changed default that misses one page fails here,
 long before a release. Each failure carries the page and the block number
 (`climet/et0/Hargreaves.md#1`), so `-k` narrows a run to one page.

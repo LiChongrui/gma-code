@@ -4,6 +4,8 @@
 
 from . import error, np, tools
 
+import threading
+
 from .crs import CoordinateReferenceSystem
 
 ## 推断维度时的候选名，按顺序命中
@@ -13,6 +15,9 @@ _Y_NAMES = ('y', 'lat', 'latitude')
 ## 属性里取 nodata 与坐标系统的键名，按顺序命中
 _NODATA_KEYS = ('nodata', '_FillValue', 'missing_value')
 _CRS_KEYS = ('crs_wkt', 'spatial_ref', 'crs', 'wkt', 'epsg')
+
+## 读窗口用的锁，同一进程内的栅格句柄不支持并发读取
+_READ_LOCK = threading.Lock()
 
 
 def _import_xarray_():
@@ -26,6 +31,147 @@ def _import_xarray_():
             'xarray bridge.') from None
 
     return xr
+
+
+def _import_dask_():
+    '''导入 dask 数组，缺失时给出安装提示。'''
+
+    try:
+        import dask.array as dask_array
+    except ImportError:
+        raise error.GMAError(
+            'dask is not installed, run "pip install dask" to enable chunks '
+            'in the xarray bridge.') from None
+
+    return dask_array
+
+
+def _chunk_sizes_(chunks, dims, shape):
+    '''把 chunks 参数规整成每个维度的分块尺寸。'''
+
+    if isinstance(chunks, str):
+        return chunks
+
+    if isinstance(chunks, dict):
+        sizes = []
+        for dim, size in zip(dims, shape):
+            value = chunks.get(dim, None)
+            if value is None:
+                value = size
+            sizes.append(int(value))
+    elif isinstance(chunks, (tuple, list)):
+        if len(chunks) != len(shape):
+            raise error.ParameterError(
+                f'chunks needs {len(shape)} values for dims {dims}, got '
+                f'{len(chunks)}.')
+        sizes = [int(v) for v in chunks]
+    else:
+        sizes = [int(chunks)] * len(shape)
+
+    for size in sizes:
+        if size <= 0:
+            raise error.ParameterError(
+                f'Chunk size must be positive, got {size}.')
+
+    res = tuple(min(size, shape[i]) for i, size in enumerate(sizes))
+
+    return res
+
+
+class _WindowArray:
+    '''Lazy grid whose slices are read from the raster on demand.'''
+
+    def __init__(self, ds, band_ids, shape, dtype, mask):
+        self._ds = ds
+        self._band_ids = list(band_ids)
+        self._mask = mask
+        self.shape = tuple(int(v) for v in shape)
+        self.dtype = np.dtype(dtype)
+        self.ndim = len(self.shape)
+
+    @staticmethod
+    def _as_slice_(key, length):
+        '''把一个索引归一成切片，并说明该轴是否被取成单值。'''
+
+        if isinstance(key, slice):
+            return key, False
+
+        index = int(key)
+        if index < 0:
+            index += length
+
+        res = (slice(index, index + 1), True)
+
+        return res
+
+    @staticmethod
+    def _slice_range_(key, length):
+        '''把一个切片换算成起点与长度。'''
+
+        if key.step == 0:
+            return 0, 0
+
+        start, stop, step = key.indices(length)
+        if step != 1:
+            raise error.ParameterError(
+                'Only a unit step can be read from a raster, got '
+                f'{step}.')
+
+        res = (start, stop - start)
+
+        return res
+
+    def __getitem__(self, key):
+        '''Read one slice of the grid, as dask asks for it.'''
+
+        if not isinstance(key, tuple):
+            key = (key,)
+        if self.ndim == 3:
+            if len(key) != 3:
+                raise error.ParameterError(
+                    f'Expected 3 indices for a 3-dim grid, got {len(key)}.')
+            bkey, rkey, ckey = key
+        else:
+            if len(key) != 2:
+                raise error.ParameterError(
+                    f'Expected 2 indices for a 2-dim grid, got {len(key)}.')
+            bkey = slice(None)
+            rkey, ckey = key
+
+        bsl, drop_b = self._as_slice_(bkey, len(self._band_ids))
+        rsl, drop_r = self._as_slice_(rkey, self.shape[-2])
+        csl, drop_c = self._as_slice_(ckey, self.shape[-1])
+
+        band_ids = self._band_ids[bsl]
+        row_off, row_size = self._slice_range_(rsl, self.shape[-2])
+        col_off, col_size = self._slice_range_(csl, self.shape[-1])
+
+        # dask 探测元信息时会请求空切片，此时不必真的读文件
+        empty = row_size == 0 or col_size == 0 or len(band_ids) == 0
+        if empty:
+            values = np.empty((len(band_ids), row_size, col_size),
+                              dtype = self.dtype)
+        else:
+            with _READ_LOCK:
+                values = self._ds.to_numpy(row_off, col_off, row_size,
+                                           col_size, sel_bands = band_ids)
+            if self._mask:
+                nodata = self._ds.nodata
+                values = values.astype('float64')
+                if nodata is not None and np.isfinite(nodata):
+                    values[values == nodata] = np.nan
+
+        if self.ndim == 2:
+            values = values[0]
+            flags = (drop_r, drop_c)
+        else:
+            flags = (drop_b, drop_r, drop_c)
+
+        axes = tuple(i for i, drop in enumerate(flags) if drop)
+        if axes:
+            values = np.squeeze(values, axis = axes)
+
+        return values
 
 
 def _band_ids_(bands, band_count):
@@ -147,7 +293,7 @@ def _attrs_value_(attrs, keys):
 
 
 def to_xarray(ds, bands = None, mask = False, band_dim = 'band', y_dim = 'y',
-              x_dim = 'x'):
+              x_dim = 'x', chunks = None):
     '''
     Convert a raster dataset into an xarray.Dataset.
 
@@ -168,6 +314,14 @@ def to_xarray(ds, bands = None, mask = False, band_dim = 'band', y_dim = 'y',
     x_dim = str. Default 'x'.
         Name of the column dimension.
 
+    chunks = int, tuple, dict, str or None. Default None.
+        Chunk sizes that make the variable lazy. None reads everything into
+        memory at once. An int is used for every dimension, a tuple gives one
+        size per dimension in the order of the variable, a dict maps a
+        dimension name to its size and leaves the others whole, and 'auto'
+        lets dask decide. Values are read window by window only when the
+        array is computed.
+
     Returns
     --------
     xarray.Dataset
@@ -178,10 +332,19 @@ def to_xarray(ds, bands = None, mask = False, band_dim = 'band', y_dim = 'y',
 
     Note
     -----
-    All values are read into memory at once. A single band becomes a 2-dim
-    variable, several bands become 3-dim with the band ids 1..n as coordinate.
-    A rotated geo transform cannot be held by 1-dim coordinates, so its terms
-    are kept in the attribute 'transform' only.
+    Without chunks all values are read into memory at once. A single band
+    becomes a 2-dim variable, several bands become 3-dim with the band ids
+    1..n as coordinate. A rotated geo transform cannot be held by 1-dim
+    coordinates, so its terms are kept in the attribute 'transform' only.
+
+    With chunks the variable holds a dask array whose blocks are windows read
+    from the raster on demand, so the values are fetched only when the array
+    is computed. dask is needed for that path only; the eager path does not
+    import it.
+
+    The blocks share one raster handle, which does not allow concurrent reads,
+    so they are read one at a time even under a threaded scheduler. Everything
+    around the read, and the reduction of the results, still runs in parallel.
 
     Examples
     --------
@@ -196,23 +359,36 @@ def to_xarray(ds, bands = None, mask = False, band_dim = 'band', y_dim = 'y',
     band_count, rows, cols = ds.shape
     band_ids = _band_ids_(bands, band_count)
 
-    values = ds.to_numpy(sel_bands = band_ids)
-    if mask:
-        nodata = ds.nodata
-        values = values.astype('float64')
-        if nodata is not None and np.isfinite(nodata):
-            values[values == nodata] = np.nan
-
     geo_transform = ds.geo_transform
     xs, ys = _pixel_coords_(geo_transform, rows, cols)
 
     coords = {y_dim: ys, x_dim: xs}
     if len(band_ids) == 1:
-        values = values[0]
         dims = (y_dim, x_dim)
+        var_shape = (rows, cols)
     else:
         coords[band_dim] = np.array(band_ids, dtype = 'int32')
         dims = (band_dim, y_dim, x_dim)
+        var_shape = (len(band_ids), rows, cols)
+
+    if chunks is None:
+        values = ds.to_numpy(sel_bands = band_ids)
+        if mask:
+            nodata = ds.nodata
+            values = values.astype('float64')
+            if nodata is not None and np.isfinite(nodata):
+                values[values == nodata] = np.nan
+        if len(band_ids) == 1:
+            values = values[0]
+    else:
+        dask_array = _import_dask_()
+        if mask:
+            dtype = 'float64'
+        else:
+            dtype = ds.dtype.to_np_dtype()
+        lazy = _WindowArray(ds, band_ids, var_shape, dtype, mask)
+        sizes = _chunk_sizes_(chunks, dims, var_shape)
+        values = dask_array.from_array(lazy, chunks = sizes)
 
     attrs = {'nodata': ds.nodata, 'driver': ds.driver.name}
     if geo_transform is not None:
