@@ -514,3 +514,79 @@ for (row_off, column_off, rows, columns), ar in ds._iter_array_(
 | 站点 | `gio/*.md` 129 块全过（未改站点） |
 | 风格 | 新增段无超 88 列，私有 doc 中文单行 |
 
+---
+
+## 十九、气象热力学诊断量（thermo）
+
+对比评估里 P2 的第一项是「补 5–8 个高频气象诊断量」，点名位温、露点、湿球温度、LCL、
+CAPE/CIN，口径是「只覆盖做干旱与地表通量时常被顺手调用的那几个」。这轮落了 7 个，
+新增子模块 `gma.climet.thermo`。
+
+### 19.1 落地清单
+
+| 函数 | 公式 | 来源 | 输入 | 输出 |
+| --- | --- | --- | --- | --- |
+| `SaturationVaporPressure` | $e^{\circ}=0.6108\exp\!\big(\tfrac{17.27T}{T+237.3}\big)$ | FAO-56 Eq.11 | `tem` ℃ | kPa |
+| `VaporPressure` | $e_a=\tfrac{RH}{100}e^{\circ}(T)$ | FAO-56 Eq.17 | `tem`, `rhu` | kPa |
+| `DewPoint` | $T_d=\tfrac{237.3\ln(e_a/0.6108)}{17.27-\ln(e_a/0.6108)}$ | Tetens 反解 | `tem`, `rhu` | ℃ |
+| `RelativeHumidity` | $RH=100\tfrac{e^{\circ}(T_d)}{e^{\circ}(T)}$ | Tetens | `tem`, `dpt` | % |
+| `WetBulbTemperature` | $e^{\circ}(T_w)-e_a=\gamma(T-T_w)$ | Stull 2011 初值 + 牛顿 | `tem`, `rhu`, `prs` | ℃ |
+| `PotentialTemperature` | $\theta=(T+273.15)(1000/P)^{0.2854}$ | Poisson | `tem`, `prs` | K |
+| `LCL` | Bolton 1980 两式 | Bolton 1980 | `tem`, `dpt`, `prs` | (℃, hPa) |
+
+补饱和与实际水汽压、相对湿度这三个，是因为露点离不开水汽压，而 `RelativeHumidity` 与
+`DewPoint` 在同一式上互逆，三者一起才闭环。**CAPE/CIN 不做**：它要一条温度露点随高度的廓线，
+与库的「栅格 / 等间隔时间序列」数据模型不同构；且它服务于深对流诊断，不属于 P2 自己划定的
+干旱与地表通量场景。宁可少两个，也不塞一个用不上的入口。
+
+### 19.2 与 ET0 的关系
+
+`_algos/climet/et0.py` 里已有私有的 `_saturation_vapor_pressure_`（0.6108 的 Tetens 式、
+kPa），`thermo` 用同式同单位，**不引入第二套水汽压口径**。两处实现各自独立，没有互相 import，
+因为作者口径是不为消重去动既有结构（见第十四节）；数值一致性由验收用例保证。
+
+### 19.3 契约
+
+- **广播**：多要素输入用 `np.broadcast_arrays`，标量对数组、同形数组都成立，形状不兼容交给
+  numpy 报错。没有沿用 `to_num_arrays_with_same_shape`，因为诊断量的本质是逐点标量函数，
+  严格同形会挡住 `DewPoint(tem_array, 50)` 这种最常见写法。
+- **标量进标量出**：全部输入为标量时返回 Python `float`，否则返回 `ndarray`。
+  修这条是因为 `_saturation_vapor_pressure_` 单输入返回 0 维数组、双输入返回 `(1,)` 数组，
+  同一模块里两种行为不能共存。
+- **气压默认**：`prs=None` 取 1013.25 hPa；标量气压按温湿的形状广播，站点气压与温度序列
+  长度不同也能直接算。
+- **`LCL` 返回元组**：温度（℃）与气压（hPa）。高度不返回——Bolton 给的是温压，高度得再积分，
+  避免用 $125(T-T_d)$ 的经验式冒充严格解。
+
+### 19.4 湿球温度为何不是纯 Stull
+
+第一版直接返回 Stull 2011 的拟合式。交叉验证发现：20℃/50% 时拟合值 13.699℃、精确解
+13.873℃，差 0.18℃；−15℃/30% 端点差到 1.10℃。拟合式本身在低温低湿端失准，而这正是
+干旱区夜间常见工况，1℃ 的湿球误差会传进湿度相关量。
+
+改为 **Stull 作初值 + 6 步牛顿迭代**求解 $e^{\circ}(T_w)-e_a=\gamma(T-T_w)$，得到的是
+精确解而不是拟合值：与自建的牛顿基准解偏差 0.00e+00，与 MetPy 的迭代解差 0.375℃（来自
+es 公式不同）。代价是每块多做 6 次 `exp`，对栅格是毫秒级。
+
+### 19.5 验证
+
+| 项目 | 结果 |
+| --- | --- |
+| 解析基准 | 9 项，偏差 1e-5~1e-3 量级：es(20℃)=2.3383 kPa、ea(20/50)=1.1691、Td=9.2696℃、Tw=13.8726℃、θ=292.0508 K、LCL=(6.9049℃, 863.33 hPa) |
+| 互逆与物理约束 | 6 项：`RelativeHumidity(tem, DewPoint(tem, rhu))` 还原偏差 4.3e-14 %、rhu=100 时 Td=T、Tw≤T、Tw≥Td、Tw 与 Td 对 rhu 单调、rhu=0 给 nan |
+| 形状与标量契约 | 7 项：标量入 `float`、`LCL` 标量返回 float 对、数组入 ndarray、气压广播、数组气压、LCL 默认气压、形状冲突报错 |
+| 多维输入 | 2 项：3 维保形、3 维气压广播 |
+| MetPy 交叉 | 8 项：es 相对偏差 0.42%（Tetens vs Bolton）、Td 0.123℃、RH 0.298%、Tw 0.375℃、θ 5.1e-3 K、LCL 气压 0.11%、LCL 温度 0.018℃ |
+| 回归 | `_api_probe.py` 237、`_p0_verify.py` 12、`_p1_verify.py` 9、`_opt_verify.py` 27、`_xrio_check.py` 49、`_block_iter_check.py` 33 |
+| 站点 | 新增 7 页示例全过，`climet/README.md` 表格与示例同步 |
+
+**跨公式残差不是实现错误**：MetPy 的 `saturation_vapor_pressure` 用 Bolton 1980 式，本库用
+FAO-56 的 Tetens 式，两者系统差 0.42%，沿链放大到露点 0.12℃、湿球 0.375℃、LCL 气压 0.11%。
+验收里因此对 MetPy 用相对或放宽的绝对判据，而对解析基准用严格判据。
+
+踩坑一条记在案：写验收脚本时，先拿 `VaporPressure` 与 MetPy 的 `es(Td)` 对照，得到 1.40%
+的相对偏差，看似有问题；实际是 Td 由本库 Tetens 反解后再代回 Bolton，二次引入公式差，
+该口径本身不干净，已从用例中移除。另有一条：自建的湿球牛顿基准最初把 es（kPa）与
+γ（hPa/℃）直接作差，算出 6.22℃ 的假偏差，统一到 hPa 后归零——**是测试脚本的错，不是库的错**。
+
+
