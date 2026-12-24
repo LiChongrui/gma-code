@@ -24,7 +24,7 @@ class bdist_wheel(_bdist_wheel):
 
 
 name = 'gma'
-version = '3.0.6.3a1'
+version = '3.0.6.3a2'
 
 if platform.system() == 'Linux':
     platforms = 'manylinux1_' + platform.machine().lower()

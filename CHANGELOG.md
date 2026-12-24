@@ -5,6 +5,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.6.3a2] - 2026-12-24
+
+Second alpha of the 3.0.6.3 line.
+
+### Changed
+
+- `carto.inres.MarkerPath` is now a catalog of marker classes rather than five
+  methods of one instance. `Flower`, `Gear`, `Heart`, `Infinity`, `Pin`, `Spiral`
+  and `Star` each declare their own parameters in `__init__` over
+  `MarkerPathBase`, an instance is a matplotlib marker that still exposes
+  `.vertices` and `.codes`, `str` gives the member name, and equal shapes merge in
+  a geometry style. `Gear` takes `teeth`, `radius`, `inner` and `depth`; `Flower`
+  is a cosine rosette so it still reads as a flower at map size. `MARKERS` and
+  `register_marker` are the entry point for a shape written by hand.
+
+- `carto.inres.MarkerGear` no longer takes a ring radius: normalising a path
+  divides the radius out, so the parameter could never change the shape. `inner`
+  and `depth` now read as fractions of the ring itself.
+
 ## [3.0.6.3a1] - 2026-12-21
 
 First alpha of the 3.0.6.3 line, a preview of the appearance work.
